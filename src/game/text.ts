@@ -36,9 +36,27 @@ const ARCHETYPE: Dict = {
   tactic: L("Tactique", "Tactic"),
 }
 
+export function targetKeyword(card: Card, lang: Lang): string | null {
+  if (card.target.kind === "dash") return lang === "fr" ? "Charge" : "Charge"
+  if (card.target.kind === "cell") return lang === "fr" ? "Indirect" : "Indirect"
+  return null
+}
+
+export function mainValue(card: Card, mods?: Mods): string | null {
+  const e = card.effects[0]
+  if (!e || card.target.kind === "blink") return null
+  if (e.k === "dmg") {
+    const n = e.n + (mods?.attackBonus ?? 0)
+    return e.hits ? `${n}×${e.hits}` : String(n)
+  }
+  if (e.k === "block") return String(e.n + (mods?.blockBonus ?? 0))
+  if (e.k === "heal") return String(e.n)
+  return null
+}
+
 export function cardArchetype(card: Card, lang: Lang): string {
   if (card.target.kind === "blink") return ARCHETYPE.jump[lang]
-  if (card.target.kind === "dash") return ARCHETYPE.charge[lang]
+  if (card.target.kind === "dash" && card.effects[0]?.k !== "dmg") return ARCHETYPE.charge[lang]
   const k = card.effects[0]?.k
   const group: Record<string, string> = {
     summon: "summon", activate: "summon", repair: "summon",
@@ -53,7 +71,7 @@ export function cardArchetype(card: Card, lang: Lang): string {
 }
 
 export function targetFooter(t: Targeting): { lead: string | null; range: number | null; aoe: string | null } {
-  const lead: Record<string, string | null> = { self: null, adjacent: null, arc: null, nova: null, ranged: null, line: "tgLine", beam: "tgLine", cell: "tgCell", blink: null, dash: "charge" }
+  const lead: Record<string, string | null> = { self: null, adjacent: null, arc: null, nova: null, ranged: null, line: "tgLine", beam: "tgLine", cell: null, blink: null, dash: null }
   const range = t.kind === "self" || t.kind === "nova" ? null : t.kind === "adjacent" || t.kind === "arc" ? 1 : (t.range ?? 1)
   const aoe = t.kind === "arc" ? "aoeArc" : t.kind === "nova" ? "aoeNova" : t.kind === "beam" ? "aoeBeam" : t.kind === "cell" && t.radius ? "aoeBlast" : null
   return { lead: lead[t.kind] ?? null, range, aoe }

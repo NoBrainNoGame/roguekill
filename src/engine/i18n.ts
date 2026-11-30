@@ -34,7 +34,7 @@ const UI = {
   cxTraits: { fr: "Traits ennemis", en: "Enemy traits" },
   cxTerrains: { fr: "Terrains", en: "Terrains" },
   cxStatuses: { fr: "Statuts et mots-clés", en: "Statuses and keywords" },
-  cxRangeNote: { fr: "En bas à gauche d'une carte, le chiffre seul est sa portée : 1 = une case adjacente. Sans chiffre ni icône, la carte s'applique à toi. En bas à droite : la zone touchée.", en: "Bottom-left of a card, the lone number is its range: 1 = an adjacent cell. With no number nor icon, the card applies to you. Bottom-right: the area hit." },
+  cxRangeNote: { fr: "En bas à gauche d'une carte, le chiffre seul est sa portée : 1 = une case adjacente. Sans chiffre ni icône, la carte s'applique à toi. En bas à droite : la zone touchée. Au-dessus des effets, un mot-clé coloré précise le ciblage : « Charge » (fonce en ligne droite) ou « Indirect » (vise une case sans ligne de vue). Le chiffre à côté du titre est la valeur de l'effet principal (dégâts, Armure, soin).", en: "Bottom-left of a card, the lone number is its range: 1 = an adjacent cell. With no number nor icon, the card applies to you. Bottom-right: the area hit. Above the effects, a colored keyword specifies the targeting: “Charge” (rush in a straight line) or “Indirect” (targets a cell without line of sight). The number next to the title is the main effect's value (damage, Block, heal)." },
   cxIcons: { fr: "Icônes", en: "Icons" },
   cxIntents: { fr: "Intentions ennemies", en: "Enemy intents" },
   cxPoints: { fr: "{n} points", en: "{n} points" },

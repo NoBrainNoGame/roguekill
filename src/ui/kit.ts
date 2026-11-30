@@ -5,7 +5,7 @@ import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { autoDesc } from "../game/automata"
-import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, targetFooter, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetKeyword, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { cardIconTexture, glyphTexture } from "../gfx/sprites"
@@ -151,22 +151,32 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const half = w / 2 - 4
   if (reach.width > half) reach.scale.set(half / reach.width)
   if (area.width > half) area.scale.set(half / area.width)
-  const fy = h - (o.big ? 6 : 3)
-  reach.position.set(o.big ? 8 : 4, fy)
-  area.position.set(Math.round(w - (o.big ? 8 : 4) - area.width), fy)
+  const fy = h - (o.big ? 8 : 5)
+  reach.position.set(o.big ? 12 : 8, fy)
+  area.position.set(Math.round(w - (o.big ? 10 : 6) - area.width), fy)
   c.addChild(reach, area)
-  const head = txt(cardArchetype(card, getLang()).toUpperCase(), { size: o.big ? 16 : 10, ax: 0.5, ay: 0, color: playable ? palette.accent : SHADOW })
-  head.position.set(w / 2, top - (o.big ? 2 : 3))
+  const mv = mainValue(card, o.mods)
+  const head = new Container()
+  const headT = txt(cardArchetype(card, getLang()).toUpperCase(), { size: o.big ? 16 : 10, ay: 1, color: playable ? palette.accent : SHADOW })
+  head.addChild(headT)
+  if (mv) {
+    const vt = txt(mv, { size: o.big ? 24 : 14, ay: 1, color: playable ? PAPER : 0x8a877f })
+    vt.position.set(headT.width + (o.big ? 6 : 3), o.big ? 3 : 1)
+    head.addChild(vt)
+  }
+  if (head.width > w - 6) head.scale.set((w - 6) / head.width)
+  head.position.set(Math.round(w / 2 - head.width / 2), top - (o.big ? 2 : 3) + headT.height)
   c.addChild(head)
-  const top2 = top + head.height - (o.big ? 0 : 2)
-  const room = h - top2 - (o.big ? 34 : 19)
-  const lines = cardLines(card, getLang(), o.mods)
+  const top2 = top + headT.height + (o.big ? 2 : 0)
+  const room = h - top2 - (o.big ? 34 : 18)
+  const lines = cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
+  const kw = targetKeyword(card, getLang())
   let size = o.big ? 22 : o.tall ? 15 : 14
-  let desc = linesBlock(lines, size, w - 6, playable)
+  let desc = linesBlock(lines, size, w - 6, playable, kw)
   while (desc.height > room && size > 10) {
     desc.destroy({ children: true })
     size -= 1
-    desc = linesBlock(lines, size, w - 6, playable)
+    desc = linesBlock(lines, size, w - 6, playable, kw)
   }
   if (desc.height > room) desc.scale.set(room / desc.height)
   desc.position.set(w / 2 - desc.width / 2, top2 + Math.max(0, Math.floor((room - desc.height) / 2)))
@@ -174,11 +184,13 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   return c
 }
 
-function linesBlock(lines: string[], size: number, maxW: number, playable: boolean): Container {
+function linesBlock(lines: string[], size: number, maxW: number, playable: boolean, keyword: string | null = null): Container {
   const block = new Container()
   const lh = Math.round(size * 0.92)
   let y = 0
   const parts = lines.map((l) => fitLine(l, size, maxW, playable ? PAPER : 0x8a877f, playable))
+  if (keyword) parts.unshift(fitLine(keyword, size, maxW, playable ? palette.accent : 0x8a877f, playable))
+  if (!parts.length) return block
   const bw = Math.max(...parts.map((p) => p.width))
   for (const p of parts) {
     p.position.set((bw - p.width) / 2, y)
@@ -222,6 +234,14 @@ export function targetIcons(target: Card["target"], fsize: number, gs: number, f
   const tf = { lead: part === "area" ? null : tf0.lead, range: part === "area" ? null : tf0.range, aoe: part === "reach" ? null : tf0.aoe }
   const foot = new Container()
   const gap = gs >= 3 ? 6 : 3
+  if (part === "reach" && tf.range !== null && !tf.lead) {
+    const rt = txt(String(tf.range), { size: fsize, ay: 1, color: fcol })
+    const bg = new Graphics()
+    bg.rect(-3, -rt.height + 1, rt.width + 6, rt.height).fill({ color: INK, alpha: 0.9 })
+    bg.rect(-3, -rt.height + 1, rt.width + 6, rt.height).stroke({ color: fcol, width: 1 })
+    foot.addChild(bg, rt)
+    return foot
+  }
   let fx = 0
   const addIcon = (name: string) => {
     const big = name.startsWith("aoe") || name === "tgAdj"

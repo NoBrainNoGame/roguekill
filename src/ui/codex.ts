@@ -282,8 +282,6 @@ const ICONS: { icon: string; label: Loc }[] = [
   { icon: "deck", label: { fr: "Pioche", en: "Draw" } },
   { icon: "dmg", label: { fr: "Dégâts", en: "Damage" } },
   { icon: "tgLine", label: { fr: "Projectile en ligne droite : touche le premier obstacle ; suivi de la portée", en: "Straight projectile: hits the first obstacle; followed by range" } },
-  { icon: "tgCell", label: { fr: "Cible une case sans ligne de vue ; suivi de la portée", en: "Targets a cell without line of sight; followed by range" } },
-  { icon: "charge", label: { fr: "Charge en ligne droite ; suivi de la portée", en: "Straight-line charge; followed by range" } },
   { icon: "aoeArc", label: { fr: "Zone : les 3 cases devant toi", en: "Area: the 3 cells in front of you" } },
   { icon: "aoeNova", label: { fr: "Zone : les 6 cases autour de toi", en: "Area: the 6 cells around you" } },
   { icon: "aoeBeam", label: { fr: "Zone : rayon qui traverse toute la ligne", en: "Area: beam piercing the whole line" } },
