@@ -207,11 +207,17 @@ export class HeroSelectScene extends Scene {
     })
     y += 26 + gap
 
+    const passiveH = (() => {
+      const probe = txt(relicText(hero.passive, lang), { size: 16, wrap: W - 76, lineHeight: 14 })
+      const hh = Math.max(50, 19 + probe.height + 7)
+      probe.destroy()
+      return hh
+    })()
     const passiveRow = (h: HeroDef, dim: boolean) => {
       const row = new Container()
-      row.addChild(box(W - 20, 50, { border: dim ? SHADOW : PAPER }))
+      row.addChild(box(W - 20, passiveH, { border: dim ? SHADOW : PAPER }))
       const ic = sprite(relicTexture(h.passive.icon), 2.5, 0.5, 0.5)
-      ic.position.set(24, 25)
+      ic.position.set(24, passiveH / 2)
       if (dim) ic.alpha = 0.4
       row.addChild(ic)
       const head2 = txt(t("passive"), { size: 14, color: dim ? SHADOW : palette.accent })
@@ -224,7 +230,7 @@ export class HeroSelectScene extends Scene {
     }
     const passiveSlot = slot(10, y, 1300, (c) => c.addChild(passiveRow(pick(), true)), (c) => c.addChild(passiveRow(hero, false)))
     press(passiveSlot, { long: () => inspectRelic(hero.passive), tap: () => (this.spinning ? this.skip() : inspectRelic(hero.passive)) })
-    y += 50 + 6 + gap
+    y += passiveH + 6 + gap
 
     const consRow = (h: HeroDef, dim: boolean) => {
       const row = new Container()
@@ -326,6 +332,18 @@ export class HeroSelectScene extends Scene {
 
     this.root.hitArea = new Rectangle(0, 0, W, G.H)
     press(this.root, { tap: () => this.spinning && this.skip() })
+    if (REVEALED.has(this.rollKey())) {
+      for (const s of this.slots) {
+        s.locked = true
+        s.land()
+      }
+      this.spinning = false
+    }
+  }
+
+  private rollKey(): string {
+    const run = G.run!
+    return `${run.seed}:${run.heroRoll ?? 0}`
   }
 
   private skip(): void {
@@ -362,10 +380,13 @@ export class HeroSelectScene extends Scene {
     }
     if (this.slots.every((s) => s.locked)) {
       this.spinning = false
+      REVEALED.add(this.rollKey())
       audio.play("reward")
     }
   }
 }
+
+const REVEALED = new Set<string>()
 
 function groupDeck(deck: Card[]): { card: Card; count: number }[] {
   const out: { card: Card; count: number }[] = []
