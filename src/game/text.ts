@@ -278,6 +278,9 @@ export const TRAIT: Record<Trait, { name: Loc; desc: Loc }> = {
   swift: { name: L("Rapide", "Swift"), desc: L("Se déplace d'une case de plus.", "Moves one extra cell.") },
   explosive: { name: L("Explosif", "Explosive"), desc: L("À sa mort, inflige des dégâts à toutes les unités adjacentes.", "On death, damages every adjacent unit.") },
   regen: { name: L("Régénération", "Regeneration"), desc: L("Récupère des PV à chaque tour.", "Recovers HP every turn.") },
+  splitting: { name: L("Scissipare", "Splitting"), desc: L("À sa mort, se divise en deux larves.", "On death, splits into two larvae.") },
+  berserk: { name: L("Enragé", "Berserk"), desc: L("Sous la moitié de ses PV, ses attaques infligent +3.", "Below half HP, its attacks deal +3.") },
+  pyrophore: { name: L("Brûlant", "Smoldering"), desc: L("Laisse un brasier sur la case qu'il quitte.", "Leaves a pyre on the cell it leaves.") },
 }
 
 export const BEHAVIOR: Record<Behavior, Loc> = {
@@ -288,6 +291,13 @@ export const BEHAVIOR: Record<Behavior, Loc> = {
   hexer: L("Envoûteur : malédiction qui te suit partout, inesquivable.", "Hexer: a curse that follows you anywhere, unavoidable."),
   summoner: L("Invocateur : fait apparaître des larves.", "Summoner: spawns larvae."),
   guardian: L("Gardien : donne de l'Armure à ses alliés proches.", "Guardian: gives Block to nearby allies."),
+  kamikaze: L("Kamikaze : fonce sur toi et explose sur les 6 cases autour de lui, en mourant.", "Kamikaze: rushes you and explodes on the 6 cells around it, dying."),
+  harpooner: L("Harponneur : lance un harpon en ligne droite et attire vers lui la première unité touchée.", "Harpooner: throws a harpoon in a straight line and pulls the first unit hit toward it."),
+  shover: L("Bousculeur : frappe une case adjacente et repousse sa cible de 2.", "Shover: strikes an adjacent cell and pushes the target 2 cells."),
+  leech: L("Sangsue : frappe une case adjacente et se soigne des dégâts infligés.", "Leech: strikes an adjacent cell and heals for the damage dealt."),
+  blinker: L("Clignoteur : se téléporte à côté de toi, puis frappe au tour suivant.", "Blinker: teleports next to you, then strikes the next turn."),
+  pyro: L("Incendiaire : embrase une zone, inflige Brûlure et transforme le sol en brasier.", "Firestarter: sets an area ablaze, inflicting Burn and turning the ground into pyres."),
+  healer: L("Guérisseur : soigne l'allié le plus blessé à portée.", "Healer: heals the most wounded ally in range."),
 }
 
 export function intentText(it: Intent, lang: Lang): string {
@@ -311,6 +321,20 @@ export function intentText(it: Intent, lang: Lang): string {
       return tr(L("Invocation d'une larve.", "Summons a larva."), lang)
     case "guard":
       return tr(L("Protection : +{n} Armure aux alliés proches.", "Protect: +{n} Block to nearby allies."), lang, { n: it.n })
+    case "explode":
+      return tr(L("Explosion : {n} dégâts sur les 6 cases autour de lui, puis il meurt.", "Explosion: {n} damage on the 6 cells around it, then it dies."), lang, { n: it.dmg })
+    case "hook":
+      return tr(L("Harpon : {n} dégâts à la première unité sur la ligne, attirée jusqu'à lui.", "Harpoon: {n} damage to the first unit on the line, pulled up to it."), lang, { n: it.dmg })
+    case "shove":
+      return tr(L("Bousculade : {n} dégâts sur la case marquée et repousse de {p}.", "Shove: {n} damage on the marked cell and pushes {p}."), lang, { n: it.dmg, p: it.n })
+    case "drain":
+      return tr(L("Ponction : {n} dégâts sur la case marquée, il se soigne d'autant.", "Drain: {n} damage on the marked cell, heals for as much."), lang, { n: it.dmg })
+    case "blink":
+      return tr(L("Téléportation sur la case marquée d'un point.", "Teleports to the cell marked with a dot."), lang)
+    case "firebomb":
+      return tr(L("Bombe incendiaire : {n} dégâts et Brûlure {b} sur la zone, le sol s'embrase.", "Firebomb: {n} damage and Burn {b} on the area, the ground ignites."), lang, { n: it.dmg, b: it.burn })
+    case "heal":
+      return tr(L("Soin : rend {n} PV à un allié.", "Heal: restores {n} HP to an ally."), lang, { n: it.n })
     case "idle":
       return tr(L("Se repositionne.", "Repositions."), lang)
   }

@@ -79,7 +79,18 @@ function canAttackFrom(cs: CombatState, sp: Species, b: Behavior, c: Hex, hero: 
       return d >= 2 && d <= sp.range
     case "hexer":
     case "summoner":
+    case "blinker":
       return true
+    case "kamikaze":
+    case "shover":
+    case "leech":
+      return d === 1
+    case "harpooner":
+      return d >= 2 && d <= sp.range && clearLine(cs, c, hero, self)
+    case "pyro":
+      return d >= 2 && d <= sp.range
+    case "healer":
+      return cs.enemies.some((v) => v !== self && v.hp < v.maxHp && dist(v.pos, c) <= 3)
   }
 }
 
@@ -97,11 +108,22 @@ function preferredDist(b: Behavior, sp: Species): number {
     case "hexer":
     case "summoner":
       return 4
+    case "kamikaze":
+    case "shover":
+    case "leech":
+    case "blinker":
+      return 1
+    case "harpooner":
+      return 3
+    case "pyro":
+      return 4
+    case "healer":
+      return 3
   }
 }
 
 function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex, hero: Hex, phase2: boolean): Intent {
-  const dmg = sp.dmg + (phase2 ? 2 : 0) + rageBonus(cs.turn + 1)
+  const dmg = sp.dmg + (phase2 ? 2 : 0) + rageBonus(cs.turn + 1) + (sp.traits.includes("berserk") && u.hp <= u.maxHp / 2 ? 3 : 0)
   const can = canAttackFrom(cs, sp, b, c, hero, u)
   switch (b) {
     case "brute":
@@ -125,6 +147,29 @@ function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex,
       const allies = cs.enemies.filter((v) => v !== u && dist(v.pos, c) <= 2)
       if (allies.length && (!can || (u.hp % 2 === 0))) return { k: "guard", n: 4 + Math.floor(sp.dmg / 2) }
       return can ? { k: "strike", dir: dirTo(c, hero), dmg } : { k: "guard", n: 3 }
+    }
+    case "kamikaze":
+      return can ? { k: "explode", dmg: dmg + 2 } : { k: "idle" }
+    case "harpooner":
+      return can ? { k: "hook", dir: axisDir(c, hero)!, dmg, range: sp.range } : { k: "idle" }
+    case "shover":
+      return can ? { k: "shove", dir: dirTo(c, hero), dmg, n: 2 } : { k: "idle" }
+    case "leech":
+      return can ? { k: "drain", dir: dirTo(c, hero), dmg } : { k: "idle" }
+    case "blinker": {
+      if (dist(c, hero) === 1) return { k: "strike", dir: dirTo(c, hero), dmg }
+      const spots = neighbors(hero).filter((h) => canStand(cs, h) && !eq(h, c))
+      if (!spots.length) return { k: "idle" }
+      spots.sort((a, b) => dist(a, c) - dist(b, c))
+      return { k: "blink", cell: spots[0] }
+    }
+    case "pyro":
+      return can ? { k: "firebomb", cell: { ...hero }, dmg: Math.max(1, dmg - 3), burn: 2 + Math.floor(sp.dmg / 3) } : { k: "idle" }
+    case "healer": {
+      const hurt = cs.enemies.filter((v) => v !== u && v.hp < v.maxHp && dist(v.pos, c) <= 3).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
+      if (hurt) return { k: "heal", target: hurt.id, n: 4 + sp.dmg }
+      if (u.hp < u.maxHp) return { k: "heal", target: u.id, n: 2 + Math.floor(sp.dmg / 2) }
+      return { k: "idle" }
     }
   }
 }
@@ -185,7 +230,8 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
       for (const n of neighbors(c)) if (cellAt(cs, n)?.t === "void") score -= 1.5
     }
     if (danger.has(key(c))) score -= 6
-    if (primary === "guardian") {
+    if (primary === "blinker") score += path.length === 1 ? 50 : 0
+    if (primary === "guardian" || primary === "healer") {
       for (const v of cs.enemies) if (v !== u && dist(v.pos, c) <= 2) score += 6
     }
     score -= (path.length - 1) * 0.3

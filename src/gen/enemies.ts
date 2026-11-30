@@ -12,13 +12,37 @@ interface BehaviorBase {
 }
 
 const BASES: Record<Behavior, BehaviorBase> = {
-  brute: { hp: 18, dmg: 6, range: [1, 1], move: 2, traits: ["shielded", "heavy", "swift", "thorns", "explosive", "regen", "flying", "veiled"] },
+  brute: { hp: 18, dmg: 6, range: [1, 1], move: 2, traits: ["shielded", "heavy", "swift", "thorns", "explosive", "regen", "flying", "veiled", "berserk", "splitting", "pyrophore"] },
   archer: { hp: 11, dmg: 5, range: [4, 5], move: 2, traits: ["mirage", "flying", "veiled", "regen", "swift"] },
   mortar: { hp: 12, dmg: 7, range: [4, 6], move: 1, traits: ["heavy", "shielded", "regen", "veiled", "explosive"] },
   charger: { hp: 15, dmg: 5, range: [3, 4], move: 2, traits: ["shielded", "heavy", "thorns", "flying", "explosive"] },
   hexer: { hp: 10, dmg: 3, range: [9, 9], move: 1, traits: ["mirage", "veiled", "flying", "regen"] },
   summoner: { hp: 14, dmg: 2, range: [9, 9], move: 1, traits: ["heavy", "regen", "veiled", "shielded"] },
-  guardian: { hp: 16, dmg: 4, range: [2, 2], move: 2, traits: ["shielded", "heavy", "thorns", "regen"] },
+  guardian: { hp: 16, dmg: 4, range: [2, 2], move: 2, traits: ["shielded", "heavy", "thorns", "regen", "splitting"] },
+  kamikaze: { hp: 7, dmg: 7, range: [1, 1], move: 3, traits: ["flying", "swift", "splitting", "veiled"] },
+  harpooner: { hp: 12, dmg: 3, range: [4, 5], move: 2, traits: ["shielded", "heavy", "veiled", "berserk", "pyrophore"] },
+  shover: { hp: 16, dmg: 4, range: [1, 1], move: 2, traits: ["heavy", "thorns", "berserk", "shielded", "splitting"] },
+  leech: { hp: 15, dmg: 5, range: [1, 1], move: 2, traits: ["swift", "flying", "berserk", "regen", "veiled"] },
+  blinker: { hp: 10, dmg: 6, range: [1, 1], move: 1, traits: ["mirage", "berserk", "explosive", "veiled"] },
+  pyro: { hp: 11, dmg: 4, range: [4, 5], move: 2, traits: ["pyrophore", "explosive", "regen", "veiled"] },
+  healer: { hp: 13, dmg: 3, range: [3, 3], move: 2, traits: ["shielded", "flying", "regen", "splitting"] },
+}
+
+const BODY_OF: Partial<Record<Behavior, number[]>> = {
+  brute: [0, 2],
+  archer: [1, 3],
+  mortar: [4, 5],
+  charger: [2, 6],
+  hexer: [5, 4],
+  summoner: [4, 0],
+  guardian: [2, 0],
+  kamikaze: [6],
+  harpooner: [7, 1],
+  shover: [8, 2],
+  leech: [7, 4],
+  blinker: [3, 5],
+  pyro: [6, 4],
+  healer: [5, 1],
 }
 
 function pickTraits(rng: Rng, pool: Trait[], count: number): Trait[] {
@@ -63,21 +87,28 @@ function makeSpecies(rng: Rng, id: string, act: number, behaviors: Behavior[], t
     move,
     tier,
     sprite: Math.floor(rng.next() * 2 ** 31),
-    body: rng.int(0, 5),
+    body: rng.pick(BODY_OF[behaviors[0]] ?? [0]),
   }
 }
 
 export function generateBestiary(rng: Rng, act: number): Bestiary {
-  const behaviorsPool: Behavior[][] = [["brute"], ["archer", "charger"], ["mortar", "hexer"], ["summoner", "guardian", "brute"], ["archer", "mortar", "charger", "hexer"]]
+  const melee: Behavior[] = ["brute", "leech", "shover", "kamikaze", "blinker"]
+  const ranged: Behavior[] = ["archer", "harpooner", "charger"]
+  const artillery: Behavior[] = ["mortar", "pyro", "hexer"]
+  const support: Behavior[] = ["summoner", "guardian", "healer"]
+  const behaviorsPool: Behavior[][] = [melee, ranged, artillery, support, [...melee, ...ranged], [...artillery, ...support, ...melee]]
+  const used = new Set<Behavior>()
   const species: Species[] = behaviorsPool.map((pool, i) => {
-    const b = rng.pick(pool)
+    const fresh = pool.filter((b) => !used.has(b))
+    const b = rng.pick(fresh.length ? fresh : pool)
+    used.add(b)
     const traitCount = act === 1 ? (rng.chance(0.35) ? 1 : 0) : act === 2 ? (rng.chance(0.75) ? 1 : 0) : rng.int(1, 2)
     return makeSpecies(rng, `a${act}s${i}`, act, [b], "normal", traitCount)
   })
   const minion = makeSpecies(rng, `a${act}m`, act, ["brute"], "minion", rng.chance(0.4) ? 1 : 0)
   minion.traits = minion.traits.filter((t) => t === "explosive" || t === "flying" || t === "swift")
   minion.name = enemyName(minion.behaviors, minion.traits, "minion")
-  const bossPool: Behavior[] = ["brute", "archer", "mortar", "charger", "hexer", "summoner"]
+  const bossPool: Behavior[] = ["brute", "archer", "mortar", "charger", "hexer", "summoner", "harpooner", "shover", "pyro", "leech", "blinker"]
   const b1 = rng.pick(bossPool)
   const b2 = rng.pick(bossPool.filter((b) => b !== b1))
   const boss = makeSpecies(rng, `a${act}b`, act, [b1, b2], "boss", 0)
@@ -105,6 +136,7 @@ export function eliteOf(rng: Rng, s: Species, act: number): Species {
 
 export function threatOf(s: Species): number {
   const b = s.behaviors[0]
-  const base = b === "brute" ? 1 : b === "archer" ? 1.2 : b === "mortar" ? 1.1 : b === "charger" ? 1.1 : b === "hexer" ? 1 : b === "summoner" ? 1.3 : 0.9
+  const table: Record<Behavior, number> = { brute: 1, archer: 1.2, mortar: 1.1, charger: 1.1, hexer: 1, summoner: 1.3, guardian: 0.9, kamikaze: 0.7, harpooner: 1.1, shover: 1, leech: 1.1, blinker: 0.9, pyro: 1, healer: 0.7 }
+  const base = table[b] ?? 1
   return base + s.traits.length * 0.25
 }

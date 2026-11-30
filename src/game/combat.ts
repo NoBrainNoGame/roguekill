@@ -515,6 +515,17 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
         if (v) damage(c, v, 3 + c.run.act, { kind: "normal", from: u.pos })
       }
     }
+    if (hasTrait(c.cs, u, "splitting") && speciesOf(c.cs, u)?.tier !== "minion") {
+      const minion = Object.values(c.cs.species).find((s) => s.tier === "minion")
+      const free = neighbors(u.pos).filter((h) => canStand(c.cs, h))
+      for (let i = 0; i < 2 && minion && free.length && c.cs.enemies.length < MAX_ENEMIES; i++) {
+        const h = free.splice(Math.floor(c.rng.next() * free.length), 1)[0]
+        if (!canStand(c.cs, h)) continue
+        const m = spawnUnit(c.cs, minion, h, c.run)
+        m.intents = [{ k: "idle" }]
+        c.ev.push({ t: "spawn", id: m.id })
+      }
+    }
   }
   if (c.cs.enemies.length === 0 && c.cs.phase === "player") c.cs.phase = "won"
 }
@@ -897,6 +908,19 @@ export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
     }
     case "curse":
       return { cells: [curseTarget(cs, it).pos], path: [], dmg: it.dmg, tracking: true }
+    case "explode":
+      return { cells: neighbors(u.pos).filter((h) => cellAt(cs, h)), path: [], dmg: it.dmg }
+    case "hook": {
+      const tr = trace(cs, u.pos, it.dir, it.range)
+      return { cells: tr.impact ? [tr.impact] : [], path: tr.path, dmg: it.dmg }
+    }
+    case "shove":
+    case "drain":
+      return { cells: [neighbor(u.pos, it.dir)], path: [], dmg: it.dmg }
+    case "blink":
+      return { cells: [], path: [it.cell], dmg: 0 }
+    case "firebomb":
+      return { cells: spiral(it.cell, 1).filter((h) => cellAt(cs, h)), path: [], dmg: it.dmg }
     default:
       return { cells: [], path: [], dmg: 0 }
   }
@@ -1011,6 +1035,74 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       for (const v of cs.enemies) if (dist(v.pos, u.pos) <= 2) gainBlock(c, v, it.n)
       break
     }
+    case "explode": {
+      const cells = neighbors(u.pos).filter((h) => cellAt(cs, h))
+      c.ev.push({ t: "blast", cells })
+      for (const h of cells) {
+        const v = unitAt(cs, h)
+        if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
+      }
+      if (u.hp > 0) damage(c, u, u.hp + u.block, { kind: "self" })
+      break
+    }
+    case "hook": {
+      const tr = trace(cs, u.pos, it.dir, it.range)
+      const to = tr.impact ?? tr.path[tr.path.length - 1] ?? neighbor(u.pos, it.dir)
+      c.ev.push({ t: "projectile", from: u.pos, to, enemy: true })
+      const v = tr.impact ? unitAt(cs, tr.impact) : undefined
+      if (v) {
+        damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
+        if (v.hp > 0) pushUnit(c, v, mod6(it.dir + 3), it.range, { pull: true, stopAt: u.pos })
+      }
+      break
+    }
+    case "shove": {
+      c.ev.push({ t: "attack", id: u.id, dir: it.dir })
+      const v = unitAt(cs, neighbor(u.pos, it.dir))
+      if (v) {
+        damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
+        if (v.hp > 0) pushUnit(c, v, it.dir, it.n)
+      }
+      break
+    }
+    case "drain": {
+      c.ev.push({ t: "attack", id: u.id, dir: it.dir })
+      const v = unitAt(cs, neighbor(u.pos, it.dir))
+      if (v) {
+        const dealt = damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
+        if (dealt > 0 && u.hp > 0 && !u.illusion) heal(c, u, dealt)
+      }
+      break
+    }
+    case "blink": {
+      if (!canStand(cs, it.cell, hasTrait(cs, u, "flying"))) break
+      const from = u.pos
+      u.pos = { ...it.cell }
+      c.ev.push({ t: "teleport", id: u.id, from, to: u.pos })
+      break
+    }
+    case "firebomb": {
+      const cells = spiral(it.cell, 1).filter((h) => cellAt(cs, h))
+      c.ev.push({ t: "lob", from: u.pos, to: it.cell })
+      c.ev.push({ t: "blast", cells })
+      for (const h of cells) {
+        const cell = cellAt(cs, h)
+        const v = unitAt(cs, h)
+        if (v) {
+          if (it.dmg > 0) damage(c, v, it.dmg, { kind: "normal", unit: u, from: it.cell })
+          if (!u.illusion) addStatus(c, v, "burn", it.burn)
+        } else if (cell.t === "floor" && !u.illusion) {
+          cell.t = "ember"
+          c.ev.push({ t: "terrain", at: h, terrain: "ember" })
+        }
+      }
+      break
+    }
+    case "heal": {
+      const v = cs.enemies.find((x) => x.id === it.target && x.hp > 0)
+      if (v && !u.illusion) heal(c, v, it.n)
+      break
+    }
     case "idle":
       break
   }
@@ -1121,6 +1213,13 @@ function planAndMove(c: Ctx, u: Unit): void {
   if (plan.path.length > 1) {
     c.ev.push({ t: "move", id: u.id, path: plan.path })
     u.pos = plan.path[plan.path.length - 1]
+    if (hasTrait(c.cs, u, "pyrophore")) {
+      const left = cellAt(c.cs, plan.path[0])
+      if (left?.t === "floor" && !unitAt(c.cs, plan.path[0])) {
+        left.t = "ember"
+        c.ev.push({ t: "terrain", at: plan.path[0], terrain: "ember" })
+      }
+    }
     const cell = cellAt(c.cs, u.pos)
     if (cell?.t === "rift") enterRift(c, u)
   }
@@ -1196,7 +1295,8 @@ export function buildEncounter(run: RunState, kind: CombatState["kind"], rng: Rn
   const pool = early ? best.species.slice(0, 3) : best.species
   let guard = 0
   while (budget > 0.4 && out.length < BALANCE.maxEncounter && guard++ < 20) {
-    const s = rng.pick(pool)
+    const fresh = pool.filter((p) => !out.some((o) => o.id === p.id))
+    const s = rng.pick(fresh.length && rng.chance(0.85) ? fresh : pool)
     out.push(s)
     budget -= threatOf(s)
   }

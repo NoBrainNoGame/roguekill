@@ -179,7 +179,21 @@ export interface Mutation {
   icon: number
 }
 
-export type Behavior = "brute" | "archer" | "mortar" | "charger" | "hexer" | "summoner" | "guardian"
+export type Behavior =
+  | "brute"
+  | "archer"
+  | "mortar"
+  | "charger"
+  | "hexer"
+  | "summoner"
+  | "guardian"
+  | "kamikaze"
+  | "harpooner"
+  | "shover"
+  | "leech"
+  | "blinker"
+  | "pyro"
+  | "healer"
 export type Trait =
   | "shielded"
   | "veiled"
@@ -190,6 +204,9 @@ export type Trait =
   | "swift"
   | "explosive"
   | "regen"
+  | "splitting"
+  | "berserk"
+  | "pyrophore"
 
 export type Tier = "minion" | "normal" | "elite" | "boss"
 
@@ -215,6 +232,13 @@ export type Intent =
   | { k: "curse"; dmg: number; status?: "burn" | "fracture"; n?: number; target?: string }
   | { k: "summon" }
   | { k: "guard"; n: number }
+  | { k: "explode"; dmg: number }
+  | { k: "hook"; dir: number; dmg: number; range: number }
+  | { k: "shove"; dir: number; dmg: number; n: number }
+  | { k: "drain"; dir: number; dmg: number }
+  | { k: "blink"; cell: Hex }
+  | { k: "firebomb"; cell: Hex; dmg: number; burn: number }
+  | { k: "heal"; target: string; n: number }
   | { k: "idle" }
 
 export interface Unit {

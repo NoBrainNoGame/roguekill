@@ -497,10 +497,13 @@ export class CombatScene extends Scene {
       else if (veiled) addIcon("veiled")
       else
         for (const it of its) {
-          const name = it.k === "strike" ? "strike" : it.k === "shoot" ? "shoot" : it.k === "lob" ? "lob" : it.k === "charge" ? "charge" : it.k === "curse" ? "curse" : it.k === "summon" ? "summon" : it.k === "guard" ? "guard" : "idle"
+          const ICON: Record<string, string> = { strike: "strike", shoot: "shoot", lob: "lob", charge: "charge", curse: "curse", summon: "summon", guard: "guard", explode: "boom", hook: "hook", shove: "pushg", drain: "fang", blink: "blink", firebomb: "fire", heal: "heart", idle: "idle" }
+          const name = ICON[it.k] ?? "idle"
           addIcon(name)
           if ("dmg" in it) addIcon("dmg", it.dmg, "paper")
           else if (it.k === "guard") addIcon("block", it.n, "paper")
+          else if (it.k === "heal") addIcon("heart", it.n, "paper")
+          if (it.k === "firebomb") addIcon("burn", it.burn, "paper")
           if (it.k === "curse" && it.status && it.n) addIcon(it.status, it.n, "paper")
         }
       const ord = txt(String(idx + 1), { size: 11, ay: 0.5, color: 0x8a877f })

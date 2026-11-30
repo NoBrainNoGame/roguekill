@@ -156,6 +156,13 @@ const ARCHETYPE: Record<string, Noun> = {
   summoner: n("Pondeuse", "f", "Spawner"),
   guardian: n("Gardien", "m", "Warden"),
   minion: n("Larve", "f", "Larva"),
+  kamikaze: n("Kamikaze", "m", "Kamikaze"),
+  harpooner: n("Harponneur", "m", "Harpooner"),
+  shover: n("Bousculeur", "m", "Shover"),
+  leech: n("Sangsue", "f", "Leech"),
+  blinker: n("Clignoteur", "m", "Blinker"),
+  pyro: n("Incendiaire", "m", "Firestarter"),
+  healer: n("Guérisseur", "m", "Healer"),
 }
 
 const TRAIT_ADJ: Record<string, Adj> = {
@@ -168,6 +175,9 @@ const TRAIT_ADJ: Record<string, Adj> = {
   swift: a("rapide", "rapide", "Swift"),
   explosive: a("explosif", "explosive", "Explosive"),
   regen: a("vivace", "vivace", "Regrowing"),
+  splitting: a("scissipare", "scissipare", "Splitting"),
+  berserk: a("enragé", "enragée", "Berserk"),
+  pyrophore: a("brûlant", "brûlante", "Smoldering"),
 }
 
 export function enemyName(behaviors: string[], traits: string[], tier: string, rng?: Rng): Loc {

@@ -10,6 +10,7 @@ function checkInvariants(run: RunState) {
   const seen = new Set<string>()
   for (const u of [cs.hero, ...cs.enemies]) {
     const k = key(u.pos)
+    if (seen.has(k)) console.log("DUP", k, JSON.stringify([cs.hero, ...cs.enemies, ...(cs.allies ?? [])].filter((x) => key(x.pos) === k).map((x) => [x.id, x.side, x.species && cs.species[x.species]?.behaviors.join("+"), x.species && cs.species[x.species]?.traits.join("+"), x.intents.map((i) => i.k).join("+")])), "LAST", JSON.stringify((globalThis as unknown as { lastEv?: unknown[] }).lastEv?.slice(-12)))
     expect(seen.has(k), `two units on ${k}`).toBe(false)
     seen.add(k)
     expect(cs.cells[k], `unit off board ${k}`).toBeTruthy()
@@ -100,7 +101,7 @@ function playRun(seed: number): { act: number; step: number; turns: number; won:
           loseCombat(run)
           break
         }
-        endTurn(c2, run)
+        ;(globalThis as unknown as { lastEv?: unknown[] }).lastEv = endTurn(c2, run).map((e) => e.t + ":" + ("id" in e ? e.id : ""))
         checkInvariantsSafe(run)
         if (c2.phase === "won") winCombat(run)
         else if (c2.phase === "lost") loseCombat(run)
