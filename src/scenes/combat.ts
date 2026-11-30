@@ -81,6 +81,7 @@ export class CombatScene extends Scene {
   private cardFx!: Container
   private shownCards = new Map<string, { card: Card; x: number; y: number }>()
   private cardViews = new Map<string, Container>()
+  private dragInHand: string | null = null
   private views = new Map<string, UnitView>()
   private tileSprites = new Map<string, Sprite>()
   private relicSprites = new Map<string, Sprite>()
@@ -753,7 +754,7 @@ export class CombatScene extends Scene {
     const { x0, spacing } = this.handSlots(cs.hand.length)
     cs.hand.forEach((card, i) => {
       const cv = this.cardViews.get(card.uid)
-      if (!cv || cv.destroyed) return
+      if (!cv || cv.destroyed || card.uid === this.dragInHand) return
       const sel = this.selected?.uid === card.uid
       const from = { x: cv.x, y: cv.y, s: cv.scale.x, r: cv.rotation, a: cv.alpha }
       cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
@@ -766,6 +767,27 @@ export class CombatScene extends Scene {
     if (sv && !sv.destroyed) this.hand.setChildIndex(sv, this.hand.children.length - 1)
   }
 
+  private settleHandForEnemyTurn(kept: Set<string>): void {
+    for (const [uid, cv] of [...this.cardViews]) {
+      if (kept.has(uid)) continue
+      const s = this.shownCards.get(uid)
+      if (s && !cv.destroyed) this.animVanish(s.card, cv.x, cv.y, true)
+      if (!cv.destroyed) cv.destroy({ children: true })
+      this.cardViews.delete(uid)
+      this.shownCards.delete(uid)
+    }
+    const views = [...this.cardViews.entries()].filter(([, v]) => !v.destroyed).sort((a, b) => a[1].x - b[1].x)
+    const { x0, spacing } = this.handSlots(views.length)
+    views.forEach(([uid, cv], i) => {
+      const from = { x: cv.x, y: cv.y, s: cv.scale.x, r: cv.rotation, a: cv.alpha }
+      cv.position.set(x0 + i * spacing, this.handY)
+      const s = this.shownCards.get(uid)
+      if (s) s.x = cv.x
+      this.slide(cv, from)
+      cv.eventMode = "none"
+    })
+  }
+
   private drawHand(): void {
     const before = new Map<string, { x: number; y: number; s: number; r: number; a: number }>()
     for (const [uid, v] of this.cardViews) if (!v.destroyed) before.set(uid, { x: v.x, y: v.y, s: v.scale.x, r: v.rotation, a: v.alpha })
@@ -773,7 +795,7 @@ export class CombatScene extends Scene {
     for (const ch of this.hand.removeChildren()) ch.destroy({ children: true })
     const cs = this.cs
     const n = cs.hand.length
-    for (const [uid, s] of this.shownCards) if (s.card.ghost && !cs.hand.some((c) => c.uid === uid)) this.animVanish(s.card, s.x, s.y, false)
+    for (const [uid, s] of this.shownCards) if (s.card.ghost && !cs.hand.some((c) => c.uid === uid)) this.animVanish(s.card, s.x, s.y, true)
     if (!n) {
       this.shownCards.clear()
       return
@@ -1235,6 +1257,7 @@ export class CombatScene extends Scene {
     const g = cardView(card, { cost: cardCost(this.cs, this.run, card) })
     g.alpha = 0.85
     g.scale.set(0.8)
+    g.visible = false
     G.overlay.addChild(g)
     this.ghost = g
     this.dragMove(e)
@@ -1248,7 +1271,17 @@ export class CombatScene extends Scene {
     const card = this.selected
     if (!card) return
     const rp = toLocal(this.root, e)
+    const cv = this.cardViews.get(card.uid)
     if (rp.y > this.handY - 24) {
+      this.ghost.visible = false
+      this.dragInHand = card.uid
+      if (cv && !cv.destroyed) {
+        cv.position.set(Math.max(2, Math.min(W - CARD_W - 2, rp.x - CARD_W / 2)), this.handY - 14)
+        cv.scale.set(1)
+        cv.rotation = 0
+        cv.alpha = 1
+        this.hand.setChildIndex(cv, this.hand.children.length - 1)
+      }
       const cs = this.cs
       const from = cs.hand.findIndex((c) => c.uid === card.uid)
       const { x0, spacing } = this.handSlots(cs.hand.length)
@@ -1266,6 +1299,11 @@ export class CombatScene extends Scene {
       }
       return
     }
+    this.ghost.visible = true
+    if (this.dragInHand) {
+      this.dragInHand = null
+      this.relayoutHand()
+    }
     const valid = this.canAfford(card) ? validTargets(this.cs, card) : []
     const self = card.target.kind === "self" || card.target.kind === "nova"
     const next = h && !self && valid.some((v) => eq(v, h)) ? h : null
@@ -1278,6 +1316,7 @@ export class CombatScene extends Scene {
   }
 
   private dragEnd(card: Card, e: FederatedPointerEvent): void {
+    this.dragInHand = null
     if (this.ghost) {
       this.ghost.destroy({ children: true })
       this.ghost = null
@@ -1323,9 +1362,10 @@ export class CombatScene extends Scene {
     this.selected = null
     this.selectedCons = null
     this.preview = null
+    const kept = new Set(this.cs.hand.filter((c) => !c.ghost).map((c) => c.uid))
     const ev = endTurn(this.cs, this.run)
     persist()
-    for (const ch of this.hand.removeChildren()) ch.destroy({ children: true })
+    this.settleHandForEnemyTurn(kept)
     for (const ch of this.intents.removeChildren()) ch.destroy({ children: true })
     for (const ch of this.overlays.removeChildren()) ch.destroy()
     this.drawBar()
