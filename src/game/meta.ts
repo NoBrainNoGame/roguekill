@@ -1,5 +1,5 @@
 import type { Aspect, Loc, RunState } from "./types"
-import { applyInsight, applyKills, BASE_ASPECT_LIST, runInsight } from "./unlocks"
+import { applyInsight, applyKills, applyVictory, BASE_ASPECT_LIST, runInsight } from "./unlocks"
 import { MAX_DEPTH } from "./depth"
 
 export interface MetaState {
@@ -97,6 +97,9 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
     meta.pantheon ??= []
     meta.pantheon.unshift({ name: run.heroName, sprite: run.heroSprite, aspects: [...run.aspects], depth: run.depth ?? 0, date: Date.now(), seed: run.seed, maxHp: run.maxHp, deck: JSON.parse(JSON.stringify(run.deck)), relics: JSON.parse(JSON.stringify(run.relics)) })
     meta.pantheon = meta.pantheon.slice(0, 30)
+    fresh.push("pantheon")
+    const vp = applyVictory(meta)
+    if (vp) fresh.push(vp.id)
     const d = run.depth ?? 0
     if (d + 1 > (meta.maxDepth ?? 0) && d < MAX_DEPTH) {
       meta.maxDepth = d + 1

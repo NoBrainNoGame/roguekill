@@ -24,6 +24,7 @@ import {
   PACKS,
   revealCost,
   terrainUnlocked,
+  VICTORY_PACKS,
   traitUnlocked,
   triggerUnlocked,
 } from "../game/unlocks"
@@ -161,6 +162,14 @@ function progressTab(c: Container): number {
   } else y = para(c, y, t("cxAllDone"), { color: palette.accent })
   y = para(c, y, t("cxHow"), { color: GREY, size: 14 })
   y += 6
+  const vDone = VICTORY_PACKS.filter((p) => packDone(u, p)).length
+  y = section(c, y, t("cxTrophies"), [vDone, VICTORY_PACKS.length])
+  y = para(c, y, t("cxTrophiesHint"), { color: GREY, size: 14 })
+  for (const p of VICTORY_PACKS) {
+    const ok = packDone(u, p)
+    y = entry(c, y, ok, p.name[lang], ok ? p.items.map((id) => "• " + itemLabel(id, lang)).join("\n") : "")
+  }
+  y += 8
   PACKS.forEach((p: Pack, i) => {
     const ok = packDone(u, p)
     const isNext = p === next

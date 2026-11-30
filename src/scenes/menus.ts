@@ -1,10 +1,10 @@
 import { showCombatLog, showVessel } from "../ui/vessel"
 import { itemLabel, scrollPanel, showCodex } from "../ui/codex"
-import { nextPack, type Pack, PACKS, revealCost } from "../game/unlocks"
-import { depthLines, MAX_DEPTH } from "../game/depth"
+import { allPacks, nextPack, type Pack, revealCost } from "../game/unlocks"
+import { DEPTH_MODS, depthLines, MAX_DEPTH } from "../game/depth"
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
-import { getLang, loc, t } from "../engine/i18n"
+import { getLang, loc, t, tFor } from "../engine/i18n"
 import { Lambda, Sequence, Wait } from "@ghom/booyah"
 import { Scene, press, triggerGlitch, tween } from "../engine/pixi"
 import { buzz } from "../engine/haptics"
@@ -12,9 +12,9 @@ import { Rng, seedFrom } from "../engine/rng"
 import { G, W, persist } from "../engine/services"
 import { recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/meta"
 import { accentHue, chooseHero, newRun, rerollHero } from "../game/run"
-import { aspectName, cardText, relicText } from "../game/text"
+import { ASPECT_PERK, aspectName, cardText, relicText } from "../game/text"
 import { computeMods } from "../game/mods"
-import type { Card, HeroDef, Legacy } from "../game/types"
+import type { Aspect, Card, HeroDef, Legacy, Loc } from "../game/types"
 import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
 import { creatureTexture, heroTexture, potionTexture, relicTexture } from "../gfx/sprites"
@@ -436,8 +436,17 @@ export class RevealScene extends Scene {
     title.position.set(W / 2, 30)
     this.root.addChild(title)
     const fresh = run?.newUnlocks ?? []
-    const packs = fresh.map((id) => PACKS.find((p) => p.id === id)).filter((p): p is Pack => !!p)
-    const feats = fresh.map((id) => UNLOCKS.find((u) => u.id === id)).filter((u): u is (typeof UNLOCKS)[number] => !!u)
+    const packs = fresh.map((id) => allPacks().find((p) => p.id === id)).filter((p): p is Pack => !!p)
+    const feats: { name: Loc; sub?: string }[] = fresh.map((id) => UNLOCKS.find((u) => u.id === id)).filter((u): u is (typeof UNLOCKS)[number] => !!u).map((u) => ({ name: u.name }))
+    for (const id of fresh) {
+      if (id.startsWith("aspect:")) {
+        const a = id.slice(7) as Aspect
+        feats.push({ name: { fr: tFor("revealAspect", "fr", { a: aspectName(a, "fr") }), en: tFor("revealAspect", "en", { a: aspectName(a, "en") }) }, sub: ASPECT_PERK[a][lang] })
+      } else if (id.startsWith("depth:")) {
+        const n = Number(id.slice(6))
+        feats.push({ name: { fr: tFor("depthUnlocked", "fr", { n }), en: tFor("depthUnlocked", "en", { n }) }, sub: DEPTH_MODS[n - 1][lang] })
+      } else if (id === "pantheon") feats.push({ name: { fr: tFor("revealPantheon", "fr"), en: tFor("revealPantheon", "en") }, sub: "" })
+    }
     const appear: Container[] = []
     scrollPanel(this.root, 80, G.H - 130, (c) => {
       let y = 0
@@ -486,13 +495,21 @@ export class RevealScene extends Scene {
       if (!packs.length && !feats.length) y = txtBlock(c, y, t("revealNone"), 0xa9a59b)
       for (const f of feats) {
         const box1 = new Container()
-        const head = txt(`${t("revealFeat")} ${f.name[lang]}`, { size: 18, color: palette.accent, wrap: W - 48 })
+        const head = txt(f.sub !== undefined || f.name[lang].includes(":") ? f.name[lang] : `${t("revealFeat")} ${f.name[lang]}`, { size: 18, color: palette.accent, wrap: W - 48 })
         head.position.set(10, 8)
-        box1.addChild(box(W - 32, head.height + 16, { border: palette.accent }), head)
+        let bh = head.height + 16
+        box1.addChild(head)
+        if (f.sub) {
+          const st = txt(f.sub, { size: 15, color: PAPER, wrap: W - 52, lineHeight: 14 })
+          st.position.set(10, head.height + 10)
+          box1.addChild(st)
+          bh += st.height + 4
+        }
+        box1.addChildAt(box(W - 32, bh, { border: palette.accent }), 0)
         box1.position.set(16, y)
         c.addChild(box1)
         appear.push(box1)
-        y += head.height + 24
+        y += bh + 8
       }
       for (const p of packs) {
         const card = new Container()

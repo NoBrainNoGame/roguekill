@@ -147,17 +147,19 @@ Chaque run tient un journal (400 entrées max, sauvegardé avec la run) : dépar
 
 Journal du combat : chaque combat note tour par tour qui inflige combien de dégâts à qui (avec l'Armure absorbée et les PV restants), les soins, l'Armure, les statuts, les cartes jouées, les reliques déclenchées, les morts, invocations, étourdissements, Emprise, Exécution et la Rage du vide. Les dernières lignes s'affichent sous le plateau (touche pour tout lire) ; il reste consultable depuis l'onglet Journal du Vaisseau (dernier combat après une victoire) et depuis l'écran de fin.
 
-## Méta : les Révélations
+## Méta : aspects, Révélations, Profondeurs, Panthéon
 
-Le jeu commence volontairement simple et s'enrichit en jouant (`src/game/unlocks.ts`) :
+Le jeu commence volontairement simple et s'enrichit en jouant (`src/game/unlocks.ts`, `src/game/depth.ts`).
 
-- **Contenu de départ** : 6 aspects (Vide, Braise, Cristal, Faille, Entropie, Forge) avec leurs cartes de base, les reliques aux déclencheurs simples, 6 comportements ennemis (brute, tireur, chargeur, mortier, gardien, invocateur), 4 traits (blindé, lourd, rapide, volant), terrains sol / rocher / gouffre / cristal.
-- **Points de révélation** gagnés à chaque run : +1 par salle traversée, +2 par élite, +3 par gardien, +6 pour une victoire. Une révélation coûte 3 points, puis +1 toutes les deux révélations.
-- **24 révélations dans l'ordre** : d'abord les aspects Écho, Œil et Faim ; puis des paquets de cartes et de déclencheurs de reliques par aspect (portails, Répliques, Emprise, Festin, détonation de cristaux…) et les reliques de conversion ; enfin les ennemis (pyromanes, rôdeurs, kamikazes, sangsues, cogneurs, harponneurs, sorciers voilés, guérisseurs) avec leurs traits, et les terrains Brasier, Faille et Sanctuaire.
-- **Exploits** : les déblocages par haut fait existants restent (aspects, familles de reliques, portes Faille, événements, héros à trois aspects).
-- **Dépendances** (`src/game/synergy.ts`) : une carte qui a besoin d'une autre (détonation → cristaux, Combustion/Attiser → Brûlure, dégâts × Fracture → Fracture, Surcharge/Réparation → automates) n'est jamais proposée sans sa source dans le deck ; les reliques et passifs préfèrent un déclencheur que le deck peut nourrir.
-- **Écran Révélations** (titre, et après chaque run) : onglets Progrès (barre vers la prochaine révélation, liste des 24 paliers), Contenu (aspects, cartes, déclencheurs, ennemis, traits, terrains, avec compteurs et ??? pour le verrouillé), Glossaire (aspects, statuts et mots-clés avec icônes, icônes de l'interface, intentions ennemies, terrains ; aussi accessible depuis le menu en jeu) et Exploits.
-- Les profils existants reçoivent des points pour les runs déjà jouées.
+- **Aspects** : départ avec Vide, Braise et Cristal. Les six autres s'éveillent en cumulant des ennemis vaincus, toutes runs confondues : Faille 20, Entropie 51, Forge 88, Écho 130, Œil 176, Faim 225 (écarts croissants mais modérés).
+- **Atout d'aspect** : chaque aspect du héros donne un bonus lié à son archétype. Vide : collisions +2, ne tombe jamais. Braise : immunisé à la Brûlure et aux Brasiers. Cristal : +3 Armure par cristal brisé. Faille : +1 déplacement par tour. Entropie : +1 à la Fracture infligée par tes cartes. Forge : automates +1 puissance. Écho : la 3e carte de chaque tour se répète (Spectrale). Œil : ennemis Voilés révélés, chaque étourdissement pioche 1. Faim : +2 PV par ennemi tué.
+- **Révélations (effets)** : points gagnés à chaque run (+1 salle, +2 élite, +3 gardien, +6 victoire, +2 par Profondeur en cas de victoire). 21 paliers dans l'ordre : paquets de cartes et de déclencheurs de reliques, puis ennemis avancés avec leurs traits, puis terrains Brasier, Faille, Sanctuaire.
+- **Trophées de victoire** : chaque victoire révèle un trophée de 3 effets introuvables autrement (Rejouer, Géode, reliques d'illusion ; Exécution, Surcharge, remélange ; Gouffre, Clairvoyance, reliques de conversion).
+- **Profondeurs** : chaque victoire ouvre la profondeur suivante (8 max), choisie sur l'écran du héros, effets cumulés : élites ×2, repos 15 %, ennemis +10 % PV, +1 trait pour élites et gardiens, le Cœur du Vide (gardien à 3 comportements) à l'acte 3, mutation néfaste au départ, Rage dès le tour 4, attaques ennemies +1.
+- **Panthéon** : chaque héros vainqueur y est gravé (aspects, profondeur, seed, deck final, reliques). Le bouton Héritage lance une run avec ses aspects et son passif.
+- **Exploits** : déblocages par haut fait (familles de reliques, portes Faille, événements, héros à trois aspects).
+- **Dépendances** (`src/game/synergy.ts`) : une carte qui a besoin d'une autre n'est jamais proposée sans sa source dans le deck ; les reliques préfèrent un déclencheur que le deck peut nourrir.
+- **Écran Révélations** (titre et après chaque run) : onglets Progrès, Contenu, Glossaire (aussi via le menu en jeu), Exploits, Panthéon. Après chaque run : points gagnés, aspects éveillés, profondeur ouverte, entrée au Panthéon, trophée et paliers révélés.
 
 ## Technique
 

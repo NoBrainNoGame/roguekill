@@ -23,7 +23,7 @@ const UI = {
   cxHowKills: { fr: "Les aspects s'éveillent en accumulant des ennemis vaincus, toutes runs confondues.", en: "Aspects awaken as you accumulate defeated enemies, across all runs." },
   cxNext: { fr: "Prochaine révélation", en: "Next revelation" },
   cxAllDone: { fr: "Tout est révélé. Le vide n'a plus de secret pour toi.", en: "Everything is revealed. The void holds no more secrets." },
-  cxHow: { fr: "Chaque run rapporte des points de révélation : +1 par salle traversée, +2 par élite, +3 par gardien, +6 pour une victoire. Les révélations débloquent dans l'ordre les aspects, puis de nouvelles cartes et reliques, puis de nouveaux ennemis et terrains.", en: "Each run earns revelation points: +1 per room cleared, +2 per elite, +3 per guardian, +6 for a victory. Revelations unlock, in order, aspects, then new cards and relics, then new enemies and terrains." },
+  cxHow: { fr: "Chaque run rapporte des points de révélation : +1 par salle traversée, +2 par élite, +3 par gardien, +6 pour une victoire. Les révélations débloquent dans l'ordre de nouveaux effets de cartes et de reliques, puis de nouveaux ennemis et terrains.", en: "Each run earns revelation points: +1 per room cleared, +2 per elite, +3 per guardian, +6 for a victory. Revelations unlock, in order, new card and relic effects, then new enemies and terrains." },
   cxLocked: { fr: "???", en: "???" },
   cxAspects: { fr: "Aspects", en: "Aspects" },
   cxCards: { fr: "Cartes", en: "Cards" },
@@ -40,6 +40,10 @@ const UI = {
   revealNew: { fr: "Révélé :", en: "Revealed:" },
   revealNone: { fr: "Rien de nouveau cette fois. Continue.", en: "Nothing new this time. Keep going." },
   revealFeat: { fr: "Exploit accompli :", en: "Feat achieved:" },
+  revealAspect: { fr: "Aspect éveillé : {a}", en: "Aspect awakened: {a}" },
+  revealPantheon: { fr: "Ton héros est gravé au Panthéon.", en: "Your hero is engraved in the Pantheon." },
+  cxTrophies: { fr: "Trophées de victoire", en: "Victory trophies" },
+  cxTrophiesHint: { fr: "Chaque victoire révèle un trophée : des effets introuvables autrement.", en: "Each victory reveals a trophy: effects found nowhere else." },
   revealGo: { fr: "Révélations", en: "Revelations" },
   chooseHero: { fr: "Choisis ton vaisseau", en: "Choose your vessel" },
   yourVessel: { fr: "Ton vaisseau", en: "Your vessel" },
@@ -214,6 +218,10 @@ export const setLang = (l: Lang) => {
 
 export function t(k: UiKey, p: Record<string, string | number> = {}): string {
   return UI[k][lang].replace(/\{(\w+)\}/g, (_, x) => String(p[x] ?? ""))
+}
+
+export function tFor(k: UiKey, l: Lang, p: Record<string, string | number> = {}): string {
+  return UI[k][l].replace(/\{(\w+)\}/g, (_, x) => String(p[x] ?? ""))
 }
 
 export function loc(l: Loc): string {
