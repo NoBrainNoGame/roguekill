@@ -13,6 +13,7 @@ export const ADV_FX = new Set([
   "summon:grapple", "summon:repulsor", "summon:aegis", "summon:mender", "activate", "repair",
   "charm",
   "feast", "execute", "corrupt",
+  "weaken", "spikes", "plunder", "decay", "overclock", "inferno",
 ])
 
 export const ADV_TRIGGERS = new Set<Trigger>(["bump", "reshuffle", "zeroCost", "consumable", "stunned", "crystalBreak", "terrainMade", "voidFall", "illusion", "summoned", "contagion", "disintegrate", "riftUsed", "ghostPlayed", "charmed"])
@@ -42,6 +43,8 @@ export const PACKS: Pack[] = [
   { id: "p-hunger2", name: L("Faim : le Festin", "Hunger: the Feast"), aspects: ["hunger"], items: ["fx:feast", "fx:corrupt"] },
   { id: "p-forge3", name: L("Forge : la maintenance", "Forge: maintenance"), aspects: ["forge"], items: ["fx:summon:mender", "fx:repair"] },
   { id: "p-tools", name: L("Outils du vagabond", "Wanderer's tools"), items: ["fx:move", "fx:tutor", "fx:empower", "relic:consumable"] },
+  { id: "p-ruses", name: L("Ruses du survivant", "Survivor's tricks"), items: ["fx:weaken", "fx:spikes"] },
+  { id: "p-greed", name: L("L'avidité", "Greed"), items: ["fx:plunder"] },
   { id: "p-convert", name: L("Reliques de conversion", "Conversion relics"), items: ["relic:terrainMade"] },
   { id: "p-pyro", name: L("Les Brasiers et les pyromanes", "Pyres and pyromaniacs"), items: ["terrain:ember", "enemy:pyro", "trait:pyrophore"] },
   { id: "p-blink", name: L("Les Failles et les rôdeurs", "Rifts and stalkers"), items: ["terrain:rift", "enemy:blinker", "trait:mirage"] },
@@ -84,6 +87,9 @@ export const VICTORY_PACKS: Pack[] = [
   { id: "v-1", name: L("Trophée : l'écho du triomphe", "Trophy: echo of triumph"), aspects: ["echo", "crystal"], items: ["fx:replay", "relic:illusion"] },
   { id: "v-2", name: L("Trophée : le goût du sang", "Trophy: taste of blood"), aspects: ["hunger", "forge"], items: ["fx:execute", "fx:activate", "relic:reshuffle"] },
   { id: "v-3", name: L("Trophée : maîtrise du vide", "Trophy: mastery of the void"), aspects: ["void", "eye"], items: ["fx:voidify", "relic:scale"] },
+  { id: "v-4", name: L("Trophée : la lente pourriture", "Trophy: the slow rot"), aspects: ["entropy", "rift"], items: ["fx:decay"] },
+  { id: "v-5", name: L("Trophée : les engrenages sacrés", "Trophy: sacred gears"), aspects: ["forge"], items: ["fx:overclock"] },
+  { id: "v-6", name: L("Trophée : la fournaise", "Trophy: the inferno"), aspects: ["ember", "crystal"], items: ["fx:inferno"] },
 ]
 
 export function applyVictory(meta: { unlocked: string[] }): Pack | null {

@@ -25,6 +25,11 @@ type ScalKey =
   | "impact"
   | "execute"
   | "move"
+  | "weaken"
+  | "spikes"
+  | "plunder"
+  | "decay"
+  | "overclock"
 
 interface Scal {
   s: ScalKey
@@ -51,7 +56,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute"])
+const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -104,6 +109,11 @@ const UNIT_COST: Record<ScalKey, number> = {
   impact: 1.5,
   execute: 0.9,
   move: 3,
+  weaken: 1.3,
+  spikes: 0.9,
+  plunder: 0.6,
+  decay: 3.2,
+  overclock: 2.6,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -139,6 +149,8 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 0.5
     case "swap":
       return 3
+    case "inferno":
+      return 5.5 * m
     case "lifesteal":
       return 2
     case "push":
@@ -210,12 +222,16 @@ export const FX_DEFS: FxDef[] = [
   { id: "move", aspect: "neutral", kind: "move", main: { targets: ["self"], specs: () => [S("move", 1, 1, 2)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("move", 0.3, 1, 1) } },
   { id: "tutor", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("tutor", 1, 1, 2)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("tutor", 0.4, 1, 1) } },
   { id: "empower", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("empower", 1, 2)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("empower", 0.4, 1) } },
+  { id: "weaken", aspect: "neutral", kind: "skill", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("weaken", 0.7, 2), S("block", 0.3, 0)] }, rider: { needs: "unit", spec: () => S("weaken", 0.4, 1, 3) } },
+  { id: "spikes", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("spikes", 0.6, 2), S("block", 0.4, 0)] }, rider: { needs: "any", spec: () => S("spikes", 0.35, 1) } },
+  { id: "plunder", aspect: "neutral", kind: "attack", rider: { needs: "dmg", spec: () => S("plunder", 0.3, 2, 6) } },
   { id: "push", aspect: "void", kind: "attack", main: { targets: ["adjacent", "line", "nova", "arc"], specs: (r) => [S("dmg", 0.55), F({ k: "push", n: r.int(1, 3) })] }, rider: { needs: "unit", spec: (r) => F({ k: "push", n: r.int(1, 2) }) } },
   { id: "pull", aspect: "void", kind: "skill", main: { targets: ["ranged", "line"], specs: (r) => [F({ k: "pull", n: r.int(1, 3) }), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => F({ k: "pull", n: 1 }) } },
   { id: "voidify", aspect: "void", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "voidify" })], costs: [2, 3], minRarity: "rare", exhaust: 1 } },
   { id: "burn", aspect: "ember", kind: "skill", main: { targets: ["ranged", "arc", "area", "nova", "adjacent"], specs: () => [S("burn", 1)] }, rider: { needs: "unit", spec: () => S("burn", 0.4) } },
   { id: "ember", aspect: "ember", kind: "skill", main: { targets: ["arc", "area"], specs: () => [F({ k: "ember" }), S("burn", 1, 0)] } },
   { id: "combust", aspect: "ember", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("combust", 1, 1, 2)] } },
+  { id: "inferno", aspect: "ember", kind: "skill", main: { targets: ["ranged", "adjacent"], specs: (r) => [F({ k: "inferno" }), S("burn", 1, r.int(0, 1))], costs: [1, 2], minRarity: "rare" } },
   { id: "stoke", aspect: "ember", kind: "skill", main: { targets: ["self"], specs: () => [S("stoke", 0.7, 1), S("block", 0.3, 0)], costs: [0, 1] } },
   { id: "crystal", aspect: "crystal", kind: "skill", main: { targets: ["empty", "empty", "arc", "nova"], specs: (r) => [F(r.chance(0.5) ? { k: "crystal" } : { k: "crystal", v: r.pick(["heal", "block"] as const) }), S("block", 1, 0)], costs: [0, 1] } },
   { id: "blockdmg", aspect: "crystal", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("block", 1), F({ k: "blockdmg" })] } },
@@ -227,6 +243,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "impact", aspect: "rift", kind: "attack", main: { targets: ["blink"], specs: () => [S("impact", 1)] } },
   { id: "fracture", aspect: "entropy", kind: "skill", main: { targets: ["ranged", "nova", "area", "adjacent"], specs: () => [S("fracture", 1, 1)] }, rider: { needs: "unit", spec: () => S("fracture", 0.5, 1) } },
   { id: "multihit", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("dmg", 1, 1, undefined, [2, 4])] } },
+  { id: "decay", aspect: "entropy", kind: "skill", main: { targets: ["self"], specs: () => [S("decay", 1, 1, 3)], costs: [1, 2], minRarity: "rare" } },
   { id: "fracturedmg", aspect: "entropy", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("fracturedmg", 1, 1, 4)], minRarity: "rare" } },
   { id: "chain", aspect: "echo", kind: "skill", rider: { needs: "any", spec: () => S("chain", 0.4, 1, 3) } },
   { id: "echo", aspect: "echo", kind: "skill", rider: { needs: "any", spec: () => F({ k: "echo" }) } },
@@ -235,6 +252,7 @@ export const FX_DEFS: FxDef[] = [
     (a): FxDef => ({ id: `summon:${a}`, aspect: "forge", kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, a === "grapple" ? 2 : a === "decoy" ? 4 : 1, a === "grapple" ? 3 : undefined)], costs: a === "drone" || a === "decoy" ? [0, 1] : a === "mender" ? [2] : [1, 2] } }),
   ),
   { id: "activate", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "activate" }), S("block", 1, 0)] } },
+  { id: "overclock", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("overclock", 0.7, 1, 3), S("draw", 0.3, 0, 1)], costs: [0, 1] } },
   { id: "repair", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("repair", 1, 2)], costs: [0] } },
   { id: "stun", aspect: "eye", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "stun" }), S("dmg", 1, 0)], costs: [1, 2] } },
   { id: "reveal", aspect: "eye", kind: "skill", rider: { needs: "unit", spec: () => F({ k: "reveal" }) } },

@@ -170,9 +170,9 @@ export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "cr
 const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg")
 const isTargetAt = (cs: CombatState, card: Card, h: Hex) => isEnemyAt(cs, h) || (hurtsCrystals(card) && isCrystalAt(cs, h))
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
-const hasUnitEffect = (card: Card) => card.effects.some((e) => ["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute"].includes(e.k))
+const hasUnitEffect = (card: Card) => card.effects.some((e) => ["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
 
-const ENEMY_FX = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
+const ENEMY_FX = new Set(["weaken", "inferno", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
 const COST_FX = new Set(["selfdmg", "corrupt"])
 
 export function needsEnemyInArea(card: Card): boolean {
@@ -587,6 +587,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   }
   if (target.illusion && n > 0) target.hp = 0
   if (target === c.cs.hero && src.unit && src.unit !== target && dealt + blocked > 0 && src.kind === "normal") triggerRelics(c, "damaged", { source: src.unit })
+  if (target === c.cs.hero && c.cs.spikes && src.unit && src.unit.side === "enemy" && src.unit.hp > 0 && src.kind === "normal") damage(c, src.unit, c.cs.spikes, { kind: "normal", label: { fr: "Épines", en: "Spikes" } })
   if (target !== c.cs.hero && src.kind === "normal" && !src.unit?.illusion && hasTrait(c.cs, target, "thorns") && src.unit === c.cs.hero && dist(target.pos, c.cs.hero.pos) === 1) {
     damage(c, c.cs.hero, 2, { kind: "normal", unit: target })
   }
@@ -957,6 +958,36 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           u.burn = 0
           dealtTotal += damage(c, u, b * e.n + power, { kind: "normal", from: attackFrom, unit: hero, indirect })
         }
+        break
+      case "weaken":
+        for (const u of alive) {
+          for (const it of u.intents) if ("dmg" in it && typeof it.dmg === "number") it.dmg = Math.max(0, it.dmg - e.n)
+          c.ev.push({ t: "text", at: u.pos, text: { fr: `Affaibli -${e.n}`, en: `Weakened -${e.n}` } })
+        }
+        break
+      case "spikes":
+        cs.spikes = (cs.spikes ?? 0) + e.n
+        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Épines ${cs.spikes}`, en: `Spikes ${cs.spikes}` } })
+        break
+      case "plunder": {
+        const hit = units.filter((u) => cs.enemies.includes(u) || u.hp <= 0).length
+        if (hit > 0) {
+          c.run.gold += e.n * hit
+          c.ev.push({ t: "text", at: hero.pos, text: { fr: `+${e.n * hit} éclats`, en: `+${e.n * hit} shards` } })
+        }
+        break
+      }
+      case "decay":
+        for (const u of [...cs.enemies]) addStatus(c, u, "fracture", e.n)
+        break
+      case "overclock":
+        for (const a of cs.allies ?? []) {
+          a.power = (a.power ?? 0) + e.n
+          c.ev.push({ t: "text", at: a.pos, text: { fr: `+${e.n} puissance`, en: `+${e.n} power` } })
+        }
+        break
+      case "inferno":
+        for (const u of alive) if (u.burn > 0) addStatus(c, u, "burn", u.burn)
         break
       case "stoke":
         for (const u of [...cs.enemies]) if (u.burn > 0) addStatus(c, u, "burn", e.n + c.mods.burnBonus)
@@ -1612,6 +1643,7 @@ function startPlayerTurn(c: Ctx): void {
   cs.freeMoves = 1 + c.mods.freeMoves + (cs.storedMoves ?? 0)
   cs.storedMoves = 0
   const blockLeft = cs.hero.block
+  cs.spikes = 0
   cs.hero.block = 0
   c.ev.push({ t: "phase", side: "player" })
   const handSize = Math.max(2, HAND_BASE + c.mods.handSize + (cellAt(cs, cs.hero.pos)?.t === "sanctum" ? 1 : 0) + (cs.bonusDraw ?? 0))

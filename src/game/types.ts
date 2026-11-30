@@ -71,6 +71,12 @@ export type Effect =
   | { k: "summon"; auto: AutoKind; n: number }
   | { k: "activate" }
   | { k: "repair"; n: number }
+  | { k: "weaken"; n: number }
+  | { k: "spikes"; n: number }
+  | { k: "plunder"; n: number }
+  | { k: "decay"; n: number }
+  | { k: "overclock"; n: number }
+  | { k: "inferno" }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"
@@ -343,6 +349,7 @@ export interface CombatState {
   uid: number
   damageTaken: number
   empower?: number
+  spikes?: number
   storedEnergy?: number
   bonusDraw?: number
   feast?: number

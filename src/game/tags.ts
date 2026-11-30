@@ -34,6 +34,11 @@ const FX_TAGS: Record<string, Loc> = {
   empower: L("Puissance", "Power"),
   selfdmg: L("Sacrifice", "Sacrifice"),
   summon: L("Invocation", "Summon"),
+  weaken: L("Affaiblit", "Weaken"),
+  spikes: L("Épines", "Spikes"),
+  plunder: L("Pille", "Plunder"),
+  decay: L("Décomposition", "Decay"),
+  inferno: L("Fournaise", "Inferno"),
 }
 
 export const ARCHETYPE: Record<string, Loc> = {

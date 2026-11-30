@@ -144,6 +144,27 @@ describe("mechanics", () => {
   })
 })
 
+describe("new effects", () => {
+  it("weaken lowers telegraphed damage, spikes hit back, decay fractures all, inferno doubles burn", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].intents = [{ k: "strike", dir: 3, dmg: 7 }]
+    playCard(cs, run, card([{ k: "weaken", n: 3 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].intents[0]).toMatchObject({ dmg: 4 })
+    playCard(cs, run, card([{ k: "spikes", n: 5 }], { kind: "self" }), null)
+    cs.hand = []
+    endTurn(cs, run)
+    expect(cs.enemies[0].hp).toBe(15)
+    expect(cs.hero.hp).toBe(36)
+    cs.enemies.push(enemy("e2", 4, 1))
+    playCard(cs, run, card([{ k: "decay", n: 2 }], { kind: "self" }), null)
+    expect(cs.enemies.map((e) => e.fracture)).toEqual([2, 2])
+    cs.enemies[0].burn = 3
+    playCard(cs, run, card([{ k: "inferno" }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].burn).toBe(6)
+  })
+})
+
 describe("charge", () => {
   it("can charge an adjacent enemy: hits and pushes without moving", () => {
     const run = setup()
