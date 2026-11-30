@@ -52,23 +52,11 @@ export function cardArchetype(card: Card, lang: Lang): string {
   return ARCHETYPE[group[k ?? ""] ?? "tactic"][lang]
 }
 
-const FOOT: Dict = {
-  self: L("Soi", "Self"),
-  adjacent: L("Adjacent", "Adjacent"),
-  line: L("Ligne", "Line"),
-  ranged: L("", ""),
-  arc: L("Adjacent", "Adjacent"),
-  beam: L("Ligne", "Line"),
-  nova: L("Soi", "Self"),
-  cell: L("Case", "Cell"),
-  blink: L("Case libre", "Free cell"),
-  dash: L("Ligne libre", "Clear line"),
-}
-
-export function targetFooter(t: Targeting, lang: Lang): { label: string; range: number | null; aoe: string | null } {
+export function targetFooter(t: Targeting): { lead: string | null; range: number | null; aoe: string | null } {
   const range = t.kind === "self" || t.kind === "adjacent" || t.kind === "arc" || t.kind === "nova" ? 1 : (t.range ?? 1)
+  const lead: Record<string, string | null> = { self: null, adjacent: "tgAdj", arc: null, nova: null, ranged: "range", line: "tgLine", beam: "tgLine", cell: "tgCell", blink: "blink", dash: "charge" }
   const aoe = t.kind === "arc" ? "aoeArc" : t.kind === "nova" ? "aoeNova" : t.kind === "beam" ? "aoeBeam" : t.kind === "cell" && t.radius ? "aoeBlast" : null
-  return { label: FOOT[t.kind][lang], range: range > 1 ? range : null, aoe }
+  return { lead: lead[t.kind] ?? null, range: range > 1 ? range : null, aoe }
 }
 
 export function targetLabel(t: Targeting, lang: Lang): string {
@@ -140,7 +128,7 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
 
 export function cardLines(card: Card, lang: Lang, mods?: Mods): string[] {
   const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, {}) : effectText(e, lang, mods)))
-  if (!parts.length && card.target.kind !== "blink") parts.push(targetLabel(card.target, lang))
+
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
   if (card.ghost) parts.push(tr(FX.ghost, lang))
   return parts
@@ -618,9 +606,7 @@ export const STATUS: Record<string, Loc> = {
 export function cardDiff(a: Card, b: Card, lang: Lang): string[] {
   const out: string[] = []
   if (a.cost !== b.cost) out.push(lang === "fr" ? `Coût ${a.cost} → ${b.cost}` : `Cost ${a.cost} → ${b.cost}`)
-  const ta = targetLabel(a.target, lang)
-  const tb = targetLabel(b.target, lang)
-  if (ta !== tb) out.push(`${ta} → ${tb}`)
+  if ((a.target.range ?? 1) !== (b.target.range ?? 1)) out.push(lang === "fr" ? `Portée ${a.target.range ?? 1} → ${b.target.range ?? 1}` : `Range ${a.target.range ?? 1} → ${b.target.range ?? 1}`)
   const n = Math.max(a.effects.length, b.effects.length)
   for (let i = 0; i < n; i++) {
     const ea = a.effects[i]
@@ -641,5 +627,5 @@ export function cardDiff(a: Card, b: Card, lang: Lang): string[] {
 }
 
 export function cardTitle(card: Card, lang: Lang): string {
-  return `${targetLabel(card.target, lang)} · ${aspectName(card.aspect, lang)}${card.upgraded ? " +" : ""}`
+  return `${cardArchetype(card, lang)} · ${aspectName(card.aspect, lang)}${card.upgraded ? " +" : ""}`
 }

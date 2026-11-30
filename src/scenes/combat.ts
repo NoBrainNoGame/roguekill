@@ -33,14 +33,14 @@ import {
 import { BALANCE } from "../game/balance"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
-import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, relicEffectShort, relicText, targetLabel, TERRAIN, TRAIT } from "../game/text"
+import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { automatonTexture, creatureTexture, heroTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
-import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, toast, txt } from "../ui/kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, toast, txt } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
 import { applyRunAccent } from "./menus"
 
@@ -632,8 +632,8 @@ export class CombatScene extends Scene {
     const name = aspectChip(card.aspect, aspectName(card.aspect, lang) + (card.upgraded ? " +" : ""), 16)
     name.position.set(14, this.infoY + 4)
     this.info.addChild(name)
-    const tl = txt(targetLabel(card.target, lang), { size: 16, color: 0xa9a59b, ax: 1 })
-    tl.position.set(W - 16, this.infoY + 5)
+    const tl = targetIcons(card.target, 16, 2, 0xa9a59b)
+    tl.position.set(W - 16 - tl.width, this.infoY + 20)
     this.info.addChild(tl)
     const desc = txt(cardTextShort(card, mods), { size: 17, wrap: W - 34, lineHeight: 15 })
     desc.position.set(16, this.infoY + 24)
@@ -654,7 +654,6 @@ export class CombatScene extends Scene {
     if (!card && this.infoH >= 34) this.drawLogFeed()
     if (card && this.infoH >= 56) this.drawInfo(card)
     else if (card) {
-      const lang = getLang()
       const mods = this.viewMods()
       const panel = box(W - 108, 44, { border: palette.accent })
       panel.position.set(8, 0)
@@ -662,7 +661,7 @@ export class CombatScene extends Scene {
       const affordable = this.canAfford(card)
       const valid = affordable ? validTargets(cs, card) : []
       const hint = !affordable ? t("noEnergy") : !valid.length ? t("noTarget") : card.target.kind === "self" || card.target.kind === "nova" ? t("tapConfirm") : this.preview ? t("tapConfirmTarget") : t("tapTarget")
-      const name = txt(`${targetLabel(card.target, lang)} — ${cardTextShort(card, mods)}`, { size: 16, wrap: W - 126, lineHeight: 15 })
+      const name = txt(cardTextShort(card, mods), { size: 16, wrap: W - 126, lineHeight: 15 })
       name.position.set(16, 4)
       this.bar.addChild(name)
       const h = txt(hint, { size: 14, color: affordable && valid.length ? palette.accent : 0x9a6a6a })

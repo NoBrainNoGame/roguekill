@@ -5,7 +5,7 @@ import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { autoDesc } from "../game/automata"
-import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, targetFooter, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS, targetLabel } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, targetFooter, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { cardIconTexture, glyphTexture } from "../gfx/sprites"
@@ -145,33 +145,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     c.addChild(up)
   }
   const top = o.big ? 102 : 43
-  const tf = targetFooter(card.target, getLang())
-  const foot = new Container()
-  const fcol = playable ? palette.accent : SHADOW
-  const fsize = o.big ? 18 : 12
-  const gs = o.big ? 2 : 1
-  const gap = o.big ? 5 : 3
-  let fx = 0
-  const addIcon = (name: string) => {
-    const ic = sprite(glyphTexture(name, "accent"), gs, 0, 0.5)
-    if (!playable) ic.alpha = 0.35
-    ic.position.set(fx, -Math.round(fsize * 0.42))
-    foot.addChild(ic)
-    fx += ic.width + gap
-  }
-  if (tf.label) {
-    const nameT = txt(tf.label, { size: fsize, ay: 1, color: fcol })
-    foot.addChild(nameT)
-    fx += nameT.width + gap
-  }
-  if (tf.range !== null) {
-    addIcon("range")
-    const rt = txt(String(tf.range), { size: fsize, ay: 1, color: fcol })
-    rt.position.set(fx - gap + (o.big ? 3 : 1), 0)
-    foot.addChild(rt)
-    fx = rt.x + rt.width + gap
-  }
-  if (tf.aoe) addIcon(tf.aoe)
+  const foot = targetIcons(card.target, o.big ? 18 : 12, o.big ? 3 : 2, playable ? palette.accent : SHADOW, playable)
   if (foot.width > w - 4) foot.scale.set((w - 4) / foot.width)
   foot.position.set(Math.round(w / 2 - foot.width / 2), h - (o.big ? 6 : 3))
   c.addChild(foot)
@@ -179,7 +153,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   head.position.set(w / 2, top - (o.big ? 2 : 3))
   c.addChild(head)
   const top2 = top + head.height - (o.big ? 0 : 2)
-  const room = h - top2 - (o.big ? 30 : 15)
+  const room = h - top2 - (o.big ? 34 : 19)
   const lines = cardLines(card, getLang(), o.mods)
   let size = o.big ? 22 : o.tall ? 15 : 14
   let desc = linesBlock(lines, size, w - 6, playable)
@@ -235,6 +209,30 @@ export function fitLine(line: string, size: number, maxW: number, color: number 
   }
   if (c.width > maxW) c.scale.set(maxW / c.width)
   return c
+}
+
+export function targetIcons(target: Card["target"], fsize: number, gs: number, fcol: number, bright = true): Container {
+  const tf = targetFooter(target)
+  const foot = new Container()
+  const gap = gs >= 3 ? 6 : 3
+  let fx = 0
+  const addIcon = (name: string) => {
+    const ic = sprite(glyphTexture(name, "accent"), gs, 0, 0.5)
+    if (!bright) ic.alpha = 0.35
+    ic.position.set(fx, -Math.round(fsize * 0.42))
+    foot.addChild(ic)
+    fx += ic.width + gap
+  }
+  if (tf.lead) addIcon(tf.lead)
+  if (tf.range !== null) {
+    if (!tf.lead) addIcon("range")
+    const rt = txt(String(tf.range), { size: fsize, ay: 1, color: fcol })
+    rt.position.set(fx - gap + (gs >= 3 ? 3 : 1), 0)
+    foot.addChild(rt)
+    fx = rt.x + rt.width + gap
+  }
+  if (tf.aoe) addIcon(tf.aoe)
+  return foot
 }
 
 let inspectorStack: Container[] = []
@@ -352,7 +350,7 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
 export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []): void {
   const lang = getLang()
   const lines: InspectLine[] = [
-    { text: `${cardArchetype(card, lang)} · ${t("cost", { n: card.cost })} · ${targetLabel(card.target, lang)} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
+    { text: `${cardArchetype(card, lang)} · ${t("cost", { n: card.cost })} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
     { text: cardLines(card, lang, mods).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 19 },
     { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: [{ label: aspectName(card.aspect, lang), act: () => inspectAspect(card.aspect) }] },
   ]
