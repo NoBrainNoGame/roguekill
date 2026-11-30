@@ -1,17 +1,21 @@
-import { Container, Graphics, Sprite } from "pixi.js"
+import { Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang, loc, t } from "../engine/i18n"
 import { Scene, press, triggerGlitch } from "../engine/pixi"
-import { seedFrom } from "../engine/rng"
+import { buzz } from "../engine/haptics"
+import { Rng, seedFrom } from "../engine/rng"
 import { G, W, persist } from "../engine/services"
-import { recordRun, UNLOCKS, unlockedAspects } from "../game/meta"
-import { accentHue, chooseHero, newRun } from "../game/run"
+import { recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/meta"
+import { accentHue, chooseHero, newRun, rerollHero } from "../game/run"
 import { ASPECT_DESC, aspectName, cardText, relicText } from "../game/text"
-import type { HeroDef } from "../game/types"
+import { computeMods } from "../game/mods"
+import type { Card, HeroDef } from "../game/types"
+import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
-import { creatureTexture, relicTexture } from "../gfx/sprites"
-import { abandonRun, showDeck, showMenu } from "../ui/hud"
-import { box, button, inspect, sprite, txt } from "../ui/kit"
+import { creatureTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
+import { box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
+import { inspectConsumable } from "./map"
 
 export function applyRunAccent(): void {
   if (G.run && G.run.screen !== "heroSelect") setAccentHue(accentHue(G.run))
@@ -108,75 +112,231 @@ export class TitleScene extends Scene {
   }
 }
 
+interface Slot {
+  c: Container
+  lockAt: number
+  next: number
+  locked: boolean
+  spin: (k: number) => void
+  land: () => void
+}
+
 export class HeroSelectScene extends Scene {
-  private selected = -1
+  private slots: Slot[] = []
+  private start = 0
+  private spinning = false
+  private fakes: HeroDef[] = []
+  private lastTick = 0
 
   build(): void {
     const run = G.run!
     setAccentHue(run.hue)
     starfield(this.root, 30)
-    const head = txt(t("chooseHero"), { size: 26, title: true, ax: 0.5, color: palette.accent, align: "center", wrap: W - 20 })
-    head.position.set(W / 2, 12)
+    const lang = getLang()
+    const hero = run.heroChoices![0]
+    const rng = new Rng(Math.floor(Math.random() * 2 ** 31))
+    let fakeUid = 0
+    this.fakes = Array.from({ length: 6 }, () =>
+      generateHero(rng.fork(fakeUid), unlockedAspects(run.unlocked), unlockedFamilies(run.unlocked), () => `f${fakeUid++}`, run.unlocked.includes("hero:triple")),
+    )
+    const pick = () => this.fakes[Math.floor(Math.random() * this.fakes.length)]
+    this.slots = []
+    this.start = performance.now()
+    this.spinning = true
+
+    const head = txt(t("yourVessel"), { size: 24, title: true, ax: 0.5, color: palette.accent, align: "center", wrap: W - 20 })
+    head.position.set(W / 2, 10)
     this.root.addChild(head)
-    const heroes = run.heroChoices!
-    const top = 12 + head.height + 10
-    const avail = G.H - top - 70
-    const ph = Math.min(150, Math.floor(avail / heroes.length) - 8)
-    heroes.forEach((h, i) => {
-      const panel = this.heroPanel(h, W - 20, ph, i === this.selected)
-      panel.position.set(10, top + i * (ph + 8))
-      press(panel, {
-        tap: () => {
-          audio.play("ui")
-          this.selected = i
-          this.rebuild()
+    const tallCards = G.H >= 720
+    const cardH = tallCards ? TALL_H : CARD_H
+    const extra = Math.max(0, G.H - 600 - (tallCards ? TALL_H - CARD_H : 0))
+    const gap = Math.min(26, Math.floor(extra / 6))
+    let y = 10 + head.height + 6 + gap
+
+    const slot = (x: number, yy: number, lockAt: number, spin: (c: Container) => void, land: (c: Container) => void): Container => {
+      const c = new Container()
+      c.position.set(x, yy)
+      this.root.addChild(c)
+      const clear = () => {
+        for (const ch of c.removeChildren()) ch.destroy({ children: true })
+      }
+      this.slots.push({
+        c,
+        lockAt,
+        next: 0,
+        locked: false,
+        spin: () => {
+          clear()
+          spin(c)
         },
-        long: () => showDeck(h.deck, `${h.name[getLang()]} — ${t("deck")}`),
+        land: () => {
+          clear()
+          land(c)
+        },
       })
-      this.root.addChild(panel)
+      spin(c)
+      return c
+    }
+
+    const frame = box(110, 96, { border: SHADOW })
+    frame.position.set(W / 2 - 55, y)
+    this.root.addChild(frame)
+    const spriteSlot = slot(W / 2, y + 48, 450, (c) => c.addChild(sprite(creatureTexture(pick().sprite, 12, 1, "hero"), 6)), (c) => c.addChild(sprite(creatureTexture(hero.sprite, 12, 1, "hero"), 6)))
+    press(spriteSlot, { tap: () => this.spinning && this.skip(), long: () => showDeck(hero.deck, `${loc(hero.name)} — ${t("deck")}`) })
+    y += 96 + 6 + gap
+
+    slot(W / 2, y, 750, (c) => c.addChild(txt(pick().name[lang], { size: 20, ax: 0.5, align: "center", wrap: W - 20, color: SHADOW + 0x444444 })), (c) => c.addChild(txt(hero.name[lang], { size: 20, ax: 0.5, align: "center", wrap: W - 20, color: palette.accent })))
+    y += 26 + gap
+
+    const statLine = (h: HeroDef) => `${t("hp")} ${h.maxHp} · ${h.aspects.map((a) => aspectName(a, lang)).join(" / ")}`
+    slot(W / 2, y, 1000, (c) => c.addChild(txt(statLine(pick()), { size: 18, ax: 0.5, color: 0x77746c })), (c) => c.addChild(txt(statLine(hero), { size: 18, ax: 0.5 })))
+    y += 26 + gap
+
+    const passiveRow = (h: HeroDef, dim: boolean) => {
+      const row = new Container()
+      row.addChild(box(W - 20, 50, { border: dim ? SHADOW : PAPER }))
+      const ic = sprite(relicTexture(h.passive.icon), 2.5, 0.5, 0.5)
+      ic.position.set(24, 25)
+      if (dim) ic.alpha = 0.4
+      row.addChild(ic)
+      const head2 = txt(t("passive"), { size: 14, color: dim ? SHADOW : palette.accent })
+      head2.position.set(46, 4)
+      row.addChild(head2)
+      const tt = txt(relicText(h.passive, lang), { size: 16, wrap: W - 76, lineHeight: 14, color: dim ? 0x77746c : PAPER })
+      tt.position.set(46, 19)
+      row.addChild(tt)
+      return row
+    }
+    const passiveSlot = slot(10, y, 1300, (c) => c.addChild(passiveRow(pick(), true)), (c) => c.addChild(passiveRow(hero, false)))
+    press(passiveSlot, { long: () => inspectRelic(hero.passive), tap: () => (this.spinning ? this.skip() : inspectRelic(hero.passive)) })
+    y += 50 + 6 + gap
+
+    const consRow = (h: HeroDef, dim: boolean) => {
+      const row = new Container()
+      if (h.consumable) {
+        const ic = sprite(potionTexture(h.consumable.icon), 2, 0, 0.5)
+        ic.position.set(14, 11)
+        if (dim) ic.alpha = 0.4
+        row.addChild(ic)
+        const tt = txt(`${h.consumable.name[lang]} — ${cardText(h.consumable.card, lang)}`, { size: 15, ay: 0.5, wrap: W - 60, color: dim ? 0x77746c : PAPER })
+        tt.position.set(40, 11)
+        row.addChild(tt)
+      } else {
+        const tt = txt(t("noConsumable"), { size: 15, ay: 0.5, color: 0x77746c })
+        tt.position.set(14, 11)
+        row.addChild(tt)
+      }
+      return row
+    }
+    const consSlot = slot(10, y, 1550, (c) => c.addChild(consRow(pick(), true)), (c) => c.addChild(consRow(hero, false)))
+    press(consSlot, { tap: () => (this.spinning ? this.skip() : hero.consumable && inspectConsumable(hero.consumable)), long: () => hero.consumable && inspectConsumable(hero.consumable) })
+    y += 24 + gap
+
+    const groups = groupDeck(hero.deck)
+    const dh = txt(`${t("deck")} (${hero.deck.length})`, { size: 16, color: 0xa9a59b })
+    dh.position.set(10, y)
+    this.root.addChild(dh)
+    y += 20
+    const n = groups.length
+    const scale = Math.min(1, (W - 12) / (n * CARD_W + (n - 1) * 6))
+    const cw = CARD_W * scale
+    const x0 = (W - (n * cw + (n - 1) * 6)) / 2
+    const mods = computeMods(run)
+    groups.forEach((g, i) => {
+      const fakeCard = () => {
+        const fh = pick()
+        return fh.deck[Math.floor(Math.random() * fh.deck.length)]
+      }
+      const draw = (c: Container, card: Card, count: number, dim: boolean) => {
+        const cv = cardView(card, { mods, tall: tallCards, playable: !dim })
+        cv.scale.set(scale)
+        c.addChild(cv)
+        if (count > 1 && !dim) {
+          const b = new Graphics()
+          b.rect(0, 0, 26, 16).fill({ color: palette.accent })
+          b.position.set(cw - 24, cardH * scale - 10)
+          c.addChild(b)
+          const bt = txt(`×${count}`, { size: 15, ax: 0.5, ay: 0.5, color: INK })
+          bt.position.set(cw - 11, cardH * scale - 2)
+          c.addChild(bt)
+        }
+      }
+      const cs = slot(x0 + i * (cw + 6), y, 1800 + i * 220, (c) => draw(c, fakeCard(), 1, true), (c) => draw(c, g.card, g.count, false))
+      press(cs, { long: () => inspectCard(g.card, mods), tap: () => (this.spinning ? this.skip() : inspectCard(g.card, mods)) })
     })
-    const go = button(t("start"), 200, 48, () => {
-      if (this.selected < 0) return
-      chooseHero(run, heroes[this.selected])
+
+    const reroll = button(t("reroll"), 150, 48, () => {
+      if (this.spinning) return this.skip()
+      rerollHero(run)
+      persist()
+      audio.play("glitch")
+      triggerGlitch(0.7, 220)
+      this.rebuild()
+    })
+    reroll.position.set(10, G.H - 60)
+    this.root.addChild(reroll)
+    const go = button(t("start"), W - 180, 48, () => {
+      if (this.spinning) return this.skip()
+      chooseHero(run, run.heroChoices![0])
       audio.play("door")
       triggerGlitch(0.6, 200)
       this.go()
-    }, { accent: this.selected >= 0, disabled: this.selected < 0 })
-    go.position.set(W / 2 - 100, G.H - 60)
+    }, { accent: true })
+    go.position.set(170, G.H - 60)
     this.root.addChild(go)
+
+    this.root.hitArea = new Rectangle(0, 0, W, G.H)
+    press(this.root, { tap: () => this.spinning && this.skip() })
   }
 
-  private heroPanel(h: HeroDef, w: number, ph: number, sel: boolean): Container {
-    const lang = getLang()
-    const c = new Container()
-    c.addChild(box(w, ph, { border: sel ? palette.accent : PAPER, thick: sel ? 3 : 2 }))
-    const s = sprite(creatureTexture(h.sprite, 12, 1, "hero"), 4, 0.5, 0.5)
-    s.position.set(36, ph / 2)
-    c.addChild(s)
-    const name = txt(h.name[lang], { size: 20, color: sel ? palette.accent : PAPER, wrap: w - 84, lineHeight: 18 })
-    name.position.set(74, 8)
-    c.addChild(name)
-    let y = 8 + name.height + 2
-    const line1 = txt(`${t("hp")} ${h.maxHp} · ${h.aspects.map((a) => aspectName(a, lang)).join(" / ")}${h.consumable ? " · " + t("consumable") : ""}`, { size: 16, color: 0xa9a59b, wrap: w - 84 })
-    line1.position.set(74, y)
-    c.addChild(line1)
-    y += line1.height + 2
-    if (y < ph - 18) {
-      const rs = sprite(relicTexture(h.passive.icon), 2, 0, 0)
-      rs.position.set(74, y + 2)
-      c.addChild(rs)
-      const pt = txt(relicText(h.passive, lang), { size: 16, wrap: w - 112, lineHeight: 15 })
-      pt.position.set(100, y)
-      c.addChild(pt)
-      y += Math.max(22, pt.height + 2)
-    }
-    if (y < ph - 16) {
-      const dt = txt(h.deck.slice(6).map((c2) => cardText(c2, lang).replace(/\.$/, "")).join(" · "), { size: 14, color: 0x8a877f, wrap: w - 84, lineHeight: 13 })
-      dt.position.set(74, y)
-      c.addChild(dt)
-    }
-    return c
+  private skip(): void {
+    const now = performance.now() - this.start
+    for (const s of this.slots) if (!s.locked) s.lockAt = Math.min(s.lockAt, now)
   }
+
+  protected _onTick(): void {
+    if (!this.spinning) return
+    const now = performance.now() - this.start
+    let ticked = false
+    let landed = false
+    for (const s of this.slots) {
+      if (s.locked) continue
+      if (now >= s.lockAt) {
+        s.locked = true
+        s.land()
+        landed = true
+        continue
+      }
+      if (now >= s.next) {
+        s.spin(now / s.lockAt)
+        const remaining = s.lockAt - now
+        s.next = now + 45 + Math.max(0, 260 - remaining) * 0.6
+        ticked = true
+      }
+    }
+    if (landed) {
+      audio.play("card")
+      buzz(12)
+    } else if (ticked && now - this.lastTick > 70) {
+      this.lastTick = now
+      audio.play("draw")
+    }
+    if (this.slots.every((s) => s.locked)) {
+      this.spinning = false
+      audio.play("reward")
+    }
+  }
+}
+
+function groupDeck(deck: Card[]): { card: Card; count: number }[] {
+  const out: { card: Card; count: number }[] = []
+  for (const c of deck) {
+    const key = JSON.stringify({ e: c.effects, t: c.target, k: c.cost, a: c.aspect })
+    const g = out.find((x) => JSON.stringify({ e: x.card.effects, t: x.card.target, k: x.card.cost, a: x.card.aspect }) === key)
+    if (g) g.count++
+    else out.push({ card: c, count: 1 })
+  }
+  return out
 }
 
 export class EndScene extends Scene {

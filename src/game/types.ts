@@ -358,6 +358,7 @@ export interface RunState {
   step: number
   screen: Screen
   heroChoices?: HeroDef[]
+  heroRoll?: number
   heroName: Loc
   heroSprite: number
   aspects: Aspect[]

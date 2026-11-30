@@ -48,10 +48,22 @@ export function newRun(seed: number, meta: MetaState, daily = false): RunState {
     hue: rng.next(),
     startedAt: Date.now(),
   }
-  const count = meta.unlocked.includes("hero:fourth") ? 4 : 3
-  const families = unlockedFamilies(meta.unlocked)
-  run.heroChoices = Array.from({ length: count }, (_, i) => generateHero(new Rng(seedFrom(seed, "hero", i)), aspects, families, () => nextUid(run, "c")))
+  run.heroRoll = 0
+  run.heroChoices = [rollHero(run)]
   return run
+}
+
+export function rollHero(run: RunState): HeroDef {
+  const aspects = unlockedAspects(run.unlocked)
+  const families = unlockedFamilies(run.unlocked)
+  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.unlocked.includes("hero:triple"))
+}
+
+export function rerollHero(run: RunState): HeroDef {
+  run.heroRoll = (run.heroRoll ?? 0) + 1
+  const h = rollHero(run)
+  run.heroChoices = [h]
+  return h
 }
 
 export function chooseHero(run: RunState, hero: HeroDef): void {

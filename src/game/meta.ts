@@ -63,8 +63,8 @@ export const UNLOCKS: Unlock[] = [
     check: (r) => r.stats.consumablesUsed >= 3,
   },
   {
-    id: "hero:fourth",
-    name: { fr: "Quatrième héros proposé", en: "Fourth hero choice" },
+    id: "hero:triple",
+    name: { fr: "Héros à trois aspects", en: "Three-aspect heroes" },
     cond: { fr: "Vaincre un boss.", en: "Defeat a boss." },
     check: (r) => r.stats.bossesKilled >= 1,
   },

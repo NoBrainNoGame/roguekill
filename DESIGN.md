@@ -25,7 +25,7 @@ Jeu : https://roguekill.nobrainnogame.ghom.fr
 | Orientation | Portrait, une main |
 | App | Sauvegarde auto permanente, PWA hors-ligne, vibrations |
 | Positionnel | Pousser/attirer, terrain procédural, ligne de vue, orientation (ennemis Blindés seulement) |
-| Héros | Choix parmi 3 héros générés |
+| Héros | Un héros généré révélé par une roulette élément par élément, relançable à volonté |
 | Objets | Reliques, consommables, mutations (bonus + malus) |
 | Objectif de combat | Tuer tous les ennemis |
 | Esthétique | 1-bit + accent (l'accent change à chaque acte) |
@@ -113,7 +113,7 @@ Boss : un par acte, deux actions par tour, change de phase à 50 % PV.
 
 ## Run
 
-- Choix du héros parmi 3 générés (nom, sprite, PV, 2 aspects, passif, deck de départ).
+- Un héros généré (nom, sprite, PV, 2 aspects, passif, consommable, deck de départ), révélé élément par élément façon roulette, avec relance illimitée.
 - 3 actes × 6 étapes + boss. À chaque étape, 2-3 portes (certaines voilées) : Combat, Élite, Repos, Bazar, Événement, Trésor.
 - Récompenses : 1 carte parmi 3 (ou passer), éclats (monnaie), reliques sur élites/boss/trésors.
 - Repos : soigner 30 %, améliorer une carte, ou retirer une carte.
@@ -121,7 +121,7 @@ Boss : un par acte, deux actions par tour, change de phase à 50 % PV.
 
 ## Méta (déblocages de variété)
 
-Débloqués par des exploits, jamais par du grind : nouveaux aspects, nouvelles familles de reliques, un 4e choix de héros, des portes Faille, etc. Les stats et l'historique sont conservés.
+Débloqués par des exploits, jamais par du grind : nouveaux aspects, nouvelles familles de reliques, un 4e choix de héros, des portes Faille, des héros à trois aspects, etc. Les stats et l'historique sont conservés.
 
 ## Technique
 

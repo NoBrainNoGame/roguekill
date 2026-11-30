@@ -5,8 +5,8 @@ import { generateCard } from "./cards"
 import { generateConsumable, generateRelic } from "./items"
 import { heroName } from "./lexicon"
 
-export function generateHero(rng: Rng, aspects: Aspect[], families: string[], uid: () => string): HeroDef {
-  const pair = rng.sample(aspects, 2)
+export function generateHero(rng: Rng, aspects: Aspect[], families: string[], uid: () => string, allowTriple = false): HeroDef {
+  const pair = rng.sample(aspects, allowTriple && aspects.length >= 3 && rng.chance(0.35) ? 3 : 2)
   const passive = generateRelic(rng.fork("passive"), { uid: uid(), aspects: pair, families, rarity: rng.chance(0.25) ? "rare" : "common" })
   let maxHp = rng.int(BALANCE.heroHp[0], BALANCE.heroHp[1])
   if (passive.rarity === "rare") maxHp -= 4

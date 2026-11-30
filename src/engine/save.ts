@@ -32,7 +32,11 @@ function write(k: string, v: unknown): void {
 
 export const loadRun = () => read<RunState>(K_RUN)
 export const saveRun = (r: RunState | null) => write(K_RUN, r)
-export const loadMeta = (): MetaState => ({ ...newMeta(), ...(read<MetaState>(K_META) ?? {}) })
+export const loadMeta = (): MetaState => {
+  const m = { ...newMeta(), ...(read<MetaState>(K_META) ?? {}) }
+  m.unlocked = m.unlocked.map((u) => (u === "hero:fourth" ? "hero:triple" : u))
+  return m
+}
 export const saveMeta = (m: MetaState) => write(K_META, m)
 export const loadSettings = (): Settings => ({ lang: null, sound: true, haptics: true, extraTop: 0, ...(read<Settings>(K_SET) ?? {}) })
 export const saveSettings = (s: Settings) => write(K_SET, s)
