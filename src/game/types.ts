@@ -6,7 +6,7 @@ export interface Loc {
   en: string
 }
 
-export const ALL_ASPECTS = ["void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon"] as const
+export const ALL_ASPECTS = ["void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune"] as const
 
 export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy"] as const
 export type AutoKind = (typeof AUTO_KINDS)[number]
@@ -103,6 +103,23 @@ export type Effect =
   | { k: "moontide"; n: number }
   | { k: "eclipse" }
   | { k: "moonward"; n: number }
+  | { k: "coin"; n: number }
+  | { k: "fortune"; n: number }
+  | { k: "wheel" }
+  | { k: "loaded" }
+  | { k: "snipe"; n: number }
+  | { k: "recoil"; n: number }
+  | { k: "runefire"; n: number }
+  | { k: "runewater"; n: number }
+  | { k: "runeearth"; n: number }
+  | { k: "runeair"; n: number }
+  | { k: "bribe" }
+  | { k: "wrath"; n: number }
+  | { k: "mend"; n: number }
+  | { k: "mark"; n: number }
+  | { k: "trap" }
+  | { k: "bomb" }
+  | { k: "bulwark" }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"
@@ -317,10 +334,11 @@ export interface Unit {
   bleed?: number
   corrode?: number
   root?: number
+  mark?: number
   charm?: number
 }
 
-export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum" | "water" | "seed"
+export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum" | "water" | "seed" | "trap" | "bomb"
 
 export interface Cell {
   q: number
@@ -389,6 +407,11 @@ export interface CombatState {
   veil?: number
   lastSeen?: Hex
   bloodGuard?: number
+  loaded?: boolean
+  rerolled?: boolean
+  runes?: string[]
+  wrath?: number
+  keepBlock?: boolean
   storedEnergy?: number
   bonusDraw?: number
   feast?: number

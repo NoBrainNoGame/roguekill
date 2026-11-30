@@ -337,11 +337,14 @@ export class CombatScene extends Scene {
     if (u.bleed) mid.push(["drop", u.bleed, true])
     if (u.corrode) mid.push(["corruption", u.corrode, false])
     if (u.root) mid.push(["leaf", u.root, false])
+    if (u.mark) mid.push(["eye", u.mark, true])
     if (u.side === "hero") {
       const cs = this.cs
       if (cs.charge) mid.push(["energy", cs.charge, true])
       if (cs.tempo) mid.push(["play", cs.tempo, true])
       if (cs.veil) mid.push(["veiled", 1, true])
+      if (cs.runes?.length) mid.push(["spark", cs.runes.length, true])
+      if (cs.loaded) mid.push(["gold", 1, true])
       if (cs.moonOff !== undefined) mid.push(["moon", moonPhase(cs), moonPhase(cs) === 2])
     }
     if (mid.length) {
@@ -401,8 +404,8 @@ export class CombatScene extends Scene {
   private drawCellStats(): void {
     for (const ch of this.cellStats.removeChildren()) ch.destroy({ children: true })
     for (const c of Object.values(this.cs.cells)) {
-      if (c.t !== "crystal" && c.t !== "seed") continue
-      const band = c.t === "seed" ? statBand([["leaf", (c.g ?? 0) + 1, true]]) : statBand([[c.ck === "heal" ? "heart" : c.ck === "block" ? "block" : "dmg", crystalHp(this.cs, c), true]])
+      if (c.t !== "crystal" && c.t !== "seed" && c.t !== "bomb") continue
+      const band = c.t === "bomb" ? statBand([["boom", 2 - (c.g ?? 0), true]]) : c.t === "seed" ? statBand([["leaf", (c.g ?? 0) + 1, true]]) : statBand([[c.ck === "heal" ? "heart" : c.ck === "block" ? "block" : "dmg", crystalHp(this.cs, c), true]])
       const p = this.px(c)
       band.position.set(p.x + band.x, p.y + 14)
       this.cellStats.addChild(band)
@@ -1904,6 +1907,9 @@ export class CombatScene extends Scene {
       if (cs.empower) lines.push(KEYWORDS.empower[lang] + ` (${cs.empower})`)
       if (cs.feast) lines.push(lang === "fr" ? `Festin ${cs.feast} : +${cs.feast} dégâts sur toutes tes attaques ce combat.` : `Feast ${cs.feast}: +${cs.feast} damage on all your attacks this combat.`)
       if (cs.charge) lines.push(lang === "fr" ? `Charges : ${cs.charge} (Surcharge à 3).` : `Charges: ${cs.charge} (Overcharge at 3).`)
+      if (cs.runes?.length) lines.push(lang === "fr" ? `Runes : ${cs.runes.length} élément(s) ce tour.` : `Runes: ${cs.runes.length} element(s) this turn.`)
+      if (cs.loaded) lines.push(lang === "fr" ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
+      if (cs.keepBlock) lines.push(lang === "fr" ? "Rempart : ton Armure sera conservée." : "Bulwark: your Block will be kept.")
       if (cs.tempo) lines.push(lang === "fr" ? `Tempo : ${cs.tempo}.` : `Tempo: ${cs.tempo}.`)
       if (cs.veil) lines.push(lang === "fr" ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")
       if (cs.moonOff !== undefined) lines.push((lang === "fr" ? ["Nouvelle lune", "Lune croissante", "Pleine lune", "Lune décroissante"] : ["New moon", "Waxing moon", "Full moon", "Waning moon"])[moonPhase(cs)])

@@ -47,6 +47,17 @@ type ScalKey =
   | "silver"
   | "moontide"
   | "moonward"
+  | "coin"
+  | "fortune"
+  | "snipe"
+  | "recoil"
+  | "runefire"
+  | "runewater"
+  | "runeearth"
+  | "runeair"
+  | "wrath"
+  | "mend"
+  | "mark"
 
 interface Scal {
   s: ScalKey
@@ -73,7 +84,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "zap", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide"])
+const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "zap", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -147,6 +158,17 @@ const UNIT_COST: Record<ScalKey, number> = {
   silver: 1.4,
   moontide: 2,
   moonward: 1.35,
+  coin: 1.0,
+  fortune: 1.0,
+  snipe: 1.0,
+  recoil: 1.5,
+  runefire: 1.5,
+  runewater: 1.4,
+  runeearth: 1.2,
+  runeair: 1.6,
+  wrath: 1.0,
+  mend: 1.9,
+  mark: 2.2,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -204,6 +226,18 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 6
     case "eclipse":
       return 5
+    case "wheel":
+      return 6
+    case "loaded":
+      return 2
+    case "bribe":
+      return 3
+    case "trap":
+      return 3
+    case "bomb":
+      return 3.5
+    case "bulwark":
+      return 3
     case "lifesteal":
       return 2
     case "push":
@@ -344,6 +378,24 @@ export const FX_DEFS: FxDef[] = [
   { id: "moontide", aspect: "moon", kind: "skill", main: { targets: ["ranged", "line", "arc"], specs: () => [S("moontide", 0.5, 1, 2), S("dmg", 0.5, 0)] } },
   { id: "eclipse", aspect: "moon", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "eclipse" }), S("block", 1, 0)], costs: [1, 2], minRarity: "rare" } },
   { id: "moonward", aspect: "moon", kind: "skill", main: { targets: ["self"], specs: () => [S("moonward", 1)] } },
+  { id: "coin", aspect: "chance", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("coin", 1)] } },
+  { id: "fortune", aspect: "chance", kind: "skill", main: { targets: ["self"], specs: () => [S("fortune", 1)] } },
+  { id: "wheel", aspect: "chance", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "wheel" })], costs: [1] } },
+  { id: "loaded", aspect: "chance", kind: "skill", rider: { needs: "any", spec: () => F({ k: "loaded" }) } },
+  { id: "snipe", aspect: "aim", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("snipe", 1)] } },
+  { id: "pierce", aspect: "aim", kind: "attack", main: { targets: ["beam"], specs: () => [S("dmg", 1)] } },
+  { id: "recoil", aspect: "aim", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("recoil", 1)] } },
+  { id: "runefire", aspect: "rune", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("runefire", 1)] } },
+  { id: "runewater", aspect: "rune", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("runewater", 1)] } },
+  { id: "runeearth", aspect: "rune", kind: "skill", main: { targets: ["self"], specs: () => [S("runeearth", 1)], costs: [0, 1] } },
+  { id: "runeair", aspect: "rune", kind: "attack", main: { targets: ["adjacent", "line"], specs: () => [S("runeair", 1)] } },
+  { id: "bribe", aspect: "hunger", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "bribe" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "wrath", aspect: "blood", kind: "attack", main: { targets: ["adjacent", "arc"], specs: () => [S("wrath", 1)] } },
+  { id: "mend", aspect: "sap", kind: "skill", main: { targets: ["self"], specs: () => [S("mend", 1)], costs: [1] } },
+  { id: "mark", aspect: "eye", kind: "skill", main: { targets: ["ranged"], specs: () => [S("mark", 1, 1, 3), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => S("mark", 0.3, 1, 1) } },
+  { id: "trap", aspect: "shadow", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "trap" }), S("block", 1, 0)], costs: [0, 1] } },
+  { id: "bomb", aspect: "ember", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "bomb" }), S("burn", 1, 0)], costs: [1] } },
+  { id: "bulwark", aspect: "crystal", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "bulwark" }), S("block", 1, 2)], costs: [1, 2] } },
   { id: "execute", aspect: "hunger", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("dmg", 0.45), S("execute", 0.55, 3)] } },
 ]
 

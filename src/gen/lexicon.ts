@@ -34,6 +34,9 @@ export const ASPECT_ADJ: Record<Aspect | "neutral", Adj[]> = {
   shadow: [a("voilé", "voilée", "Veiled"), a("furtif", "furtive", "Stealthy"), a("obscur", "obscure", "Dim"), a("muet", "muette", "Silent")],
   choir: [a("choral", "chorale", "Choral"), a("harmonique", "harmonique", "Harmonic"), a("vibrant", "vibrante", "Vibrant"), a("rythmé", "rythmée", "Rhythmic")],
   moon: [a("lunaire", "lunaire", "Lunar"), a("argenté", "argentée", "Silvered"), a("croissant", "croissante", "Waxing"), a("pâle", "pâle", "Pale")],
+  chance: [a("chanceux", "chanceuse", "Lucky"), a("pipé", "pipée", "Loaded"), a("joueur", "joueuse", "Gambling"), a("fortuné", "fortunée", "Fortunate")],
+  aim: [a("précis", "précise", "Precise"), a("lointain", "lointaine", "Far"), a("affûté", "affûtée", "Keen"), a("ajusté", "ajustée", "Steady")],
+  rune: [a("runique", "runique", "Runic"), a("gravé", "gravée", "Engraved"), a("élémentaire", "élémentaire", "Elemental"), a("arcanique", "arcanique", "Arcane")],
   neutral: [a("simple", "simple", "Plain"), a("vieux", "vieille", "Old"), a("fidèle", "fidèle", "Faithful"), a("nu", "nue", "Bare")],
 }
 
@@ -55,27 +58,33 @@ export const ASPECT_GEN: Record<Aspect | "neutral", Loc[]> = {
   shadow: [{ fr: "de l'Ombre", en: "of Shadow" }, { fr: "du Voile", en: "of the Veil" }, { fr: "des Silences", en: "of Silences" }],
   choir: [{ fr: "du Chœur", en: "of the Choir" }, { fr: "des Hymnes", en: "of Hymns" }, { fr: "du Tempo", en: "of Tempo" }],
   moon: [{ fr: "de la Lune", en: "of the Moon" }, { fr: "des Phases", en: "of Phases" }, { fr: "de l'Éclipse", en: "of the Eclipse" }],
+  chance: [{ fr: "du Hasard", en: "of Chance" }, { fr: "des Dés", en: "of Dice" }, { fr: "de la Fortune", en: "of Fortune" }],
+  aim: [{ fr: "du Tireur", en: "of the Marksman" }, { fr: "de la Visée", en: "of Aim" }, { fr: "des Lointains", en: "of Distances" }],
+  rune: [{ fr: "des Runes", en: "of Runes" }, { fr: "des Éléments", en: "of Elements" }, { fr: "de la Quintessence", en: "of Quintessence" }],
   neutral: [{ fr: "du Voyageur", en: "of the Traveler" }, { fr: "d'Antan", en: "of Old" }],
 }
 
 export const ASPECT_LABEL: Record<Aspect | "neutral", Loc> = {
-  void: { fr: "Vide", en: "Void" },
+  void: { fr: "Gravité", en: "Gravity" },
   ember: { fr: "Braise", en: "Ember" },
-  crystal: { fr: "Cristal", en: "Crystal" },
+  crystal: { fr: "Bastion", en: "Bastion" },
   rift: { fr: "Faille", en: "Rift" },
-  entropy: { fr: "Entropie", en: "Entropy" },
+  entropy: { fr: "Fêlure", en: "Fissure" },
   echo: { fr: "Écho", en: "Echo" },
-  eye: { fr: "Œil", en: "Eye" },
-  hunger: { fr: "Faim", en: "Hunger" },
-  forge: { fr: "Forge", en: "Forge" },
+  eye: { fr: "Emprise", en: "Dominion" },
+  hunger: { fr: "Avidité", en: "Greed" },
+  forge: { fr: "Ménagerie", en: "Menagerie" },
   tide: { fr: "Marée", en: "Tide" },
   sap: { fr: "Sève", en: "Sap" },
   blood: { fr: "Sang", en: "Blood" },
   thunder: { fr: "Tonnerre", en: "Thunder" },
   rust: { fr: "Rouille", en: "Rust" },
   shadow: { fr: "Ombre", en: "Shadow" },
-  choir: { fr: "Chœur", en: "Choir" },
+  choir: { fr: "Danse", en: "Dance" },
   moon: { fr: "Lune", en: "Moon" },
+  chance: { fr: "Hasard", en: "Chance" },
+  aim: { fr: "Visée", en: "Aim" },
+  rune: { fr: "Rune", en: "Rune" },
   neutral: { fr: "Neutre", en: "Neutral" },
 }
 
@@ -122,6 +131,9 @@ const HERO_VERBS: Record<Aspect, [string, string][]> = {
   shadow: [["Voile", "Veiler"], ["Traque", "Stalker"]],
   choir: [["Chante", "Cantor"], ["Rythme", "Drummer"]],
   moon: [["Veille", "Keeper"], ["Éclipse", "Eclipser"]],
+  chance: [["Parie", "Gambler"], ["Lance", "Roller"]],
+  aim: [["Vise", "Marksman"], ["Perce", "Piercer"]],
+  rune: [["Grave", "Carver"], ["Lie", "Binder"]],
 }
 
 const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
@@ -142,6 +154,9 @@ const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
   shadow: [["Silences", "Silence"], ["Ombres", "Shade"]],
   choir: [["Hymnes", "Hymn"], ["Cloches", "Bell"]],
   moon: [["Lunes", "Moon"], ["Nuits", "Night"]],
+  chance: [["Dés", "Dice"], ["Fortunes", "Fortune"]],
+  aim: [["Cibles", "Target"], ["Horizons", "Horizon"]],
+  rune: [["Runes", "Rune"], ["Éléments", "Element"]],
 }
 
 export function heroName(rng: Rng, aspects: Aspect[]): Loc {

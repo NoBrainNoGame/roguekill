@@ -15,6 +15,7 @@ export const ADV_FX = new Set([
   "feast", "execute", "corrupt",
   "weaken", "spikes", "plunder", "decay", "overclock", "inferno",
   "undertow", "harvest", "transfuse", "discharge", "dissolve", "ambush", "silence", "eclipse",
+  "loaded", "recoil", "runeair", "bribe", "wrath", "mend", "mark", "trap", "bomb", "bulwark",
 ])
 
 export const ADV_TRIGGERS = new Set<Trigger>(["bump", "reshuffle", "zeroCost", "consumable", "stunned", "crystalBreak", "terrainMade", "voidFall", "illusion", "summoned", "contagion", "disintegrate", "riftUsed", "ghostPlayed", "charmed"])
@@ -34,15 +35,15 @@ export interface Pack {
 
 export const PACKS: Pack[] = [
   { id: "p-ember2", name: L("Braise : le feu qui se propage", "Ember: fire that spreads"), aspects: ["ember"], items: ["fx:ember", "fx:combust", "fx:stoke", "relic:contagion"] },
-  { id: "p-crystal2", name: L("Cristal : la détonation", "Crystal: detonation"), aspects: ["crystal"], items: ["fx:shatter", "relic:crystalBreak"] },
-  { id: "p-forge2", name: L("Forge : nouveaux automates", "Forge: new automatons"), aspects: ["forge"], items: ["fx:summon:grapple", "fx:summon:repulsor", "fx:summon:aegis", "relic:summoned"] },
+  { id: "p-crystal2", name: L("Bastion : la détonation", "Bastion: detonation"), aspects: ["crystal"], items: ["fx:shatter", "relic:crystalBreak"] },
+  { id: "p-forge2", name: L("Ménagerie : nouveaux automates", "Menagerie: new automatons"), aspects: ["forge"], items: ["fx:summon:grapple", "fx:summon:repulsor", "fx:summon:aegis", "relic:summoned"] },
   { id: "p-rift2", name: L("Faille : les portails", "Rift: portals"), aspects: ["rift"], items: ["fx:portal", "fx:impact", "relic:riftUsed"] },
-  { id: "p-entropy2", name: L("Entropie : réactions en chaîne", "Entropy: chain reactions"), aspects: ["entropy"], items: ["fx:fracturedmg", "relic:disintegrate"] },
-  { id: "p-void2", name: L("Vide : les gouffres", "Void: chasms"), aspects: ["void"], items: ["relic:voidFall", "relic:bump"] },
+  { id: "p-entropy2", name: L("Fêlure : réactions en chaîne", "Fissure: chain reactions"), aspects: ["entropy"], items: ["fx:fracturedmg", "relic:disintegrate"] },
+  { id: "p-void2", name: L("Gravité : les gouffres", "Gravity: chasms"), aspects: ["void"], items: ["relic:voidFall", "relic:bump"] },
   { id: "p-echo2", name: L("Écho : les Répliques", "Echo: Replicas"), aspects: ["echo"], items: ["fx:echo", "relic:ghostPlayed", "relic:zeroCost"] },
-  { id: "p-eye2", name: L("Œil : l'Emprise", "Eye: Thrall"), aspects: ["eye"], items: ["fx:charm", "relic:charmed", "relic:stunned"] },
-  { id: "p-hunger2", name: L("Faim : le Festin", "Hunger: the Feast"), aspects: ["hunger"], items: ["fx:feast", "fx:corrupt"] },
-  { id: "p-forge3", name: L("Forge : la maintenance", "Forge: maintenance"), aspects: ["forge"], items: ["fx:summon:mender", "fx:repair"] },
+  { id: "p-eye2", name: L("Emprise : l'Envoûtement", "Dominion: Thrall"), aspects: ["eye"], items: ["fx:charm", "relic:charmed", "relic:stunned"] },
+  { id: "p-hunger2", name: L("Avidité : le Festin", "Greed: the Feast"), aspects: ["hunger"], items: ["fx:feast", "fx:corrupt"] },
+  { id: "p-forge3", name: L("Ménagerie : la maintenance", "Menagerie: maintenance"), aspects: ["forge"], items: ["fx:summon:mender", "fx:repair"] },
   { id: "p-tools", name: L("Outils du vagabond", "Wanderer's tools"), items: ["fx:move", "fx:tutor", "fx:empower", "relic:consumable"] },
   { id: "p-ruses", name: L("Ruses du survivant", "Survivor's tricks"), items: ["fx:weaken", "fx:spikes"] },
   { id: "p-greed", name: L("L'avidité", "Greed"), items: ["fx:plunder"] },
@@ -53,8 +54,18 @@ export const PACKS: Pack[] = [
   { id: "p-thunder2", name: L("Tonnerre : la Décharge", "Thunder: Discharge"), aspects: ["thunder"], items: ["fx:discharge"] },
   { id: "p-rust2", name: L("Rouille : la Dissolution", "Rust: Dissolve"), aspects: ["rust"], items: ["fx:dissolve"] },
   { id: "p-shadow2", name: L("Ombre : l'Embuscade", "Shadow: Ambush"), aspects: ["shadow"], items: ["fx:ambush"] },
-  { id: "p-choir2", name: L("Chœur : le Silence", "Choir: Silence"), aspects: ["choir"], items: ["fx:silence"] },
+  { id: "p-choir2", name: L("Danse : le Silence", "Dance: Silence"), aspects: ["choir"], items: ["fx:silence"] },
   { id: "p-moon2", name: L("Lune : l'Éclipse", "Moon: the Eclipse"), aspects: ["moon"], items: ["fx:eclipse"] },
+  { id: "p-chance2", name: L("Hasard : la pièce truquée", "Chance: the loaded coin"), aspects: ["chance"], items: ["fx:loaded"] },
+  { id: "p-aim2", name: L("Visée : le tir de recul", "Aim: recoil shot"), aspects: ["aim"], items: ["fx:recoil"] },
+  { id: "p-rune2", name: L("Rune : l'air", "Rune: air"), aspects: ["rune"], items: ["fx:runeair"] },
+  { id: "p-bastion3", name: L("Bastion : le Rempart", "Bastion: the Bulwark"), aspects: ["crystal"], items: ["fx:bulwark"] },
+  { id: "p-ember3", name: L("Braise : la poudre", "Ember: powder"), aspects: ["ember"], items: ["fx:bomb"] },
+  { id: "p-shadow3", name: L("Ombre : les pièges", "Shadow: traps"), aspects: ["shadow"], items: ["fx:trap"] },
+  { id: "p-greed3", name: L("Avidité : le pot-de-vin", "Greed: the bribe"), aspects: ["hunger"], items: ["fx:bribe"] },
+  { id: "p-blood3", name: L("Sang : la Colère", "Blood: Wrath"), aspects: ["blood"], items: ["fx:wrath"] },
+  { id: "p-sap3", name: L("Sève : le mot soignant", "Sap: mending word"), aspects: ["sap"], items: ["fx:mend"] },
+  { id: "p-dominion3", name: L("Emprise : la Proie", "Dominion: Prey"), aspects: ["eye"], items: ["fx:mark"] },
   { id: "p-pyro", name: L("Les Brasiers et les pyromanes", "Pyres and pyromaniacs"), items: ["terrain:ember", "enemy:pyro", "trait:pyrophore"] },
   { id: "p-blink", name: L("Les Failles et les rôdeurs", "Rifts and stalkers"), items: ["terrain:rift", "enemy:blinker", "trait:mirage"] },
   { id: "p-kamikaze", name: L("Les kamikazes", "Kamikazes"), items: ["enemy:kamikaze", "trait:explosive"] },
@@ -67,7 +78,7 @@ export const PACKS: Pack[] = [
 ]
 
 export const BASE_ASPECT_LIST: Aspect[] = []
-export const ASPECT_ORDER: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge", "echo", "eye", "hunger", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon"]
+export const ASPECT_ORDER: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge", "echo", "eye", "hunger", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune"]
 
 export function aspectKillThreshold(i: number): number {
   return Math.round(5 * Math.pow(i + 1, 1.45))

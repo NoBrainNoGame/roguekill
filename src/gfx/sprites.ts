@@ -367,6 +367,22 @@ export function heroPix(seed: number, aspects: string[]): Pix {
         set(2, 4, C.PAPER)
         for (let x = 7 - headW; x <= 8 + headW; x++) set(x, headTop - 1, C.PAPER)
         break
+      case "chance":
+        set(5, headTop - 1, C.PAPER)
+        set(10, headTop - 1, C.PAPER)
+        set(4, headTop - 2, C.PAPER)
+        set(11, headTop - 2, C.PAPER)
+        sym(armX, torsoTop + 5, C.ACC)
+        break
+      case "aim":
+        for (let y = torsoTop - 1; y <= torsoBot; y++) if (!get(N - armX, y)) set(N - armX, y, (y - torsoTop) % 3 === 0 ? C.ACC : C.PAPER)
+        break
+      case "rune":
+        set(1, 2, C.ACC)
+        set(14, 2, C.ACC)
+        set(0, 8, C.ACC)
+        set(15, 8, C.ACC)
+        break
       case "forge":
         if (big) {
           for (let x = 7 - headW; x <= 8 + headW; x++) set(x, eyeY, C.PAPER)
@@ -669,6 +685,17 @@ export function tileTexture(t: Terrain, deco: number): Texture {
           const w = Math.sin((x + y * 0.4 + v * 3) * 0.9)
           if ((y + (x > cx ? 1 : 0)) % 4 === 1 && w > 0.2 && Math.abs(x + 0.5 - cx) < 11) p.set(x, y, w > 0.75 ? C.PAPER : C.ACC)
         }
+    }
+    if (t === "trap") {
+      for (let i = -4; i <= 4; i++) {
+        p.set(cx + i, cy + i, C.DIM)
+        p.set(cx + i, cy - i, C.DIM)
+      }
+    }
+    if (t === "bomb") {
+      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, y) < 4.2) p.set(cx + x, cy + y + 1, Math.hypot(x + 1.5, y + 1.5) < 1.2 ? C.PAPER : C.INK)
+      p.set(cx + 1, cy - 4, C.PAPER)
+      p.set(cx + 2, cy - 5, C.ACC)
     }
     if (t === "seed") {
       for (let y = 0; y < 6; y++) for (let x = -1; x <= 0; x++) p.set(cx + x, cy + 2 - y, C.ACC)

@@ -127,6 +127,23 @@ const EFFECT_SHAPE: Record<string, string> = {
   moontide: "moon",
   eclipse: "moon",
   moonward: "moon",
+  coin: "coin",
+  fortune: "coin",
+  wheel: "gear",
+  loaded: "coin",
+  snipe: "dash",
+  recoil: "dash",
+  runefire: "flame",
+  runewater: "drop",
+  runeearth: "shield",
+  runeair: "wing",
+  bribe: "coin",
+  wrath: "blade",
+  mend: "heart",
+  mark: "eye",
+  trap: "spikes",
+  bomb: "burst",
+  bulwark: "shield",
 }
 
 const MINI: Record<string, string[]> = {
@@ -201,6 +218,9 @@ const ASPECT_TEXTURE: Record<string, { accent: number; holes?: number; ghost?: b
   shadow: { accent: 0.08, ghost: true },
   choir: { accent: 0.2 },
   moon: { accent: 0.15, core: true },
+  chance: { accent: 0.3 },
+  aim: { accent: 0.15 },
+  rune: { accent: 0.35, core: true },
 }
 
 export function effectIconCells(seed: number, aspect: string, effects: string[], targetKind?: string, size = 14): IconCell[] {

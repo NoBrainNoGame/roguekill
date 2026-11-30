@@ -27,6 +27,7 @@ export function cardProvides(card: Card): Need[] {
     if (e.k === "sow") out.add("seed").add("terrain")
     if (e.k === "vanish") out.add("veil")
     if (e.k === "flood") out.add("water").add("terrain")
+    if (e.k === "trap" || e.k === "bomb") out.add("terrain")
     if (e.k === "push" || e.k === "pull") out.add("push")
     if (e.k === "stun") out.add("stun")
     if (e.k === "charm") out.add("charm")

@@ -222,6 +222,44 @@ describe("new lineages", () => {
   })
 })
 
+describe("merged lineage effects", () => {
+  it("loaded coin wins, wrath grows, prey adds damage, bulwark keeps block", () => {
+    const run = setup()
+    const cs = run.combat!
+    playCard(cs, run, card([{ k: "loaded" }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "coin", n: 3 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(14)
+    playCard(cs, run, card([{ k: "wrath", n: 1 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "wrath", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(14 - 1 - 4)
+    playCard(cs, run, card([{ k: "mark", n: 2 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(9 - 3)
+    playCard(cs, run, card([{ k: "bulwark" }, { k: "block", n: 5 }], { kind: "self" }), null)
+    cs.enemies[0].intents = [{ k: "idle" }]
+    cs.hand = []
+    endTurn(cs, run)
+    expect(cs.hero.block).toBe(5)
+  })
+
+  it("traps spring on pushed enemies; four runes trigger a quintessence", () => {
+    const run = setup()
+    const cs = run.combat!
+    playCard(cs, run, card([{ k: "trap" }], { kind: "cell", range: 3, needsEmpty: true }), { q: 2, r: 1 })
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(14)
+    expect(cs.enemies[0].root).toBe(1)
+    const hp = cs.enemies[0].hp
+    cs.enemies[0].pos = { q: 1, r: 1 }
+    playCard(cs, run, card([{ k: "runeearth", n: 1 }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "runefire", n: 1 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "runewater", n: 1 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "runeair", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.runes).toEqual([])
+    expect(cs.enemies[0].hp).toBeLessThanOrEqual(hp - 3 - 5)
+  })
+})
+
 describe("bosses", () => {
   it("are tenacious after a stun, never fall into the void and grow a carapace", () => {
     const run = setup()

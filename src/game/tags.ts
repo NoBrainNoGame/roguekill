@@ -21,7 +21,7 @@ const FX_TAGS: Record<string, Loc> = {
   portal: L("Faille", "Rift"),
   impact: L("Impact", "Impact"),
   echo: L("Réplique", "Replica"),
-  charm: L("Emprise", "Thrall"),
+  charm: L("Envoûtement", "Thrall"),
   feast: L("Festin", "Feast"),
   execute: L("Exécution", "Execute"),
   voidify: L("Gouffre", "Chasm"),
@@ -67,7 +67,11 @@ const ARCH_GROUP: Record<string, string> = {
   bleed: "status", acid: "status", root: "status",
   undertow: "control", moontide: "control", silence: "control", eclipse: "control",
   flood: "terrain", sow: "terrain", nurture: "terrain",
-  transfuse: "heal",
+  transfuse: "heal", mend: "heal",
+  coin: "attack", snipe: "attack", recoil: "attack", runefire: "attack", runewater: "attack", runeair: "attack", wrath: "attack",
+  fortune: "defense", runeearth: "defense", bulwark: "defense",
+  mark: "status", bribe: "control",
+  trap: "terrain", bomb: "terrain",
 }
 
 export function archetypeKey(card: Card): string {
