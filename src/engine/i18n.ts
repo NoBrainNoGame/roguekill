@@ -57,6 +57,7 @@ const UI = {
   victoryCombat: { fr: "Victoire", en: "Victory" },
   reward: { fr: "Butin", en: "Spoils" },
   takeCard: { fr: "Prends une carte", en: "Take a card" },
+  chooseRelic: { fr: "Choisis une relique (l'autre disparaît)", en: "Choose a relic (the other vanishes)" },
   skip: { fr: "Passer", en: "Skip" },
   next: { fr: "Continuer", en: "Continue" },
   gold: { fr: "{n} éclats", en: "{n} shards" },

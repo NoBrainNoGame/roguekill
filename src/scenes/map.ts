@@ -31,7 +31,7 @@ import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { doorTexture, glyphTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, relicStrip, showDeck, showMenu } from "../ui/hud"
-import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, sprite, toast, txt } from "../ui/kit"
+import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
 
 abstract class MapScene extends Scene {
@@ -105,6 +105,59 @@ function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabl
     close()
     onTake()
   }, { accent: !disabled, disabled })
+  take.position.set(W / 2 - 100, G.H - 130)
+  layer.addChild(take)
+  const back = button(t("cancel"), 200, 42, close)
+  back.position.set(W / 2 - 100, G.H - 74)
+  layer.addChild(back)
+  G.overlay.addChild(layer)
+}
+
+function relicTile(rel: Relic, w: number, h: number, state: "open" | "chosen" | "lost"): Container {
+  const c = new Container()
+  const lost = state === "lost"
+  c.addChild(box(w, h, { border: lost ? SHADOW : state === "chosen" ? palette.accent : rarityColor(rel.rarity), thick: rel.rarity === "epic" && !lost ? 3 : 2 }))
+  const lang = getLang()
+  const ic = sprite(relicTexture(rel.icon), 3, 0.5, 0.5)
+  ic.position.set(w / 2, 26)
+  if (lost) ic.alpha = 0.3
+  c.addChild(ic)
+  const name = txt(rel.name[lang], { size: 17, ax: 0.5, align: "center", wrap: w - 10, color: lost ? SHADOW : PAPER, lineHeight: 15 })
+  name.position.set(w / 2, 48)
+  c.addChild(name)
+  const top = 50 + name.height + 2
+  const room = h - top - 18
+  let size = 15
+  let desc = txt(relicText(rel, lang), { size, ax: 0.5, align: "center", wrap: w - 10, color: lost ? SHADOW : 0xa9a59b, lineHeight: Math.round(size * 0.85) })
+  while (desc.height > room && size > 10) {
+    desc.destroy()
+    size -= 1
+    desc = txt(relicText(rel, lang), { size, ax: 0.5, align: "center", wrap: w - 10, color: lost ? SHADOW : 0xa9a59b, lineHeight: Math.round(size * 0.85) })
+  }
+  desc.position.set(w / 2, top)
+  c.addChild(desc)
+  const foot = txt(state === "chosen" ? t("taken") : t(rel.rarity), { size: 14, ax: 0.5, ay: 1, color: lost ? SHADOW : palette.accent })
+  foot.position.set(w / 2, h - 3)
+  c.addChild(foot)
+  return c
+}
+
+function relicOffer(rel: Relic, onTake: () => void): void {
+  closeInspector()
+  const layer = new Container()
+  const bg = new Graphics()
+  bg.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.92 })
+  bg.eventMode = "static"
+  layer.addChild(bg)
+  const tile = relicTile(rel, 220, 230, "open")
+  tile.position.set(W / 2 - 110, 40)
+  layer.addChild(tile)
+  press(tile, { tap: () => inspectRelic(rel), long: () => inspectRelic(rel) })
+  const close = () => layer.destroy({ children: true })
+  const take = button(t("take"), 200, 46, () => {
+    close()
+    onTake()
+  }, { accent: true })
   take.position.set(W / 2 - 100, G.H - 130)
   layer.addChild(take)
   const back = button(t("cancel"), 200, 42, close)
@@ -313,7 +366,39 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       toast(`+${r.gold}`, 70)
     }, undefined, () => makeRow(glyphTexture("gold"), t("gold", { n: fakes.number(5, 70) }), "", false))
   }
-  for (const rel of r.relics) {
+  if (r.relics.length >= 2) {
+    const head = txt(r.relicTaken ? "" : t("chooseRelic"), { size: 18, ax: 0.5, color: 0xa9a59b })
+    head.position.set(W / 2, y)
+    scene.root.addChild(head)
+    y += 24
+    const n = r.relics.length
+    const gap = 10
+    const tw = Math.floor((W - 40 - gap * (n - 1)) / n)
+    const th = 150
+    const owned = new Set(run.relics.map((x) => x.uid))
+    r.relics.forEach((rel, i) => {
+      const state = !r.relicTaken ? "open" : owned.has(rel.uid) ? "chosen" : "lost"
+      const tile = relicTile(rel, tw, th, state)
+      tile.position.set(20 + i * (tw + gap), y)
+      press(tile, {
+        tap: () => {
+          if (r.relicTaken) return inspectRelic2(rel)
+          relicOffer(rel, () => {
+            audio.play("reward")
+            buzz(25)
+            takeRewardRelic(run, rel.uid)
+            persist()
+            scene.rebuild()
+          })
+        },
+        long: () => inspectRelic2(rel),
+      })
+      scene.root.addChild(tile)
+      roll?.wrap(tile, 450 + slot++ * 380, () => relicTile(fakes.relic(), tw, th, "open"))
+    })
+    y += th + 10
+  }
+  for (const rel of r.relics.length >= 2 ? [] : r.relics) {
     const taken = !!r.relicTaken
     row(relicTexture(rel.icon), rel.name[getLang()], relicText(rel, getLang()), taken, () => {
       if (taken) return
