@@ -64,7 +64,7 @@ Sol, Gouffre, Rocher (indestructible), Cristal (1 PV, créé par des cartes), Fa
 |---|---|---|
 | Vide | Pousser, attirer, gouffres | Départ |
 | Braise | Feu qui se propage : Brûlure, Brasiers (un ennemi poussé dessus prend feu), Contagion (un mort en feu transmet sa Brûlure), Attiser, Combustion (consomme la Brûlure en dégâts) | Départ |
-| Cristal | Armure, dégâts = armure, cristaux explosifs (éclats : 4 aux ennemis adjacents quand ils se brisent ; cartes qui les font tous détoner) | Départ |
+| Cristal | Armure, dégâts = armure, cristaux explosifs : 6 PV, bloquent tirs et passages, ciblables par tes attaques, brisés net par une collision ; en se brisant, éclats de 4 aux ennemis adjacents ; cartes qui les font tous détoner. Un ennemi emmuré attaque le cristal qui le bloque. | Départ |
 | Faille | Espace : paires de portails (toute unité qui entre ressort par l'autre), sauts avec Impact à l'arrivée, échange, charge | Départ |
 | Entropie | Réactions en chaîne : Fracture de zone, frappes multiples, Désintégration (un mort fracturé explose sur ses voisins) | Départ |
 | Écho | Jouer deux fois : Répliques (copies Spectrales à 0 qui disparaissent en fin de tour), Rejouer la carte précédente, Chaîne | Exploit |

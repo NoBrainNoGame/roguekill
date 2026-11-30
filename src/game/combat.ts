@@ -35,6 +35,7 @@ export type GameEvent =
   | { t: "phase"; side: "enemy" | "player" }
   | { t: "corrupt"; n: number }
   | { t: "played"; uid: string }
+  | { t: "cellHit"; at: Hex; amount: number }
 
 export type DmgKind = "normal" | "burn" | "bump" | "self" | "fall"
 
@@ -130,6 +131,10 @@ function trace(cs: CombatState, from: Hex, d: number, range: number, stopAtUnits
 }
 
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
+export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
+const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg")
+const isTargetAt = (cs: CombatState, card: Card, h: Hex) => isEnemyAt(cs, h) || (hurtsCrystals(card) && isCrystalAt(cs, h))
+export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
 const hasUnitEffect = (card: Card) => card.effects.some((e) => ["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute"].includes(e.k))
 
 const ENEMY_FX = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
@@ -145,7 +150,7 @@ export function validTargets(cs: CombatState, card: Card): Hex[] {
   const raw = rawTargets(cs, card)
   if (!needsEnemyInArea(card)) return raw
   const movesUnits = card.effects.some((e) => e.k === "push" || e.k === "pull")
-  const useful = (h: Hex) => isEnemyAt(cs, h) || (movesUnits && (cs.allies ?? []).some((a) => eq(a.pos, h)))
+  const useful = (h: Hex) => isTargetAt(cs, card, h) || (movesUnits && (cs.allies ?? []).some((a) => eq(a.pos, h)))
   const memo = new Map<string, boolean>()
   return raw.filter((h) => {
     const k = key(h)
@@ -164,11 +169,11 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
     case "nova":
       return [hero]
     case "adjacent":
-      return neighbors(hero).filter((h) => cellAt(cs, h) && (!t.needsEnemy || isEnemyAt(cs, h)))
+      return neighbors(hero).filter((h) => cellAt(cs, h) && (!t.needsEnemy || isTargetAt(cs, card, h)))
     case "arc":
       return neighbors(hero).filter((h) => cellAt(cs, h))
     case "ranged":
-      return all.filter((h) => dist(h, hero) <= range && dist(h, hero) >= 1 && (!t.needsEnemy || isEnemyAt(cs, h)) && lineOfSight(cs, hero, h))
+      return all.filter((h) => dist(h, hero) <= range && dist(h, hero) >= 1 && (!t.needsEnemy || isTargetAt(cs, card, h)) && lineOfSight(cs, hero, h))
     case "cell":
       return all.filter((h) => {
         if (dist(h, hero) > range || dist(h, hero) < 1) return false
@@ -181,7 +186,7 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
       const out: Hex[] = []
       for (let d = 0; d < 6; d++) {
         const tr = trace(cs, hero, d, range)
-        const ok = !t.needsEnemy || (tr.impact && isEnemyAt(cs, tr.impact))
+        const ok = !t.needsEnemy || (tr.impact && isTargetAt(cs, card, tr.impact))
         if (ok && tr.path.length) out.push(...tr.path)
       }
       return out
@@ -219,6 +224,10 @@ function beamPath(cs: CombatState, from: Hex, d: number, range: number): Hex[] {
   for (let i = 0; i < range; i++) {
     h = neighbor(h, d)
     const c = cellAt(cs, h)
+    if (c?.t === "crystal") {
+      out.push(h)
+      break
+    }
     if (!c || isBlockingTerrain(c.t)) break
     out.push(h)
   }
@@ -744,8 +753,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     pushDir.set(u, d)
   }
   const attackFrom = hero.pos
-  if (units.length && card.kind === "attack" && (card.target.kind === "adjacent" || card.target.kind === "arc" || card.target.kind === "dash")) {
-    c.ev.push({ t: "attack", id: hero.id, dir: dirTo(hero.pos, units[0].pos) })
+  const struck = units[0]?.pos ?? (hurtsCrystals(card) ? cells.find((h) => isCrystalAt(cs, h)) : undefined)
+  if (struck && card.kind === "attack" && (card.target.kind === "adjacent" || card.target.kind === "arc" || card.target.kind === "dash")) {
+    c.ev.push({ t: "attack", id: hero.id, dir: dirTo(hero.pos, struck) })
   }
   if (tgt && (card.target.kind === "line" || card.target.kind === "ranged") && card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg")) {
     c.ev.push({ t: "projectile", from: hero.pos, to: cells[0] ?? tgt, enemy: false })
@@ -767,12 +777,14 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
             dealtTotal += damage(c, u, e.n + atk + bonus + power, { kind: "normal", from: attackFrom, unit: hero })
           }
         }
+        for (const h of cells) if (isCrystalAt(cs, h) && !unitAt(cs, h)) damageCrystal(c, h, (e.n + atk + bonus + power) * (e.hits ?? 1))
         break
       case "fracturedmg":
         for (const u of alive) dealtTotal += damage(c, u, e.n * u.fracture + power, { kind: "normal", from: attackFrom, unit: hero })
         break
       case "blockdmg":
         for (const u of alive) dealtTotal += damage(c, u, hero.block + power, { kind: "normal", from: attackFrom, unit: hero })
+        for (const h of cells) if (isCrystalAt(cs, h) && !unitAt(cs, h)) damageCrystal(c, h, hero.block + power)
         break
       case "push":
       case "pull": {
@@ -916,6 +928,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           if (cell.t !== "floor" && !(e.k === "ember" && cell.t === "ember")) continue
           const t: Terrain = e.k === "crystal" ? "crystal" : e.k === "voidify" ? "void" : "ember"
           cell.t = t
+          if (t === "crystal") cell.hp = BALANCE.crystalHp
           c.ev.push({ t: "terrain", at: h, terrain: t })
           changed++
         }
@@ -1174,7 +1187,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
         const h = neighbor(u.pos, d)
         const v = unitAt(cs, h)
         if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
-        else if (cellAt(cs, h)?.t === "crystal") breakCrystal(c, h)
+        else if (cellAt(cs, h)?.t === "crystal") damageCrystal(c, h, it.dmg)
         if (u.hp <= 0 || cs.hero.hp <= 0) break
       }
       break
@@ -1186,7 +1199,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       if (tr.impact) {
         const v = unitAt(cs, tr.impact)
         if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
-        else if (cellAt(cs, tr.impact)?.t === "crystal") breakCrystal(c, tr.impact)
+        else if (cellAt(cs, tr.impact)?.t === "crystal") damageCrystal(c, tr.impact, it.dmg)
       }
       break
     }
@@ -1197,6 +1210,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       for (const h of cells) {
         const v = unitAt(cs, h)
         if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: it.cell })
+        else if (isCrystalAt(cs, h)) damageCrystal(c, h, it.dmg)
       }
       break
     }
@@ -1315,10 +1329,20 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
   }
 }
 
+function damageCrystal(c: Ctx, h: Hex, n: number): void {
+  const cell = cellAt(c.cs, h)
+  if (cell?.t !== "crystal" || n <= 0) return
+  const hp = crystalHp(c.cs, h) - n
+  c.ev.push({ t: "cellHit", at: { ...h }, amount: n })
+  if (hp <= 0) breakCrystal(c, h)
+  else cell.hp = hp
+}
+
 export function breakCrystal(c: Ctx, h: Hex, bonus = 0): void {
   const cell = cellAt(c.cs, h)
   if (cell?.t !== "crystal") return
   cell.t = "floor"
+  delete cell.hp
   c.ev.push({ t: "terrain", at: h, terrain: "floor" })
   const around = neighbors(h).filter((n) => cellAt(c.cs, n))
   c.ev.push({ t: "blast", cells: around })

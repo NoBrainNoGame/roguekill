@@ -287,6 +287,7 @@ export interface Cell {
   r: number
   t: Terrain
   pair?: string
+  hp?: number
   deco: number
 }
 

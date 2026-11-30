@@ -19,6 +19,7 @@ export const BALANCE = {
   relicsPerTrait: 3,
   maxRelicTraits: 2,
   crystalShard: 4,
+  crystalHp: 6,
 }
 
 export function rageBonus(turn: number): number {

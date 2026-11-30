@@ -12,6 +12,7 @@ import {
   attackBonusNow,
   cardCost,
   cellAt,
+  crystalHp,
   dangerMap,
   endTurn,
   freeMove,
@@ -29,6 +30,7 @@ import {
   useConsumable,
   validTargets,
 } from "../game/combat"
+import { BALANCE } from "../game/balance"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
 import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, relicEffectShort, relicText, targetLabel, TERRAIN, TRAIT } from "../game/text"
@@ -75,6 +77,7 @@ export class CombatScene extends Scene {
   private hud!: Container
   private bar!: Container
   private hand!: Container
+  private cellStats!: Container
   private cardFx!: Container
   private shownCards = new Map<string, { card: Card; x: number; y: number }>()
   private cardViews = new Map<string, Container>()
@@ -131,7 +134,8 @@ export class CombatScene extends Scene {
     this.stats = new Container()
     this.intents = new Container()
     this.fx = new Container()
-    this.board.addChild(this.tiles, this.overlays, this.units, this.stats, this.intents, this.fx)
+    this.cellStats = new Container()
+    this.board.addChild(this.tiles, this.overlays, this.units, this.cellStats, this.stats, this.intents, this.fx)
     this.bar = new Container()
     this.hand = new Container()
     this.info = new Container()
@@ -372,7 +376,19 @@ export class CombatScene extends Scene {
     this.units.children.sort((a, b) => a.y - b.y)
   }
 
+  private drawCellStats(): void {
+    for (const ch of this.cellStats.removeChildren()) ch.destroy({ children: true })
+    for (const c of Object.values(this.cs.cells)) {
+      if (c.t !== "crystal") continue
+      const band = statBand([["heart", crystalHp(this.cs, c), false]])
+      const p = this.px(c)
+      band.position.set(p.x + band.x, p.y + 14)
+      this.cellStats.addChild(band)
+    }
+  }
+
   private refresh(): void {
+    this.drawCellStats()
     this.drawOverlays()
     this.drawIntents()
     this.drawHud()
@@ -385,6 +401,7 @@ export class CombatScene extends Scene {
   private applyLabels(): void {
     const on = G.settings.showStats !== false
     this.stats.visible = on
+    this.cellStats.visible = on
     this.intents.visible = on && this.intentsReady
   }
 
@@ -1660,6 +1677,7 @@ export class CombatScene extends Scene {
           const s = this.tileSprites.get(key(e.at))
           const c = cellAt(this.cs, e.at)
           if (s) s.texture = tileTexture(e.terrain, c?.deco ?? 0)
+          this.drawCellStats()
           audio.play(e.terrain === "floor" ? "bump" : "blast")
         })
       case "spawn":
@@ -1710,6 +1728,23 @@ export class CombatScene extends Scene {
       case "draw":
       case "played":
         return null
+      case "cellHit": {
+        const p = this.px(e.at)
+        const s = this.tileSprites.get(key(e.at))
+        return new Sequence([
+          new Lambda(() => {
+            audio.play("hit")
+            this.floatText(p, `-${e.amount}`, PAPER, 18)
+          }),
+          tween(160, (k) => {
+            if (s && !s.destroyed) s.x = p.x + Math.sin(k * Math.PI * 4) * 3 * (1 - k)
+          }),
+          new Lambda(() => {
+            if (s && !s.destroyed) s.x = p.x
+            this.drawCellStats()
+          }),
+        ])
+      }
       case "phase":
         return new Sequence([
           new Lambda(() => {
@@ -1791,6 +1826,7 @@ export class CombatScene extends Scene {
       const tr = TERRAIN[cell.t]
       const danger = dangerMap(cs).get(key(h))
       const lines = [tr.desc[lang]]
+      if (cell.t === "crystal") lines.unshift(`${t("hp")} ${crystalHp(cs, h)}/${BALANCE.crystalHp}`)
       if (danger) lines.push(getLang() === "fr" ? `Menacée : ${danger.dmg} dégâts.` : `Threatened: ${danger.dmg} damage.`)
       inspect(tr.name[lang], lines, { icon: tileTexture(cell.t, cell.deco), iconScale: 2 })
     }

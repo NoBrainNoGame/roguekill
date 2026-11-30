@@ -213,3 +213,35 @@ describe("area cards need an enemy", () => {
     expect(cs.energy).toBe(10)
   })
 })
+
+describe("crystal hp", () => {
+  it("attacks can target crystals; they lose HP and shatter at 0", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("e1", 3, 1)]
+    cs.cells[key({ q: 1, r: 1 })].t = "crystal"
+    const strike = card([{ k: "dmg", n: 4 }])
+    expect(validTargets(cs, strike).map((h) => key(h))).toContain(key({ q: 1, r: 1 }))
+    playCard(cs, run, strike, { q: 1, r: 1 })
+    expect(cs.cells[key({ q: 1, r: 1 })]).toMatchObject({ t: "crystal", hp: 2 })
+    cs.enemies[0].pos = { q: 2, r: 1 }
+    playCard(cs, run, strike, { q: 1, r: 1 })
+    expect(cs.cells[key({ q: 1, r: 1 })].t).toBe("floor")
+    expect(cs.enemies[0].hp).toBe(16)
+    const stun = card([{ k: "stun" }])
+    cs.cells[key({ q: 1, r: 1 })].t = "crystal"
+    cs.enemies[0].pos = { q: 4, r: 1 }
+    expect(validTargets(cs, stun)).toHaveLength(0)
+  })
+
+  it("an enemy walled in by crystals attacks the wall instead of idling", () => {
+    const run = setup()
+    const cs = run.combat!
+    for (const c of Object.values(cs.cells)) if (c.q === 2) c.t = "crystal"
+    cs.enemies = [enemy("e1", 4, 1)]
+    cs.hero.intents = []
+    endTurn(cs, run)
+    const e = cs.enemies[0]
+    expect(e.intents[0].k).toBe("strike")
+  })
+})

@@ -188,14 +188,16 @@ function heroField(cs: CombatState, flying: boolean, from: Hex): Map<string, num
   const field = new Map<string, number>([[key(from), 0]])
   const queue: Hex[] = [from]
   while (queue.length) {
+    queue.sort((a, b) => field.get(key(a))! - field.get(key(b))!)
     const h = queue.shift()!
     const d = field.get(key(h))!
     for (const n of neighbors(h)) {
       const k = key(n)
-      if (field.has(k)) continue
       const c = cellAt(cs, n)
-      if (!c || c.t === "rock" || c.t === "crystal" || (c.t === "void" && !flying)) continue
-      field.set(k, d + 1)
+      if (!c || c.t === "rock" || (c.t === "void" && !flying)) continue
+      const nd = d + (c.t === "crystal" ? 4 : 1)
+      if (field.has(k) && field.get(k)! <= nd) continue
+      field.set(k, nd)
       queue.push(n)
     }
   }
@@ -246,8 +248,19 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
     }
   }
   const dest = best[best.length - 1]
-  const facing = dest && !eq(dest, hero) ? dirTo(dest, hero) : u.facing
-  return { path: best, intents: intentsFrom(cs, u, sp, dest, target), facing }
+  let facing = dest && !eq(dest, hero) ? dirTo(dest, hero) : u.facing
+  let intents = intentsFrom(cs, u, sp, dest, target)
+  if (intents.every((i) => i.k === "idle")) {
+    const here = field.get(key(dest)) ?? Infinity
+    const wall = neighbors(dest)
+      .filter((n) => cellAt(cs, n)?.t === "crystal" && (field.get(key(n)) ?? Infinity) < here)
+      .sort((a, b) => field.get(key(a))! - field.get(key(b))!)[0]
+    if (wall) {
+      facing = dirTo(dest, wall)
+      intents = [{ k: "strike", dir: facing, dmg: sp.dmg + rageBonus(cs.turn + 1) }]
+    }
+  }
+  return { path: best, intents, facing }
 }
 
 function intentsFrom(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit): Intent[] {
