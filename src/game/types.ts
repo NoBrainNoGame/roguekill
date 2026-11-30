@@ -53,6 +53,7 @@ export type Effect =
   | { k: "charm"; n: number }
   | { k: "feast" }
   | { k: "execute"; n: number }
+  | { k: "move"; n: number }
   | { k: "voidify" }
   | { k: "ember" }
   | { k: "heal"; n: number }
@@ -156,6 +157,7 @@ export type RelicEffect =
   | { k: "feast"; n: number }
   | { k: "empower"; n: number }
   | { k: "storeEnergy"; n: number }
+  | { k: "moves"; n: number }
   | { k: "nextDraw"; n: number }
   | { k: "gold"; n: number }
   | { k: "fractureRandom"; n: number }
@@ -324,6 +326,7 @@ export interface CombatState {
   storedEnergy?: number
   bonusDraw?: number
   feast?: number
+  storedMoves?: number
   log?: CombatLogEntry[]
   lastHit?: string
   portals?: string[]

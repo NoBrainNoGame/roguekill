@@ -318,25 +318,23 @@ export class RewardScene extends MapScene {
 
 function makeRow(iconTex: ReturnType<typeof relicTexture> | null, label: string, sub: string, taken: boolean): Container {
   const c = new Container()
-  {
-    c.addChild(box(W - 40, 48, { border: taken ? SHADOW : PAPER }))
-    if (iconTex) {
-      const s = sprite(iconTex, 2.5, 0.5, 0.5)
-      s.position.set(26, 24)
-      if (taken) s.alpha = 0.3
-      c.addChild(s)
-    }
-    const l = txt(label, { size: 19, color: taken ? SHADOW : PAPER, wrap: W - 130 })
-    l.position.set(50, 6)
-    c.addChild(l)
-    if (taken) {
-      const tk = txt(t("taken"), { size: 16, ax: 1, color: palette.accent })
-      tk.position.set(W - 52, 6)
-      c.addChild(tk)
-    }
-    const s2 = txt(sub, { size: 14, color: taken ? SHADOW : 0xa9a59b, wrap: W - 110, lineHeight: 13 })
-    s2.position.set(50, 26)
-    c.addChild(s2)
+  const l = txt(label, { size: 19, color: taken ? SHADOW : PAPER, wrap: W - 130 })
+  l.position.set(50, 6)
+  const s2 = txt(sub, { size: 14, color: taken ? SHADOW : 0xa9a59b, wrap: W - 110, lineHeight: 13 })
+  s2.position.set(50, 6 + l.height + 1)
+  const h = Math.max(48, s2.y + (sub ? s2.height : 0) + 6)
+  c.addChild(box(W - 40, h, { border: taken ? SHADOW : PAPER }))
+  if (iconTex) {
+    const s = sprite(iconTex, 2.5, 0.5, 0.5)
+    s.position.set(26, h / 2)
+    if (taken) s.alpha = 0.3
+    c.addChild(s)
+  }
+  c.addChild(l, s2)
+  if (taken) {
+    const tk = txt(t("taken"), { size: 16, ax: 1, color: palette.accent })
+    tk.position.set(W - 52, 6)
+    c.addChild(tk)
   }
   return c
 }
@@ -353,7 +351,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
     press(c, { tap: onTap, long: onLong })
     scene.root.addChild(c)
     if (roll && fake) roll.wrap(c, 450 + slot++ * 380, fake)
-    y += 56
+    y += c.height + 8
   }
   if (r.gold > 0) {
     const taken = !!r.goldTaken
@@ -544,7 +542,6 @@ export class ShopScene extends MapScene {
     for (const { it, i } of items.map((it, i) => ({ it, i })).filter((x) => x.it.kind !== "card")) {
       const c = new Container()
       const affordable = run.gold >= it.price && !it.sold
-      c.addChild(box(W - 40, 46, { border: it.sold ? SHADOW : affordable ? PAPER : 0x6a5555 }))
       let icon = null
       let label = ""
       let sub = ""
@@ -561,15 +558,15 @@ export class ShopScene extends MapScene {
         label = t("shopRemove")
         sub = t("restRemoveHint")
       }
-      const s = sprite(icon, 2.5, 0.5, 0.5)
-      s.position.set(24, 23)
-      c.addChild(s)
       const l = txt(label, { size: 18, color: it.sold ? SHADOW : PAPER, wrap: W - 140 })
       l.position.set(46, 4)
-      c.addChild(l)
       const st = txt(sub, { size: 14, color: 0xa9a59b, wrap: W - 140, lineHeight: 13 })
-      st.position.set(46, 24)
-      c.addChild(st)
+      st.position.set(46, 4 + l.height + 2)
+      const rowH = Math.max(46, st.y + st.height + 6)
+      c.addChild(box(W - 40, rowH, { border: it.sold ? SHADOW : affordable ? PAPER : 0x6a5555 }))
+      const s = sprite(icon, 2.5, 0.5, 0.5)
+      s.position.set(24, rowH / 2)
+      c.addChild(s, l, st)
       const p = txt(it.sold ? t("sold") : String(it.price), { size: 20, ax: 1, color: it.sold ? SHADOW : affordable ? palette.accent : 0x8a5555 })
       p.position.set(W - 52, 12)
       c.addChild(p)
@@ -586,7 +583,7 @@ export class ShopScene extends MapScene {
           const f = fakes.consumable()
           return makeRow(potionTexture(f.icon), f.name[getLang()], cardText(f.card, getLang()), false)
         })
-      y += 52
+      y += rowH + 6
     }
     const leave = button(t("leave"), 200, 44, () => {
       advance(run)

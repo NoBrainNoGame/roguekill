@@ -245,3 +245,17 @@ describe("crystal hp", () => {
     expect(e.intents[0].k).toBe("strike")
   })
 })
+
+describe("move effect", () => {
+  it("cards and relics grant extra free moves", () => {
+    const run = setup()
+    const cs = run.combat!
+    const before = cs.freeMoves
+    playCard(cs, run, card([{ k: "move", n: 2 }], { kind: "self" }, "move"), null)
+    expect(cs.freeMoves).toBe(before + 2)
+    run.relics = [{ uid: "rm", name: { fr: "", en: "" }, trigger: "kill", effect: { k: "moves", n: 1 }, rarity: "common", icon: 1, family: "core" } as never]
+    cs.enemies[0].hp = 1
+    playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
+    expect(cs.freeMoves).toBe(before + 3)
+  })
+})

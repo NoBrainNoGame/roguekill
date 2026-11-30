@@ -166,14 +166,14 @@ function relicRow(icon: number, name: string, text: string, potion: boolean): Co
   const row = new Container()
   const w = W - 24
   const desc = txt(text, { size: 15, color: GREY, wrap: w - 52, lineHeight: 14 })
-  const hgt = Math.max(46, 26 + desc.height + 4)
+  const nt = txt(name, { size: 18, wrap: w - 52 })
+  nt.position.set(46, 4)
+  desc.position.set(46, 4 + nt.height + 2)
+  const hgt = Math.max(46, desc.y + desc.height + 6)
   row.addChild(box(w, hgt, { border: SHADOW }))
   const ic = sprite(potion ? potionTexture(icon) : relicTexture(icon), 2.5, 0.5, 0.5)
   ic.position.set(24, hgt / 2)
   row.addChild(ic)
-  const nt = txt(name, { size: 18, wrap: w - 52 })
-  nt.position.set(46, 4)
-  desc.position.set(46, 24)
   row.addChild(nt, desc)
   return row
 }

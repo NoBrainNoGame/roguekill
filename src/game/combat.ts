@@ -454,6 +454,9 @@ function applyRelicInner(c: Ctx, r: Relic, n: number, source?: Unit): void {
       c.cs.feast = (c.cs.feast ?? 0) + n
       c.ev.push({ t: "text", at: hero.pos, text: { fr: `Festin +${n}`, en: `Feast +${n}` } })
       break
+    case "moves":
+      gainMoves(c, n)
+      break
     case "storeEnergy":
       c.cs.storedEnergy = (c.cs.storedEnergy ?? 0) + n
       c.ev.push({ t: "text", at: hero.pos, text: { fr: `+${n} Énergie (prochain tour)`, en: `+${n} Energy (next turn)` } })
@@ -494,6 +497,14 @@ export function isBehind(target: Unit, from: Hex): boolean {
   const a = dirTo(target.pos, from)
   const diff = Math.min(mod6(a - target.facing), mod6(target.facing - a))
   return diff >= 2
+}
+
+function gainMoves(c: Ctx, n: number): void {
+  if (n <= 0) return
+  if (c.cs.turn === 0) c.cs.storedMoves = (c.cs.storedMoves ?? 0) + n
+  else c.cs.freeMoves += n
+  c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: `+${n} déplacement${n > 1 ? "s" : ""}`, en: `+${n} move${n > 1 ? "s" : ""}` } })
+  clog(c, "good", (l) => (l === "fr" ? `Toi : +${n} déplacement${n > 1 ? "s" : ""}` : `You: +${n} move${n > 1 ? "s" : ""}`) + (c.cause ? ` (${c.cause[l]})` : ""))
 }
 
 function gainBlock(c: Ctx, u: Unit, n: number): void {
@@ -904,6 +915,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "energy":
         cs.energy += e.n
+        break
+      case "move":
+        gainMoves(c, e.n)
         break
       case "heal":
         heal(c, hero, e.n)
@@ -1546,7 +1560,8 @@ function startPlayerTurn(c: Ctx): void {
   cs.lastPlayed = undefined
   cs.energy = ENERGY_BASE + c.mods.maxEnergy + (cs.storedEnergy ?? 0)
   cs.storedEnergy = 0
-  cs.freeMoves = 1 + c.mods.freeMoves
+  cs.freeMoves = 1 + c.mods.freeMoves + (cs.storedMoves ?? 0)
+  cs.storedMoves = 0
   const blockLeft = cs.hero.block
   cs.hero.block = 0
   c.ev.push({ t: "phase", side: "player" })

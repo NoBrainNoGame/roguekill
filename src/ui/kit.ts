@@ -5,7 +5,7 @@ import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { autoDesc } from "../game/automata"
-import { ASPECT_DESC, aspectName, cardKeywords, cardText, cardTitle, KEYWORDS, targetLabel } from "../game/text"
+import { ASPECT_DESC, aspectName, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS, targetLabel } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { cardIconTexture, glyphTexture } from "../gfx/sprites"
@@ -149,16 +149,60 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   tl.position.set(w / 2, h - (o.big ? 6 : 3))
   c.addChild(tl)
   const room = h - top - (o.big ? 30 : 15)
-  const text = cardText(card, getLang(), o.mods)
+  const lines = cardLines(card, getLang(), o.mods)
   let size = o.big ? 22 : o.tall ? 15 : 14
-  let desc = txt(text, { size, ax: 0.5, ay: 0, align: "center", wrap: w - 6, color: playable ? PAPER : 0x8a877f, lineHeight: Math.round(size * 0.85) })
+  let desc = linesBlock(lines, size, w - 6, playable)
   while (desc.height > room && size > 10) {
-    desc.destroy()
+    desc.destroy({ children: true })
     size -= 1
-    desc = txt(text, { size, ax: 0.5, ay: 0, align: "center", wrap: w - 6, color: playable ? PAPER : 0x8a877f, lineHeight: Math.round(size * 0.85) })
+    desc = linesBlock(lines, size, w - 6, playable)
   }
-  desc.position.set(w / 2, top + Math.max(0, Math.floor((room - desc.height) / 2)))
+  if (desc.height > room) desc.scale.set(room / desc.height)
+  desc.position.set(w / 2 - desc.width / 2, top + Math.max(0, Math.floor((room - desc.height) / 2)))
   c.addChild(desc)
+  return c
+}
+
+function linesBlock(lines: string[], size: number, maxW: number, playable: boolean): Container {
+  const block = new Container()
+  const lh = Math.round(size * 0.92)
+  let y = 0
+  const parts = lines.map((l) => fitLine(l, size, maxW, playable ? PAPER : 0x8a877f, playable))
+  const bw = Math.max(...parts.map((p) => p.width))
+  for (const p of parts) {
+    p.position.set((bw - p.width) / 2, y)
+    block.addChild(p)
+    y += lh
+  }
+  return block
+}
+
+export function fitLine(line: string, size: number, maxW: number, color: number = PAPER, accentIcons = true): Container {
+  const c = new Container()
+  const plain = txt(line.replace(/\.$/, ""), { size, color })
+  if (plain.width <= maxW) {
+    c.addChild(plain)
+    return c
+  }
+  plain.destroy()
+  const lang = getLang()
+  const scale = Math.max(1, Math.round(size / 7))
+  let x = 0
+  const mid = Math.round(size * 0.5)
+  for (const tk of compactLine(line, lang)) {
+    if ("icon" in tk) {
+      const s = sprite(glyphTexture(tk.icon, accentIcons ? "accent" : "paper"), scale, 0, 0.5)
+      s.position.set(x, mid)
+      c.addChild(s)
+      x += s.width + 2
+    } else {
+      const tt = txt(tk.t, { size, color })
+      tt.position.set(x, 0)
+      c.addChild(tt)
+      x += tt.width + Math.round(size * 0.25)
+    }
+  }
+  if (c.width > maxW) c.scale.set(maxW / c.width)
   return c
 }
 
@@ -277,7 +321,7 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
   const lang = getLang()
   const lines: InspectLine[] = [
     { text: `${t("cost", { n: card.cost })} · ${targetLabel(card.target, lang)} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
-    { text: cardText(card, lang, mods), size: 19 },
+    { text: cardLines(card, lang, mods).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 19 },
     { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: [{ label: aspectName(card.aspect, lang), act: () => inspectAspect(card.aspect) }] },
   ]
   for (const k of cardKeywords(card)) if (KEYWORDS[k]) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })

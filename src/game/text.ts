@@ -40,10 +40,11 @@ const FX: Dict = {
   draw: L("Pioche {n}", "Draw {n}"),
   energy: L("+{n} Énergie", "+{n} Energy"),
   crystal: L("Crée un Cristal", "Create a Crystal"),
-  crystalArc: L("Crée des Cristaux sur les 3 cases devant toi", "Create Crystals on the 3 cells in front of you"),
-  crystalNova: L("Crée des Cristaux sur toutes les cases libres autour de toi", "Create Crystals on every free cell around you"),
+  crystalArc: L("Crée 3 Cristaux devant toi", "Create 3 Crystals in front"),
+  crystalNova: L("Crée des Cristaux autour", "Create Crystals around you"),
   shatter: L("Brise tous les Cristaux, éclats +{n}", "Shatter every Crystal, shards +{n}"),
   combust: L("Combustion ×{n}", "Combust ×{n}"),
+  move: L("+{n} Déplacement", "+{n} Move"),
   stoke: L("Attise {n}", "Stoke {n}"),
   portal: L("Ouvre une Faille", "Open a Rift"),
   impact: L("Impact {n}", "Impact {n}"),
@@ -89,6 +90,112 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
   }
 }
 
+export function cardLines(card: Card, lang: Lang, mods?: Mods): string[] {
+  const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, {}) : effectText(e, lang, mods)))
+  if (!parts.length) parts.push(card.target.kind === "blink" ? (lang === "fr" ? `Téléportation ${card.target.range ?? ""}` : `Teleport ${card.target.range ?? ""}`) : targetLabel(card.target, lang))
+  if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
+  if (card.ghost) parts.push(tr(FX.ghost, lang))
+  return parts
+}
+
+const ICON_WORDS: Record<Lang, [RegExp, string][]> = {
+  fr: [
+    [/^Brûlure$/, "burn"],
+    [/^Fracture$/, "fracture"],
+    [/^Armure$/, "block"],
+    [/^Énergie$/, "energy"],
+    [/^Puissance$/, "power"],
+    [/^Pioche$/, "deck"],
+    [/^PV$/, "heart"],
+    [/^Soigne$/, "heart"],
+    [/^Cristal$|^Cristaux$/, "crystal"],
+    [/^Étourdit$/, "stun"],
+    [/^Repousse$/, "pushg"],
+    [/^Attire$/, "pullg"],
+    [/^Inflige$/, "dmg"],
+    [/^Emprise$/, "charm"],
+    [/^Festin$/, "fang"],
+    [/^Déplacement$/, "boot"],
+    [/^Corruption$/, "corruption"],
+    [/^Chaîne$/, "link"],
+    [/^Impact$/, "boom"],
+    [/^Combustion$/, "fire"],
+    [/^Attise$/, "fire"],
+    [/^Faille$/, "blink"],
+    [/^Invoque$/, "gear"],
+    [/^Épuisable$/, "exhaust"],
+    [/^Spectrale$/, "ghost"],
+    [/^Réplique$/, "ghost"],
+    [/^Exécute$/, "skull"],
+    [/^tir$/, "shoot"],
+    [/^frappe$/, "strike"],
+    [/^soin$/, "heart"],
+    [/^attire$/, "pullg"],
+    [/^repousse$/, "pushg"],
+    [/^devant$/, "charge"],
+  ],
+  en: [
+    [/^Burn$/, "burn"],
+    [/^Fracture$/, "fracture"],
+    [/^Block$/, "block"],
+    [/^Energy$/, "energy"],
+    [/^Power$/, "power"],
+    [/^Draw$/, "deck"],
+    [/^HP$/, "heart"],
+    [/^Heal$/, "heart"],
+    [/^Crystals?$/, "crystal"],
+    [/^Stun$/, "stun"],
+    [/^Push$/, "pushg"],
+    [/^Pull$/, "pullg"],
+    [/^Deal$/, "dmg"],
+    [/^Thrall$/, "charm"],
+    [/^Feast$/, "fang"],
+    [/^Move$/, "boot"],
+    [/^Corruption$/, "corruption"],
+    [/^Chain$/, "link"],
+    [/^Impact$/, "boom"],
+    [/^Combust$/, "fire"],
+    [/^Stoke$/, "fire"],
+    [/^Rift$/, "blink"],
+    [/^Summon$/, "gear"],
+    [/^Exhaust$/, "exhaust"],
+    [/^Spectral$/, "ghost"],
+    [/^Replica$/, "ghost"],
+    [/^Execute$/, "skull"],
+    [/^shot$/, "shoot"],
+    [/^hit$/, "strike"],
+    [/^heal$/, "heart"],
+    [/^pull$/, "pullg"],
+    [/^push$/, "pushg"],
+  ],
+}
+
+const FILLER: Record<Lang, Set<string>> = {
+  fr: new Set(["un", "une", "le", "la", "les", "de", "du", "des", "tous", "toutes", "sur", "à", "aux", "ton", "tes", "sa", "son", "ses", "toi", "crée"]),
+  en: new Set(["a", "an", "the", "of", "on", "to", "your", "its", "every", "all", "you", "create", "in"]),
+}
+
+export type LineToken = { t: string } | { icon: string }
+
+export function compactLine(line: string, lang: Lang): LineToken[] {
+  const out: LineToken[] = []
+  for (const raw of line.replace(/\.$/, "").replace(/[()]/g, " ").replace(/,/g, " ").split(/\s+/)) {
+    if (!raw) continue
+    const m = raw.match(/^([^,.:()]+)([,.:()]*)$/)
+    const word = m ? m[1] : raw
+    const tail = m ? m[2] : ""
+    const hit = ICON_WORDS[lang].find(([re]) => re.test(word))
+    if (hit) {
+      out.push({ icon: hit[1] })
+      if (tail.replace(/[,.]/g, "")) out.push({ t: tail.replace(/[,.]/g, "") })
+      continue
+    }
+    if (FILLER[lang].has(word.toLowerCase())) continue
+    out.push({ t: word + tail.replace(/[.]/g, "") })
+  }
+  return out
+}
+
 export function cardText(card: Card, lang: Lang, mods?: Mods): string {
   const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, {}) : effectText(e, lang, mods)))
   if (!parts.length) parts.push(card.target.kind === "blink" ? (lang === "fr" ? `Téléportation (${targetLabel(card.target, lang)})` : `Teleport (${targetLabel(card.target, lang)})`) : targetLabel(card.target, lang))
@@ -107,6 +214,7 @@ export const KEYWORDS: Record<string, Loc> = {
   stoke: L("Attise X : tous les ennemis déjà en feu gagnent X Brûlure.", "Stoke X: every enemy already burning gains X Burn."),
   portal: L("Faille : crée deux portails liés, un sur ta case et un sur la case ciblée. Toute unité qui entre dans l'un (en marchant, poussée ou attirée) ressort par l'autre. Une seule paire à toi à la fois.", "Rift: creates two linked portals, one on your cell and one on the target cell. Any unit entering one (walking, pushed or pulled) comes out of the other. Only one pair of yours at a time."),
   impact: L("Impact X : à ton arrivée, inflige X à chaque ennemi adjacent.", "Impact X: when you land, deal X to each adjacent enemy."),
+  move: L("Déplacement : te déplacer d'une case adjacente sans dépenser d'énergie (touche une case en pointillés). Tu en as 1 par tour ; les bonus s'ajoutent pour ce tour.", "Move: step to an adjacent cell without spending energy (tap a dotted cell). You get 1 per turn; bonuses add to it for this turn."),
   echo: L("Réplique : ajoute à ta main une copie Spectrale de cette carte.", "Replica: adds a Spectral copy of this card to your hand."),
   replay: L("Rejoue : ajoute à ta main une copie Spectrale de la dernière carte jouée ce tour.", "Replay: adds a Spectral copy of the last card played this turn to your hand."),
   ghost: L("Spectrale : coûte 0 et s'épuise après usage ou en fin de tour (compte comme une carte épuisée pour tes reliques).", "Spectral: costs 0 and exhausts after use or at end of turn (counts as an exhausted card for your relics)."),
@@ -254,6 +362,7 @@ const RFX: Record<string, Loc> = {
   gold: L("+{n} éclats", "+{n} shards"),
   fractureRandom: L("Fracture {n} à un ennemi au hasard", "Fracture {n} to a random enemy"),
   feast: L("+{n} Festin (dégâts de tes attaques ce combat)", "+{n} Feast (your attack damage this combat)"),
+  moves: L("+{n} Déplacement ce tour", "+{n} Move this turn"),
 }
 
 const SCALE_UNIT: Record<string, Loc> = {

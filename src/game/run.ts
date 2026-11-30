@@ -5,6 +5,7 @@ import { generateEvent } from "../gen/events"
 import { generateHero } from "../gen/heroes"
 import { generateConsumable, generateMutation, generateRelic } from "../gen/items"
 import { BALANCE } from "./balance"
+import { cardSupported, relicSupported } from "./synergy"
 import { createCombat } from "./combat"
 import { cardDiff, aspectName } from "./text"
 import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
@@ -161,7 +162,7 @@ export function enterDoor(run: RunState, index: number): void {
 function newRelic(run: RunState, rng: Rng, rarity?: Relic["rarity"]): Relic {
   let r = generateRelic(rng, { uid: nextUid(run, "r"), rarity, aspects: run.aspects, families: unlockedFamilies(run.unlocked) })
   let guard = 0
-  while (run.relics.some((x) => x.name.en === r.name.en) && guard++ < 5) {
+  while ((run.relics.some((x) => x.name.en === r.name.en) || !relicSupported(r, run.deck)) && guard++ < 10) {
     r = generateRelic(rng, { uid: r.uid, rarity, aspects: run.aspects, families: unlockedFamilies(run.unlocked) })
   }
   return r
@@ -176,6 +177,7 @@ export function rewardCards(run: RunState, rng: Rng, count: number, elite = fals
     const rarity = forced ?? rollRarity(rng, run.act, elite)
     const c = generateCard(rng, { aspect, rarity, uid: nextUid(run, "c"), deck: run.deck })
     if (out.some((o) => o.tpl === c.tpl)) continue
+    if (!cardSupported(c, run.deck)) continue
     out.push(c)
   }
   return out
