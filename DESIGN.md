@@ -14,7 +14,7 @@ Jeu : https://roguekill.nobrainnogame.ghom.fr
 | Univers | Cosmique / weird |
 | Procédural | Cartes (effets composés), ennemis + IA, art pixel (sprites, icônes, tuiles), héros, reliques, mutations, consommables, événements, terrain, noms |
 | Économie de tour | 3 énergie / tour + 1 déplacement gratuit d'une case |
-| Deck | Petit deck serré : 8 au départ, 15 maximum |
+| Deck | Petit deck serré : 8 au départ, 20 maximum |
 | Synergies | 8 aspects (mots-clés) communs + 2 aspects biaisés par héros |
 | Méta | Uniquement des déblocages de variété (horizontaux), obtenus par des exploits, jamais de puissance permanente |
 | Structure | Choix de portes (2-3 par étape) |

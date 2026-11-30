@@ -3,7 +3,7 @@ import { getLang, loc, t } from "../engine/i18n"
 import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { computeMods } from "../game/mods"
-import { STEPS_PER_ACT } from "../game/run"
+import { MAX_DECK, STEPS_PER_ACT } from "../game/run"
 import { ASPECT_PERK, aspectName, cardText, mutationText, relicText } from "../game/text"
 import { ALL_ASPECTS, type Card, type CombatLogEntry, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
@@ -198,7 +198,7 @@ function deckTab(run: RunState, c: Container): number {
   let y = 4
   const cols = 4
   const gap = (W - cols * CARD_W) / (cols + 1)
-  y = para(c, y, `${run.deck.length}/15 · ${t("deckHint")}`, { color: GREY, size: 15 })
+  y = para(c, y, `${run.deck.length}/${MAX_DECK} · ${t("deckHint")}`, { color: GREY, size: 15 })
   for (const a of order) {
     const cards = run.deck.filter((x) => x.aspect === a)
     if (!cards.length) continue

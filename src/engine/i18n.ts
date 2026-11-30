@@ -139,7 +139,7 @@ const UI = {
   pickUpgrade: { fr: "Choisis une carte à améliorer", en: "Choose a card to upgrade" },
   pickRemove: { fr: "Choisis une carte à retirer", en: "Choose a card to remove" },
   pickDuplicate: { fr: "Choisis une carte à dupliquer", en: "Choose a card to duplicate" },
-  pickReplace: { fr: "Deck plein (15) : quelle carte remplacer ?", en: "Deck full (15): which card to replace?" },
+  pickReplace: { fr: "Deck plein (20) : quelle carte remplacer ?", en: "Deck full (20): which card to replace?" },
   cancel: { fr: "Annuler", en: "Cancel" },
   before: { fr: "Avant", en: "Before" },
   after: { fr: "Après", en: "After" },

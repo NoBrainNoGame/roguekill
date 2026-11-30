@@ -15,7 +15,7 @@ import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
 import type { Aspect, Card, Door, Legacy, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
 
 export const STEPS_PER_ACT = 6
-export const MAX_DECK = 15
+export const MAX_DECK = 20
 export const MIN_DECK = 5
 export const MAX_CONSUMABLES = 3
 export const ACTS = 3
