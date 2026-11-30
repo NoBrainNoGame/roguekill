@@ -4,7 +4,7 @@ import { setHaptics } from "../engine/haptics"
 import { getLang, setLang, t } from "../engine/i18n"
 import { applyLayout, press } from "../engine/pixi"
 import { G, W, persist } from "../engine/services"
-import { recordRun } from "../game/meta"
+import { newMeta, recordRun } from "../game/meta"
 import { computeMods } from "../game/mods"
 import { STEPS_PER_ACT } from "../game/run"
 import { aspectName, mutationText, relicText } from "../game/text"
@@ -249,7 +249,23 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     })
     ab.position.set(W / 2 - 120, y)
     layer.addChild(ab)
+    y += 50
   }
+  let wipeArmed = false
+  const wipe = button(t("wipeSave"), 240, 42, () => {
+    if (!wipeArmed) {
+      wipeArmed = true
+      ;(wipe.children[1] as ReturnType<typeof txt>).text = t("wipeConfirm")
+      audio.play("error")
+      return
+    }
+    G.run = null
+    G.meta = newMeta()
+    persist()
+    location.reload()
+  }, { size: 16 })
+  wipe.position.set(W / 2 - 120, Math.max(y, G.H - 100))
+  layer.addChild(wipe)
   const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 15, color: SHADOW + 0x555555, ax: 0.5 })
   foot.position.set(W / 2, G.H - 30)
   layer.addChild(foot)

@@ -77,6 +77,8 @@ const UI = {
   passive: { fr: "Passif", en: "Passive" },
   start: { fr: "Partir", en: "Depart" },
   depth: { fr: "Profondeur {n}", en: "Depth {n}" },
+  wipeSave: { fr: "Supprimer la sauvegarde", en: "Delete save data" },
+  wipeConfirm: { fr: "Tout effacer ? Touche encore", en: "Erase everything? Tap again" },
   depthNone: { fr: "Surface (normal)", en: "Surface (normal)" },
   depthTitle: { fr: "Profondeurs", en: "Depths" },
   depthHint: { fr: "Chaque victoire ouvre la profondeur suivante. Les effets se cumulent.", en: "Each victory opens the next depth. Effects stack." },
