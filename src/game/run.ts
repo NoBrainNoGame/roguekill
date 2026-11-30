@@ -41,9 +41,9 @@ export function newRun(seed: number, meta: MetaState, daily = false): RunState {
     gold: 0,
     corruption: 0,
     archetypes: rng.sample(aspects, 2),
-    bestiary: [1, 2, 3].map((a) => generateBestiary(new Rng(seedFrom(seed, "bestiary", a)), a)),
+    bestiary: [1, 2, 3].map((a) => generateBestiary(new Rng(seedFrom(seed, "bestiary", a)), a, meta.unlocked)),
     doors: [],
-    stats: { kills: 0, voidKills: 0, bumpKills: 0, friendlyKills: 0, maxCardsInTurn: 0, flawless: 0, consumablesUsed: 0, bossesKilled: 0, damageTaken: 0, turns: 0 },
+    stats: { kills: 0, voidKills: 0, bumpKills: 0, friendlyKills: 0, maxCardsInTurn: 0, flawless: 0, consumablesUsed: 0, bossesKilled: 0, elitesKilled: 0, damageTaken: 0, turns: 0 },
     uid: 0,
     unlocked: [...meta.unlocked],
     newUnlocks: [],
@@ -58,7 +58,7 @@ export function newRun(seed: number, meta: MetaState, daily = false): RunState {
 export function rollHero(run: RunState): HeroDef {
   const aspects = unlockedAspects(run.unlocked)
   const families = unlockedFamilies(run.unlocked)
-  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.unlocked.includes("hero:triple"))
+  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.unlocked.includes("hero:triple"), run.unlocked)
 }
 
 export function rerollHero(run: RunState): HeroDef {
@@ -160,10 +160,10 @@ export function enterDoor(run: RunState, index: number): void {
 }
 
 function newRelic(run: RunState, rng: Rng, rarity?: Relic["rarity"]): Relic {
-  let r = generateRelic(rng, { uid: nextUid(run, "r"), rarity, aspects: run.aspects, families: unlockedFamilies(run.unlocked) })
+  let r = generateRelic(rng, { uid: nextUid(run, "r"), rarity, aspects: run.aspects, families: unlockedFamilies(run.unlocked), unlocked: run.unlocked })
   let guard = 0
   while ((run.relics.some((x) => x.name.en === r.name.en) || !relicSupported(r, run.deck)) && guard++ < 10) {
-    r = generateRelic(rng, { uid: r.uid, rarity, aspects: run.aspects, families: unlockedFamilies(run.unlocked) })
+    r = generateRelic(rng, { uid: r.uid, rarity, aspects: run.aspects, families: unlockedFamilies(run.unlocked), unlocked: run.unlocked })
   }
   return r
 }
@@ -175,7 +175,7 @@ export function rewardCards(run: RunState, rng: Rng, count: number, elite = fals
   while (out.length < count && guard++ < 30) {
     const aspect = pickAspectForReward(rng, run.aspects, run.archetypes, aspects)
     const rarity = forced ?? rollRarity(rng, run.act, elite)
-    const c = generateCard(rng, { aspect, rarity, uid: nextUid(run, "c"), deck: run.deck })
+    const c = generateCard(rng, { aspect, rarity, uid: nextUid(run, "c"), deck: run.deck, unlocked: run.unlocked })
     if (out.some((o) => o.tpl === c.tpl)) continue
     if (!cardSupported(c, run.deck)) continue
     out.push(c)
@@ -205,6 +205,7 @@ export function winCombat(run: RunState): void {
     reward.gold = rng.int(9, 14) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3)
   } else if (cs.kind === "elite") {
+    run.stats.elitesKilled = (run.stats.elitesKilled ?? 0) + 1
     reward.gold = rng.int(24, 32) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3, true)
     reward.relics = [newRelic(run, rng, rng.chance(0.4) ? "rare" : "common")]

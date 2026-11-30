@@ -410,6 +410,7 @@ export interface RunStats {
   flawless: number
   consumablesUsed: number
   bossesKilled: number
+  elitesKilled?: number
   damageTaken: number
   turns: number
 }
@@ -458,4 +459,5 @@ export interface RunState {
   ended?: boolean
   log?: import("./journal").LogEntry[]
   lastCombatLog?: CombatLogEntry[]
+  insight?: import("./unlocks").InsightBreakdown
 }

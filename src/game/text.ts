@@ -305,7 +305,7 @@ export function statText(s: StatMod, lang: Lang): string {
   return tr(STAT[s.stat], lang, { n: Math.abs(s.n), s: s.n >= 0 ? "+" : "-" })
 }
 
-const TRIG: Record<string, Loc> = {
+export const TRIG: Record<string, Loc> = {
   combatStart: L("Début de combat", "Combat start"),
   turnStart: L("Début de tour", "Turn start"),
   turnStartEvery: L("Tous les {e} tours", "Every {e} turns"),

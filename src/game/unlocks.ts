@@ -1,0 +1,110 @@
+import type { Aspect, Behavior, Loc, RunState, Terrain, Trait, Trigger } from "./types"
+
+const L = (fr: string, en: string): Loc => ({ fr, en })
+
+export const ADV_CARDS = new Set([
+  "sprint", "seek", "windup",
+  "abyss",
+  "firewall", "immolate", "combust", "stoke",
+  "bastion", "resonance", "geode", "survey", "brace",
+  "gate", "rupture", "flicker", "phase", "scavenge",
+  "shatter", "wither", "rot",
+  "echoline", "resound", "afterimage", "mirror", "recall", "focus",
+  "grapple", "repulsor", "aegis", "mender", "overclock", "repair",
+  "thrall", "insight", "scout",
+  "maw", "gorge", "hunt", "rage",
+])
+
+export const ADV_TRIGGERS = new Set<Trigger>(["bump", "reshuffle", "zeroCost", "consumable", "stunned", "crystalBreak", "terrainMade", "voidFall", "illusion", "summoned", "contagion", "disintegrate", "riftUsed", "ghostPlayed", "charmed"])
+export const BASE_BEHAVIORS: Behavior[] = ["brute", "archer", "charger", "mortar", "guardian", "summoner"]
+export const ADV_BEHAVIORS: Behavior[] = ["pyro", "blinker", "kamikaze", "leech", "shover", "harpooner", "hexer", "healer"]
+export const BASE_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying"]
+export const ADV_TRAITS: Trait[] = ["pyrophore", "mirage", "explosive", "regen", "thorns", "berserk", "veiled", "splitting"]
+export const BASE_TERRAINS: Terrain[] = ["floor", "rock", "void", "crystal"]
+export const ADV_TERRAINS: Terrain[] = ["ember", "rift", "sanctum"]
+
+export interface Pack {
+  id: string
+  name: Loc
+  items: string[]
+}
+
+export const PACKS: Pack[] = [
+  { id: "p-echo", name: L("L'aspect Écho", "The Echo aspect"), items: ["aspect:echo"] },
+  { id: "p-eye", name: L("L'aspect Œil", "The Eye aspect"), items: ["aspect:eye"] },
+  { id: "p-hunger", name: L("L'aspect Faim", "The Hunger aspect"), items: ["aspect:hunger"] },
+  { id: "p-ember2", name: L("Braise : le feu qui se propage", "Ember: fire that spreads"), items: ["card:firewall", "card:combust", "card:stoke", "relic:contagion"] },
+  { id: "p-crystal2", name: L("Cristal : la détonation", "Crystal: detonation"), items: ["card:resonance", "card:geode", "card:bastion", "relic:crystalBreak"] },
+  { id: "p-forge2", name: L("Forge : nouveaux automates", "Forge: new automatons"), items: ["card:grapple", "card:repulsor", "card:aegis", "relic:summoned"] },
+  { id: "p-rift2", name: L("Faille : les portails", "Rift: portals"), items: ["card:gate", "card:rupture", "card:flicker", "relic:riftUsed"] },
+  { id: "p-entropy2", name: L("Entropie : réactions en chaîne", "Entropy: chain reactions"), items: ["card:shatter", "card:wither", "card:rot", "relic:disintegrate"] },
+  { id: "p-void2", name: L("Vide : les gouffres", "Void: chasms"), items: ["card:abyss", "relic:voidFall", "relic:bump"] },
+  { id: "p-echo2", name: L("Écho : les Répliques", "Echo: Replicas"), items: ["card:echoline", "card:resound", "card:afterimage", "card:mirror", "relic:ghostPlayed", "relic:zeroCost"] },
+  { id: "p-eye2", name: L("Œil : l'Emprise", "Eye: Thrall"), items: ["card:thrall", "card:insight", "card:scout", "relic:charmed", "relic:stunned"] },
+  { id: "p-hunger2", name: L("Faim : le Festin", "Hunger: the Feast"), items: ["card:maw", "card:gorge", "card:hunt", "card:rage"] },
+  { id: "p-forge3", name: L("Forge : la maintenance", "Forge: maintenance"), items: ["card:mender", "card:overclock", "card:repair"] },
+  { id: "p-tools", name: L("Outils du vagabond", "Wanderer's tools"), items: ["card:sprint", "card:seek", "card:windup", "card:recall", "card:scavenge", "card:survey", "card:brace", "card:focus", "card:immolate", "card:phase", "relic:reshuffle", "relic:consumable"] },
+  { id: "p-convert", name: L("Reliques de conversion", "Conversion relics"), items: ["relic:scale", "relic:terrainMade", "relic:illusion"] },
+  { id: "p-pyro", name: L("Les Brasiers et les pyromanes", "Pyres and pyromaniacs"), items: ["terrain:ember", "enemy:pyro", "trait:pyrophore"] },
+  { id: "p-blink", name: L("Les Failles et les rôdeurs", "Rifts and stalkers"), items: ["terrain:rift", "enemy:blinker", "trait:mirage"] },
+  { id: "p-kamikaze", name: L("Les kamikazes", "Kamikazes"), items: ["enemy:kamikaze", "trait:explosive"] },
+  { id: "p-leech", name: L("Les sangsues", "Leeches"), items: ["enemy:leech", "trait:regen"] },
+  { id: "p-shover", name: L("Les cogneurs", "Shovers"), items: ["enemy:shover", "trait:thorns"] },
+  { id: "p-harpoon", name: L("Les harponneurs", "Harpooners"), items: ["enemy:harpooner", "trait:berserk"] },
+  { id: "p-hexer", name: L("Les sorciers voilés", "Veiled hexers"), items: ["enemy:hexer", "trait:veiled"] },
+  { id: "p-healer", name: L("Les guérisseurs", "Healers"), items: ["enemy:healer", "trait:splitting"] },
+  { id: "p-sanctum", name: L("Les sanctuaires", "Sanctums"), items: ["terrain:sanctum"] },
+]
+
+export const has = (unlocked: string[], id: string) => unlocked.includes(id)
+export const cardTplUnlocked = (unlocked: string[], tpl: string) => !ADV_CARDS.has(tpl) || unlocked.includes(`card:${tpl}`)
+export const triggerUnlocked = (unlocked: string[], tr: Trigger | "passive") => tr === "passive" || !ADV_TRIGGERS.has(tr as Trigger) || unlocked.includes(`relic:${tr}`)
+export const behaviorUnlocked = (unlocked: string[], b: Behavior) => BASE_BEHAVIORS.includes(b) || unlocked.includes(`enemy:${b}`)
+export const traitUnlocked = (unlocked: string[], t: Trait) => BASE_TRAITS.includes(t) || unlocked.includes(`trait:${t}`)
+export const terrainUnlocked = (unlocked: string[], t: Terrain) => BASE_TERRAINS.includes(t) || unlocked.includes(`terrain:${t}`)
+export const aspectUnlockedIn = (unlocked: string[], a: Aspect) => !["echo", "eye", "hunger"].includes(a) || unlocked.includes(`aspect:${a}`)
+
+export function packDone(unlocked: string[], p: Pack): boolean {
+  return unlocked.includes(p.id) || p.items.every((i) => unlocked.includes(i))
+}
+
+export function nextPack(unlocked: string[]): Pack | null {
+  return PACKS.find((p) => !packDone(unlocked, p)) ?? null
+}
+
+export function revealCost(unlocked: string[]): number {
+  const done = PACKS.filter((p) => packDone(unlocked, p)).length
+  return 3 + Math.floor(done / 2)
+}
+
+export interface InsightBreakdown {
+  total: number
+  parts: { label: Loc; n: number }[]
+}
+
+export function runInsight(run: RunState, won: boolean): InsightBreakdown {
+  const steps = (run.act - 1) * 7 + run.step
+  const parts: { label: Loc; n: number }[] = []
+  if (steps) parts.push({ label: L("Salles traversées", "Rooms cleared"), n: steps })
+  const elites = run.stats.elitesKilled ?? 0
+  if (elites) parts.push({ label: L("Élites vaincues", "Elites defeated"), n: elites * 2 })
+  if (run.stats.bossesKilled) parts.push({ label: L("Gardiens vaincus", "Guardians defeated"), n: run.stats.bossesKilled * 3 })
+  if (won) parts.push({ label: L("Victoire", "Victory"), n: 6 })
+  if (!parts.length) parts.push({ label: L("Premier pas", "First step"), n: 1 })
+  return { total: parts.reduce((s, p) => s + p.n, 0), parts }
+}
+
+export function applyInsight(meta: { unlocked: string[]; insight?: number }, gained: number): Pack[] {
+  meta.insight = (meta.insight ?? 0) + gained
+  const out: Pack[] = []
+  for (;;) {
+    const p = nextPack(meta.unlocked)
+    if (!p) break
+    const cost = revealCost(meta.unlocked)
+    if (meta.insight < cost) break
+    meta.insight -= cost
+    for (const id of [p.id, ...p.items]) if (!meta.unlocked.includes(id)) meta.unlocked.push(id)
+    out.push(p)
+  }
+  return out
+}

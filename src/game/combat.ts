@@ -1608,7 +1608,7 @@ export function resetTurn(run: RunState): boolean {
 
 export function buildEncounter(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
   const extra = threatTraits(run.relics)
-  return buildEncounterBase(run, kind, rng).map((s) => (s.tier === "elite" || s.tier === "boss" ? withExtraTraits(rng, s, extra) : s))
+  return buildEncounterBase(run, kind, rng).map((s) => (s.tier === "elite" || s.tier === "boss" ? withExtraTraits(rng, s, extra, run.unlocked) : s))
 }
 
 function buildEncounterBase(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
@@ -1623,7 +1623,7 @@ function buildEncounterBase(run: RunState, kind: CombatState["kind"], rng: Rng):
   let budget = BALANCE.encounterBudget[run.act] + run.step * BALANCE.encounterBudgetPerStep
   if (kind === "elite") {
     const base = rng.pick(best.species)
-    out.push(eliteOf(rng, base, run.act))
+    out.push(eliteOf(rng, base, run.act, run.unlocked))
     budget = BALANCE.eliteCompanions[run.act]
   }
   const early = run.act === 1 && run.step <= 1
@@ -1641,7 +1641,7 @@ function buildEncounterBase(run: RunState, kind: CombatState["kind"], rng: Rng):
 
 export function createCombat(run: RunState, kind: CombatState["kind"], seed: number): CombatState {
   const rng = new Rng(seed)
-  const arena = generateArena(rng.fork("arena"), run.act, kind === "boss")
+  const arena = generateArena(rng.fork("arena"), run.act, kind === "boss", run.unlocked)
   const roster = buildEncounter(run, kind, rng.fork("roster"))
   const best = run.bestiary[run.act - 1]
   const species: Record<string, Species> = {}

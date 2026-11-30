@@ -1,0 +1,349 @@
+import { Container, Graphics, Rectangle } from "pixi.js"
+import { Rng } from "../engine/rng"
+import { getLang, t } from "../engine/i18n"
+import { press } from "../engine/pixi"
+import { G, W } from "../engine/services"
+import { UNLOCKS } from "../game/meta"
+import { aspectName, ASPECT_DESC, BEHAVIOR, cardLines, KEYWORDS, TERRAIN, TRAIT, TRIG } from "../game/text"
+import { ALL_ASPECTS, type Behavior, type Lang, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
+import {
+  ADV_BEHAVIORS,
+  ADV_TERRAINS,
+  ADV_TRAITS,
+  ADV_TRIGGERS,
+  aspectUnlockedIn,
+  BASE_BEHAVIORS,
+  BASE_TERRAINS,
+  BASE_TRAITS,
+  behaviorUnlocked,
+  cardTplUnlocked,
+  nextPack,
+  type Pack,
+  packDone,
+  PACKS,
+  revealCost,
+  terrainUnlocked,
+  traitUnlocked,
+  triggerUnlocked,
+} from "../game/unlocks"
+import { generateCard, TEMPLATES } from "../gen/cards"
+import { PAPER, SHADOW, palette } from "../gfx/palette"
+import { glyphTexture } from "../gfx/sprites"
+import { overlayBase } from "./hud"
+import { aspectChip, box, button, inspect, sprite, txt } from "./kit"
+
+export type CodexTab = "progress" | "content" | "glossary" | "feats"
+
+const GREY = 0xa9a59b
+const DIM = 0x55534d
+
+export function itemLabel(id: string, lang: Lang): string {
+  const [kind, v] = id.split(":")
+  switch (kind) {
+    case "aspect":
+      return `${lang === "fr" ? "Aspect" : "Aspect"} ${aspectName(v, lang)}`
+    case "card": {
+      const c = generateCard(new Rng(7), { tpl: v, uid: "x", rarity: "common" })
+      return `${lang === "fr" ? "Carte" : "Card"} « ${cardLines(c, lang).join(" · ")} » (${aspectName(c.aspect, lang)})`
+    }
+    case "relic":
+      if (v === "scale") return lang === "fr" ? "Reliques de conversion (par Énergie, carte ou Armure restante…)" : "Conversion relics (per leftover Energy, card or Block…)"
+      return `${lang === "fr" ? "Reliques" : "Relics"} : ${TRIG[v]?.[lang] ?? v}`
+    case "enemy":
+      return `${lang === "fr" ? "Ennemi" : "Enemy"} — ${BEHAVIOR[v as Behavior][lang]}`
+    case "trait":
+      return `${lang === "fr" ? "Trait" : "Trait"} ${TRAIT[v as Trait].name[lang]} — ${TRAIT[v as Trait].desc[lang]}`
+    case "terrain":
+      return `${lang === "fr" ? "Terrain" : "Terrain"} ${TERRAIN[v as Terrain].name[lang]} — ${TERRAIN[v as Terrain].desc[lang]}`
+  }
+  return id
+}
+
+export function scrollPanel(layer: Container, top: number, bottom: number, render: (c: Container) => number, startAtEnd = false): void {
+  const viewH = bottom - top
+  const content = new Container()
+  const mask = new Graphics()
+  mask.rect(0, top, W, viewH).fill({ color: 0xffffff })
+  layer.addChild(mask)
+  const view = new Container()
+  view.position.set(0, top)
+  view.mask = mask
+  view.addChild(content)
+  layer.addChild(view)
+  const h = render(content)
+  content.hitArea = new Rectangle(0, 0, W, Math.max(viewH, h))
+  let scrollY = 0
+  const scrollBy = (dy: number) => {
+    scrollY = Math.max(Math.min(0, viewH - h - 10), Math.min(0, scrollY + dy))
+    content.y = scrollY
+  }
+  press(content, { dragStart: () => {}, dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale) })
+  if (startAtEnd) scrollBy(-1e6)
+}
+
+function section(c: Container, y: number, title: string, count?: [number, number]): number {
+  const tt = txt(title, { size: 18, color: palette.accent })
+  tt.position.set(12, y)
+  c.addChild(tt)
+  if (count) {
+    const ct = txt(`${count[0]}/${count[1]}`, { size: 16, ax: 1, color: count[0] === count[1] ? palette.accent : GREY })
+    ct.position.set(W - 12, y + 2)
+    c.addChild(ct)
+  }
+  const line = new Graphics()
+  line.rect(12, y + 22, W - 24, 1).fill({ color: SHADOW })
+  c.addChild(line)
+  return y + 30
+}
+
+function para(c: Container, y: number, text: string, o: { color?: number; size?: number; x?: number } = {}): number {
+  const x = o.x ?? 12
+  const tt = txt(text, { size: o.size ?? 16, color: o.color ?? PAPER, wrap: W - x - 12, lineHeight: Math.round((o.size ?? 16) * 0.9) })
+  tt.position.set(x, y)
+  c.addChild(tt)
+  return y + tt.height + 4
+}
+
+function bar(c: Container, y: number, v: number, max: number): number {
+  const w = W - 24
+  const g = new Graphics()
+  g.rect(12, y, w, 12).fill({ color: SHADOW })
+  g.rect(12, y, Math.round((w * Math.min(v, max)) / Math.max(1, max)), 12).fill({ color: palette.accent })
+  c.addChild(g)
+  const tt = txt(`${Math.min(v, max)}/${max}`, { size: 14, ax: 1, color: PAPER })
+  tt.position.set(W - 14, y + 13)
+  c.addChild(tt)
+  return y + 30
+}
+
+function entry(c: Container, y: number, ok: boolean, title: string, desc: string, icon?: string): number {
+  const x = icon ? 36 : 14
+  if (icon) {
+    const s = sprite(glyphTexture(icon, ok ? "accent" : "paper"), 2, 0.5, 0)
+    s.position.set(22, y + 3)
+    if (!ok) s.alpha = 0.3
+    c.addChild(s)
+  }
+  const tt = txt(ok ? title : t("cxLocked"), { size: 16, color: ok ? PAPER : DIM, wrap: W - x - 12, lineHeight: 15 })
+  tt.position.set(x, y)
+  c.addChild(tt)
+  let yy = y + tt.height + 1
+  if (ok && desc) {
+    const d = txt(desc.charAt(0).toUpperCase() + desc.slice(1), { size: 14, color: GREY, wrap: W - x - 12, lineHeight: 13 })
+    d.position.set(x, yy)
+    c.addChild(d)
+    yy += d.height
+  }
+  return yy + 6
+}
+
+function progressTab(c: Container): number {
+  const lang = getLang()
+  const meta = G.meta
+  const u = meta.unlocked
+  let y = 6
+  const done = PACKS.filter((p) => packDone(u, p)).length
+  y = section(c, y, t("codex"), [done, PACKS.length])
+  const next = nextPack(u)
+  if (next) {
+    y = para(c, y, `${t("cxNext")} : ${next.name[lang]}`, { color: palette.accent, size: 17 })
+    y = bar(c, y, meta.insight ?? 0, revealCost(u))
+  } else y = para(c, y, t("cxAllDone"), { color: palette.accent })
+  y = para(c, y, t("cxHow"), { color: GREY, size: 14 })
+  y += 6
+  PACKS.forEach((p: Pack, i) => {
+    const ok = packDone(u, p)
+    const isNext = p === next
+    const row = new Container()
+    const head = txt(`${i + 1}. ${ok || isNext ? p.name[lang] : t("cxLocked")}`, { size: 17, color: ok ? palette.accent : isNext ? PAPER : DIM, wrap: W - 40 })
+    head.position.set(10, 6)
+    row.addChild(head)
+    let hh = 6 + head.height + 2
+    if (ok) {
+      for (const id of p.items) {
+        const it = txt("• " + itemLabel(id, lang), { size: 14, color: GREY, wrap: W - 48, lineHeight: 13 })
+        it.position.set(14, hh)
+        row.addChild(it)
+        hh += it.height + 1
+      }
+    }
+    hh += 6
+    row.addChildAt(box(W - 24, hh, { border: ok ? palette.accent : isNext ? PAPER : SHADOW }), 0)
+    row.position.set(12, y)
+    c.addChild(row)
+    y += hh + 6
+  })
+  return y + 10
+}
+
+function contentTab(c: Container): number {
+  const lang = getLang()
+  const u = G.meta.unlocked
+  let y = 6
+  const aspOk = ALL_ASPECTS.filter((a) => aspectUnlockedIn(u, a))
+  y = section(c, y, t("cxAspects"), [aspOk.length, ALL_ASPECTS.length])
+  let ax = 12
+  for (const a of ALL_ASPECTS) {
+    const ok = aspectUnlockedIn(u, a)
+    const chip = ok ? aspectChip(a, aspectName(a, lang), 16) : txt("???", { size: 16, color: DIM })
+    if (ax + chip.width > W - 12) {
+      ax = 12
+      y += 26
+    }
+    chip.position.set(ax, y)
+    c.addChild(chip)
+    ax += chip.width + 8
+  }
+  y += 32
+  const tpls = TEMPLATES.filter((tp) => tp.aspect === "neutral" || aspectUnlockedIn(u, tp.aspect))
+  const cardOk = TEMPLATES.filter((tp) => cardTplUnlocked(u, tp.id) && (tp.aspect === "neutral" || aspectUnlockedIn(u, tp.aspect)))
+  y = section(c, y, t("cxCards"), [cardOk.length, TEMPLATES.length])
+  for (const tp of TEMPLATES) {
+    const ok = cardTplUnlocked(u, tp.id) && (tp.aspect === "neutral" || aspectUnlockedIn(u, tp.aspect))
+    const card = generateCard(new Rng(7), { tpl: tp.id, uid: "x", rarity: "common" })
+    y = entry(c, y, ok, `${aspectName(card.aspect, lang)} — ${cardLines(card, lang).join(" · ")}`, "")
+  }
+  void tpls
+  const triggers = Object.keys(TRIG).filter((k) => !k.endsWith("Every")) as Trigger[]
+  const trigOk = triggers.filter((tr) => triggerUnlocked(u, tr))
+  y = section(c, y + 4, t("cxRelics"), [trigOk.length, triggers.length])
+  for (const tr of triggers) y = entry(c, y, triggerUnlocked(u, tr), TRIG[tr][lang].replace("{a}", "…").replace("{e}", "N"), "")
+  const behaviors = [...BASE_BEHAVIORS, ...ADV_BEHAVIORS]
+  y = section(c, y + 4, t("cxEnemies"), [behaviors.filter((b) => behaviorUnlocked(u, b)).length, behaviors.length])
+  for (const b of behaviors) {
+    const [name, ...rest] = BEHAVIOR[b][lang].split(":")
+    y = entry(c, y, behaviorUnlocked(u, b), name, rest.join(":").trim())
+  }
+  const traits = [...BASE_TRAITS, ...ADV_TRAITS]
+  y = section(c, y + 4, t("cxTraits"), [traits.filter((tr) => traitUnlocked(u, tr)).length, traits.length])
+  for (const tr of traits) y = entry(c, y, traitUnlocked(u, tr), TRAIT[tr].name[lang], TRAIT[tr].desc[lang])
+  const terrains = [...BASE_TERRAINS, ...ADV_TERRAINS]
+  y = section(c, y + 4, t("cxTerrains"), [terrains.filter((tr) => terrainUnlocked(u, tr)).length, terrains.length])
+  for (const tr of terrains) y = entry(c, y, terrainUnlocked(u, tr), TERRAIN[tr].name[lang], TERRAIN[tr].desc[lang])
+  void ADV_TRIGGERS
+  return y + 10
+}
+
+const STATUSES: { key: string; icon: string; need?: string }[] = [
+  { key: "block", icon: "block" },
+  { key: "burn", icon: "burn" },
+  { key: "fracture", icon: "fracture" },
+  { key: "stun", icon: "stun" },
+  { key: "push", icon: "pushg" },
+  { key: "pull", icon: "pullg" },
+  { key: "empower", icon: "power" },
+  { key: "move", icon: "boot" },
+  { key: "exhaust", icon: "exhaust" },
+  { key: "crystal", icon: "crystal" },
+  { key: "voidify", icon: "skull" },
+  { key: "ember", icon: "fire", need: "terrain:ember" },
+  { key: "portal", icon: "blink", need: "card:gate" },
+  { key: "impact", icon: "boom", need: "card:rupture" },
+  { key: "combust", icon: "fire", need: "card:combust" },
+  { key: "stoke", icon: "fire", need: "card:stoke" },
+  { key: "automaton", icon: "gear" },
+  { key: "tutor", icon: "deck" },
+  { key: "chain", icon: "link", need: "aspect:echo" },
+  { key: "echo", icon: "ghost", need: "card:resound" },
+  { key: "ghost", icon: "ghost", need: "card:resound" },
+  { key: "replay", icon: "ghost", need: "card:mirror" },
+  { key: "reveal", icon: "eye", need: "aspect:eye" },
+  { key: "charm", icon: "charm", need: "card:thrall" },
+  { key: "lifesteal", icon: "heart", need: "aspect:hunger" },
+  { key: "feast", icon: "fang", need: "card:maw" },
+  { key: "execute", icon: "skull", need: "card:gorge" },
+  { key: "corrupt", icon: "corruption" },
+]
+
+const ICONS: { icon: string; label: Loc }[] = [
+  { icon: "heart", label: { fr: "PV, soins", en: "HP, healing" } },
+  { icon: "energy", label: { fr: "Énergie (coût des cartes)", en: "Energy (card cost)" } },
+  { icon: "gold", label: { fr: "Éclats (monnaie)", en: "Shards (currency)" } },
+  { icon: "deck", label: { fr: "Pioche", en: "Draw" } },
+  { icon: "dmg", label: { fr: "Dégâts", en: "Damage" } },
+  { icon: "spark", label: { fr: "Sur une carte : elle déclenche une de tes reliques", en: "On a card: it triggers one of your relics" } },
+  { icon: "eye", label: { fr: "Afficher ou masquer les stats sur le plateau", en: "Show or hide stats on the board" } },
+  { icon: "reset", label: { fr: "Recommencer le tour (une fois par combat)", en: "Restart the turn (once per combat)" } },
+  { icon: "skull", label: { fr: "Menace, mort, Exécution", en: "Threat, death, Execute" } },
+]
+
+const INTENTS: { icon: string; label: Loc }[] = [
+  { icon: "strike", label: { fr: "Frappe au corps à corps", en: "Melee strike" } },
+  { icon: "shoot", label: { fr: "Tir en ligne droite", en: "Straight shot" } },
+  { icon: "lob", label: { fr: "Bombardement de zone", en: "Area shelling" } },
+  { icon: "charge", label: { fr: "Charge", en: "Charge" } },
+  { icon: "curse", label: { fr: "Malédiction inesquivable", en: "Unavoidable curse" } },
+  { icon: "summon", label: { fr: "Invocation", en: "Summon" } },
+  { icon: "guard", label: { fr: "Protège ses alliés", en: "Shields allies" } },
+  { icon: "veiled", label: { fr: "Intention cachée", en: "Hidden intent" } },
+]
+
+function glossaryTab(c: Container): number {
+  const lang = getLang()
+  const u = G.meta.unlocked
+  let y = 6
+  y = section(c, y, t("cxAspects"))
+  for (const a of ALL_ASPECTS) {
+    const ok = aspectUnlockedIn(u, a)
+    const [name, ...rest] = ASPECT_DESC[a][lang].split(":")
+    y = entry(c, y, ok, name, rest.join(":").trim())
+  }
+  y = section(c, y + 4, t("cxStatuses"))
+  for (const s of STATUSES) {
+    const ok = !s.need || u.includes(s.need)
+    const kw = KEYWORDS[s.key]?.[lang] ?? ""
+    const [name, ...rest] = kw.split(":")
+    y = entry(c, y, ok, name, rest.join(":").trim(), s.icon)
+  }
+  y = section(c, y + 4, t("cxIcons"))
+  for (const i of ICONS) y = entry(c, y, true, i.label[lang], "", i.icon)
+  y = section(c, y + 4, t("cxIntents"))
+  for (const i of INTENTS) y = entry(c, y, true, i.label[lang], "", i.icon)
+  y = section(c, y + 4, t("cxTerrains"))
+  for (const tr of [...BASE_TERRAINS, ...ADV_TERRAINS]) y = entry(c, y, terrainUnlocked(u, tr), TERRAIN[tr].name[lang], TERRAIN[tr].desc[lang])
+  return y + 10
+}
+
+function featsTab(c: Container): number {
+  const lang = getLang()
+  let y = 6
+  const u = G.meta.unlocked
+  y = section(c, y, t("cxFeats"), [UNLOCKS.filter((x) => u.includes(x.id)).length, UNLOCKS.length])
+  for (const f of UNLOCKS) {
+    const ok = u.includes(f.id)
+    const tt = txt(`${ok ? "◆" : "◇"} ${f.name[lang]}`, { size: 17, color: ok ? palette.accent : PAPER })
+    tt.position.set(12, y)
+    c.addChild(tt)
+    y += tt.height + 1
+    y = para(c, y, f.cond[lang], { color: GREY, size: 14, x: 28 })
+    y += 4
+  }
+  y = para(c, y + 6, t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { color: GREY, size: 15 })
+  return y + 10
+}
+
+export function showCodex(tab: CodexTab = "progress"): void {
+  const { layer, close } = overlayBase()
+  const tabs: [CodexTab, string][] = [
+    ["progress", t("cxProgress")],
+    ["content", t("cxContent")],
+    ["glossary", t("cxGlossary")],
+    ["feats", t("cxFeats")],
+  ]
+  const tw = (W - 16 - 12) / 4
+  tabs.forEach(([id, label], i) => {
+    const b = button(label, tw, 36, () => {
+      if (id === tab) return
+      close()
+      showCodex(id)
+    }, { accent: id === tab, size: 16 })
+    b.position.set(8 + i * (tw + 4), 8)
+    layer.addChild(b)
+  })
+  const render = tab === "progress" ? progressTab : tab === "content" ? contentTab : tab === "glossary" ? glossaryTab : featsTab
+  scrollPanel(layer, 52, G.H - 58, render)
+  const closeB = button(t("close"), 180, 42, close)
+  closeB.position.set(W / 2 - 90, G.H - 50)
+  layer.addChild(closeB)
+  void inspect
+}

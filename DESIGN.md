@@ -147,9 +147,17 @@ Chaque run tient un journal (400 entrées max, sauvegardé avec la run) : dépar
 
 Journal du combat : chaque combat note tour par tour qui inflige combien de dégâts à qui (avec l'Armure absorbée et les PV restants), les soins, l'Armure, les statuts, les cartes jouées, les reliques déclenchées, les morts, invocations, étourdissements, Emprise, Exécution et la Rage du vide. Les dernières lignes s'affichent sous le plateau (touche pour tout lire) ; il reste consultable depuis l'onglet Journal du Vaisseau (dernier combat après une victoire) et depuis l'écran de fin.
 
-## Méta (déblocages de variété)
+## Méta : les Révélations
 
-Débloqués par des exploits, jamais par du grind : nouveaux aspects, nouvelles familles de reliques, un 4e choix de héros, des portes Faille, des héros à trois aspects, etc. Les stats et l'historique sont conservés.
+Le jeu commence volontairement simple et s'enrichit en jouant (`src/game/unlocks.ts`) :
+
+- **Contenu de départ** : 6 aspects (Vide, Braise, Cristal, Faille, Entropie, Forge) avec leurs cartes de base, les reliques aux déclencheurs simples, 6 comportements ennemis (brute, tireur, chargeur, mortier, gardien, invocateur), 4 traits (blindé, lourd, rapide, volant), terrains sol / rocher / gouffre / cristal.
+- **Points de révélation** gagnés à chaque run : +1 par salle traversée, +2 par élite, +3 par gardien, +6 pour une victoire. Une révélation coûte 3 points, puis +1 toutes les deux révélations.
+- **24 révélations dans l'ordre** : d'abord les aspects Écho, Œil et Faim ; puis des paquets de cartes et de déclencheurs de reliques par aspect (portails, Répliques, Emprise, Festin, détonation de cristaux…) et les reliques de conversion ; enfin les ennemis (pyromanes, rôdeurs, kamikazes, sangsues, cogneurs, harponneurs, sorciers voilés, guérisseurs) avec leurs traits, et les terrains Brasier, Faille et Sanctuaire.
+- **Exploits** : les déblocages par haut fait existants restent (aspects, familles de reliques, portes Faille, événements, héros à trois aspects).
+- **Dépendances** (`src/game/synergy.ts`) : une carte qui a besoin d'une autre (détonation → cristaux, Combustion/Attiser → Brûlure, dégâts × Fracture → Fracture, Surcharge/Réparation → automates) n'est jamais proposée sans sa source dans le deck ; les reliques et passifs préfèrent un déclencheur que le deck peut nourrir.
+- **Écran Révélations** (titre, et après chaque run) : onglets Progrès (barre vers la prochaine révélation, liste des 24 paliers), Contenu (aspects, cartes, déclencheurs, ennemis, traits, terrains, avec compteurs et ??? pour le verrouillé), Glossaire (aspects, statuts et mots-clés avec icônes, icônes de l'interface, intentions ennemies, terrains ; aussi accessible depuis le menu en jeu) et Exploits.
+- Les profils existants reçoivent des points pour les runs déjà jouées.
 
 ## Technique
 

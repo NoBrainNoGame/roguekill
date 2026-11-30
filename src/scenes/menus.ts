@@ -1,8 +1,11 @@
 import { showCombatLog, showVessel } from "../ui/vessel"
+import { itemLabel, scrollPanel, showCodex } from "../ui/codex"
+import { nextPack, type Pack, PACKS, revealCost } from "../game/unlocks"
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang, loc, t } from "../engine/i18n"
-import { Scene, press, triggerGlitch } from "../engine/pixi"
+import { Lambda, Sequence, Wait } from "@ghom/booyah"
+import { Scene, press, triggerGlitch, tween } from "../engine/pixi"
 import { buzz } from "../engine/haptics"
 import { Rng, seedFrom } from "../engine/rng"
 import { G, W, persist } from "../engine/services"
@@ -15,7 +18,7 @@ import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
 import { creatureTexture, heroTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
-import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
 
 export function applyRunAccent(): void {
@@ -103,13 +106,7 @@ export class TitleScene extends Scene {
   }
 
   private showLore(): void {
-    const lang = getLang()
-    const lines = UNLOCKS.map((u) => {
-      const ok = G.meta.unlocked.includes(u.id)
-      return { text: `${ok ? "◆" : "◇"} ${u.name[lang]} — ${ok ? t("unlocked") : u.cond[lang]}`, color: ok ? palette.accent : PAPER, size: 16 }
-    })
-    const asp = `${t("aspects")} : ${unlockedAspects(G.meta.unlocked).map((a) => aspectName(a, lang)).join(", ")}. ${t("aspectHint")}`
-    inspect(t("codex"), [...lines, { text: asp, color: 0xa9a59b, size: 15 }, { text: t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), color: 0xa9a59b, size: 15 }])
+    showCodex("progress")
   }
 }
 
@@ -383,44 +380,152 @@ export class EndScene extends Scene {
       this.root.addChild(tl)
       y += tl.height + 4
     }
-    if (run.newUnlocks.length) {
-      y += 10
-      const h = txt(t("newUnlocks"), { size: 20, ax: 0.5, color: palette.accent })
-      h.position.set(W / 2, y)
-      this.root.addChild(h)
-      y += 26
-      for (const id of run.newUnlocks) {
-        const u = UNLOCKS.find((x) => x.id === id)
-        if (!u) continue
-        const tl = txt("◆ " + loc(u.name), { size: 18, ax: 0.5 })
-        tl.position.set(W / 2, y)
-        this.root.addChild(tl)
-        y += 22
-      }
-    }
+    void y
     if (run.log?.length) {
       const jb = button(t("showJournal"), 220, 42, () => showVessel("journal"))
-      jb.position.set(W / 2 - 110, G.H - 172)
+      jb.position.set(W / 2 - 110, G.H - 120)
       this.root.addChild(jb)
     }
     const finalLog = run.combat?.log ?? (won ? run.lastCombatLog : undefined)
     if (finalLog?.length) {
       const cb = button(won ? t("lastCombatLog") : t("combatLog"), 220, 42, () => showCombatLog(finalLog, won ? t("lastCombatLog") : t("combatLog")))
-      cb.position.set(W / 2 - 110, G.H - 224)
+      cb.position.set(W / 2 - 110, G.H - 172)
       this.root.addChild(cb)
     }
+    const next = button(`${t("revealGo")} ›`, 220, 46, () => this.go("reveal"), { accent: true })
+    next.position.set(W / 2 - 110, G.H - 66)
+    this.root.addChild(next)
+    void INK
+  }
+}
+
+export class RevealScene extends Scene {
+  build(): void {
+    const run = G.run
+    const lang = getLang()
+    starfield(this.root, 90)
+    const title = txt(t("revealTitle"), { size: 30, title: true, ax: 0.5, color: palette.accent })
+    title.position.set(W / 2, 30)
+    this.root.addChild(title)
+    const fresh = run?.newUnlocks ?? []
+    const packs = fresh.map((id) => PACKS.find((p) => p.id === id)).filter((p): p is Pack => !!p)
+    const feats = fresh.map((id) => UNLOCKS.find((u) => u.id === id)).filter((u): u is (typeof UNLOCKS)[number] => !!u)
+    const appear: Container[] = []
+    scrollPanel(this.root, 80, G.H - 130, (c) => {
+      let y = 0
+      const ins = run?.insight
+      if (ins) {
+        const h = txt(t("revealEarned"), { size: 18, color: PAPER })
+        h.position.set(16, y)
+        c.addChild(h)
+        y += 26
+        for (const p of ins.parts) {
+          const row = new Container()
+          const l = txt(p.label[lang], { size: 17, color: 0xa9a59b })
+          const n = txt(`+${p.n}`, { size: 17, ax: 1, color: palette.accent })
+          n.position.set(W - 32, 0)
+          row.addChild(l, n)
+          row.position.set(16, y)
+          c.addChild(row)
+          appear.push(row)
+          y += 22
+        }
+        y += 8
+      }
+      const nextP = nextPack(G.meta.unlocked)
+      if (nextP) {
+        const nl = txt(`${t("cxNext")} : ${nextP.name[lang]}`, { size: 16, color: PAPER, wrap: W - 32 })
+        nl.position.set(16, y)
+        c.addChild(nl)
+        y += nl.height + 4
+        const cost = revealCost(G.meta.unlocked)
+        const g = new Graphics()
+        g.rect(16, y, W - 32, 12).fill({ color: SHADOW })
+        const fill = new Graphics()
+        fill.rect(16, y, Math.round(((W - 32) * Math.min(G.meta.insight ?? 0, cost)) / cost), 12).fill({ color: palette.accent })
+        fill.scale.x = 0
+        fill.pivot.x = 16
+        fill.x = 16
+        c.addChild(g, fill)
+        this.spawn(new Sequence([new Wait(400 + appear.length * 220), tween(700, (k) => !fill.destroyed && (fill.scale.x = k))]))
+        const ct = txt(`${Math.min(G.meta.insight ?? 0, cost)}/${cost}`, { size: 14, ax: 1, color: PAPER })
+        ct.position.set(W - 16, y + 13)
+        c.addChild(ct)
+        y += 34
+      } else {
+        y = txtBlock(c, y, t("cxAllDone"), palette.accent)
+      }
+      if (!packs.length && !feats.length) y = txtBlock(c, y, t("revealNone"), 0xa9a59b)
+      for (const f of feats) {
+        const box1 = new Container()
+        const head = txt(`${t("revealFeat")} ${f.name[lang]}`, { size: 18, color: palette.accent, wrap: W - 48 })
+        head.position.set(10, 8)
+        box1.addChild(box(W - 32, head.height + 16, { border: palette.accent }), head)
+        box1.position.set(16, y)
+        c.addChild(box1)
+        appear.push(box1)
+        y += head.height + 24
+      }
+      for (const p of packs) {
+        const card = new Container()
+        const head = txt(`${t("revealNew")} ${p.name[lang]}`, { size: 19, color: palette.accent, wrap: W - 48 })
+        head.position.set(10, 8)
+        card.addChild(head)
+        let hh = 8 + head.height + 4
+        for (const id of p.items) {
+          const it = txt("• " + itemLabel(id, lang), { size: 15, color: PAPER, wrap: W - 56, lineHeight: 14 })
+          it.position.set(14, hh)
+          card.addChild(it)
+          hh += it.height + 2
+        }
+        hh += 8
+        card.addChildAt(box(W - 32, hh, { border: palette.accent, thick: 3 }), 0)
+        card.position.set(16, y)
+        c.addChild(card)
+        appear.push(card)
+        y += hh + 10
+      }
+      return y + 10
+    })
+    appear.forEach((a, i) => {
+      a.alpha = 0
+      const x0 = a.x
+      this.spawn(
+        new Sequence([
+          new Wait(300 + i * 220),
+          new Lambda(() => {
+            audio.play(i >= appear.length - packs.length - feats.length ? "reward" : "ui")
+            if (i >= appear.length - packs.length) triggerGlitch(0.5, 200)
+          }),
+          tween(260, (k) => {
+            if (a.destroyed) return
+            a.alpha = k
+            a.x = x0 + (1 - k) * 24
+          }),
+        ]),
+      )
+    })
     const again = button(t("newRun"), 220, 46, () => {
       G.run = newRun(Math.floor(Math.random() * 2 ** 31), G.meta)
       this.go()
     }, { accent: true })
     again.position.set(W / 2 - 110, G.H - 120)
     this.root.addChild(again)
-    const back = button(t("backToTitle"), 220, 42, () => {
+    const codexB = button(t("codex"), 106, 42, () => showCodex("progress"))
+    codexB.position.set(W / 2 - 110, G.H - 66)
+    this.root.addChild(codexB)
+    const back = button(t("backToTitle"), 106, 42, () => {
       G.run = null
       this.go("title")
-    })
-    back.position.set(W / 2 - 110, G.H - 66)
+    }, { size: 15 })
+    back.position.set(W / 2 + 4, G.H - 66)
     this.root.addChild(back)
-    void INK
   }
+}
+
+function txtBlock(c: Container, y: number, s: string, color: number): number {
+  const tt = txt(s, { size: 16, color, wrap: W - 32 })
+  tt.position.set(16, y)
+  c.addChild(tt)
+  return y + tt.height + 8
 }

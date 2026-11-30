@@ -6,7 +6,7 @@ import { generateCard } from "./cards"
 import { generateConsumable, generateRelic } from "./items"
 import { heroName } from "./lexicon"
 
-export function generateHero(rng: Rng, aspects: Aspect[], families: string[], uid: () => string, allowTriple = false): HeroDef {
+export function generateHero(rng: Rng, aspects: Aspect[], families: string[], uid: () => string, allowTriple = false, unlocked?: string[]): HeroDef {
   const pair = rng.sample(aspects, allowTriple && aspects.length >= 3 && rng.chance(0.35) ? 3 : 2)
   const passiveUid = uid()
   const passiveRare = rng.chance(0.25)
@@ -19,13 +19,13 @@ export function generateHero(rng: Rng, aspects: Aspect[], families: string[], ui
   for (let i = 0; i < 2; i++) deck.push({ ...guard, uid: uid() })
   deck.push(generateCard(rng.fork("step"), { tpl: "step", rarity: "common", uid: uid() }))
   for (const a of pair) {
-    let card = generateCard(rng.fork("sig" + a), { aspect: a, rarity: "common", uid: uid(), deck })
+    let card = generateCard(rng.fork("sig" + a), { aspect: a, rarity: "common", uid: uid(), deck, unlocked })
     let guardLoop = 0
-    while ((card.cost > 1 || card.exhaust || !cardSupported(card, deck)) && guardLoop++ < 20) card = generateCard(rng.fork("sig" + a + guardLoop), { aspect: a, rarity: "common", uid: card.uid, deck })
+    while ((card.cost > 1 || card.exhaust || !cardSupported(card, deck)) && guardLoop++ < 20) card = generateCard(rng.fork("sig" + a + guardLoop), { aspect: a, rarity: "common", uid: card.uid, deck, unlocked })
     deck.push(card)
   }
-  let passive = generateRelic(rng.fork("passive"), { uid: passiveUid, aspects: pair, families, rarity: passiveRare ? "rare" : "common" })
-  for (let i = 0; i < 12 && !relicSupported(passive, deck); i++) passive = generateRelic(rng.fork("passive" + i), { uid: passiveUid, aspects: pair, families, rarity: passiveRare ? "rare" : "common" })
+  let passive = generateRelic(rng.fork("passive"), { uid: passiveUid, aspects: pair, families, rarity: passiveRare ? "rare" : "common", unlocked })
+  for (let i = 0; i < 12 && !relicSupported(passive, deck); i++) passive = generateRelic(rng.fork("passive" + i), { uid: passiveUid, aspects: pair, families, rarity: passiveRare ? "rare" : "common", unlocked })
   if (passive.rarity === "rare") maxHp -= 4
   return {
     name: heroName(rng, pair),

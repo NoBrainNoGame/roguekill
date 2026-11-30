@@ -1,6 +1,7 @@
 import { type Hex, key, neighbors, offsetToAxial, dist, fromKey } from "../engine/hex"
 import { Rng } from "../engine/rng"
 import type { Cell, Terrain } from "../game/types"
+import { terrainUnlocked } from "../game/unlocks"
 
 export const COLS = 7
 export const ROWS = 9
@@ -13,7 +14,8 @@ export interface Arena {
   enemySpawns: Hex[]
 }
 
-export function generateArena(rng: Rng, act: number, boss = false): Arena {
+export function generateArena(rng: Rng, act: number, boss = false, unlocked?: string[]): Arena {
+  const allow = (t: Terrain) => !unlocked || terrainUnlocked(unlocked, t)
   const cells: Record<string, Cell> = {}
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
@@ -48,7 +50,7 @@ export function generateArena(rng: Rng, act: number, boss = false): Arena {
     if (c) c.t = "rock"
   }
 
-  if (rng.chance(0.3)) {
+  if (rng.chance(0.3) && allow("rift")) {
     const f = free()
     const a = rng.pick(f)
     const far = f.filter((c) => dist(c, a) >= 4)
@@ -61,13 +63,13 @@ export function generateArena(rng: Rng, act: number, boss = false): Arena {
     }
   }
 
-  const embers = rng.int(0, act)
+  const embers = allow("ember") ? rng.int(0, act) : 0
   for (let i = 0; i < embers; i++) {
     const c = rng.pick(free())
     if (c) c.t = "ember"
   }
 
-  if (rng.chance(0.3)) {
+  if (rng.chance(0.3) && allow("sanctum")) {
     const c = rng.pick(free())
     if (c) c.t = "sanctum"
   }

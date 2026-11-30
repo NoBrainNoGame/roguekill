@@ -2,6 +2,7 @@ import { Rng } from "../engine/rng"
 import type { Behavior, Bestiary, Species, Trait } from "../game/types"
 import { BALANCE } from "../game/balance"
 import { enemyName } from "./lexicon"
+import { behaviorUnlocked, traitUnlocked } from "../game/unlocks"
 
 interface BehaviorBase {
   hp: number
@@ -47,7 +48,7 @@ const BODY_OF: Partial<Record<Behavior, number[]>> = {
 
 function pickTraits(rng: Rng, pool: Trait[], count: number): Trait[] {
   const out: Trait[] = []
-  const avail = [...pool]
+  const avail = traitFilter ? pool.filter(traitFilter) : [...pool]
   while (out.length < count && avail.length) {
     const t = avail.splice(Math.floor(rng.next() * avail.length), 1)[0]
     if (t === "flying" && out.includes("heavy")) continue
@@ -91,11 +92,26 @@ function makeSpecies(rng: Rng, id: string, act: number, behaviors: Behavior[], t
   }
 }
 
-export function generateBestiary(rng: Rng, act: number): Bestiary {
-  const melee: Behavior[] = ["brute", "leech", "shover", "kamikaze", "blinker"]
-  const ranged: Behavior[] = ["archer", "harpooner", "charger"]
-  const artillery: Behavior[] = ["mortar", "pyro", "hexer"]
-  const support: Behavior[] = ["summoner", "guardian", "healer"]
+let traitFilter: ((t: Trait) => boolean) | null = null
+
+export function generateBestiary(rng: Rng, act: number, unlocked?: string[]): Bestiary {
+  traitFilter = unlocked ? (t) => traitUnlocked(unlocked, t) : null
+  try {
+    return generateBestiaryInner(rng, act, unlocked)
+  } finally {
+    traitFilter = null
+  }
+}
+
+function generateBestiaryInner(rng: Rng, act: number, unlocked?: string[]): Bestiary {
+  const okB = (list: Behavior[]) => {
+    const f = unlocked ? list.filter((b) => behaviorUnlocked(unlocked, b)) : list
+    return f.length ? f : list.slice(0, 1)
+  }
+  const melee: Behavior[] = okB(["brute", "leech", "shover", "kamikaze", "blinker"])
+  const ranged: Behavior[] = okB(["archer", "harpooner", "charger"])
+  const artillery: Behavior[] = okB(["mortar", "pyro", "hexer"])
+  const support: Behavior[] = okB(["summoner", "guardian", "healer"])
   const behaviorsPool: Behavior[][] = [melee, ranged, artillery, support, [...melee, ...ranged], [...artillery, ...support, ...melee]]
   const used = new Set<Behavior>()
   const species: Species[] = behaviorsPool.map((pool, i) => {
@@ -108,20 +124,26 @@ export function generateBestiary(rng: Rng, act: number): Bestiary {
   const minion = makeSpecies(rng, `a${act}m`, act, ["brute"], "minion", rng.chance(0.4) ? 1 : 0)
   minion.traits = minion.traits.filter((t) => t === "explosive" || t === "flying" || t === "swift")
   minion.name = enemyName(minion.behaviors, minion.traits, "minion")
-  const bossPool: Behavior[] = ["brute", "archer", "mortar", "charger", "hexer", "summoner", "harpooner", "shover", "pyro", "leech", "blinker"]
+  const bossPool: Behavior[] = okB(["brute", "archer", "mortar", "charger", "hexer", "summoner", "harpooner", "shover", "pyro", "leech", "blinker"])
   const b1 = rng.pick(bossPool)
   const b2 = rng.pick(bossPool.filter((b) => b !== b1))
   const boss = makeSpecies(rng, `a${act}b`, act, [b1, b2], "boss", 0)
-  const bossTraits: Trait[] = [rng.pick(["heavy", "flying"] as Trait[])]
-  if (act >= 2) bossTraits.push(rng.pick(["shielded", "regen", "thorns"] as Trait[]))
-  if (act >= 3) bossTraits.push("veiled")
+  const tf = (l: Trait[]) => {
+    const f = traitFilter ? l.filter(traitFilter) : l
+    return f.length ? f : l.slice(0, 1)
+  }
+  const bossTraits: Trait[] = [rng.pick(tf(["heavy", "flying"]))]
+  if (act >= 2) bossTraits.push(rng.pick(tf(["shielded", "regen", "thorns"])))
+  if (act >= 3) bossTraits.push(rng.pick(tf(["veiled", "swift"])))
   boss.traits = bossTraits
   return { species, minion, boss }
 }
 
-export function withExtraTraits(rng: Rng, s: Species, count: number): Species {
+export function withExtraTraits(rng: Rng, s: Species, count: number, unlocked?: string[]): Species {
   if (count <= 0) return s
+  traitFilter = unlocked ? (t) => traitUnlocked(unlocked, t) : null
   const extra = pickTraits(rng, BASES[s.behaviors[0]].traits.filter((t) => !s.traits.includes(t) && !(t === "flying" && s.traits.includes("heavy")) && !(t === "heavy" && s.traits.includes("flying"))), count)
+  traitFilter = null
   if (!extra.length) return s
   const traits = [...s.traits, ...extra]
   return {
@@ -133,8 +155,10 @@ export function withExtraTraits(rng: Rng, s: Species, count: number): Species {
   }
 }
 
-export function eliteOf(rng: Rng, s: Species, act: number): Species {
+export function eliteOf(rng: Rng, s: Species, act: number, unlocked?: string[]): Species {
+  traitFilter = unlocked ? (t) => traitUnlocked(unlocked, t) : null
   const extra = pickTraits(rng, BASES[s.behaviors[0]].traits.filter((t) => !s.traits.includes(t)), 1)
+  traitFilter = null
   const traits = [...s.traits, ...extra]
   return {
     ...s,

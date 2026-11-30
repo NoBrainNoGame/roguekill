@@ -1,4 +1,5 @@
 import { Rng } from "../engine/rng"
+import { triggerUnlocked } from "../game/unlocks"
 import type { Aspect, Card, Consumable, Mutation, Rarity, Relic, RelicCond, RelicEffect, Scale, StatMod, Trigger } from "../game/types"
 import { ASPECT_ADJ, ASPECT_GEN, CONSUMABLE_NOUNS, MUTATION_NOUNS, RELIC_NOUNS, nounPhrase } from "./lexicon"
 
@@ -149,9 +150,10 @@ export const RELIC_TPLS: RelicTpl[] = [
 
 export function generateRelic(
   rng: Rng,
-  opts: { uid: string; rarity?: Rarity; aspects: Aspect[]; families: string[]; exclude?: Relic[] },
+  opts: { uid: string; rarity?: Rarity; aspects: Aspect[]; families: string[]; exclude?: Relic[]; unlocked?: string[] },
 ): Relic {
   const pool = RELIC_TPLS.filter((t) => {
+    if (opts.unlocked && (!triggerUnlocked(opts.unlocked, t.trigger) || (t.scale && !opts.unlocked.includes("relic:scale")))) return false
     const famOk = t.family === "core" || t.family === "aspect" || opts.families.includes(t.family) || (t.aspect && opts.aspects.includes(t.aspect))
     const aspOk = !t.aspect || opts.aspects.includes(t.aspect)
     const rarOk = !opts.rarity || t.rarity === opts.rarity

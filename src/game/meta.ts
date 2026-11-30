@@ -1,4 +1,5 @@
 import type { Aspect, Loc, RunState } from "./types"
+import { applyInsight, runInsight } from "./unlocks"
 
 export interface MetaState {
   version: number
@@ -8,6 +9,7 @@ export interface MetaState {
   bestAct: number
   kills: number
   history: { seed: number; act: number; won: boolean; hero: Loc; date: number }[]
+  insight?: number
 }
 
 export const BASE_ASPECTS: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge"]
@@ -71,7 +73,7 @@ export const UNLOCKS: Unlock[] = [
 ]
 
 export function newMeta(): MetaState {
-  return { version: 1, unlocked: [], runs: 0, wins: 0, bestAct: 0, kills: 0, history: [] }
+  return { version: 2, unlocked: [], runs: 0, wins: 0, bestAct: 0, kills: 0, history: [], insight: 0 }
 }
 
 export function unlockedAspects(unlocked: string[]): Aspect[] {
@@ -103,5 +105,17 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
   meta.kills += run.stats.kills
   meta.history.unshift({ seed: run.seed, act: run.act, won, hero: run.heroName, date: Date.now() })
   meta.history = meta.history.slice(0, 20)
-  return checkUnlocks(meta, run)
+  const fresh = checkUnlocks(meta, run)
+  const gained = runInsight(run, won)
+  run.insight = gained
+  const packs = applyInsight(meta, gained.total)
+  return [...fresh, ...packs.map((p) => p.id)]
+}
+
+export function migrateMeta(meta: MetaState): void {
+  if ((meta.version ?? 1) < 2) {
+    meta.version = 2
+    meta.insight = 0
+    if (meta.runs > 0) applyInsight(meta, meta.runs * 6 + meta.wins * 10)
+  }
 }

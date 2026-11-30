@@ -12,6 +12,7 @@ import type { Card, RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { showVessel } from "./vessel"
+import { showCodex } from "./codex"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, hpBar, inspect, inspectAspect, inspectCard, type InspectLine, sprite, txt } from "./kit"
 
 export function inspectRelic(r: RunState["relics"][number]): void {
@@ -195,6 +196,10 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
       close()
       showVessel()
     })
+  add(t("cxGlossary"), () => {
+    close()
+    showCodex("glossary")
+  })
   add(t("language"), () => {
     G.settings.lang = getLang() === "fr" ? "en" : "fr"
     setLang(G.settings.lang)

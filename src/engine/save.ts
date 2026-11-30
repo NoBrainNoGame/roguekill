@@ -1,4 +1,4 @@
-import { type MetaState, newMeta } from "../game/meta"
+import { type MetaState, migrateMeta, newMeta } from "../game/meta"
 import type { Lang, RunState } from "../game/types"
 
 export interface Settings {
@@ -36,6 +36,7 @@ export const saveRun = (r: RunState | null) => write(K_RUN, r)
 export const loadMeta = (): MetaState => {
   const m = { ...newMeta(), ...(read<MetaState>(K_META) ?? {}) }
   m.unlocked = m.unlocked.map((u) => (u === "hero:fourth" ? "hero:triple" : u))
+  migrateMeta(m)
   return m
 }
 export const saveMeta = (m: MetaState) => write(K_META, m)

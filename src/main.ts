@@ -10,7 +10,7 @@ import { loadMeta, loadRun, loadSettings, saveRun } from "./engine/save"
 import { G, screenFor } from "./engine/services"
 import { CombatScene } from "./scenes/combat"
 import { DoorsScene, EventScene, PickScene, RestScene, RewardScene, ShopScene } from "./scenes/map"
-import { EndScene, HeroSelectScene, TitleScene } from "./scenes/menus"
+import { EndScene, HeroSelectScene, RevealScene, TitleScene } from "./scenes/menus"
 import * as runlib from "./game/run"
 import * as combatlib from "./game/combat"
 
@@ -42,6 +42,7 @@ async function boot(): Promise<void> {
     pick: () => new PickScene(),
     gameover: () => new EndScene(),
     victory: () => new EndScene(),
+    reveal: () => new RevealScene(),
   }
   const sm = new StateMachine(states, { startingState: "title" })
   new Runner(sm).start()

@@ -1,6 +1,7 @@
 import { Rng } from "../engine/rng"
 import { pickTutorTag } from "../game/tags"
 import { AUTO } from "../game/automata"
+import { cardTplUnlocked } from "../game/unlocks"
 import type { Aspect, AutoKind, Card, CardKind, Effect, Rarity, Targeting } from "../game/types"
 
 type ScalKey =
@@ -295,12 +296,17 @@ export interface CardGenOptions {
   cost?: number
   uid: string
   deck?: Card[]
+  unlocked?: string[]
 }
 
 export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   let pool = TEMPLATES
   if (opts.tpl) pool = [TPL_BY_ID[opts.tpl]]
   else if (opts.aspect) pool = TEMPLATES.filter((t) => t.aspect === opts.aspect)
+  if (!opts.tpl && opts.unlocked) {
+    const ok = pool.filter((t) => cardTplUnlocked(opts.unlocked!, t.id))
+    if (ok.length) pool = ok
+  }
   let rarity = opts.rarity ?? "common"
   const eligible = pool.filter((t) => RARITY_ORDER.indexOf(rarity) >= RARITY_ORDER.indexOf(t.minRarity ?? "common"))
   const tpl = rng.pick(eligible.length ? eligible : pool)
