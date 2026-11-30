@@ -5,7 +5,7 @@ import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { autoDesc } from "../game/automata"
-import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetKeyword, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { cardIconTexture, glyphTexture } from "../gfx/sprites"
@@ -380,15 +380,18 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
 
 export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []): void {
   const lang = getLang()
+  const mv = mainValue(card, mods)
   const lines: InspectLine[] = [
-    { text: `${cardArchetype(card, lang)} · ${t("cost", { n: card.cost })} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
+    { text: `${t("cost", { n: card.cost })} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
+    { text: targetingText(card.target, lang), color: palette.accent, size: 17 },
     { text: cardLines(card, lang, mods).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 19 },
     { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: [{ label: aspectName(card.aspect, lang), act: () => inspectAspect(card.aspect) }] },
   ]
-  for (const k of cardKeywords(card)) if (KEYWORDS[k]) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
+  const TARGET_KEYS = new Set(["self", "adjacent", "line", "ranged", "arc", "beam", "nova", "cell", "blink", "dash"])
+  for (const k of cardKeywords(card)) if (KEYWORDS[k] && !TARGET_KEYS.has(k)) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
   for (const e of card.effects) if (e.k === "summon") lines.push({ text: autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang), color: PAPER, size: 15 })
   lines.push(...extra)
-  inspect(cardTitle(card, lang), lines, { icon: cardIconTexture(card.icon, card.aspect), iconScale: 3 })
+  inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { icon: cardIconTexture(card.icon, card.aspect), iconScale: 3 })
 }
 
 export function toast(s: string, y = G.H / 2): void {

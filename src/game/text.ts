@@ -36,6 +36,36 @@ const ARCHETYPE: Dict = {
   tactic: L("Tactique", "Tactic"),
 }
 
+export function targetingText(t: Targeting, lang: Lang): string {
+  const fr = lang === "fr"
+  const max = t.range ?? 1
+  const r = t.minRange && t.minRange > 1 && t.minRange < max ? `${t.minRange}-${max}` : String(max)
+  const po = fr ? `Portée ${r}` : `Range ${r}`
+  switch (t.kind) {
+    case "self":
+      return fr ? "Cible : moi. La carte s'applique à toi." : "Target: me. The card applies to you."
+    case "adjacent":
+      return fr ? "Cible : une case adjacente." : "Target: an adjacent cell."
+    case "arc":
+      return fr ? "Zone : les 3 cases devant toi." : "Area: the 3 cells in front of you."
+    case "nova":
+      return fr ? "Zone : les 6 cases autour de toi." : "Area: the 6 cells around you."
+    case "ranged":
+      return fr ? `${po} : un ennemi en ligne de vue.` : `${po}: an enemy in line of sight.`
+    case "line":
+      return fr ? `${po} · Tir : projectile en ligne droite, touche la première chose sur son chemin.` : `${po} · Shot: straight projectile, hits the first thing in its path.`
+    case "beam":
+      return fr ? `${po} · Rayon : traverse toutes les unités en ligne droite, arrêté par les rochers.` : `${po} · Beam: pierces every unit in a straight line, stopped by rocks.`
+    case "cell":
+      return (fr ? `${po} · Indirect : vise une case, sans ligne de vue.` : `${po} · Indirect: targets a cell, no line of sight needed.`) + (t.radius ? (fr ? " Touche aussi les 6 cases autour." : " Also hits the 6 surrounding cells.") : "")
+    case "blink":
+      return fr ? `${po} : saut vers une case libre.` : `${po}: jump to a free cell.`
+    case "dash":
+      return fr ? `${po} · Charge : fonce en ligne droite et frappe ce qui te bloque.` : `${po} · Charge: rush in a straight line and hit whatever stops you.`
+  }
+  return ""
+}
+
 export function targetKeyword(card: Card, lang: Lang): string | null {
   if (card.target.kind === "dash") return lang === "fr" ? "Charge" : "Charge"
   if (card.target.kind === "cell") return lang === "fr" ? "Indirect" : "Indirect"
