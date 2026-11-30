@@ -233,6 +233,29 @@ export function takeRewardConsumable(run: RunState): boolean {
   return true
 }
 
+export function freeRewardsLeft(run: RunState): number {
+  const r = run.reward
+  if (!r) return 0
+  let n = 0
+  if (r.gold > 0 && !r.goldTaken) n++
+  if (r.relics.length === 1 && !r.relicTaken) n++
+  if (r.consumable && !r.consumableTaken && run.consumables.length < MAX_CONSUMABLES) n++
+  return n
+}
+
+export function takeAllFree(run: RunState): number {
+  const r = run.reward
+  if (!r) return 0
+  let n = 0
+  if (takeGold(run)) n++
+  if (r.relics.length === 1 && !r.relicTaken) {
+    takeRewardRelic(run, r.relics[0].uid)
+    n++
+  }
+  if (takeRewardConsumable(run)) n++
+  return n
+}
+
 export function advance(run: RunState): void {
   delete run.reward
   delete run.shop

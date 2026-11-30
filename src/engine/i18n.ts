@@ -58,6 +58,7 @@ const UI = {
   take: { fr: "Prendre", en: "Take" },
   tapToTake: { fr: "Toucher pour prendre", en: "Tap to take" },
   taken: { fr: "Pris", en: "Taken" },
+  takeAll: { fr: "Tout prendre", en: "Take all" },
   pickUpgrade: { fr: "Choisis une carte à améliorer", en: "Choose a card to upgrade" },
   pickRemove: { fr: "Choisis une carte à retirer", en: "Choose a card to remove" },
   pickDuplicate: { fr: "Choisis une carte à dupliquer", en: "Choose a card to duplicate" },

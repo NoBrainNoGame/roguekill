@@ -70,6 +70,7 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
 
 export function cardText(card: Card, lang: Lang, mods?: Mods): string {
   const parts = card.effects.map((e) => effectText(e, lang, mods))
+  if (!parts.length) parts.push(card.target.kind === "blink" ? (lang === "fr" ? `Téléportation (${targetLabel(card.target, lang)})` : `Teleport (${targetLabel(card.target, lang)})`) : targetLabel(card.target, lang))
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
   return parts.join(". ") + "."
 }

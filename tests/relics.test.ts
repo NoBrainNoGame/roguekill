@@ -114,3 +114,27 @@ describe("conversion relics", () => {
     }
   })
 })
+
+import { freeRewardsLeft, takeAllFree } from "../src/game/run"
+import { generateConsumable } from "../src/gen/items"
+
+describe("take all rewards", () => {
+  it("takes gold, a single relic and a consumable, but never cards or a relic choice", () => {
+    const run = newRun(1, newMeta())
+    chooseHero(run, run.heroChoices![0])
+    run.consumables = []
+    const rel = (u: string) => ({ uid: u, name: { fr: "", en: "" }, trigger: "kill", effect: { k: "heal", n: 2 }, rarity: "common", icon: 1, family: "core" }) as Relic
+    run.reward = { cards: [card([{ k: "dmg", n: 1 }])], relics: [rel("a")], gold: 20, consumable: generateConsumable(new Rng(3), "k1") }
+    const gold = run.gold
+    expect(freeRewardsLeft(run)).toBe(3)
+    expect(takeAllFree(run)).toBe(3)
+    expect(run.gold).toBe(gold + 20)
+    expect(run.relics.some((r) => r.uid === "a")).toBe(true)
+    expect(run.consumables.length).toBe(1)
+    expect(run.reward.cardTaken).toBeFalsy()
+    expect(freeRewardsLeft(run)).toBe(0)
+    run.reward = { cards: [], relics: [rel("b"), rel("c")], gold: 0 }
+    expect(freeRewardsLeft(run)).toBe(0)
+    expect(takeAllFree(run)).toBe(0)
+  })
+})

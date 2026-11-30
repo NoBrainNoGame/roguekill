@@ -14,6 +14,8 @@ import {
   MIN_DECK,
   resolveEvent,
   restHeal,
+  freeRewardsLeft,
+  takeAllFree,
   takeGold,
   takeRewardCard,
   takeRewardConsumable,
@@ -328,6 +330,19 @@ function renderRewardItems(scene: Scene, y0: number): number {
       scene.root.addChild(cv)
     })
     y += CARD_H + 10
+  }
+  if (freeRewardsLeft(run) > 0) {
+    const all = button(t("takeAll"), 200, 42, () => {
+      const gold = r.goldTaken ? 0 : r.gold
+      if (!takeAllFree(run)) return
+      audio.play("reward")
+      buzz(25)
+      persist()
+      scene.rebuild()
+      if (gold) toast(`+${gold}`, 70)
+    })
+    all.position.set(W / 2 - 100, G.H - 112)
+    scene.root.addChild(all)
   }
   return y
 }
