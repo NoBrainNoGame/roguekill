@@ -172,6 +172,175 @@ export function creaturePix(seed: number, size: number, body: number, fill: Col,
   return outline(p)
 }
 
+export function heroPix(seed: number, aspects: string[]): Pix {
+  const rng = new Rng(seed)
+  const N = 16
+  const g: Col[][] = Array.from({ length: N }, () => new Array<Col>(N).fill(0))
+  const set = (x: number, y: number, c: Col) => {
+    if (x >= 0 && y >= 0 && x < N && y < N) g[y][x] = c
+  }
+  const get = (x: number, y: number): Col => (x >= 0 && y >= 0 && x < N && y < N ? g[y][x] : 0)
+  const sym = (x: number, y: number, c: Col) => {
+    set(x, y, c)
+    set(N - 1 - x, y, c)
+  }
+  const headW = rng.int(1, 2)
+  const headTop = 2
+  const headBot = headTop + rng.int(2, 3)
+  const torsoW = rng.int(2, 3)
+  const shoulder = rng.int(0, 1)
+  const torsoTop = headBot + 2
+  const torsoBot = 11
+  const legGap = rng.int(0, 1)
+  const legW = rng.int(1, 2)
+  const armX = Math.max(1, 7 - torsoW - shoulder - 1)
+  const cape = rng.chance(0.45)
+  const [major, minor] = [aspects[0] ?? "void", aspects[1] ?? aspects[0] ?? "void"]
+
+  for (let y = headTop; y <= headBot; y++) for (let x = 7 - headW; x <= 7; x++) sym(x, y, C.ACC)
+  if (rng.chance(0.5)) sym(7, headTop - 1, C.ACC)
+  sym(7, headBot + 1, C.ACC)
+  for (let y = torsoTop; y <= torsoBot; y++) {
+    const w = torsoW + (y <= torsoTop + 1 ? shoulder : 0) - (y >= torsoBot - 1 ? 1 : 0)
+    for (let x = 7 - w; x <= 7; x++) sym(x, y, C.ACC)
+  }
+  for (let y = torsoTop + 1; y <= torsoTop + 4; y++) sym(armX, y, C.ACC)
+  sym(armX, Math.min(13, torsoTop + 5), C.PAPER)
+  for (let y = 12; y < N; y++) for (let x = 7 - legGap - legW + 1; x <= 7 - legGap; x++) sym(x, y, C.ACC)
+  sym(7 - legGap - legW, N - 1, C.ACC)
+  if (cape) for (let y = torsoTop; y <= 13; y++) if (!get(armX - 1, y)) sym(armX - 1, y, C.DIM)
+
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      if (g[y][x] !== C.ACC) continue
+      if (x >= 8 && !get(x + 1, y)) g[y][x] = C.DIM
+      else if (y >= 14 && x >= 8) g[y][x] = C.DIM
+      else if (x <= 7 && y <= torsoTop && !get(x - 1, y) && !get(x, y - 1)) g[y][x] = C.PAPER
+    }
+  const eyeY = headTop + 1 + (headBot - headTop >= 3 ? 1 : 0)
+  const eyeL = headW === 2 ? 6 : 7
+  const eyes = () => {
+    set(eyeL, eyeY, C.PAPER)
+    set(N - 1 - eyeL, eyeY, C.PAPER)
+  }
+
+  const feature = (a: string, big: boolean) => {
+    switch (a) {
+      case "void":
+        if (big) {
+          for (const x of [5, 7, 8, 10]) set(x, 0, C.PAPER)
+          set(4, 1, C.PAPER)
+          set(11, 1, C.PAPER)
+        }
+        set(7, torsoTop + 2, C.INK)
+        set(8, torsoTop + 2, C.INK)
+        if (big) {
+          set(7, torsoTop + 3, C.INK)
+          set(8, torsoTop + 3, C.INK)
+        }
+        break
+      case "ember":
+        if (big) {
+          for (let x = 6 - headW; x <= 9 + headW; x++) {
+            const inner = x >= 7 - headW && x <= 8 + headW
+            const h = (x + seed) % 2 === 0 ? rng.int(2, 3) - (inner ? 0 : 1) : inner ? 1 : 0
+            for (let k = 1; k <= h; k++) set(x, headTop - k, k === h ? C.PAPER : C.ACC)
+          }
+          sym(armX - 1, torsoTop + 5, C.PAPER)
+        } else {
+          set(armX, Math.min(13, torsoTop + 5) - 1, C.PAPER)
+          set(N - 1 - armX, Math.min(13, torsoTop + 5) - 1, C.PAPER)
+        }
+        break
+      case "crystal":
+        if (big) {
+          const sx = 7 - torsoW - shoulder
+          sym(sx, torsoTop - 1, C.PAPER)
+          sym(sx, torsoTop - 2, C.PAPER)
+          sym(sx - 1, torsoTop - 1, C.PAPER)
+        }
+        set(7, torsoTop + 1, C.PAPER)
+        set(8, torsoTop + 1, C.PAPER)
+        set(7, torsoTop + 2, C.ACC)
+        set(8, torsoTop + 2, C.ACC)
+        break
+      case "rift":
+        if (big) {
+          for (let y = headTop; y <= torsoBot; y++) if (get(7, y)) set(8, y, y % 2 ? C.INK : C.PAPER)
+        } else {
+          set(14, 6, C.PAPER)
+          set(15, 7, C.ACC)
+          set(14, 8, C.PAPER)
+        }
+        break
+      case "entropy": {
+        const holes = big ? 7 : 3
+        for (let i = 0; i < holes; i++) {
+          const x = rng.int(4, 11)
+          const y = rng.int(torsoTop, 14)
+          if (get(x, y)) set(x, y, big && i % 2 ? C.INK : 0)
+        }
+        if (big) for (let i = 0; i < 4; i++) set(6 + (i % 2), torsoTop + i, C.INK)
+        break
+      }
+      case "echo":
+        if (big) {
+          for (let y = 0; y < N; y++)
+            for (let x = N - 1; x >= 2; x--) if (g[y][x] && g[y][x] !== C.DIM && !get(x - 2, y)) set(x - 2, y, C.DIM)
+        }
+        set(1, eyeY, C.PAPER)
+        set(0, eyeY - 1, C.PAPER)
+        set(0, eyeY + 1, C.PAPER)
+        break
+      case "eye":
+        if (big) {
+          for (let x = 6; x <= 9; x++) set(x, eyeY, C.PAPER)
+          set(7, eyeY - 1, C.PAPER)
+          set(8, eyeY - 1, C.PAPER)
+          set(7, eyeY, C.INK)
+          set(8, eyeY, C.INK)
+        } else {
+          set(7, headTop, C.PAPER)
+          set(8, headTop, C.PAPER)
+        }
+        break
+      case "hunger":
+        for (let x = 7 - headW; x <= 8 + headW; x++) set(x, headBot, x % 2 ? C.PAPER : C.INK)
+        if (big) {
+          sym(armX, Math.min(14, torsoTop + 6), C.PAPER)
+          sym(armX - 1, Math.min(14, torsoTop + 6), C.PAPER)
+        }
+        break
+      case "forge":
+        if (big) {
+          for (let x = 7 - headW; x <= 8 + headW; x++) set(x, eyeY, C.PAPER)
+          for (let y = torsoTop + 1; y <= torsoTop + 5; y++) {
+            set(N - 1 - armX, y, C.PAPER)
+            set(N - armX, y, y % 2 ? C.PAPER : C.SHADOW)
+          }
+        }
+        set(7 - torsoW - shoulder, torsoTop, C.PAPER)
+        set(7 - torsoW - shoulder - 1, torsoTop, C.SHADOW)
+        set(7 - torsoW - shoulder, torsoTop - 1, C.SHADOW)
+        break
+    }
+  }
+  if (major !== "eye" && !(major === "forge")) eyes()
+  feature(minor, false)
+  feature(major, true)
+  if (rng.chance(0.5) && major !== "forge") {
+    const wx = N - 1 - armX + 1
+    for (let y = torsoTop - 2; y <= torsoBot + 2; y++) if (!get(wx, y)) set(wx, y, y === torsoTop - 2 ? C.ACC : C.PAPER)
+  }
+  const p = new Pix(N, N)
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (g[y][x]) p.set(x, y, g[y][x])
+  return outline(p)
+}
+
+export function heroTexture(seed: number, aspects: string[]): Texture {
+  return cached(`hero:${seed}:${aspects.join(",")}`, () => heroPix(seed, aspects))
+}
+
 export function creatureTexture(seed: number, size: number, body: number, kind: "enemy" | "hero" | "boss"): Texture {
   return cached(`cr:${seed}:${size}:${body}:${kind}`, () => {
     if (kind === "hero") return creaturePix(seed, size, [1, 4, 1, 3][seed % 4], C.ACC, C.INK)

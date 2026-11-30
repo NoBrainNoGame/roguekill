@@ -7,7 +7,7 @@ import { STEPS_PER_ACT } from "../game/run"
 import { ASPECT_DESC, aspectName, cardText, mutationText, relicText } from "../game/text"
 import { ALL_ASPECTS, type Card, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { creatureTexture, glyphTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { glyphTexture, heroTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { inspectRelic, overlayBase } from "./hud"
 import { box, button, cardView, CARD_H, CARD_W, hpBar, inspect, inspectCard, sprite, txt } from "./kit"
 
@@ -82,7 +82,7 @@ function para(c: Container, y: number, text: string, o: { color?: number; size?:
 function vesselTab(run: RunState, c: Container): number {
   const lang = getLang()
   const hp = run.combat?.hero.hp ?? run.hp
-  const s = sprite(creatureTexture(run.heroSprite, 12, 1, "hero"), 5, 0, 0)
+  const s = sprite(heroTexture(run.heroSprite, run.aspects), 4, 0, 0)
   s.position.set(12, 4)
   c.addChild(s)
   const nx = 12 + s.width + 12

@@ -32,7 +32,7 @@ import { loseCombat, winCombat } from "../game/run"
 import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, targetLabel, TERRAIN, TRAIT } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { automatonTexture, creatureTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
+import { automatonTexture, creatureTexture, heroTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip } from "../ui/hud"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, toast, txt } from "../ui/kit"
@@ -220,7 +220,7 @@ export class CombatScene extends Scene {
     const c = new Container()
     const sp = speciesOf(this.cs, u)
     const boss = sp?.tier === "boss"
-    const tex = u.side === "hero" ? creatureTexture(this.run.heroSprite, 12, 1, "hero") : u.side === "ally" ? automatonTexture(u.auto ?? "turret") : creatureTexture(sp!.sprite, boss ? 16 : sp!.tier === "minion" ? 10 : 12, sp!.body, boss ? "boss" : "enemy")
+    const tex = u.side === "hero" ? heroTexture(this.run.heroSprite, this.run.aspects) : u.side === "ally" ? automatonTexture(u.auto ?? "turret") : creatureTexture(sp!.sprite, boss ? 16 : sp!.tier === "minion" ? 10 : 12, sp!.body, boss ? "boss" : "enemy")
     const shield = new Graphics()
     c.addChild(shield)
     if (u.side === "hero") {
@@ -1316,7 +1316,7 @@ export class CombatScene extends Scene {
       if (cs.bonusDraw) lines.push(lang === "fr" ? `Pioche ${cs.bonusDraw} de plus au prochain tour.` : `Draw ${cs.bonusDraw} more next turn.`)
       if (computeMods(this.run).backstabBonus) lines.push(lang === "fr" ? "Le petit arc blanc d'un ennemi montre où il regarde : frappe-le de l'autre côté." : "An enemy's small white arc shows where it faces: hit it from the other side.")
       lines.push(t("freeMove"))
-      inspect(loc(this.run.heroName), lines, { icon: creatureTexture(this.run.heroSprite, 12, 1, "hero") })
+      inspect(loc(this.run.heroName), lines, { icon: heroTexture(this.run.heroSprite, this.run.aspects) })
       return
     }
     if (u) {

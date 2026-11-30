@@ -12,7 +12,7 @@ import { computeMods } from "../game/mods"
 import type { Card, HeroDef } from "../game/types"
 import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
-import { creatureTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { creatureTexture, heroTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
 import { box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
@@ -181,7 +181,7 @@ export class HeroSelectScene extends Scene {
     const frame = box(110, 96, { border: SHADOW })
     frame.position.set(W / 2 - 55, y)
     this.root.addChild(frame)
-    const spriteSlot = slot(W / 2, y + 48, 450, (c) => c.addChild(sprite(creatureTexture(pick().sprite, 12, 1, "hero"), 6)), (c) => c.addChild(sprite(creatureTexture(hero.sprite, 12, 1, "hero"), 6)))
+    const spriteSlot = slot(W / 2, y + 48, 450, (c) => c.addChild(sprite(heroTexture(pick().sprite, pick().aspects), 5)), (c) => c.addChild(sprite(heroTexture(hero.sprite, hero.aspects), 5)))
     press(spriteSlot, { tap: () => this.spinning && this.skip(), long: () => showDeck(hero.deck, `${loc(hero.name)} — ${t("deck")}`) })
     y += 96 + 6 + gap
 
@@ -357,7 +357,7 @@ export class EndScene extends Scene {
     const sub = txt(won ? t("victorySub") : t("gameOverSub"), { size: 20, ax: 0.5, color: 0xa9a59b, align: "center", wrap: W - 30 })
     sub.position.set(W / 2, G.H * 0.12 + title.height + 10)
     this.root.addChild(sub)
-    const hs = sprite(creatureTexture(run.heroSprite, 12, 1, "hero"), 5)
+    const hs = sprite(heroTexture(run.heroSprite, run.aspects), 5)
     hs.position.set(W / 2, G.H * 0.36)
     if (!won) hs.alpha = 0.35
     this.root.addChild(hs)
