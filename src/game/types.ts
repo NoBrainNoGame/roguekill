@@ -28,6 +28,7 @@ export interface Targeting {
   kind: TargetKind
   range?: number
   radius?: number
+  minRange?: number
   needsEnemy?: boolean
   needsEmpty?: boolean
 }

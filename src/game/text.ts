@@ -70,9 +70,10 @@ export function cardArchetype(card: Card, lang: Lang): string {
   return ARCHETYPE[group[k ?? ""] ?? "tactic"][lang]
 }
 
-export function targetFooter(t: Targeting): { lead: string | null; range: number | null; aoe: string | null } {
+export function targetFooter(t: Targeting): { lead: string | null; range: string | null; aoe: string | null } {
   const lead: Record<string, string | null> = { self: null, adjacent: null, arc: null, nova: null, ranged: null, line: "tgLine", beam: "tgLine", cell: null, blink: null, dash: null }
-  const range = t.kind === "self" || t.kind === "nova" ? null : t.kind === "adjacent" || t.kind === "arc" ? 1 : (t.range ?? 1)
+  const max = t.kind === "self" || t.kind === "nova" ? null : t.kind === "adjacent" || t.kind === "arc" ? 1 : (t.range ?? 1)
+  const range = max === null ? null : t.minRange && t.minRange > 1 && t.minRange < max ? `${t.minRange}-${max}` : String(max)
   const aoe = t.kind === "arc" ? "aoeArc" : t.kind === "nova" ? "aoeNova" : t.kind === "beam" ? "aoeBeam" : t.kind === "cell" && t.radius ? "aoeBlast" : null
   return { lead: lead[t.kind] ?? null, range, aoe }
 }

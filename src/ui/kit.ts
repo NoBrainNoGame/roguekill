@@ -144,58 +144,61 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     up.position.set(w - 3, o.big ? -2 : -4)
     c.addChild(up)
   }
-  const top = o.big ? 102 : 43
+  const top = o.big ? 100 : 41
+  const m = o.big ? 10 : 6
   const fcol = playable ? palette.accent : SHADOW
   const reach = targetIcons(card.target, o.big ? 20 : 14, o.big ? 3 : 2, fcol, playable, "reach")
   const area = targetIcons(card.target, o.big ? 18 : 12, o.big ? 3 : 2, fcol, playable, "area")
-  const half = w / 2 - 4
+  const half = w / 2 - m
   if (reach.width > half) reach.scale.set(half / reach.width)
   if (area.width > half) area.scale.set(half / area.width)
-  const fy = h - (o.big ? 8 : 5)
-  reach.position.set(o.big ? 12 : 8, fy)
-  area.position.set(Math.round(w - (o.big ? 10 : 6) - area.width), fy)
+  reach.position.set(m, h - m + (o.big ? 3 : 2))
+  area.position.set(Math.round(w - m - area.width), h - m + (o.big ? 1 : 0))
   c.addChild(reach, area)
   const mv = mainValue(card, o.mods)
-  const head = new Container()
-  const headT = txt(cardArchetype(card, getLang()).toUpperCase(), { size: o.big ? 16 : 10, ay: 1, color: playable ? palette.accent : SHADOW })
-  head.addChild(headT)
-  if (mv) {
-    const vt = txt(mv, { size: o.big ? 24 : 14, ay: 1, color: playable ? PAPER : 0x8a877f })
-    vt.position.set(headT.width + (o.big ? 6 : 3), o.big ? 3 : 1)
-    head.addChild(vt)
-  }
-  if (head.width > w - 6) head.scale.set((w - 6) / head.width)
-  head.position.set(Math.round(w / 2 - head.width / 2), top - (o.big ? 2 : 3) + headT.height)
-  c.addChild(head)
-  const top2 = top + headT.height + (o.big ? 2 : 0)
-  const room = h - top2 - (o.big ? 34 : 18)
+  const room = h - top - (o.big ? 30 : 16)
   const lines = cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
   const kw = targetKeyword(card, getLang())
+  const title = cardArchetype(card, getLang()).toUpperCase()
   let size = o.big ? 22 : o.tall ? 15 : 14
-  let desc = linesBlock(lines, size, w - 6, playable, kw)
+  let desc = linesBlock(lines, size, w - 6, playable, kw, title, mv)
   while (desc.height > room && size > 10) {
     desc.destroy({ children: true })
     size -= 1
-    desc = linesBlock(lines, size, w - 6, playable, kw)
+    desc = linesBlock(lines, size, w - 6, playable, kw, title, mv)
   }
   if (desc.height > room) desc.scale.set(room / desc.height)
-  desc.position.set(w / 2 - desc.width / 2, top2 + Math.max(0, Math.floor((room - desc.height) / 2)))
+  desc.position.set(Math.round(w / 2 - desc.width / 2), top + Math.max(0, Math.floor((room - desc.height) / 2)))
   c.addChild(desc)
   return c
 }
 
-function linesBlock(lines: string[], size: number, maxW: number, playable: boolean, keyword: string | null = null): Container {
+function linesBlock(lines: string[], size: number, maxW: number, playable: boolean, keyword: string | null = null, title: string | null = null, value: string | null = null): Container {
   const block = new Container()
   const lh = Math.round(size * 0.92)
   let y = 0
-  const parts = lines.map((l) => fitLine(l, size, maxW, playable ? PAPER : 0x8a877f, playable))
-  if (keyword) parts.unshift(fitLine(keyword, size, maxW, playable ? palette.accent : 0x8a877f, playable))
+  const parts: { c: Container; gap: number }[] = []
+  if (title) {
+    const row = new Container()
+    const tt = txt(title, { size: Math.max(9, Math.round(size * 0.78)), color: playable ? palette.accent : SHADOW })
+    row.addChild(tt)
+    if (value) {
+      const vt = txt(value, { size, color: playable ? PAPER : 0x8a877f })
+      tt.y = Math.round(vt.height - tt.height) - 1
+      vt.x = tt.width + Math.round(size * 0.3)
+      row.addChild(vt)
+    }
+    if (row.width > maxW) row.scale.set(maxW / row.width)
+    parts.push({ c: row, gap: Math.round(lh * 0.35) })
+  }
+  if (keyword) parts.push({ c: fitLine(keyword, size, maxW, playable ? palette.accent : 0x8a877f, playable), gap: 0 })
+  for (const l of lines) parts.push({ c: fitLine(l, size, maxW, playable ? PAPER : 0x8a877f, playable), gap: 0 })
   if (!parts.length) return block
-  const bw = Math.max(...parts.map((p) => p.width))
+  const bw = Math.max(...parts.map((p) => p.c.width))
   for (const p of parts) {
-    p.position.set((bw - p.width) / 2, y)
-    block.addChild(p)
-    y += lh
+    p.c.position.set(Math.round((bw - p.c.width) / 2), y)
+    block.addChild(p.c)
+    y += Math.max(lh, Math.round(p.c.height)) + p.gap
   }
   return block
 }
@@ -234,14 +237,7 @@ export function targetIcons(target: Card["target"], fsize: number, gs: number, f
   const tf = { lead: part === "area" ? null : tf0.lead, range: part === "area" ? null : tf0.range, aoe: part === "reach" ? null : tf0.aoe }
   const foot = new Container()
   const gap = gs >= 3 ? 6 : 3
-  if (part === "reach" && tf.range !== null && !tf.lead) {
-    const rt = txt(String(tf.range), { size: fsize, ay: 1, color: fcol })
-    const bg = new Graphics()
-    bg.rect(-3, -rt.height + 1, rt.width + 6, rt.height).fill({ color: INK, alpha: 0.9 })
-    bg.rect(-3, -rt.height + 1, rt.width + 6, rt.height).stroke({ color: fcol, width: 1 })
-    foot.addChild(bg, rt)
-    return foot
-  }
+
   let fx = 0
   const addIcon = (name: string) => {
     const big = name.startsWith("aoe") || name === "tgAdj"
@@ -253,7 +249,7 @@ export function targetIcons(target: Card["target"], fsize: number, gs: number, f
   }
   if (tf.lead) addIcon(tf.lead)
   if (tf.range !== null) {
-    const rt = txt(String(tf.range), { size: fsize, ay: 1, color: fcol })
+    const rt = txt(tf.range, { size: fsize, ay: 1, color: fcol })
     rt.position.set(fx - gap + (gs >= 3 ? 3 : 1), 0)
     foot.addChild(rt)
     fx = rt.x + rt.width + gap
