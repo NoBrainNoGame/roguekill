@@ -5,7 +5,7 @@ import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { UNLOCKS } from "../game/meta"
 import { aspectName, ASPECT_DESC, ASPECT_PERK, BEHAVIOR, cardLines, KEYWORDS, TERRAIN, TRAIT, TRIG } from "../game/text"
-import { ALL_ASPECTS, type Behavior, type Lang, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
+import { ALL_ASPECTS, type Behavior, type Lang, type Legacy, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
 import {
   ADV_BEHAVIORS,
   ADV_TERRAINS,
@@ -29,11 +29,11 @@ import {
 } from "../game/unlocks"
 import { generateCard, TEMPLATES } from "../gen/cards"
 import { PAPER, SHADOW, palette } from "../gfx/palette"
-import { glyphTexture } from "../gfx/sprites"
-import { overlayBase } from "./hud"
+import { glyphTexture, heroTexture } from "../gfx/sprites"
+import { overlayBase, showDeck } from "./hud"
 import { aspectChip, box, button, inspect, sprite, txt } from "./kit"
 
-export type CodexTab = "progress" | "content" | "glossary" | "feats"
+export type CodexTab = "progress" | "content" | "glossary" | "feats" | "pantheon"
 
 const GREY = 0xa9a59b
 const DIM = 0x55534d
@@ -332,25 +332,64 @@ function featsTab(c: Container): number {
   return y + 10
 }
 
-export function showCodex(tab: CodexTab = "progress"): void {
+function pantheonTab(c: Container, onLegacy?: (l: Legacy) => void): number {
+  const lang = getLang()
+  const list = G.meta.pantheon ?? []
+  let y = 6
+  y = section(c, y, t("cxPantheon"), [list.length, list.length])
+  if (!list.length) return para(c, y, t("pantheonEmpty"), { color: GREY })
+  for (const e of list) {
+    const row = new Container()
+    const sp = sprite(heroTexture(e.sprite, e.aspects), 3, 0, 0)
+    sp.position.set(8, 8)
+    row.addChild(sp)
+    const nm = txt(e.name[lang], { size: 18, color: palette.accent, wrap: W - 110 })
+    nm.position.set(70, 6)
+    row.addChild(nm)
+    const info = txt(`${e.aspects.map((a) => aspectName(a, lang)).join(" / ")} · ${e.depth ? t("depth", { n: e.depth }) : t("depthNone")}\n${new Date(e.date).toLocaleDateString(lang)} · ${t("seed", { n: e.seed })}`, { size: 14, color: GREY, wrap: W - 110, lineHeight: 13 })
+    info.position.set(70, 6 + nm.height + 2)
+    row.addChild(info)
+    let hh = Math.max(sp.height + 16, info.y + info.height + 8)
+    const deckB = button(`${t("pantheonDeck")} ${e.deck.length}`, 100, 34, () => showDeck(e.deck, `${e.name[lang]} — ${t("deck")}`), { size: 15 })
+    deckB.position.set(10, hh)
+    row.addChild(deckB)
+    if (onLegacy) {
+      const lb = button(t("pantheonLegacy"), 120, 34, () => onLegacy({ name: e.name, aspects: e.aspects, passive: e.relics[0] }), { size: 15, accent: true })
+      lb.position.set(118, hh)
+      row.addChild(lb)
+      const hint = txt(t("pantheonLegacyHint"), { size: 12, color: GREY, wrap: W - 270 })
+      hint.position.set(244, hh + 2)
+      row.addChild(hint)
+    }
+    hh += 44
+    row.addChildAt(box(W - 24, hh, { border: palette.accent }), 0)
+    row.position.set(12, y)
+    c.addChild(row)
+    y += hh + 8
+  }
+  return y + 10
+}
+
+export function showCodex(tab: CodexTab = "progress", onLegacy?: (l: Legacy) => void): void {
   const { layer, close } = overlayBase()
   const tabs: [CodexTab, string][] = [
     ["progress", t("cxProgress")],
     ["content", t("cxContent")],
     ["glossary", t("cxGlossary")],
     ["feats", t("cxFeats")],
+    ["pantheon", t("cxPantheon")],
   ]
-  const tw = (W - 16 - 12) / 4
+  const tw = (W - 16 - 16) / 5
   tabs.forEach(([id, label], i) => {
     const b = button(label, tw, 36, () => {
       if (id === tab) return
       close()
-      showCodex(id)
-    }, { accent: id === tab, size: 16 })
+      showCodex(id, onLegacy)
+    }, { accent: id === tab, size: 14 })
     b.position.set(8 + i * (tw + 4), 8)
     layer.addChild(b)
   })
-  const render = tab === "progress" ? progressTab : tab === "content" ? contentTab : tab === "glossary" ? glossaryTab : featsTab
+  const render = tab === "progress" ? progressTab : tab === "content" ? contentTab : tab === "glossary" ? glossaryTab : tab === "pantheon" ? (c: Container) => pantheonTab(c, onLegacy && ((l: Legacy) => (close(), onLegacy(l)))) : featsTab
   scrollPanel(layer, 52, G.H - 58, render)
   const closeB = button(t("close"), 180, 42, close)
   closeB.position.set(W / 2 - 90, G.H - 50)

@@ -293,6 +293,24 @@ export interface Cell {
   deco: number
 }
 
+export interface Legacy {
+  name: Loc
+  aspects: Aspect[]
+  passive: Relic
+}
+
+export interface PantheonEntry {
+  name: Loc
+  sprite: number
+  aspects: Aspect[]
+  depth: number
+  date: number
+  seed: number
+  maxHp: number
+  deck: Card[]
+  relics: Relic[]
+}
+
 export interface CombatLogEntry {
   turn: number
   enemy: boolean
@@ -462,5 +480,6 @@ export interface RunState {
   log?: import("./journal").LogEntry[]
   lastCombatLog?: CombatLogEntry[]
   depth?: number
+  legacy?: Legacy
   insight?: import("./unlocks").InsightBreakdown
 }

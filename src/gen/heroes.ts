@@ -1,13 +1,14 @@
 import { Rng } from "../engine/rng"
 import { BALANCE } from "../game/balance"
 import { cardSupported, relicSupported } from "../game/synergy"
-import type { Aspect, Card, HeroDef } from "../game/types"
+import type { Aspect, Card, HeroDef, Legacy } from "../game/types"
 import { generateCard } from "./cards"
 import { generateConsumable, generateRelic } from "./items"
 import { heroName } from "./lexicon"
 
-export function generateHero(rng: Rng, aspects: Aspect[], families: string[], uid: () => string, allowTriple = false, unlocked?: string[]): HeroDef {
-  const pair = rng.sample(aspects, allowTriple && aspects.length >= 3 && rng.chance(0.35) ? 3 : 2)
+export function generateHero(rng: Rng, aspects: Aspect[], families: string[], uid: () => string, allowTriple = false, unlocked?: string[], legacy?: Legacy): HeroDef {
+  const sampled = rng.sample(aspects, allowTriple && aspects.length >= 3 && rng.chance(0.35) ? 3 : 2)
+  const pair = legacy ? [...legacy.aspects] : sampled
   const passiveUid = uid()
   const passiveRare = rng.chance(0.25)
   let maxHp = rng.int(BALANCE.heroHp[0], BALANCE.heroHp[1])
@@ -26,6 +27,7 @@ export function generateHero(rng: Rng, aspects: Aspect[], families: string[], ui
   }
   let passive = generateRelic(rng.fork("passive"), { uid: passiveUid, aspects: pair, families, rarity: passiveRare ? "rare" : "common", unlocked })
   for (let i = 0; i < 12 && !relicSupported(passive, deck); i++) passive = generateRelic(rng.fork("passive" + i), { uid: passiveUid, aspects: pair, families, rarity: passiveRare ? "rare" : "common", unlocked })
+  if (legacy) passive = { ...JSON.parse(JSON.stringify(legacy.passive)), uid: passiveUid }
   if (passive.rarity === "rare") maxHp -= 4
   return {
     name: heroName(rng, pair),

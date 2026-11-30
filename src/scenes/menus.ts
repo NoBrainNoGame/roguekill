@@ -14,7 +14,7 @@ import { recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/m
 import { accentHue, chooseHero, newRun, rerollHero } from "../game/run"
 import { aspectName, cardText, relicText } from "../game/text"
 import { computeMods } from "../game/mods"
-import type { Card, HeroDef } from "../game/types"
+import type { Card, HeroDef, Legacy } from "../game/types"
 import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
 import { creatureTexture, heroTexture, potionTexture, relicTexture } from "../gfx/sprites"
@@ -99,15 +99,18 @@ export class TitleScene extends Scene {
     })
   }
 
-  private startRun(seed: number, daily: boolean): void {
+  private startRun(seed: number, daily: boolean, legacy?: Legacy): void {
     audio.play("door")
     triggerGlitch(0.8, 250)
-    G.run = newRun(seed, G.meta, daily)
+    G.run = newRun(seed, G.meta, daily, legacy)
     this.go()
   }
 
   private showLore(): void {
-    showCodex("progress")
+    showCodex("progress", (l) => {
+      if (G.run && !G.run.ended) abandonRun()
+      this.startRun(Math.floor(Math.random() * 2 ** 31), false, l)
+    })
   }
 }
 
@@ -536,7 +539,12 @@ export class RevealScene extends Scene {
     }, { accent: true })
     again.position.set(W / 2 - 110, G.H - 120)
     this.root.addChild(again)
-    const codexB = button(t("codex"), 106, 42, () => showCodex("progress"))
+    const codexB = button(t("codex"), 106, 42, () =>
+      showCodex("progress", (l) => {
+        G.run = newRun(Math.floor(Math.random() * 2 ** 31), G.meta, false, l)
+        this.go()
+      }),
+    )
     codexB.position.set(W / 2 - 110, G.H - 66)
     this.root.addChild(codexB)
     const back = button(t("backToTitle"), 106, 42, () => {

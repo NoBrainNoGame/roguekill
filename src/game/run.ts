@@ -11,7 +11,7 @@ import { cardDiff, aspectName } from "./text"
 import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
 import { type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
-import type { Card, Door, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
+import type { Card, Door, Legacy, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
 
 export const STEPS_PER_ACT = 6
 export const MAX_DECK = 15
@@ -19,7 +19,7 @@ export const MIN_DECK = 5
 export const MAX_CONSUMABLES = 3
 export const ACTS = 3
 
-export function newRun(seed: number, meta: MetaState, daily = false): RunState {
+export function newRun(seed: number, meta: MetaState, daily = false, legacy?: Legacy): RunState {
   const rng = new Rng(seedFrom(seed, "run"))
   const aspects = unlockedAspects(meta.unlocked)
   const run: RunState = {
@@ -50,6 +50,7 @@ export function newRun(seed: number, meta: MetaState, daily = false): RunState {
     hue: rng.next(),
     startedAt: Date.now(),
   }
+  if (legacy) run.legacy = legacy
   run.heroRoll = 0
   run.heroChoices = [rollHero(run)]
   return run
@@ -58,7 +59,7 @@ export function newRun(seed: number, meta: MetaState, daily = false): RunState {
 export function rollHero(run: RunState): HeroDef {
   const aspects = unlockedAspects(run.unlocked)
   const families = unlockedFamilies(run.unlocked)
-  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.unlocked.includes("hero:triple"), run.unlocked)
+  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.unlocked.includes("hero:triple"), run.unlocked, run.legacy)
 }
 
 export function rerollHero(run: RunState): HeroDef {
@@ -82,6 +83,10 @@ export function chooseHero(run: RunState, hero: HeroDef): void {
   run.doors = generateDoors(run)
   run.log = []
   journal(run, "door", "info", (l) => (l === "fr" ? `${hero.name.fr} s'éveille dans le vide. Aspects : ${hero.aspects.map((a) => aspectName(a, l)).join(", ")}. ${hero.maxHp} PV, ${hero.deck.length} cartes.` : `${hero.name.en} awakens in the void. Aspects: ${hero.aspects.map((a) => aspectName(a, l)).join(", ")}. ${hero.maxHp} HP, ${hero.deck.length} cards.`))
+  if (run.legacy) {
+    const lg = run.legacy
+    journal(run, "power", "good", (l) => (l === "fr" ? `Héritage de ${lg.name.fr}.` : `Legacy of ${lg.name.en}.`))
+  }
   if ((run.depth ?? 0) > 0) journal(run, "skull", "bad", (l) => (l === "fr" ? `Profondeur ${run.depth}.` : `Depth ${run.depth}.`))
   if ((run.depth ?? 0) >= 6) applyMutation(run, generateMutation(new Rng(seedFrom(run.seed, "depth-bane")), nextUid(run, "m"), true))
 }

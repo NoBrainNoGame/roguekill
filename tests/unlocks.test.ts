@@ -71,3 +71,19 @@ describe("depths", () => {
     expect(boss.behaviors.length).toBe(3)
   })
 })
+
+describe("pantheon", () => {
+  it("winners are engraved and their legacy seeds a new hero", () => {
+    const meta = newMeta()
+    const run = newRun(21, meta)
+    chooseHero(run, run.heroChoices![0])
+    recordRun(meta, run, true)
+    const e = meta.pantheon![0]
+    expect(e.deck.length).toBe(run.deck.length)
+    const legacy = { name: e.name, aspects: e.aspects, passive: e.relics[0] }
+    const next = newRun(99, meta, false, legacy)
+    const h = next.heroChoices![0]
+    expect(h.aspects).toEqual(e.aspects)
+    expect(h.passive.name).toEqual(e.relics[0].name)
+  })
+})

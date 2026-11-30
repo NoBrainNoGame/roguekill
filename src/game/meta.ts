@@ -12,6 +12,7 @@ export interface MetaState {
   history: { seed: number; act: number; won: boolean; hero: Loc; date: number }[]
   insight?: number
   maxDepth?: number
+  pantheon?: import("./types").PantheonEntry[]
   depth?: number
   victories?: number
 }
@@ -93,6 +94,9 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
   meta.history = meta.history.slice(0, 20)
   const fresh = [...checkUnlocks(meta, run), ...applyKills(meta).map((a) => `aspect:${a}`)]
   if (won) {
+    meta.pantheon ??= []
+    meta.pantheon.unshift({ name: run.heroName, sprite: run.heroSprite, aspects: [...run.aspects], depth: run.depth ?? 0, date: Date.now(), seed: run.seed, maxHp: run.maxHp, deck: JSON.parse(JSON.stringify(run.deck)), relics: JSON.parse(JSON.stringify(run.relics)) })
+    meta.pantheon = meta.pantheon.slice(0, 30)
     const d = run.depth ?? 0
     if (d + 1 > (meta.maxDepth ?? 0) && d < MAX_DEPTH) {
       meta.maxDepth = d + 1
