@@ -548,14 +548,10 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
     const other = cell ? unitAt(c.cs, next) : undefined
     if (!cell || cell.t === "rock" || cell.t === "crystal" || other) {
       c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
-      if (cell?.t === "crystal") {
-        cell.t = "floor"
-        c.ev.push({ t: "terrain", at: next, terrain: "floor" })
-        triggerRelics(c, "crystalBreak")
-      }
       if (opts.byHero) triggerRelics(c, "bump")
       damage(c, u, bumpDamage(c), { kind: "bump" })
       if (other) damage(c, other, bumpDamage(c), { kind: "bump" })
+      if (cell?.t === "crystal") breakCrystal(c, next)
       return
     }
     if (cell.t === "void" && !flying) {
@@ -796,6 +792,11 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "lifesteal":
         heal(c, hero, Math.ceil(dealtTotal / 2))
         break
+      case "shatter": {
+        const crystals = Object.values(cs.cells).filter((cl) => cl.t === "crystal")
+        for (const cl of crystals) breakCrystal(c, { q: cl.q, r: cl.r }, e.n)
+        break
+      }
       case "crystal":
       case "voidify":
       case "ember": {
@@ -1108,11 +1109,17 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
   }
 }
 
-function breakCrystal(c: Ctx, h: Hex): void {
+export function breakCrystal(c: Ctx, h: Hex, bonus = 0): void {
   const cell = cellAt(c.cs, h)
   if (cell?.t !== "crystal") return
   cell.t = "floor"
   c.ev.push({ t: "terrain", at: h, terrain: "floor" })
+  const around = neighbors(h).filter((n) => cellAt(c.cs, n))
+  c.ev.push({ t: "blast", cells: around })
+  for (const n of around) {
+    const v = unitAt(c.cs, n)
+    if (v && c.cs.enemies.includes(v)) damage(c, v, BALANCE.crystalShard + bonus, { kind: "normal", from: h })
+  }
   triggerRelics(c, "crystalBreak")
 }
 

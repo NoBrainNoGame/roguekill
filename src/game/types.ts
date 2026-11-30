@@ -43,6 +43,7 @@ export type Effect =
   | { k: "draw"; n: number }
   | { k: "energy"; n: number }
   | { k: "crystal" }
+  | { k: "shatter"; n: number }
   | { k: "voidify" }
   | { k: "ember" }
   | { k: "heal"; n: number }

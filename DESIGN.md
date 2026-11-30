@@ -64,7 +64,7 @@ Sol, Gouffre, Rocher (indestructible), Cristal (1 PV, créé par des cartes), Fa
 |---|---|---|
 | Vide | Pousser, attirer, gouffres | Départ |
 | Braise | Brûlure, zones | Départ |
-| Cristal | Armure, cristaux, dégâts = armure | Départ |
+| Cristal | Armure, dégâts = armure, cristaux explosifs (éclats : 4 aux ennemis adjacents quand ils se brisent ; cartes qui les font tous détoner) | Départ |
 | Faille | Téléportation, échange, charge | Départ |
 | Entropie | Fracture, frappes multiples | Départ |
 | Écho | Chaîne (bonus par carte déjà jouée ce tour), cartes à 0 | Exploit |

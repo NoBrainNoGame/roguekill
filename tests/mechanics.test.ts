@@ -136,3 +136,27 @@ describe("charge", () => {
     expect(cs.enemies[0].pos).toEqual({ q: 2, r: 1 })
   })
 })
+
+describe("crystals", () => {
+  it("pushing an enemy into a crystal shatters it: bump + shards on adjacent enemies", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 2, r: 1 })].t = "crystal"
+    cs.enemies.push(enemy("e2", 3, 1))
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
+    expect(cs.enemies.find((e) => e.id === "e1")!.hp).toBe(20 - 2 - 4)
+    expect(cs.enemies.find((e) => e.id === "e2")!.hp).toBe(16)
+    expect(cs.hero.hp).toBe(40)
+  })
+
+  it("shatter detonates every crystal with bonus shards", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 2, r: 1 })].t = "crystal"
+    cs.cells[key({ q: 1, r: 2 })].t = "crystal"
+    playCard(cs, run, card([{ k: "shatter", n: 2 }], { kind: "self" }), null)
+    expect(Object.values(cs.cells).some((c) => c.t === "crystal")).toBe(false)
+    expect(cs.enemies[0].hp).toBe(20 - 6 - 6)
+  })
+})

@@ -40,6 +40,9 @@ const FX: Dict = {
   draw: L("Pioche {n}", "Draw {n}"),
   energy: L("+{n} Énergie", "+{n} Energy"),
   crystal: L("Crée un Cristal", "Create a Crystal"),
+  crystalArc: L("Crée des Cristaux sur les 3 cases devant toi", "Create Crystals on the 3 cells in front of you"),
+  crystalNova: L("Crée des Cristaux sur toutes les cases libres autour de toi", "Create Crystals on every free cell around you"),
+  shatter: L("Brise tous les Cristaux, éclats +{n}", "Shatter every Crystal, shards +{n}"),
   voidify: L("Crée un Gouffre", "Create a Chasm"),
   ember: L("Embrase le sol", "Set the ground ablaze"),
   heal: L("Soigne {n}", "Heal {n}"),
@@ -77,7 +80,7 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
 }
 
 export function cardText(card: Card, lang: Lang, mods?: Mods): string {
-  const parts = card.effects.map((e) => effectText(e, lang, mods))
+  const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, {}) : effectText(e, lang, mods)))
   if (!parts.length) parts.push(card.target.kind === "blink" ? (lang === "fr" ? `Téléportation (${targetLabel(card.target, lang)})` : `Teleport (${targetLabel(card.target, lang)})`) : targetLabel(card.target, lang))
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
   return parts.join(". ") + "."
@@ -95,7 +98,8 @@ export const KEYWORDS: Record<string, Loc> = {
   lifesteal: L("Vol de vie : soigne la moitié des dégâts infligés.", "Lifesteal: heals half the damage dealt."),
   corrupt: L("Corruption : tous les 10 points, une mutation néfaste.", "Corruption: every 10 points, a harmful mutation."),
   reveal: L("Démasque : un ennemi Voilé montre ses intentions jusqu'à la fin du combat. Sans effet sur un ennemi non Voilé.", "Unmask: a Veiled enemy shows its intents until the end of combat. No effect on non-Veiled enemies."),
-  crystal: L("Cristal : obstacle qui bloque tirs et passages. Se brise au premier choc.", "Crystal: obstacle that blocks shots and movement. Shatters on first impact."),
+  crystal: L("Cristal : obstacle qui bloque tirs et passages. Se brise au premier choc (coup, tir, collision) et projette des éclats : 4 dégâts à chaque ennemi adjacent.", "Crystal: obstacle that blocks shots and movement. Shatters on first impact (hit, shot, collision) and sprays shards: 4 damage to each adjacent enemy."),
+  shatter: L("Brise tous les Cristaux du plateau : chacun projette ses éclats (4 + le bonus) sur les ennemis adjacents. Un ennemi entouré de plusieurs cristaux est touché plusieurs fois.", "Shatters every Crystal on the board: each sprays its shards (4 + the bonus) on adjacent enemies. An enemy next to several crystals is hit several times."),
   voidify: L("Gouffre : toute unité non volante qui y tombe meurt.", "Chasm: any non-flying unit that falls in dies."),
   ember: L("Brasier : finir son tour dessus inflige Brûlure 2.", "Pyre: ending a turn on it inflicts Burn 2."),
   blockdmg: L("Inflige des dégâts égaux à ton Armure actuelle.", "Deals damage equal to your current Block."),
@@ -131,7 +135,7 @@ export function cardKeywords(card: Card): string[] {
 export const ASPECT_DESC: Record<string, Loc> = {
   void: L("Vide : déplacer les ennemis. Repousser et attirer pour les jeter dans les gouffres, les écraser contre les obstacles ou les placer dans les tirs de leurs alliés. Peut créer des gouffres.", "Void: move enemies around. Push and pull them into chasms, slam them into obstacles or into their allies' shots. Can create chasms."),
   ember: L("Braise : dégâts sur la durée. Applique la Brûlure, frappe des zones et embrase le sol. Fort contre les groupes et les ennemis qui restent en place.", "Ember: damage over time. Applies Burn, hits areas and sets the ground ablaze. Strong against groups and enemies that stay put."),
-  crystal: L("Cristal : défense qui devient attaque. Beaucoup d'Armure, des dégâts égaux à ton Armure, et des cristaux pour bloquer les tirs ou écraser les ennemis poussés.", "Crystal: defense that turns into offense. Lots of Block, damage equal to your Block, and crystals to stop shots or crush pushed enemies."),
+  crystal: L("Cristal : défense qui devient attaque. Beaucoup d'Armure, des dégâts égaux à ton Armure, et des cristaux qui explosent en éclats : pose-les au contact des ennemis, pousse-les dedans ou fais-les tous détoner.", "Crystal: defense that turns into offense. Lots of Block, damage equal to your Block, and crystals that burst into shards: plant them next to enemies, push enemies into them or detonate them all."),
   rift: L("Faille : mobilité. Téléportation, échange de place avec un ennemi et charges. Sert à esquiver les attaques et à frapper de dos.", "Rift: mobility. Teleports, swapping places with an enemy and charges. Used to dodge attacks and strike from behind."),
   entropy: L("Entropie : affaiblir puis briser. Applique la Fracture (+X dégâts subis par coup), frappe plusieurs fois et inflige des dégâts multipliés par la Fracture.", "Entropy: weaken, then shatter. Applies Fracture (+X damage taken per hit), hits several times and deals damage multiplied by Fracture."),
   echo: L("Écho : enchaîner les cartes. Cartes bon marché, et Chaîne : +X dégâts et Armure par carte déjà jouée ce tour. Récompense les longs tours.", "Echo: chain your cards. Cheap cards, and Chain: +X damage and Block per card already played this turn. Rewards long turns."),
@@ -344,7 +348,7 @@ export const TERRAIN: Record<Terrain, { name: Loc; desc: Loc }> = {
   floor: { name: L("Sol", "Floor"), desc: L("Rien de spécial. Pour l'instant.", "Nothing special. For now.") },
   void: { name: L("Gouffre", "Chasm"), desc: L("Une unité non volante qui y est poussée meurt. Toi, tu perds 10 PV et restes au bord.", "A non-flying unit pushed in dies. You lose 10 HP and stay on the edge.") },
   rock: { name: L("Rocher", "Rock"), desc: L("Bloque les passages et les tirs. Collision : 2 dégâts.", "Blocks movement and shots. Collision: 2 damage.") },
-  crystal: { name: L("Cristal", "Crystal"), desc: L("Bloque les passages et les tirs. Se brise au premier choc.", "Blocks movement and shots. Shatters on first impact.") },
+  crystal: { name: L("Cristal", "Crystal"), desc: L("Bloque les passages et les tirs. Se brise au premier choc et inflige 4 aux ennemis adjacents.", "Blocks movement and shots. Shatters on first impact, dealing 4 to adjacent enemies.") },
   rift: { name: L("Faille", "Rift"), desc: L("Y entrer téléporte vers la faille jumelle.", "Entering it teleports to the twin rift.") },
   ember: { name: L("Brasier", "Pyre"), desc: L("Finir son tour dessus : Brûlure 2.", "Ending a turn on it: Burn 2.") },
   sanctum: { name: L("Sanctuaire", "Sanctum"), desc: L("Commencer ton tour dessus : pioche 1 carte de plus.", "Starting your turn on it: draw 1 extra card.") },

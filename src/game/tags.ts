@@ -15,6 +15,7 @@ const FX_TAGS: Record<string, Loc> = {
   energy: L("Énergie", "Energy"),
   heal: L("Soin", "Heal"),
   crystal: L("Cristal", "Crystal"),
+  shatter: L("Éclats", "Shards"),
   voidify: L("Gouffre", "Chasm"),
   ember: L("Brasier", "Pyre"),
   corrupt: L("Corruption", "Corruption"),

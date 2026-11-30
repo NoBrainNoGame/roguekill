@@ -19,6 +19,7 @@ type ScalKey =
   | "tutor"
   | "summon"
   | "repair"
+  | "shatter"
 
 interface Scal {
   s: ScalKey
@@ -92,6 +93,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   tutor: 4,
   summon: 1,
   repair: 0.8,
+  shatter: 1.4,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -102,7 +104,7 @@ function fixedCost(e: Effect, t: Targeting): number {
     case "stun":
       return 5 * m
     case "crystal":
-      return t.kind === "arc" ? 7 : 3.5
+      return t.kind === "nova" ? 9 : t.kind === "arc" ? 4.5 : 2
     case "voidify":
       return 8
     case "ember":
@@ -160,6 +162,8 @@ export const TEMPLATES: Tpl[] = [
   { id: "shard", aspect: "crystal", kind: "skill", costs: [0, 1], target: (r) => (r.chance(0.5) ? { kind: "cell", range: r.int(2, 3), needsEmpty: true } : { kind: "arc" }), fx: () => [F({ k: "crystal" }), S("block", 1, 0)] },
   { id: "refract", aspect: "crystal", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "ranged", range: r.int(2, 4), needsEnemy: true }), fx: () => [S("block", 1), F({ k: "blockdmg" })] },
   { id: "prism", aspect: "crystal", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "beam", range: r.int(3, 5) }), fx: () => [S("dmg", 1)] },
+  { id: "resonance", aspect: "crystal", kind: "attack", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("shatter", 0.6, 1), S("block", 0.4, 0)] },
+  { id: "geode", aspect: "crystal", kind: "skill", costs: [1, 2], target: () => ({ kind: "nova" }), fx: () => [F({ k: "crystal" }), S("block", 1, 0)], exhaust: 1, minRarity: "rare" },
   { id: "bastion", aspect: "crystal", kind: "skill", costs: [2], target: () => ({ kind: "self" }), fx: () => [S("block", 0.75), F({ k: "draw", n: 1 })] },
 
   { id: "blink", aspect: "rift", kind: "move", costs: [0, 1], target: (r) => ({ kind: "blink", range: r.int(3, 5) }), fx: (r) => [r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 2)] },
@@ -289,7 +293,7 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   }
 }
 
-const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair"])
+const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter"])
 
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))
