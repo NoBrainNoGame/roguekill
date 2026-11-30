@@ -75,6 +75,16 @@ describe("mechanics", () => {
     expect(cs.enemies[0].hp).toBe(5)
   })
 
+  it("indirect attacks ignore enemy facing", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.species.t.traits = ["shielded"]
+    cs.enemies[0].pos = { q: 3, r: 1 }
+    cs.enemies[0].facing = 3
+    playCard(cs, run, card([{ k: "dmg", n: 10 }], { kind: "cell", range: 4 }), { q: 3, r: 1 })
+    expect(cs.enemies[0].hp).toBe(10)
+  })
+
   it("heavy enemies cannot be pushed", () => {
     const run = setup()
     const cs = run.combat!

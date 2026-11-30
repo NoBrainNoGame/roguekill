@@ -542,6 +542,7 @@ interface DmgSource {
   kind: DmgKind
   from?: Hex
   unit?: Unit
+  indirect?: boolean
   label?: Loc
 }
 
@@ -556,11 +557,11 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   if (target.hp <= 0 || amount <= 0) return 0
   let n = amount
   if (src.kind === "normal" || src.kind === "bump") n += target.fracture
-  if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && c.mods.backstabBonus && isBehind(target, src.from ?? c.cs.hero.pos)) {
+  if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && c.mods.backstabBonus && !src.indirect && isBehind(target, src.from ?? c.cs.hero.pos)) {
     n += c.mods.backstabBonus
     c.ev.push({ t: "text", at: target.pos, text: { fr: "Dans le dos !", en: "Backstab!" } })
   }
-  if (src.kind === "normal" && shieldApplies(c.cs, target, src.from ?? src.unit?.pos)) {
+  if (src.kind === "normal" && !src.indirect && shieldApplies(c.cs, target, src.from ?? src.unit?.pos)) {
     n = Math.floor(n / 2)
     c.ev.push({ t: "text", at: target.pos, text: TXT.blocked })
   }
@@ -837,6 +838,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     pushDir.set(u, d)
   }
   const attackFrom = hero.pos
+  const indirect = card.target.kind === "cell"
   const struck = units[0]?.pos ?? (hurtsCrystals(card) ? cells.find((h) => isCrystalAt(cs, h)) : undefined)
   if (struck && card.kind === "attack" && (card.target.kind === "adjacent" || card.target.kind === "arc" || card.target.kind === "dash")) {
     c.ev.push({ t: "attack", id: hero.id, dir: dirTo(hero.pos, struck) })
@@ -858,16 +860,16 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) {
           for (let i = 0; i < (e.hits ?? 1); i++) {
             if (u.hp <= 0) break
-            dealtTotal += damage(c, u, e.n + atk + bonus + power, { kind: "normal", from: attackFrom, unit: hero })
+            dealtTotal += damage(c, u, e.n + atk + bonus + power, { kind: "normal", from: attackFrom, unit: hero, indirect })
           }
         }
         for (const h of cells) if (isCrystalAt(cs, h) && !unitAt(cs, h)) damageCrystal(c, h, (e.n + atk + bonus + power) * (e.hits ?? 1))
         break
       case "fracturedmg":
-        for (const u of alive) dealtTotal += damage(c, u, e.n * u.fracture + power, { kind: "normal", from: attackFrom, unit: hero })
+        for (const u of alive) dealtTotal += damage(c, u, e.n * u.fracture + power, { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       case "blockdmg":
-        for (const u of alive) dealtTotal += damage(c, u, hero.block + power, { kind: "normal", from: attackFrom, unit: hero })
+        for (const u of alive) dealtTotal += damage(c, u, hero.block + power, { kind: "normal", from: attackFrom, unit: hero, indirect })
         for (const h of cells) if (isCrystalAt(cs, h) && !unitAt(cs, h)) damageCrystal(c, h, hero.block + power)
         break
       case "push":
@@ -951,7 +953,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           const b = u.burn
           if (b <= 0) continue
           u.burn = 0
-          dealtTotal += damage(c, u, b * e.n + power, { kind: "normal", from: attackFrom, unit: hero })
+          dealtTotal += damage(c, u, b * e.n + power, { kind: "normal", from: attackFrom, unit: hero, indirect })
         }
         break
       case "stoke":

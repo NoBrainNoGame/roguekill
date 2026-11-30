@@ -45,7 +45,7 @@ export function targetingText(t: Targeting, lang: Lang): string {
     case "beam":
       return fr ? `${po} · Rayon : traverse toutes les unités en ligne droite, arrêté par les rochers.` : `${po} · Beam: pierces every unit in a straight line, stopped by rocks.`
     case "cell":
-      return (fr ? `${po} · Indirect : vise une case, sans ligne de vue.` : `${po} · Indirect: targets a cell, no line of sight needed.`) + (t.radius ? (fr ? " Touche aussi les 6 cases autour." : " Also hits the 6 surrounding cells.") : "")
+      return (fr ? `${po} · Indirect : vise une case, sans ligne de vue, et ignore l'orientation des ennemis.` : `${po} · Indirect: targets a cell, no line of sight needed, and ignores enemy facing.`) + (t.radius ? (fr ? " Touche aussi les 6 cases autour." : " Also hits the 6 surrounding cells.") : "")
     case "blink":
       return fr ? `${po} : saut vers une case libre.` : `${po}: jump to a free cell.`
     case "dash":
@@ -548,7 +548,7 @@ export function mutationText(m: Mutation, lang: Lang): string[] {
 }
 
 export const TRAIT: Record<Trait, { name: Loc; desc: Loc }> = {
-  shielded: { name: L("Blindé", "Armored"), desc: L("Les dégâts reçus de face (3 directions avant) sont divisés par 2. Frappe-le de dos.", "Damage taken from the front (3 forward directions) is halved. Hit it from behind.") },
+  shielded: { name: L("Blindé", "Armored"), desc: L("Les dégâts reçus de face (3 directions avant) sont divisés par 2. Frappe-le de dos ou avec une attaque Indirecte.", "Damage taken from the front (3 forward directions) is halved. Hit it from behind or with an Indirect attack.") },
   veiled: { name: L("Voilé", "Veiled"), desc: L("Ses intentions sont cachées tant que tu n'es pas adjacent, sauf s'il a été démasqué (pour tout le combat).", "Its intents are hidden unless you are adjacent, or it has been unmasked (for the whole combat).") },
   flying: { name: L("Volant", "Flying"), desc: L("Ignore les gouffres : il ne tombe pas.", "Ignores chasms: it does not fall.") },
   mirage: { name: L("Mirage", "Mirage"), desc: L("L'un des deux exemplaires est une illusion : 1 coup la dissipe, ses attaques ne blessent pas.", "One of the two copies is an illusion: one hit dispels it, its attacks deal no damage.") },
