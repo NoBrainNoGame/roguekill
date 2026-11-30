@@ -26,21 +26,22 @@ export const ADV_TERRAINS: Terrain[] = ["ember", "rift", "sanctum"]
 export interface Pack {
   id: string
   name: Loc
+  aspects?: Aspect[]
   items: string[]
 }
 
 export const PACKS: Pack[] = [
-  { id: "p-ember2", name: L("Braise : le feu qui se propage", "Ember: fire that spreads"), items: ["card:firewall", "card:combust", "card:stoke", "relic:contagion"] },
-  { id: "p-crystal2", name: L("Cristal : la détonation", "Crystal: detonation"), items: ["card:resonance", "card:bastion", "relic:crystalBreak"] },
-  { id: "p-forge2", name: L("Forge : nouveaux automates", "Forge: new automatons"), items: ["card:grapple", "card:repulsor", "card:aegis", "relic:summoned"] },
-  { id: "p-rift2", name: L("Faille : les portails", "Rift: portals"), items: ["card:gate", "card:rupture", "card:flicker", "relic:riftUsed"] },
-  { id: "p-entropy2", name: L("Entropie : réactions en chaîne", "Entropy: chain reactions"), items: ["card:shatter", "card:wither", "card:rot", "relic:disintegrate"] },
-  { id: "p-void2", name: L("Vide : les gouffres", "Void: chasms"), items: ["relic:voidFall", "relic:bump"] },
-  { id: "p-echo2", name: L("Écho : les Répliques", "Echo: Replicas"), items: ["card:echoline", "card:resound", "card:afterimage", "relic:ghostPlayed", "relic:zeroCost"] },
-  { id: "p-eye2", name: L("Œil : l'Emprise", "Eye: Thrall"), items: ["card:thrall", "card:scout", "relic:charmed", "relic:stunned"] },
-  { id: "p-hunger2", name: L("Faim : le Festin", "Hunger: the Feast"), items: ["card:maw", "card:hunt", "card:rage"] },
-  { id: "p-forge3", name: L("Forge : la maintenance", "Forge: maintenance"), items: ["card:mender", "card:repair"] },
-  { id: "p-tools", name: L("Outils du vagabond", "Wanderer's tools"), items: ["card:sprint", "card:seek", "card:windup", "card:recall", "card:scavenge", "card:survey", "card:brace", "card:focus", "card:immolate", "card:phase", "relic:consumable"] },
+  { id: "p-ember2", name: L("Braise : le feu qui se propage", "Ember: fire that spreads"), aspects: ["ember"], items: ["card:firewall", "card:combust", "card:stoke", "card:immolate", "relic:contagion"] },
+  { id: "p-crystal2", name: L("Cristal : la détonation", "Crystal: detonation"), aspects: ["crystal"], items: ["card:resonance", "card:bastion", "card:survey", "card:brace", "relic:crystalBreak"] },
+  { id: "p-forge2", name: L("Forge : nouveaux automates", "Forge: new automatons"), aspects: ["forge"], items: ["card:grapple", "card:repulsor", "card:aegis", "relic:summoned"] },
+  { id: "p-rift2", name: L("Faille : les portails", "Rift: portals"), aspects: ["rift"], items: ["card:gate", "card:rupture", "card:flicker", "card:scavenge", "card:phase", "relic:riftUsed"] },
+  { id: "p-entropy2", name: L("Entropie : réactions en chaîne", "Entropy: chain reactions"), aspects: ["entropy"], items: ["card:shatter", "card:wither", "card:rot", "relic:disintegrate"] },
+  { id: "p-void2", name: L("Vide : les gouffres", "Void: chasms"), aspects: ["void"], items: ["relic:voidFall", "relic:bump"] },
+  { id: "p-echo2", name: L("Écho : les Répliques", "Echo: Replicas"), aspects: ["echo"], items: ["card:echoline", "card:resound", "card:afterimage", "card:recall", "card:focus", "relic:ghostPlayed", "relic:zeroCost"] },
+  { id: "p-eye2", name: L("Œil : l'Emprise", "Eye: Thrall"), aspects: ["eye"], items: ["card:thrall", "card:scout", "relic:charmed", "relic:stunned"] },
+  { id: "p-hunger2", name: L("Faim : le Festin", "Hunger: the Feast"), aspects: ["hunger"], items: ["card:maw", "card:hunt", "card:rage"] },
+  { id: "p-forge3", name: L("Forge : la maintenance", "Forge: maintenance"), aspects: ["forge"], items: ["card:mender", "card:repair"] },
+  { id: "p-tools", name: L("Outils du vagabond", "Wanderer's tools"), items: ["card:sprint", "card:seek", "card:windup", "relic:consumable"] },
   { id: "p-convert", name: L("Reliques de conversion", "Conversion relics"), items: ["relic:terrainMade"] },
   { id: "p-pyro", name: L("Les Brasiers et les pyromanes", "Pyres and pyromaniacs"), items: ["terrain:ember", "enemy:pyro", "trait:pyrophore"] },
   { id: "p-blink", name: L("Les Failles et les rôdeurs", "Rifts and stalkers"), items: ["terrain:rift", "enemy:blinker", "trait:mirage"] },
@@ -80,13 +81,13 @@ export function applyKills(meta: { unlocked: string[]; kills: number }): Aspect[
 }
 
 export const VICTORY_PACKS: Pack[] = [
-  { id: "v-1", name: L("Trophée : l'écho du triomphe", "Trophy: echo of triumph"), items: ["card:mirror", "card:geode", "relic:illusion"] },
-  { id: "v-2", name: L("Trophée : le goût du sang", "Trophy: taste of blood"), items: ["card:gorge", "card:overclock", "relic:reshuffle"] },
-  { id: "v-3", name: L("Trophée : maîtrise du vide", "Trophy: mastery of the void"), items: ["card:abyss", "card:insight", "relic:scale"] },
+  { id: "v-1", name: L("Trophée : l'écho du triomphe", "Trophy: echo of triumph"), aspects: ["echo", "crystal"], items: ["card:mirror", "card:geode", "relic:illusion"] },
+  { id: "v-2", name: L("Trophée : le goût du sang", "Trophy: taste of blood"), aspects: ["hunger", "forge"], items: ["card:gorge", "card:overclock", "relic:reshuffle"] },
+  { id: "v-3", name: L("Trophée : maîtrise du vide", "Trophy: mastery of the void"), aspects: ["void", "eye"], items: ["card:abyss", "card:insight", "relic:scale"] },
 ]
 
 export function applyVictory(meta: { unlocked: string[] }): Pack | null {
-  const p = VICTORY_PACKS.find((v) => !packDone(meta.unlocked, v))
+  const p = VICTORY_PACKS.find((v) => !packDone(meta.unlocked, v) && packAvailable(meta.unlocked, v))
   if (!p) return null
   for (const id of [p.id, ...p.items]) if (!meta.unlocked.includes(id)) meta.unlocked.push(id)
   return p
@@ -106,8 +107,10 @@ export function packDone(unlocked: string[], p: Pack): boolean {
   return unlocked.includes(p.id) || p.items.every((i) => unlocked.includes(i))
 }
 
+export const packAvailable = (unlocked: string[], p: Pack) => (p.aspects ?? []).every((a) => aspectUnlockedIn(unlocked, a))
+
 export function nextPack(unlocked: string[]): Pack | null {
-  return PACKS.find((p) => !packDone(unlocked, p)) ?? null
+  return PACKS.find((p) => !packDone(unlocked, p) && packAvailable(unlocked, p)) ?? null
 }
 
 export function revealCost(unlocked: string[]): number {

@@ -17,6 +17,7 @@ const UI = {
   pantheonDeck: { fr: "Deck", en: "Deck" },
   pantheonLegacy: { fr: "Héritage", en: "Legacy" },
   pantheonLegacyHint: { fr: "Nouvelle run avec ses aspects et son passif", en: "New run with their aspects and passive" },
+  cxNeedsAspect: { fr: "requiert l'aspect {a}", en: "requires the {a} aspect" },
   cxAspectsKills: { fr: "Aspects (ennemis vaincus)", en: "Aspects (enemies defeated)" },
   cxNextAspect: { fr: "Prochain aspect : {a} à {n} ennemis vaincus", en: "Next aspect: {a} at {n} enemies defeated" },
   cxAllAspects: { fr: "Tous les aspects sont éveillés.", en: "Every aspect is awakened." },

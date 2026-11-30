@@ -174,7 +174,9 @@ function progressTab(c: Container): number {
     const ok = packDone(u, p)
     const isNext = p === next
     const row = new Container()
-    const head = txt(`${i + 1}. ${ok || isNext ? p.name[lang] : t("cxLocked")}`, { size: 17, color: ok ? palette.accent : isNext ? PAPER : DIM, wrap: W - 40 })
+    const needs = (p.aspects ?? []).filter((a) => !aspectUnlockedIn(u, a))
+    const lockNote = !ok && needs.length ? ` — ${t("cxNeedsAspect", { a: needs.map((a) => aspectName(a, lang)).join(", ") })}` : ""
+    const head = txt(`${i + 1}. ${ok || isNext ? p.name[lang] : t("cxLocked")}${lockNote}`, { size: 17, color: ok ? palette.accent : isNext ? PAPER : DIM, wrap: W - 40 })
     head.position.set(10, 6)
     row.addChild(head)
     let hh = 6 + head.height + 2

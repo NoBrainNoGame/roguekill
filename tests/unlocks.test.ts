@@ -33,6 +33,7 @@ describe("progressive unlocks", () => {
     const got = applyInsight(meta, revealCost(meta.unlocked))
     expect(got.map((p) => p.id)).toEqual(["p-ember2"])
     expect(meta.unlocked).toContain("card:combust")
+    for (const a of ["rift", "entropy", "forge", "echo", "eye", "hunger"]) meta.unlocked.push(`aspect:${a}`)
     applyInsight(meta, 10_000)
     expect(nextPack(meta.unlocked)).toBeNull()
     expect(PACKS.every((p) => meta.unlocked.includes(p.id))).toBe(true)
@@ -85,5 +86,18 @@ describe("pantheon", () => {
     const h = next.heroChoices![0]
     expect(h.aspects).toEqual(e.aspects)
     expect(h.passive.name).toEqual(e.relics[0].name)
+  })
+})
+
+describe("aspect-gated revelations", () => {
+  it("never reveals an effect of a locked aspect", () => {
+    const meta = newMeta()
+    const packs = applyInsight(meta, 10_000)
+    expect(packs.length).toBeGreaterThan(0)
+    for (const p of packs) for (const a of p.aspects ?? []) expect(["void", "ember", "crystal"]).toContain(a)
+    expect(meta.unlocked).not.toContain("card:gate")
+    meta.unlocked.push("aspect:rift")
+    applyInsight(meta, 10_000)
+    expect(meta.unlocked).toContain("card:gate")
   })
 })
