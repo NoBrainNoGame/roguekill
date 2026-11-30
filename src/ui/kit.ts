@@ -5,7 +5,7 @@ import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { autoDesc } from "../game/automata"
-import { ASPECT_DESC, ASPECT_PERK, aspectName, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS, targetLabel } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS, targetLabel } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { cardIconTexture, glyphTexture } from "../gfx/sprites"
@@ -148,7 +148,11 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const tl = txt(targetLabel(card.target, getLang()), { size: o.big ? 18 : 12, ax: 0.5, ay: 1, color: playable ? palette.accent : SHADOW })
   tl.position.set(w / 2, h - (o.big ? 6 : 3))
   c.addChild(tl)
-  const room = h - top - (o.big ? 30 : 15)
+  const head = txt(cardArchetype(card, getLang()).toUpperCase(), { size: o.big ? 16 : 10, ax: 0.5, ay: 0, color: playable ? palette.accent : SHADOW })
+  head.position.set(w / 2, top - (o.big ? 2 : 3))
+  c.addChild(head)
+  const top2 = top + head.height - (o.big ? 0 : 2)
+  const room = h - top2 - (o.big ? 30 : 15)
   const lines = cardLines(card, getLang(), o.mods)
   let size = o.big ? 22 : o.tall ? 15 : 14
   let desc = linesBlock(lines, size, w - 6, playable)
@@ -158,7 +162,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     desc = linesBlock(lines, size, w - 6, playable)
   }
   if (desc.height > room) desc.scale.set(room / desc.height)
-  desc.position.set(w / 2 - desc.width / 2, top + Math.max(0, Math.floor((room - desc.height) / 2)))
+  desc.position.set(w / 2 - desc.width / 2, top2 + Math.max(0, Math.floor((room - desc.height) / 2)))
   c.addChild(desc)
   return c
 }
@@ -321,7 +325,7 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
 export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []): void {
   const lang = getLang()
   const lines: InspectLine[] = [
-    { text: `${t("cost", { n: card.cost })} · ${targetLabel(card.target, lang)} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
+    { text: `${cardArchetype(card, lang)} · ${t("cost", { n: card.cost })} · ${targetLabel(card.target, lang)} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
     { text: cardLines(card, lang, mods).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 19 },
     { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: [{ label: aspectName(card.aspect, lang), act: () => inspectAspect(card.aspect) }] },
   ]

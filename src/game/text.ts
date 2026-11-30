@@ -11,16 +11,45 @@ export const tr = (l: Loc, lang: Lang, p: Record<string, string | number> = {}) 
 
 const TARGET: Dict = {
   self: L("Soi", "Self"),
-  adjacent: L("Adjacent", "Adjacent"),
-  line: L("Ligne {r}", "Line {r}"),
-  ranged: L("Portée {r}", "Range {r}"),
-  arc: L("Arc", "Arc"),
-  beam: L("Rayon {r}", "Beam {r}"),
-  nova: L("Nova", "Nova"),
-  cell: L("Zone {r}", "Area {r}"),
-  cellr: L("Zone {r} r1", "Area {r} r1"),
-  blink: L("Saut {r}", "Blink {r}"),
-  dash: L("Charge {r}", "Charge {r}"),
+  adjacent: L("Adjacent · 1", "Adjacent · 1"),
+  line: L("Ligne · {r}", "Line · {r}"),
+  ranged: L("Distance · {r}", "Distance · {r}"),
+  arc: L("Arc · 1", "Arc · 1"),
+  beam: L("Rayon · {r}", "Beam · {r}"),
+  nova: L("Nova · 1", "Nova · 1"),
+  cell: L("Case · {r}", "Cell · {r}"),
+  cellr: L("Zone · {r}", "Area · {r}"),
+  blink: L("Case libre · {r}", "Free cell · {r}"),
+  dash: L("Ligne libre · {r}", "Clear line · {r}"),
+}
+
+const ARCHETYPE: Dict = {
+  jump: L("Saut", "Jump"),
+  charge: L("Charge", "Charge"),
+  attack: L("Attaque", "Attack"),
+  defense: L("Défense", "Defense"),
+  heal: L("Soin", "Heal"),
+  status: L("Statut", "Status"),
+  control: L("Contrôle", "Control"),
+  summon: L("Invocation", "Summon"),
+  terrain: L("Terrain", "Terrain"),
+  tactic: L("Tactique", "Tactic"),
+}
+
+export function cardArchetype(card: Card, lang: Lang): string {
+  if (card.target.kind === "blink") return ARCHETYPE.jump[lang]
+  if (card.target.kind === "dash") return ARCHETYPE.charge[lang]
+  const k = card.effects[0]?.k
+  const group: Record<string, string> = {
+    summon: "summon", activate: "summon", repair: "summon",
+    crystal: "terrain", voidify: "terrain", ember: "terrain", portal: "terrain",
+    dmg: "attack", blockdmg: "attack", fracturedmg: "attack", combust: "attack", execute: "attack", impact: "attack", shatter: "attack",
+    block: "defense",
+    heal: "heal", lifesteal: "heal",
+    burn: "status", fracture: "status", stun: "status", charm: "status", reveal: "status", stoke: "status",
+    push: "control", pull: "control", swap: "control",
+  }
+  return ARCHETYPE[group[k ?? ""] ?? "tactic"][lang]
 }
 
 export function targetLabel(t: Targeting, lang: Lang): string {
@@ -92,7 +121,7 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
 
 export function cardLines(card: Card, lang: Lang, mods?: Mods): string[] {
   const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, {}) : effectText(e, lang, mods)))
-  if (!parts.length) parts.push(card.target.kind === "blink" ? (lang === "fr" ? `Téléportation ${card.target.range ?? ""}` : `Teleport ${card.target.range ?? ""}`) : targetLabel(card.target, lang))
+  if (!parts.length && card.target.kind !== "blink") parts.push(targetLabel(card.target, lang))
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
   if (card.ghost) parts.push(tr(FX.ghost, lang))
   return parts
