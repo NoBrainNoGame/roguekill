@@ -63,6 +63,7 @@ interface UnitView {
   shield: Graphics
   pos: Hex
   hpVal: number
+  blockVal: number
 }
 
 const STEP_MS = 95
@@ -280,14 +281,21 @@ export class CombatScene extends Scene {
     const p = this.px(u.pos)
     c.position.set(p.x, p.y)
     this.units.addChild(c)
-    const v: UnitView = { c, body, hp, hpBox, blockBox, blockTxt, aura, extras, bottom, hud, shield, pos: { ...u.pos }, hpVal: u.hp }
+    const v: UnitView = { c, body, hp, hpBox, blockBox, blockTxt, aura, extras, bottom, hud, shield, pos: { ...u.pos }, hpVal: u.hp, blockVal: u.block }
     this.views.set(u.id, v)
     this.updateView(u, v)
     return v
   }
 
+  private showLive(id: string, v: UnitView): void {
+    const u = id === "hero" ? this.cs.hero : [...this.cs.enemies, ...(this.cs.allies ?? [])].find((x) => x.id === id)
+    if (u) this.updateView({ ...u, hp: v.hpVal, block: v.blockVal }, v)
+    if (id === "hero") this.drawTopBar(Math.max(0, v.hpVal), v.blockVal)
+  }
+
   private updateView(u: Unit, v: UnitView): void {
     v.hpVal = u.hp
+    v.blockVal = u.block
     v.hp.text = String(Math.max(0, u.hp))
     const w = Math.max(16, v.hp.width + 6)
     v.blockBox.clear()
@@ -547,12 +555,25 @@ export class CombatScene extends Scene {
     })
   }
 
+  private topBar?: Container
+
+  private drawTopBar(hp: number, block: number): void {
+    const bar = topBarWithMenu(this, hp, this.cs.hero.maxHp, block)
+    if (this.topBar && this.topBar.parent === this.hud) {
+      const i = this.hud.getChildIndex(this.topBar)
+      this.hud.removeChild(this.topBar)
+      this.topBar.destroy({ children: true })
+      this.hud.addChildAt(bar, i)
+    } else this.hud.addChild(bar)
+    this.topBar = bar
+  }
+
   private drawHud(): void {
     for (const ch of this.hud.removeChildren()) ch.destroy({ children: true })
     this.relicSprites.clear()
     const cs = this.cs
-    const bar = topBarWithMenu(this, cs.hero.hp, cs.hero.maxHp, cs.hero.block)
-    this.hud.addChild(bar)
+    this.topBar = undefined
+    this.drawTopBar(cs.hero.hp, cs.hero.block)
     const strip = relicStrip(this.run, W - 110)
     strip.position.set(8, 34)
     this.hud.addChild(strip)
@@ -1618,7 +1639,8 @@ export class CombatScene extends Scene {
             if (e.amount > 0) this.floatText(p, `-${e.amount}`, hero ? palette.accent : PAPER, 18)
             if (e.blocked > 0) this.floatText({ x: p.x + 14, y: p.y + 8 }, `◆${e.blocked}`, 0xa9a59b, 13)
             v.hpVal -= e.amount
-            v.hp.text = String(Math.max(0, v.hpVal))
+            v.blockVal = Math.max(0, v.blockVal - e.blocked)
+            this.showLive(e.id, v)
           }),
           tween(200, (k) => {
             v.body.visible = Math.floor(k * 6) % 2 === 0
@@ -1636,7 +1658,7 @@ export class CombatScene extends Scene {
         return new Lambda(() => {
           audio.play("heal")
           v.hpVal += e.amount
-          v.hp.text = String(v.hpVal)
+          this.showLive(e.id, v)
           this.floatText({ x: v.c.x, y: v.c.y }, `+${e.amount}`, palette.accent)
         })
       }
@@ -1646,6 +1668,8 @@ export class CombatScene extends Scene {
         return new Sequence([
           new Lambda(() => {
             audio.play("block")
+            v.blockVal += e.amount
+            this.showLive(e.id, v)
             this.floatText({ x: v.c.x, y: v.c.y }, `◆+${e.amount}`, palette.accent, 14)
           }),
           new Wait(60),
