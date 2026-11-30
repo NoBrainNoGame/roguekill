@@ -306,3 +306,41 @@ export abstract class Scene extends Composite {
     this._activateChildChip(chip)
   }
 }
+
+export function kinetic(owner: Container, scrollBy: (dy: number) => void): Pick<PressHandlers, "dragStart" | "dragMove" | "dragEnd"> {
+  let vel = 0
+  let lastT = 0
+  let raf = 0
+  const stop = () => {
+    if (raf) cancelAnimationFrame(raf)
+    raf = 0
+  }
+  return {
+    dragStart: () => {
+      stop()
+      vel = 0
+      lastT = performance.now()
+    },
+    dragMove: (e) => {
+      const dy = (e as unknown as { dragDY: number }).dragDY / G.scale
+      const now = performance.now()
+      const dt = Math.max(1, now - lastT)
+      lastT = now
+      vel = vel * 0.6 + (dy / dt) * 16 * 0.4
+      scrollBy(dy)
+    },
+    dragEnd: () => {
+      if (performance.now() - lastT > 90) vel = 0
+      let prev = performance.now()
+      const step = (t: number) => {
+        if (owner.destroyed || Math.abs(vel) < 0.3) return stop()
+        const f = Math.min(4, (t - prev) / 16)
+        prev = t
+        scrollBy(vel * f)
+        vel *= Math.pow(0.94, f)
+        raf = requestAnimationFrame(step)
+      }
+      raf = requestAnimationFrame(step)
+    },
+  }
+}

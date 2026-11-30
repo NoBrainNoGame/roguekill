@@ -1,6 +1,6 @@
 import { Container, Graphics, Rectangle } from "pixi.js"
 import { getLang, loc, t } from "../engine/i18n"
-import { press } from "../engine/pixi"
+import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { computeMods } from "../game/mods"
 import { MAX_DECK, STEPS_PER_ACT } from "../game/run"
@@ -40,6 +40,7 @@ export function showVessel(tab: VesselTab = "vessel"): void {
   const bottom = G.H - 58
   const viewH = bottom - top
   const content = new Container()
+  const kin = kinetic(content, (dy) => scrollBy(dy))
   const mask = new Graphics()
   mask.rect(0, top, W, viewH).fill({ color: 0xffffff })
   layer.addChild(mask)
@@ -59,7 +60,7 @@ export function showVessel(tab: VesselTab = "vessel"): void {
     scrollY = Math.max(Math.min(0, viewH - h - 10), Math.min(0, scrollY + dy))
     content.y = scrollY
   }
-  press(content, { dragStart: () => {}, dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale) })
+  press(content, kin)
   if (tab === "journal") scrollBy(-1e6)
   const closeB = button(t("close"), 180, 42, close)
   closeB.position.set(W / 2 - 90, G.H - 50)
@@ -230,6 +231,7 @@ export function showCombatLog(log: CombatLogEntry[], title = t("combatLog")): vo
   const top = 44
   const viewH = G.H - 58 - top
   const content = new Container()
+  const kin = kinetic(content, (dy) => scrollBy(dy))
   const mask = new Graphics()
   mask.rect(0, top, W, viewH).fill({ color: 0xffffff })
   layer.addChild(mask)
@@ -269,7 +271,7 @@ export function showCombatLog(log: CombatLogEntry[], title = t("combatLog")): vo
     scrollY = Math.max(Math.min(0, viewH - h), Math.min(0, scrollY + dy))
     content.y = scrollY
   }
-  press(content, { dragStart: () => {}, dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale) })
+  press(content, kin)
   scrollBy(-1e6)
   const closeB = button(t("close"), 180, 42, close)
   closeB.position.set(W / 2 - 90, G.H - 50)

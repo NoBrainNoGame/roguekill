@@ -2,7 +2,7 @@ import { Container, Graphics, Rectangle } from "pixi.js"
 import { audio } from "../engine/audio"
 import { setHaptics } from "../engine/haptics"
 import { getLang, setLang, t } from "../engine/i18n"
-import { applyLayout, press } from "../engine/pixi"
+import { applyLayout, kinetic, press } from "../engine/pixi"
 import { G, W, persist } from "../engine/services"
 import { newMeta, recordRun } from "../game/meta"
 import { computeMods } from "../game/mods"
@@ -131,6 +131,7 @@ export function showDeck(cards: Card[], title: string, onPick?: (c: Card) => voi
   layer.addChild(head)
   const view = new Container()
   const content = new Container()
+  const kin = kinetic(content, (dy) => scrollBy(dy))
   view.addChild(content)
   const top = 14 + head.height + 8
   view.position.set(0, top)
@@ -155,8 +156,7 @@ export function showDeck(cards: Card[], title: string, onPick?: (c: Card) => voi
         } else inspectCard(card, mods)
       },
       long: () => inspectCard(card, mods),
-      dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale),
-      dragStart: () => {},
+      ...kin,
     })
     content.addChild(cv)
   })
@@ -167,7 +167,7 @@ export function showDeck(cards: Card[], title: string, onPick?: (c: Card) => voi
     content.y = scrollY
   }
   content.hitArea = new Rectangle(0, 0, W, Math.max(viewH, contentH))
-  press(content, { dragStart: () => {}, dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale) })
+  press(content, kin)
   const btn = button(cancelLabel ?? t("close"), 160, 40, () => {
     close()
     onCancel?.()

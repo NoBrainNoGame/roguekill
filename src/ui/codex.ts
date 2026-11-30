@@ -1,6 +1,6 @@
 import { Container, Graphics, Rectangle } from "pixi.js"
 import { getLang, t } from "../engine/i18n"
-import { press } from "../engine/pixi"
+import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { UNLOCKS } from "../game/meta"
 import { aspectName, ASPECT_DESC, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, TERRAIN, TRAIT, TRIG } from "../game/text"
@@ -10,7 +10,9 @@ import {
   ADV_TERRAINS,
   ADV_TRAITS,
   ADV_TRIGGERS,
+  aspectKillThreshold,
   aspectUnlockedIn,
+  ASPECT_ORDER,
   BASE_BEHAVIORS,
   BASE_TERRAINS,
   BASE_TRAITS,
@@ -19,6 +21,7 @@ import {
   nextAspectByKills,
   nextPack,
   type Pack,
+  packAvailable,
   packDone,
   PACKS,
   revealCost,
@@ -31,7 +34,7 @@ import { FX_BY_ID, FX_DEFS } from "../gen/cards"
 import { PAPER, SHADOW, palette } from "../gfx/palette"
 import { glyphTexture, heroTexture } from "../gfx/sprites"
 import { overlayBase, showDeck } from "./hud"
-import { aspectChip, box, button, inspect, sprite, txt } from "./kit"
+import { aspectChip, box, button, inspect, inspectAspect, sprite, txt } from "./kit"
 
 export type CodexTab = "progress" | "content" | "glossary" | "feats" | "pantheon"
 
@@ -64,6 +67,7 @@ export function itemLabel(id0: string, lang: Lang): string {
 export function scrollPanel(layer: Container, top: number, bottom: number, render: (c: Container) => number, startAtEnd = false): void {
   const viewH = bottom - top
   const content = new Container()
+  const kin = kinetic(content, (dy) => scrollBy(dy))
   const mask = new Graphics()
   mask.rect(0, top, W, viewH).fill({ color: 0xffffff })
   layer.addChild(mask)
@@ -79,7 +83,7 @@ export function scrollPanel(layer: Container, top: number, bottom: number, rende
     scrollY = Math.max(Math.min(0, viewH - h - 10), Math.min(0, scrollY + dy))
     content.y = scrollY
   }
-  press(content, { dragStart: () => {}, dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale) })
+  press(content, kin)
   if (startAtEnd) scrollBy(-1e6)
 }
 
@@ -139,60 +143,94 @@ function entry(c: Container, y: number, ok: boolean, title: string, desc: string
   return yy + 6
 }
 
+function framed(c: Container, y: number, border: number, build: (inner: Container, w: number) => number): number {
+  const row = new Container()
+  const h = build(row, W - 44) + 8
+  row.addChildAt(box(W - 24, h, { border }), 0)
+  row.position.set(12, y)
+  c.addChild(row)
+  return y + h + 8
+}
+
+function rowText(inner: Container, y: number, text: string, o: { size?: number; color?: number; x?: number } = {}): number {
+  const size = o.size ?? 15
+  const tt = txt(text, { size, color: o.color ?? PAPER, wrap: W - 44 - (o.x ?? 10), lineHeight: Math.round(size * 0.9) })
+  tt.position.set(o.x ?? 10, y)
+  inner.addChild(tt)
+  return y + tt.height + 2
+}
+
 function progressTab(c: Container): number {
   const lang = getLang()
   const meta = G.meta
   const u = meta.unlocked
   let y = 6
+
   const aspOk = ALL_ASPECTS.filter((a) => aspectUnlockedIn(u, a)).length
-  y = section(c, y, t("cxAspectsKills"), [aspOk, ALL_ASPECTS.length])
+  y = section(c, y, t("cxSecLineages"), [aspOk, ALL_ASPECTS.length])
+  const cols = 3
+  const gw = Math.floor((W - 24 - (cols - 1) * 6) / cols)
+  ASPECT_ORDER.forEach((a, i) => {
+    const ok = aspectUnlockedIn(u, a)
+    const cell = new Container()
+    cell.addChild(box(gw, 40, { border: ok ? palette.accent : SHADOW }))
+    const name = txt(aspectName(a, lang), { size: 15, ax: 0.5, color: ok ? PAPER : DIM })
+    name.position.set(gw / 2, 4)
+    const sub = txt(ok ? t("cxOk") : t("cxKillsAt", { n: aspectKillThreshold(i) }), { size: 12, ax: 0.5, color: ok ? palette.accent : GREY })
+    sub.position.set(gw / 2, 22)
+    cell.addChild(name, sub)
+    cell.position.set(12 + (i % cols) * (gw + 6), y + Math.floor(i / cols) * 46)
+    press(cell, { tap: () => inspectAspect(a), long: () => inspectAspect(a) })
+    c.addChild(cell)
+  })
+  y += Math.ceil(ASPECT_ORDER.length / cols) * 46 + 4
   const na = nextAspectByKills(u)
   if (na) {
-    y = para(c, y, t("cxNextAspect", { a: aspectName(na.aspect, lang), n: na.at }), { color: palette.accent, size: 17 })
+    y = para(c, y, t("cxNextAspect", { a: aspectName(na.aspect, lang), n: na.at }), { color: palette.accent, size: 16 })
     y = bar(c, y, meta.kills, na.at)
   } else y = para(c, y, t("cxAllAspects"), { color: palette.accent })
   y = para(c, y, t("cxHowKills"), { color: GREY, size: 14 })
+  y += 14
+
+  const vDone = VICTORY_PACKS.filter((p) => packDone(u, p)).length
+  y = section(c, y, t("cxTrophies"), [vDone, VICTORY_PACKS.length])
+  y = para(c, y, t("cxTrophiesHint"), { color: GREY, size: 14 })
+  VICTORY_PACKS.forEach((p, i) => {
+    const ok = packDone(u, p)
+    const avail = packAvailable(u, p)
+    y = framed(c, y, ok ? palette.accent : SHADOW, (inner) => {
+      const ic = sprite(glyphTexture("trophy", ok ? "accent" : "paper"), 2, 0, 0)
+      ic.position.set(10, 8)
+      if (!ok) ic.alpha = 0.35
+      inner.addChild(ic)
+      let yy = rowText(inner, 6, `${t("cxTrophyN", { n: i + 1 })} · ${ok ? p.name[lang].replace(/^[^:]+:\s*/, "") : t("cxLocked")}`, { size: 16, color: ok ? palette.accent : PAPER, x: 34 })
+      const req = (p.aspects ?? []).map((a) => aspectName(a, lang)).join(" + ")
+      yy = rowText(inner, yy, `${t("cxRequires")} : ${req || "—"}${!ok && !avail ? " (" + t("cxLineageMissing") + ")" : ""}`, { size: 13, color: GREY, x: 34 })
+      if (ok) for (const id of p.items) yy = rowText(inner, yy, "• " + itemLabel(id, lang), { size: 14, color: PAPER, x: 34 })
+      return Math.max(yy, 36)
+    })
+  })
   y += 8
+
   const done = PACKS.filter((p) => packDone(u, p)).length
   y = section(c, y, t("codex"), [done, PACKS.length])
   const next = nextPack(u)
   if (next) {
-    y = para(c, y, `${t("cxNext")} : ${next.name[lang]}`, { color: palette.accent, size: 17 })
+    y = para(c, y, `${t("cxNext")} : ${next.name[lang]}`, { color: palette.accent, size: 16 })
     y = bar(c, y, meta.insight ?? 0, revealCost(u))
   } else y = para(c, y, t("cxAllDone"), { color: palette.accent })
   y = para(c, y, t("cxHow"), { color: GREY, size: 14 })
   y += 6
-  const vDone = VICTORY_PACKS.filter((p) => packDone(u, p)).length
-  y = section(c, y, t("cxTrophies"), [vDone, VICTORY_PACKS.length])
-  y = para(c, y, t("cxTrophiesHint"), { color: GREY, size: 14 })
-  for (const p of VICTORY_PACKS) {
-    const ok = packDone(u, p)
-    y = entry(c, y, ok, p.name[lang], ok ? p.items.map((id) => "• " + itemLabel(id, lang)).join("\n") : "")
-  }
-  y += 8
   PACKS.forEach((p: Pack, i) => {
     const ok = packDone(u, p)
     const isNext = p === next
-    const row = new Container()
     const needs = (p.aspects ?? []).filter((a) => !aspectUnlockedIn(u, a))
-    const lockNote = !ok && needs.length ? ` — ${t("cxNeedsAspect", { a: needs.map((a) => aspectName(a, lang)).join(", ") })}` : ""
-    const head = txt(`${i + 1}. ${ok || isNext ? p.name[lang] : t("cxLocked")}${lockNote}`, { size: 17, color: ok ? palette.accent : isNext ? PAPER : DIM, wrap: W - 40 })
-    head.position.set(10, 6)
-    row.addChild(head)
-    let hh = 6 + head.height + 2
-    if (ok) {
-      for (const id of p.items) {
-        const it = txt("• " + itemLabel(id, lang), { size: 14, color: GREY, wrap: W - 48, lineHeight: 13 })
-        it.position.set(14, hh)
-        row.addChild(it)
-        hh += it.height + 1
-      }
-    }
-    hh += 6
-    row.addChildAt(box(W - 24, hh, { border: ok ? palette.accent : isNext ? PAPER : SHADOW }), 0)
-    row.position.set(12, y)
-    c.addChild(row)
-    y += hh + 6
+    y = framed(c, y, ok ? palette.accent : isNext ? PAPER : SHADOW, (inner) => {
+      const lockNote = !ok && needs.length ? ` — ${t("cxNeedsAspect", { a: needs.map((a) => aspectName(a, lang)).join(", ") })}` : ""
+      let yy = rowText(inner, 6, `${i + 1}. ${ok || isNext ? p.name[lang] : t("cxLocked")}${lockNote}`, { size: 16, color: ok ? palette.accent : isNext ? PAPER : DIM })
+      if (ok) for (const id of p.items) yy = rowText(inner, yy, "• " + itemLabel(id, lang), { size: 14, color: GREY, x: 14 })
+      return yy
+    })
   })
   return y + 10
 }
