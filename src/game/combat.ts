@@ -3,6 +3,7 @@ import { Rng } from "../engine/rng"
 import { eliteOf, threatOf } from "../gen/enemies"
 import { generateArena, WALKABLE } from "../gen/terrain"
 import { planEnemy } from "./ai"
+import { BALANCE, rageBonus } from "./balance"
 import { cardHasTag } from "./tags"
 import { addCorruption, computeMods, type Mods } from "./mods"
 import type { Card, CombatState, Effect, Intent, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit } from "./types"
@@ -856,7 +857,7 @@ export interface IntentArea {
 export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
   switch (it.k) {
     case "strike":
-      return { cells: [neighbor(u.pos, it.dir)], path: [], dmg: it.dmg }
+      return { cells: (it.wide ? [mod6(it.dir - 1), it.dir, mod6(it.dir + 1)] : [it.dir]).map((d) => neighbor(u.pos, d)).filter((h) => cellAt(cs, h)), path: [], dmg: it.dmg }
     case "shoot": {
       const tr = trace(cs, u.pos, it.dir, it.range)
       return { cells: tr.impact ? [tr.impact] : [], path: tr.path, dmg: it.dmg }
@@ -909,11 +910,16 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
   const cs = c.cs
   switch (it.k) {
     case "strike": {
-      const h = neighbor(u.pos, it.dir)
       c.ev.push({ t: "attack", id: u.id, dir: it.dir })
-      const v = unitAt(cs, h)
-      if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
-      else if (cellAt(cs, h)?.t === "crystal") breakCrystal(c, h)
+      const dirs = it.wide ? [mod6(it.dir - 1), it.dir, mod6(it.dir + 1)] : [it.dir]
+      if (it.wide) c.ev.push({ t: "blast", cells: dirs.map((d) => neighbor(u.pos, d)) })
+      for (const d of dirs) {
+        const h = neighbor(u.pos, d)
+        const v = unitAt(cs, h)
+        if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
+        else if (cellAt(cs, h)?.t === "crystal") breakCrystal(c, h)
+        if (u.hp <= 0 || cs.hero.hp <= 0) break
+      }
       break
     }
     case "shoot": {
@@ -1103,6 +1109,8 @@ function startPlayerTurn(c: Ctx): void {
   const handSize = Math.max(2, HAND_BASE + c.mods.handSize + (cellAt(cs, cs.hero.pos)?.t === "sanctum" ? 1 : 0) + (cs.bonusDraw ?? 0))
   cs.bonusDraw = 0
   drawCards(c, handSize)
+  const rage = rageBonus(cs.turn)
+  if (rage > 0 && cs.enemies.length) c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `Rage du vide : ennemis +${rage}`, en: `Void rage: enemies +${rage}` } })
   triggerRelics(c, "turnStart", { qty: { blockLeft } })
   takeSnapshot(c)
 }
@@ -1140,20 +1148,21 @@ export function buildEncounter(run: RunState, kind: CombatState["kind"], rng: Rn
   const best = run.bestiary[run.act - 1]
   if (kind === "boss") {
     const out = [best.boss]
-    if (run.act >= 2) out.push(best.minion)
+    for (let i = 0; i < BALANCE.bossMinions[run.act]; i++) out.push(best.minion)
+    if (run.act >= 3) out.push(rng.pick(best.species))
     return out
   }
   const out: Species[] = []
-  let budget = [0, 2.3, 3.4, 4.4][run.act] + run.step * 0.18
+  let budget = BALANCE.encounterBudget[run.act] + run.step * BALANCE.encounterBudgetPerStep
   if (kind === "elite") {
     const base = rng.pick(best.species)
     out.push(eliteOf(rng, base, run.act))
-    budget = [0, 1.1, 1.8, 2.6][run.act]
+    budget = BALANCE.eliteCompanions[run.act]
   }
   const early = run.act === 1 && run.step <= 1
   const pool = early ? best.species.slice(0, 3) : best.species
   let guard = 0
-  while (budget > 0.4 && out.length < 5 && guard++ < 20) {
+  while (budget > 0.4 && out.length < BALANCE.maxEncounter && guard++ < 20) {
     const s = rng.pick(pool)
     out.push(s)
     budget -= threatOf(s)

@@ -275,7 +275,9 @@ export const BEHAVIOR: Record<Behavior, Loc> = {
 export function intentText(it: Intent, lang: Lang): string {
   switch (it.k) {
     case "strike":
-      return tr(L("Frappe : {n} dégâts sur la case marquée.", "Strike: {n} damage on the marked cell."), lang, { n: it.dmg })
+      return it.wide
+        ? tr(L("Frappe large : {n} dégâts sur les 3 cases marquées.", "Sweep: {n} damage on the 3 marked cells."), lang, { n: it.dmg })
+        : tr(L("Frappe : {n} dégâts sur la case marquée.", "Strike: {n} damage on the marked cell."), lang, { n: it.dmg })
     case "shoot":
       return tr(L("Tir : {n} dégâts à la première unité sur la ligne.", "Shot: {n} damage to the first unit on the line."), lang, { n: it.dmg })
     case "lob":

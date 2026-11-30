@@ -1,3 +1,4 @@
+import { BALANCE } from "../game/balance"
 import { Container, Graphics } from "pixi.js"
 import { audio } from "../engine/audio"
 import { buzz } from "../engine/haptics"
@@ -369,7 +370,7 @@ export class RestScene extends MapScene {
       this.root.addChild(b)
       y += 68
     }
-    add(t("restHeal"), `${t("restHealHint")} (+${Math.round(run.maxHp * 0.3) + computeMods(run).healBonus})`, () => {
+    add(t("restHeal"), `${t("restHealHint")} (+${Math.round(run.maxHp * BALANCE.restHeal) + computeMods(run).healBonus})`, () => {
       audio.play("heal")
       restHeal(run)
       this.go()

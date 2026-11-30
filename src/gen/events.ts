@@ -40,7 +40,7 @@ export const EVENT_TPLS: EventTpl[] = [
           en: "Liquid stars swirl slowly. Your reflection blinks before you do.",
         },
         choices: [
-          { id: "drink", label: { fr: "Boire", en: "Drink" }, hint: { fr: "Soigne 14 PV, +4 corruption.", en: "Heal 14 HP, +4 corruption." } },
+          { id: "drink", label: { fr: "Boire", en: "Drink" }, hint: { fr: "Soigne 10 PV, +4 corruption.", en: "Heal 10 HP, +4 corruption." } },
           { id: "bathe", label: { fr: "S'immerger", en: "Immerse" }, hint: { fr: "Une mutation aléatoire.", en: "A random mutation." } },
           leave(),
         ],

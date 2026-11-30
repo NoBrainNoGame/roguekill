@@ -1,4 +1,5 @@
 import { Rng } from "../engine/rng"
+import { BALANCE } from "../game/balance"
 import type { Aspect, Card, HeroDef } from "../game/types"
 import { generateCard } from "./cards"
 import { generateConsumable, generateRelic } from "./items"
@@ -7,7 +8,7 @@ import { heroName } from "./lexicon"
 export function generateHero(rng: Rng, aspects: Aspect[], families: string[], uid: () => string): HeroDef {
   const pair = rng.sample(aspects, 2)
   const passive = generateRelic(rng.fork("passive"), { uid: uid(), aspects: pair, families, rarity: rng.chance(0.25) ? "rare" : "common" })
-  let maxHp = rng.int(44, 56)
+  let maxHp = rng.int(BALANCE.heroHp[0], BALANCE.heroHp[1])
   if (passive.rarity === "rare") maxHp -= 4
   const deck: Card[] = []
   const strikeRng = rng.fork("strike")

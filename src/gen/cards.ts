@@ -290,8 +290,8 @@ export function upgradeCard(card: Card): Card {
 }
 
 export function rollRarity(rng: Rng, act: number, elite = false): Rarity {
-  const epic = 0.03 + act * 0.02 + (elite ? 0.08 : 0)
-  const rare = 0.22 + act * 0.05 + (elite ? 0.2 : 0)
+  const epic = 0.02 + act * 0.02 + (elite ? 0.07 : 0)
+  const rare = 0.17 + act * 0.05 + (elite ? 0.18 : 0)
   const r = rng.next()
   if (r < epic) return "epic"
   if (r < epic + rare) return "rare"

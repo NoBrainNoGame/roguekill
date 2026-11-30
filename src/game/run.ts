@@ -4,6 +4,7 @@ import { generateBestiary } from "../gen/enemies"
 import { generateEvent } from "../gen/events"
 import { generateHero } from "../gen/heroes"
 import { generateConsumable, generateMutation, generateRelic } from "../gen/items"
+import { BALANCE } from "./balance"
 import { createCombat } from "./combat"
 import { cardDiff } from "./text"
 import { type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
@@ -161,18 +162,18 @@ export function winCombat(run: RunState): void {
   const mods = computeMods(run)
   const reward: RewardState = { cards: [], relics: [], gold: 0 }
   if (cs.kind === "normal") {
-    reward.gold = rng.int(11, 17) + mods.goldBonus
+    reward.gold = rng.int(9, 14) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3)
   } else if (cs.kind === "elite") {
-    reward.gold = rng.int(28, 38) + mods.goldBonus
+    reward.gold = rng.int(24, 32) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3, true)
     reward.relics = [newRelic(run, rng, rng.chance(0.4) ? "rare" : "common")]
   } else {
     run.stats.bossesKilled += 1
-    reward.gold = rng.int(55, 70) + mods.goldBonus
+    reward.gold = rng.int(50, 60) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3, true, "rare")
     reward.relics = [newRelic(run, rng.fork("b1"), "epic"), newRelic(run, rng.fork("b2"), "rare")]
-    const healAmt = Math.round(run.maxHp * 0.3)
+    const healAmt = Math.round(run.maxHp * BALANCE.bossHeal)
     run.hp = Math.min(run.maxHp, run.hp + healAmt)
   }
   if (rng.chance(cs.kind === "normal" ? 0.25 : 0.5)) reward.consumable = generateConsumable(rng, nextUid(run, "k"))
@@ -278,7 +279,7 @@ export function advance(run: RunState): void {
 }
 
 export function restHeal(run: RunState): void {
-  const n = Math.round(run.maxHp * 0.3) + computeMods(run).healBonus
+  const n = Math.round(run.maxHp * BALANCE.restHeal) + computeMods(run).healBonus
   run.hp = Math.min(run.maxHp, run.hp + n)
   advance(run)
 }
@@ -315,13 +316,13 @@ export function applyPick(run: RunState, uid: string | null): void {
 
 export function generateShop(run: RunState, rng: Rng): ShopItem[] {
   const items: ShopItem[] = []
-  const priceCard = (c: Card) => (c.rarity === "common" ? 32 : c.rarity === "rare" ? 58 : 88) + rng.int(-4, 6)
+  const priceCard = (c: Card) => (c.rarity === "common" ? 36 : c.rarity === "rare" ? 64 : 96) + rng.int(-4, 6)
   for (const c of rewardCards(run, rng, 4)) items.push({ kind: "card", price: priceCard(c), card: c })
   const relicRarity = rng.chance(0.3) ? "rare" : "common"
   const relic = newRelic(run, rng, relicRarity)
-  items.push({ kind: "relic", price: (relicRarity === "rare" ? 150 : 110) + rng.int(-10, 10), relic })
+  items.push({ kind: "relic", price: (relicRarity === "rare" ? 165 : 125) + rng.int(-10, 10), relic })
   for (let i = 0; i < 2; i++) items.push({ kind: "consumable", price: 28 + rng.int(0, 10), consumable: generateConsumable(rng, nextUid(run, "k")) })
-  items.push({ kind: "remove", price: 55 + run.act * 5 })
+  items.push({ kind: "remove", price: 65 + run.act * 5 })
   return items
 }
 
@@ -359,7 +360,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       out = res("Tu te sens plus léger. Bien trop léger.", "You feel lighter. Far too light.")
       break
     case "pool:drink":
-      run.hp = Math.min(run.maxHp, run.hp + 14)
+      run.hp = Math.min(run.maxHp, run.hp + 10)
       addCorruption(run, 4)
       out = res("Le goût des étoiles reste sur ta langue.", "The taste of stars lingers on your tongue.")
       break

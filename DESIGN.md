@@ -79,6 +79,14 @@ Ciblages : soi, adjacent, ligne (projectile), portée (avec ligne de vue), arc (
 
 Armure, Brûlure (dégâts en fin de tour, -1), Fracture (+1 dégât par cumul sur chaque coup, -1 par tour), Étourdi (saute sa prochaine action).
 
+## Difficulté
+
+Réglages centralisés dans `src/game/balance.ts`. Mesurée avec un bot qui joue gloutonnement et esquive les cases menacées (`npm test`) : environ 19 % des runs battent le premier boss, ~2 % atteignent l'acte 3, aucune victoire. Un humain qui exploite poussées et synergies fait nettement mieux.
+
+- Brutes à **frappe large** (3 cases en arc) : on ne l'esquive pas en se décalant, il faut reculer.
+- **Rage du vide** : à partir du tour 6, toutes les intentions ennemies gagnent +1 dégât par tour.
+- PV du héros 38-48, repos 25 %, soin après boss 20 %.
+
 ## Ressources et synergies
 
 Tout ce que le joueur n'utilise pas, ou qui se produit sur le plateau, peut alimenter une relique.

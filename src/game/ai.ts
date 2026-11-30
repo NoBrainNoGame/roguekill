@@ -1,6 +1,7 @@
 import { type Hex, axisDir, dirTo, dist, eq, key, neighbor, neighbors } from "../engine/hex"
 import type { Rng } from "../engine/rng"
 import { canStand, cellAt, dangerMap, hasTrait, isBlockingTerrain, speciesOf, unitAt } from "./combat"
+import { rageBonus } from "./balance"
 import type { Behavior, CombatState, Intent, Species, Unit } from "./types"
 
 export interface Plan {
@@ -100,11 +101,11 @@ function preferredDist(b: Behavior, sp: Species): number {
 }
 
 function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex, hero: Hex, phase2: boolean): Intent {
-  const dmg = sp.dmg + (phase2 ? 2 : 0)
+  const dmg = sp.dmg + (phase2 ? 2 : 0) + rageBonus(cs.turn + 1)
   const can = canAttackFrom(cs, sp, b, c, hero, u)
   switch (b) {
     case "brute":
-      return can ? { k: "strike", dir: dirTo(c, hero), dmg } : { k: "idle" }
+      return can ? { k: "strike", dir: dirTo(c, hero), dmg, wide: true } : { k: "idle" }
     case "archer":
       return can ? { k: "shoot", dir: axisDir(c, hero)!, dmg, range: sp.range } : { k: "idle" }
     case "charger":

@@ -45,7 +45,7 @@ const UI = {
   corruption: { fr: "Corruption", en: "Corruption" },
   rest: { fr: "Repos", en: "Rest" },
   restHeal: { fr: "Dormir", en: "Sleep" },
-  restHealHint: { fr: "Soigne 30 % des PV max", en: "Heal 30% of max HP" },
+  restHealHint: { fr: "Soigne 25 % des PV max", en: "Heal 25% of max HP" },
   restUpgrade: { fr: "Méditer", en: "Meditate" },
   restUpgradeHint: { fr: "Améliore une carte", en: "Upgrade a card" },
   restRemove: { fr: "Purger", en: "Purge" },

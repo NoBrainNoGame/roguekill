@@ -199,7 +199,7 @@ export interface Species {
 }
 
 export type Intent =
-  | { k: "strike"; dir: number; dmg: number }
+  | { k: "strike"; dir: number; dmg: number; wide?: boolean }
   | { k: "shoot"; dir: number; dmg: number; range: number }
   | { k: "lob"; cell: Hex; dmg: number; radius: number }
   | { k: "charge"; dir: number; dmg: number; range: number }

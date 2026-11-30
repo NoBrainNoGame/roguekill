@@ -1,5 +1,6 @@
 import { Rng } from "../engine/rng"
 import type { Behavior, Bestiary, Species, Trait } from "../game/types"
+import { BALANCE } from "../game/balance"
 import { enemyName } from "./lexicon"
 
 interface BehaviorBase {
@@ -11,13 +12,13 @@ interface BehaviorBase {
 }
 
 const BASES: Record<Behavior, BehaviorBase> = {
-  brute: { hp: 15, dmg: 5, range: [1, 1], move: 2, traits: ["shielded", "heavy", "swift", "thorns", "explosive", "regen", "flying", "veiled"] },
-  archer: { hp: 9, dmg: 4, range: [4, 5], move: 2, traits: ["mirage", "flying", "veiled", "regen", "swift"] },
-  mortar: { hp: 10, dmg: 6, range: [4, 6], move: 1, traits: ["heavy", "shielded", "regen", "veiled", "explosive"] },
-  charger: { hp: 12, dmg: 4, range: [3, 4], move: 2, traits: ["shielded", "heavy", "thorns", "flying", "explosive"] },
-  hexer: { hp: 8, dmg: 2, range: [9, 9], move: 1, traits: ["mirage", "veiled", "flying", "regen"] },
-  summoner: { hp: 12, dmg: 2, range: [9, 9], move: 1, traits: ["heavy", "regen", "veiled", "shielded"] },
-  guardian: { hp: 13, dmg: 3, range: [2, 2], move: 2, traits: ["shielded", "heavy", "thorns", "regen"] },
+  brute: { hp: 18, dmg: 6, range: [1, 1], move: 2, traits: ["shielded", "heavy", "swift", "thorns", "explosive", "regen", "flying", "veiled"] },
+  archer: { hp: 11, dmg: 5, range: [4, 5], move: 2, traits: ["mirage", "flying", "veiled", "regen", "swift"] },
+  mortar: { hp: 12, dmg: 7, range: [4, 6], move: 1, traits: ["heavy", "shielded", "regen", "veiled", "explosive"] },
+  charger: { hp: 15, dmg: 5, range: [3, 4], move: 2, traits: ["shielded", "heavy", "thorns", "flying", "explosive"] },
+  hexer: { hp: 10, dmg: 3, range: [9, 9], move: 1, traits: ["mirage", "veiled", "flying", "regen"] },
+  summoner: { hp: 14, dmg: 2, range: [9, 9], move: 1, traits: ["heavy", "regen", "veiled", "shielded"] },
+  guardian: { hp: 16, dmg: 4, range: [2, 2], move: 2, traits: ["shielded", "heavy", "thorns", "regen"] },
 }
 
 function pickTraits(rng: Rng, pool: Trait[], count: number): Trait[] {
@@ -35,21 +36,21 @@ function pickTraits(rng: Rng, pool: Trait[], count: number): Trait[] {
 function makeSpecies(rng: Rng, id: string, act: number, behaviors: Behavior[], tier: Species["tier"], traitCount: number): Species {
   const main = behaviors[0]
   const base = BASES[main]
-  const actMult = 1 + 0.6 * (act - 1)
+  const actMult = 1 + BALANCE.enemyHpActGrowth * (act - 1)
   const traits = pickTraits(rng, base.traits, traitCount)
   let hp = Math.round(base.hp * actMult * rng.float(0.85, 1.15))
-  let dmg = Math.round(base.dmg + 1.8 * (act - 1) + rng.float(-0.4, 0.6))
+  let dmg = Math.round(base.dmg + BALANCE.enemyDmgPerAct * (act - 1) + rng.float(-0.4, 0.6))
   if (traits.includes("mirage")) hp = Math.round(hp * 0.8)
   if (traits.includes("shielded")) hp = Math.round(hp * 0.9)
   let move = base.move + (traits.includes("swift") ? 1 : 0)
   if (tier === "boss") {
-    hp = [0, 75, 120, 170][act] + rng.int(-5, 5)
-    dmg += 2
+    hp = BALANCE.bossHp[act] + rng.int(-6, 6)
+    dmg += BALANCE.bossDmgBonus
     move = 2
   }
   if (tier === "minion") {
-    hp = Math.round(4 + 2 * act + rng.int(0, 2))
-    dmg = 2 + act
+    hp = Math.round(6 + 2 * act + rng.int(0, 2))
+    dmg = 3 + act
   }
   return {
     id,
@@ -92,8 +93,8 @@ export function eliteOf(rng: Rng, s: Species, act: number): Species {
     ...s,
     id: s.id + "e",
     tier: "elite",
-    hp: Math.round(s.hp * 1.9 + 4 * act),
-    dmg: s.dmg + 2,
+    hp: Math.round(s.hp * BALANCE.eliteHpMult + BALANCE.eliteHpPerAct * act),
+    dmg: s.dmg + BALANCE.eliteDmgBonus,
     traits: [...s.traits, ...extra],
     move: s.move + (extra.includes("swift") ? 1 : 0),
   }

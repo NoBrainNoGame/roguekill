@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { dist, eq, key } from "../src/engine/hex"
-import { affectedCells, cardCost, endTurn, freeMove, freeMoveTargets, playCard, resetTurn, unitAt, useConsumable, validTargets } from "../src/game/combat"
+import { affectedCells, cardCost, dangerMap, endTurn, freeMove, freeMoveTargets, playCard, resetTurn, unitAt, useConsumable, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { advance, applyPick, buyShopItem, chooseHero, enterDoor, loseCombat, resolveEvent, restHeal, takeRewardCard, takeRewardRelic, winCombat } from "../src/game/run"
 import type { RunState } from "../src/game/types"
@@ -55,9 +55,12 @@ function botTurn(run: RunState): void {
   if (cs.phase === "player") {
     const moves = freeMoveTargets(cs)
     if (moves.length && cs.enemies.length) {
+      const danger = dangerMap(cs)
+      const threat = (h: { q: number; r: number }) => danger.get(key(h))?.dmg ?? 0
       const target = [...cs.enemies].sort((a, b) => dist(a.pos, cs.hero.pos) - dist(b.pos, cs.hero.pos))[0].pos
-      moves.sort((a, b) => dist(a, target) - dist(b, target))
-      freeMove(cs, run, moves[0])
+      const here = threat(cs.hero.pos)
+      moves.sort((a, b) => threat(a) * 10 + dist(a, target) - (threat(b) * 10 + dist(b, target)))
+      if (threat(moves[0]) < here || (here === 0 && threat(moves[0]) === 0 && dist(moves[0], target) < dist(cs.hero.pos, target))) freeMove(cs, run, moves[0])
     }
   }
 }
@@ -149,11 +152,16 @@ function require_run() {
 describe("simulation", () => {
   it("plays many full runs without crashing", () => {
     const results = []
-    for (let s = 1; s <= 60; s++) results.push(playRun(s * 7919))
+    for (let s = 1; s <= 120; s++) results.push(playRun(s * 7919))
     const avgAct = results.reduce((a, r) => a + r.act + r.step / 7, 0) / results.length
     const wins = results.filter((r) => r.won).length
-    console.log("avg progress", avgAct.toFixed(2), "wins", wins, results.slice(0, 10))
-    expect(results.length).toBe(60)
+    const byAct = [1, 2, 3].map((a) => results.filter((r) => r.act >= a).length)
+    const firstBoss = results.filter((r) => r.act >= 2 || r.won).length
+    console.log("avg progress", avgAct.toFixed(2), "wins", wins, "reached act1/2/3", byAct, "beat boss1", firstBoss)
+    const hist: Record<string, number> = {}
+    for (const r of results) if (!r.won) hist[`${r.act}-${r.step}`] = (hist[`${r.act}-${r.step}`] ?? 0) + 1
+    console.log("deaths by act-step", JSON.stringify(hist))
+    expect(results.length).toBe(120)
   })
 
   it("unitAt finds hero", () => {
