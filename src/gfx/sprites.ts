@@ -630,7 +630,36 @@ export function overlayTexture(kind: "target" | "danger" | "select" | "path" | "
   })
 }
 
+function hexGlyph(filled: [number, number][], hero: [number, number] | null): string[] {
+  const cells = [...filled, ...(hero ? [hero] : [])]
+  const pos = (q: number, r: number) => [4 * q + 2 * r, 3 * r]
+  const xs = cells.map(([q, r]) => pos(q, r)[0])
+  const ys = cells.map(([q, r]) => pos(q, r)[1])
+  const minX = Math.min(...xs)
+  const minY = Math.min(...ys)
+  const w = Math.max(...xs) - minX + 3
+  const h = Math.max(...ys) - minY + 2
+  const g = Array.from({ length: h }, () => new Array<string>(w).fill("."))
+  for (const [q, r] of filled) {
+    const [x, y] = pos(q, r)
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 3; dx++) g[y - minY + dy][x - minX + dx] = "#"
+  }
+  if (hero) {
+    const [x, y] = pos(hero[0], hero[1])
+    g[y - minY][x - minX + 1] = "#"
+    g[y - minY + 1][x - minX + 1] = "#"
+  }
+  return g.map((row) => row.join(""))
+}
+
+const RING: [number, number][] = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
+
 const GLYPHS: Record<string, string[]> = {
+  tgAdj: hexGlyph([[1, 0]], [0, 0]),
+  aoeArc: hexGlyph([[0, -1], [1, -1], [1, 0]], [0, 0]),
+  aoeNova: hexGlyph(RING, [0, 0]),
+  aoeBeam: hexGlyph([[1, 0], [2, 0]], [0, 0]),
+  aoeBlast: hexGlyph([[0, 0], ...RING], null),
   heart: [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."],
   block: ["#######", "#.....#", "#.....#", ".#...#.", "..#.#..", "...#..."],
   energy: ["...##", "..##.", ".####", "..##.", ".##..", "##..."],
@@ -668,13 +697,8 @@ const GLYPHS: Record<string, string[]> = {
   charm: [".###.", "#...#", "#.#.#", "#..#.", ".##.."],
   spark: ["..#..", ".###.", "#####", ".###.", "..#.."],
   range: [".##.....", "#..#....", "#...#.#.", "########", "#...#.#.", "#..#....", ".##....."],
-  tgAdj: ["##...", "##.##", "...##"],
   tgLine: ["....#.", "######", "....#."],
   tgCell: [".#.#.", "#...#", "..#..", "#...#", ".#.#."],
-  aoeArc: ["#.#.#", "#.#.#", ".....", "..#.."],
-  aoeNova: ["#.#.#", ".....", "#.#.#", ".....", "#.#.#"],
-  aoeBeam: ["#.#.#.#", "#.#.#.#"],
-  aoeBlast: [".#.#.", "#.#.#", ".#.#."],
   crystal: ["..#..", ".###.", "##.##", ".###.", "..#.."],
   boot: [".##..", ".##..", ".##..", ".####", "#####"],
   link: ["##...", "#.##.", ".##.#", "...##"],

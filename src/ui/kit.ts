@@ -217,7 +217,8 @@ export function targetIcons(target: Card["target"], fsize: number, gs: number, f
   const gap = gs >= 3 ? 6 : 3
   let fx = 0
   const addIcon = (name: string) => {
-    const ic = sprite(glyphTexture(name, "accent"), gs, 0, 0.5)
+    const big = name.startsWith("aoe") || name === "tgAdj"
+    const ic = sprite(glyphTexture(name, "accent"), big ? Math.max(1, gs - 1) : gs, 0, 0.5)
     if (!bright) ic.alpha = 0.35
     ic.position.set(fx, -Math.round(fsize * 0.42))
     foot.addChild(ic)
