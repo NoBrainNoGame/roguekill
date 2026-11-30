@@ -1,0 +1,1102 @@
+import { type Hex, axisDir, dirTo, dist, eq, key, line, mod6, neighbor, neighbors, spiral } from "../engine/hex"
+import { Rng } from "../engine/rng"
+import { eliteOf, threatOf } from "../gen/enemies"
+import { generateArena, WALKABLE } from "../gen/terrain"
+import { planEnemy } from "./ai"
+import { addCorruption, computeMods, type Mods } from "./mods"
+import type { Card, CombatState, Effect, Intent, Loc, Relic, RunState, Species, Terrain, Trigger, Unit } from "./types"
+
+export type GameEvent =
+  | { t: "move"; id: string; path: Hex[] }
+  | { t: "teleport"; id: string; from: Hex; to: Hex }
+  | { t: "push"; id: string; from: Hex; to: Hex }
+  | { t: "bump"; id: string; at: Hex; dir: number }
+  | { t: "fall"; id: string; at: Hex }
+  | { t: "damage"; id: string; amount: number; blocked: number; kind: DmgKind }
+  | { t: "heal"; id: string; amount: number }
+  | { t: "block"; id: string; amount: number }
+  | { t: "status"; id: string; status: "burn" | "fracture" | "stun"; n: number }
+  | { t: "death"; id: string; illusion?: boolean }
+  | { t: "attack"; id: string; dir: number }
+  | { t: "projectile"; from: Hex; to: Hex; enemy: boolean }
+  | { t: "lob"; from: Hex; to: Hex }
+  | { t: "blast"; cells: Hex[] }
+  | { t: "terrain"; at: Hex; terrain: Terrain }
+  | { t: "spawn"; id: string }
+  | { t: "curse"; id: string; to: string }
+  | { t: "reveal"; id: string }
+  | { t: "text"; at: Hex; text: Loc }
+  | { t: "relic"; uid: string }
+  | { t: "draw"; n: number }
+  | { t: "phase"; side: "enemy" | "player" }
+  | { t: "corrupt"; n: number }
+
+export type DmgKind = "normal" | "burn" | "bump" | "self" | "fall"
+
+const TXT = {
+  heavy: { fr: "Lourd", en: "Heavy" },
+  illusion: { fr: "Illusion !", en: "Illusion!" },
+  stunned: { fr: "Étourdi", en: "Stunned" },
+  phase2: { fr: "Phase 2", en: "Phase 2" },
+  blocked: { fr: "Bloqué", en: "Blocked" },
+  float: { fr: "Flotte", en: "Floats" },
+}
+
+export const HAND_BASE = 5
+export const ENERGY_BASE = 3
+export const BUMP_DMG = 2
+export const FALL_HERO_DMG = 10
+export const MAX_ENEMIES = 7
+
+export interface Ctx {
+  cs: CombatState
+  run: RunState
+  mods: Mods
+  ev: GameEvent[]
+  rng: Rng
+}
+
+function ctxOf(cs: CombatState, run: RunState, ev: GameEvent[] = []): Ctx {
+  return { cs, run, mods: computeMods(run), ev, rng: new Rng(cs.rng) }
+}
+
+function done(c: Ctx): GameEvent[] {
+  c.cs.rng = c.rng.state
+  return c.ev
+}
+
+export const speciesOf = (cs: CombatState, u: Unit): Species | undefined => (u.species ? cs.species[u.species] : undefined)
+export const hasTrait = (cs: CombatState, u: Unit, t: string): boolean => !!speciesOf(cs, u)?.traits.includes(t as never)
+
+export function unitAt(cs: CombatState, h: Hex): Unit | undefined {
+  if (eq(cs.hero.pos, h) && cs.hero.hp > 0) return cs.hero
+  return cs.enemies.find((e) => eq(e.pos, h))
+}
+
+export function cellAt(cs: CombatState, h: Hex) {
+  return cs.cells[key(h)]
+}
+
+export function isBlockingTerrain(t: Terrain | undefined): boolean {
+  return t === undefined || t === "rock" || t === "crystal"
+}
+
+export function canStand(cs: CombatState, h: Hex, flying = false): boolean {
+  const c = cellAt(cs, h)
+  if (!c) return false
+  if (unitAt(cs, h)) return false
+  if (WALKABLE.has(c.t)) return true
+  return flying && c.t === "void"
+}
+
+export function lineOfSight(cs: CombatState, a: Hex, b: Hex): boolean {
+  const l = line(a, b)
+  for (let i = 1; i < l.length - 1; i++) {
+    const c = cellAt(cs, l[i])
+    if (!c || isBlockingTerrain(c.t)) return false
+    if (unitAt(cs, l[i])) return false
+  }
+  return true
+}
+
+export function cardCost(cs: CombatState, run: RunState, card: Card): number {
+  const m = computeMods(run)
+  return Math.max(0, card.cost + (cs.cardsThisTurn === 0 && card.tpl !== "consumable" ? m.firstCardTax : 0))
+}
+
+function trace(cs: CombatState, from: Hex, d: number, range: number, stopAtUnits = true): { path: Hex[]; impact?: Hex } {
+  const path: Hex[] = []
+  let h = from
+  for (let i = 0; i < range; i++) {
+    h = neighbor(h, d)
+    const c = cellAt(cs, h)
+    if (!c) return { path }
+    path.push(h)
+    if (isBlockingTerrain(c.t)) return { path, impact: h }
+    if (stopAtUnits && unitAt(cs, h)) return { path, impact: h }
+  }
+  return { path }
+}
+
+const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
+const hasUnitEffect = (card: Card) => card.effects.some((e) => ["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal"].includes(e.k))
+
+export function validTargets(cs: CombatState, card: Card): Hex[] {
+  const t = card.target
+  const hero = cs.hero.pos
+  const range = t.range ?? 1
+  const all = Object.values(cs.cells).map((c) => ({ q: c.q, r: c.r }))
+  switch (t.kind) {
+    case "self":
+    case "nova":
+      return [hero]
+    case "adjacent":
+      return neighbors(hero).filter((h) => cellAt(cs, h) && (!t.needsEnemy || isEnemyAt(cs, h)))
+    case "arc":
+      return neighbors(hero).filter((h) => cellAt(cs, h))
+    case "ranged":
+      return all.filter((h) => dist(h, hero) <= range && dist(h, hero) >= 1 && (!t.needsEnemy || isEnemyAt(cs, h)) && lineOfSight(cs, hero, h))
+    case "cell":
+      return all.filter((h) => {
+        if (dist(h, hero) > range || dist(h, hero) < 1) return false
+        if (t.needsEmpty) return cellAt(cs, h).t === "floor" && !unitAt(cs, h)
+        return true
+      })
+    case "blink":
+      return all.filter((h) => dist(h, hero) <= range && dist(h, hero) >= 1 && canStand(cs, h))
+    case "line": {
+      const out: Hex[] = []
+      for (let d = 0; d < 6; d++) {
+        const tr = trace(cs, hero, d, range)
+        const ok = !t.needsEnemy || (tr.impact && isEnemyAt(cs, tr.impact))
+        if (ok && tr.path.length) out.push(...tr.path)
+      }
+      return out
+    }
+    case "beam": {
+      const out: Hex[] = []
+      for (let d = 0; d < 6; d++) {
+        const tr = beamPath(cs, hero, d, range)
+        if (tr.length && (!hasUnitEffect(card) || tr.some((h) => isEnemyAt(cs, h)))) out.push(...tr)
+      }
+      return out
+    }
+    case "dash": {
+      const out: Hex[] = []
+      for (let d = 0; d < 6; d++) {
+        let h = hero
+        for (let i = 0; i < range; i++) {
+          h = neighbor(h, d)
+          if (isEnemyAt(cs, h)) {
+            if (i > 0) out.push(h)
+            break
+          }
+          if (!canStand(cs, h)) break
+          out.push(h)
+        }
+      }
+      return out
+    }
+  }
+}
+
+function beamPath(cs: CombatState, from: Hex, d: number, range: number): Hex[] {
+  const out: Hex[] = []
+  let h = from
+  for (let i = 0; i < range; i++) {
+    h = neighbor(h, d)
+    const c = cellAt(cs, h)
+    if (!c || isBlockingTerrain(c.t)) break
+    out.push(h)
+  }
+  return out
+}
+
+export function directionFor(cs: CombatState, card: Card, target: Hex): number {
+  const ax = axisDir(cs.hero.pos, target)
+  return ax ?? dirTo(cs.hero.pos, target)
+}
+
+export function affectedCells(cs: CombatState, card: Card, target: Hex | null): Hex[] {
+  const t = card.target
+  const hero = cs.hero.pos
+  switch (t.kind) {
+    case "self":
+    case "blink":
+      return []
+    case "nova":
+      return neighbors(hero).filter((h) => cellAt(cs, h))
+    case "adjacent":
+    case "ranged":
+      return target ? [target] : []
+    case "arc": {
+      if (!target) return []
+      const d = dirTo(hero, target)
+      return [mod6(d - 1), d, mod6(d + 1)].map((x) => neighbor(hero, x)).filter((h) => cellAt(cs, h))
+    }
+    case "cell":
+      if (!target) return []
+      return t.radius ? spiral(target, t.radius).filter((h) => cellAt(cs, h)) : [target]
+    case "line": {
+      if (!target) return []
+      const tr = trace(cs, hero, directionFor(cs, card, target), t.range ?? 3)
+      return tr.impact ? [tr.impact] : []
+    }
+    case "beam":
+      if (!target) return []
+      return beamPath(cs, hero, directionFor(cs, card, target), t.range ?? 3)
+    case "dash": {
+      if (!target) return []
+      const d = directionFor(cs, card, target)
+      const dest = dashDestination(cs, hero, d, target)
+      const beyond = neighbor(dest, d)
+      return isEnemyAt(cs, beyond) ? [beyond] : []
+    }
+  }
+}
+
+function dashDestination(cs: CombatState, from: Hex, d: number, target: Hex): Hex {
+  let h = from
+  const n = dist(from, target)
+  for (let i = 0; i < n; i++) {
+    const next = neighbor(h, d)
+    if (!canStand(cs, next)) break
+    h = next
+  }
+  return h
+}
+
+export function rangeCells(cs: CombatState, card: Card): Hex[] {
+  const t = card.target
+  if (t.kind === "self" || t.kind === "nova" || t.kind === "adjacent" || t.kind === "arc") return []
+  const range = t.range ?? 1
+  return Object.values(cs.cells)
+    .map((c) => ({ q: c.q, r: c.r }))
+    .filter((h) => {
+      const d = dist(h, cs.hero.pos)
+      if (d < 1 || d > range) return false
+      if (t.kind === "line" || t.kind === "beam" || t.kind === "dash") return axisDir(cs.hero.pos, h) !== null
+      return true
+    })
+}
+
+function triggerRelics(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit } = {}): void {
+  for (const r of c.run.relics) {
+    if (r.trigger !== trig) continue
+    if (trig === "aspectPlayed" && r.aspect !== info.aspect) continue
+    if (r.every) {
+      if (trig === "turnStart") {
+        if (c.cs.turn % r.every !== 0) continue
+      } else if (trig === "cardsPlayed") {
+        if (c.cs.cardsThisTurn % r.every !== 0) continue
+      } else {
+        const n = (c.cs.relicCounters[r.uid] ?? 0) + 1
+        c.cs.relicCounters[r.uid] = n
+        if (n % r.every !== 0) continue
+      }
+    }
+    applyRelic(c, r, info.source)
+  }
+}
+
+function applyRelic(c: Ctx, r: Relic, source?: Unit): void {
+  const e = r.effect
+  const hero = c.cs.hero
+  c.ev.push({ t: "relic", uid: r.uid })
+  switch (e.k) {
+    case "block":
+      gainBlock(c, hero, e.n)
+      break
+    case "draw":
+      drawCards(c, e.n)
+      break
+    case "energy":
+      c.cs.energy += e.n
+      break
+    case "heal":
+      heal(c, hero, e.n)
+      break
+    case "dmgAdjacent":
+      for (const u of [...c.cs.enemies]) if (dist(u.pos, hero.pos) === 1) damage(c, u, e.n, { kind: "normal" })
+      break
+    case "dmgRandom": {
+      if (!c.cs.enemies.length) break
+      damage(c, c.rng.pick(c.cs.enemies), e.n, { kind: "normal" })
+      break
+    }
+    case "burnRandom":
+      if (c.cs.enemies.length) addStatus(c, c.rng.pick(c.cs.enemies), "burn", e.n)
+      break
+    case "burnAll":
+      for (const u of c.cs.enemies) addStatus(c, u, "burn", e.n)
+      break
+    case "fractureAll":
+      for (const u of c.cs.enemies) addStatus(c, u, "fracture", e.n)
+      break
+    case "thorns":
+      if (source && source.hp > 0 && source !== hero) damage(c, source, e.n, { kind: "normal" })
+      break
+    case "stat":
+      break
+  }
+}
+
+function gainBlock(c: Ctx, u: Unit, n: number): void {
+  if (n <= 0) return
+  u.block += n
+  c.ev.push({ t: "block", id: u.id, amount: n })
+}
+
+function heal(c: Ctx, u: Unit, n: number): void {
+  const amount = Math.min(n, u.maxHp - u.hp)
+  if (amount <= 0) return
+  u.hp += amount
+  c.ev.push({ t: "heal", id: u.id, amount })
+}
+
+function addStatus(c: Ctx, u: Unit, s: "burn" | "fracture" | "stun", n: number): void {
+  if (n <= 0 || u.hp <= 0) return
+  if (s === "stun") u.stun = Math.max(u.stun, n)
+  else u[s] += n
+  c.ev.push({ t: "status", id: u.id, status: s, n })
+}
+
+interface DmgSource {
+  kind: DmgKind
+  from?: Hex
+  unit?: Unit
+}
+
+export function shieldApplies(cs: CombatState, target: Unit, from: Hex | undefined): boolean {
+  if (!from || !hasTrait(cs, target, "shielded") || eq(from, target.pos)) return false
+  const a = dirTo(target.pos, from)
+  const diff = Math.min(mod6(a - target.facing), mod6(target.facing - a))
+  return diff <= 1
+}
+
+export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): number {
+  if (target.hp <= 0 || amount <= 0) return 0
+  let n = amount
+  if (src.kind === "normal" || src.kind === "bump") n += target.fracture
+  if (src.kind === "normal" && shieldApplies(c.cs, target, src.from ?? src.unit?.pos)) {
+    n = Math.floor(n / 2)
+    c.ev.push({ t: "text", at: target.pos, text: TXT.blocked })
+  }
+  if (src.unit?.illusion) n = 0
+  let blocked = 0
+  if (src.kind !== "self" && src.kind !== "fall") {
+    blocked = Math.min(target.block, n)
+    target.block -= blocked
+  }
+  const dealt = n - blocked
+  target.hp -= dealt
+  c.ev.push({ t: "damage", id: target.id, amount: dealt, blocked, kind: src.kind })
+  if (target === c.cs.hero && dealt > 0) {
+    c.cs.damageTaken += dealt
+    c.run.stats.damageTaken += dealt
+  }
+  if (target.illusion && n > 0) target.hp = 0
+  if (target === c.cs.hero && src.unit && src.unit !== target && dealt + blocked > 0 && src.kind === "normal") triggerRelics(c, "damaged", { source: src.unit })
+  if (target !== c.cs.hero && src.kind === "normal" && !src.unit?.illusion && hasTrait(c.cs, target, "thorns") && src.unit === c.cs.hero && dist(target.pos, c.cs.hero.pos) === 1) {
+    damage(c, c.cs.hero, 2, { kind: "normal", unit: target })
+  }
+  if (target.hp <= 0) kill(c, target, src)
+  return dealt
+}
+
+function kill(c: Ctx, u: Unit, src: DmgSource): void {
+  u.hp = 0
+  if (u === c.cs.hero) {
+    c.ev.push({ t: "death", id: u.id })
+    c.cs.phase = "lost"
+    return
+  }
+  const idx = c.cs.enemies.indexOf(u)
+  if (idx < 0) return
+  c.cs.enemies.splice(idx, 1)
+  c.ev.push({ t: "death", id: u.id, illusion: u.illusion })
+  if (u.illusion) {
+    c.ev.push({ t: "text", at: u.pos, text: TXT.illusion })
+  } else {
+    c.run.stats.kills += 1
+    if (src.kind === "fall") c.run.stats.voidKills += 1
+    if (src.kind === "bump") c.run.stats.bumpKills += 1
+    if (src.unit && src.unit.side === "enemy") c.run.stats.friendlyKills += 1
+    triggerRelics(c, "kill")
+    if (hasTrait(c.cs, u, "explosive")) {
+      c.ev.push({ t: "blast", cells: neighbors(u.pos) })
+      for (const h of neighbors(u.pos)) {
+        const v = unitAt(c.cs, h)
+        if (v) damage(c, v, 3 + c.run.act, { kind: "normal", from: u.pos })
+      }
+    }
+  }
+  if (c.cs.enemies.length === 0 && c.cs.phase === "player") c.cs.phase = "won"
+}
+
+function bumpDamage(c: Ctx): number {
+  return BUMP_DMG + c.mods.bumpBonus
+}
+
+export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean; byHero?: boolean } = {}): void {
+  if (u.hp <= 0 || n <= 0) return
+  if (hasTrait(c.cs, u, "heavy") || speciesOf(c.cs, u)?.tier === "boss" && hasTrait(c.cs, u, "heavy")) {
+    c.ev.push({ t: "text", at: u.pos, text: TXT.heavy })
+    return
+  }
+  const flying = hasTrait(c.cs, u, "flying")
+  for (let i = 0; i < n; i++) {
+    const next = neighbor(u.pos, d)
+    if (opts.pull && eq(next, c.cs.hero.pos)) return
+    const cell = cellAt(c.cs, next)
+    const other = cell ? unitAt(c.cs, next) : undefined
+    if (!cell || cell.t === "rock" || cell.t === "crystal" || other) {
+      c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
+      if (cell?.t === "crystal") {
+        cell.t = "floor"
+        c.ev.push({ t: "terrain", at: next, terrain: "floor" })
+      }
+      if (opts.byHero) triggerRelics(c, "bump")
+      damage(c, u, bumpDamage(c), { kind: "bump" })
+      if (other) damage(c, other, bumpDamage(c), { kind: "bump" })
+      return
+    }
+    if (cell.t === "void" && !flying) {
+      if (u === c.cs.hero) {
+        c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
+        damage(c, u, FALL_HERO_DMG, { kind: "fall" })
+        return
+      }
+      const from = u.pos
+      u.pos = next
+      c.ev.push({ t: "push", id: u.id, from, to: next })
+      c.ev.push({ t: "fall", id: u.id, at: next })
+      damage(c, u, u.hp + u.block + 999, { kind: "fall" })
+      return
+    }
+    const from = u.pos
+    u.pos = next
+    c.ev.push({ t: "push", id: u.id, from, to: next })
+    if (cell.t === "rift" && enterRift(c, u)) return
+  }
+}
+
+function enterRift(c: Ctx, u: Unit): boolean {
+  const cell = cellAt(c.cs, u.pos)
+  if (!cell || cell.t !== "rift" || !cell.pair) return false
+  const other = c.cs.cells[cell.pair]
+  const to = { q: other.q, r: other.r }
+  if (unitAt(c.cs, to)) return false
+  const from = u.pos
+  u.pos = to
+  c.ev.push({ t: "teleport", id: u.id, from, to })
+  return true
+}
+
+function drawCards(c: Ctx, n: number): void {
+  let drawn = 0
+  for (let i = 0; i < n; i++) {
+    if (c.cs.hand.length >= 10) break
+    if (!c.cs.draw.length) {
+      if (!c.cs.discard.length) break
+      c.cs.draw = c.rng.shuffle(c.cs.discard)
+      c.cs.discard = []
+    }
+    c.cs.hand.push(c.cs.draw.pop()!)
+    drawn++
+  }
+  if (drawn) c.ev.push({ t: "draw", n: drawn })
+}
+
+function heroMoved(c: Ctx): void {
+  triggerRelics(c, "move")
+}
+
+export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex | null, fromConsumable = false): GameEvent[] {
+  const c = ctxOf(cs, run)
+  if (cs.phase !== "player") return []
+  const cost = fromConsumable ? 0 : cardCost(cs, run, card)
+  if (cost > cs.energy) return []
+  const valid = validTargets(cs, card)
+  const tgt = card.target.kind === "self" || card.target.kind === "nova" ? null : target
+  if (tgt && !valid.some((h) => eq(h, tgt))) return []
+  if (!tgt && card.target.kind !== "self" && card.target.kind !== "nova") return []
+  cs.energy -= cost
+  if (!fromConsumable) {
+    const idx = cs.hand.findIndex((h) => h.uid === card.uid)
+    if (idx >= 0) cs.hand.splice(idx, 1)
+  }
+  const hero = cs.hero
+  const chainBonus = cs.cardsThisTurn
+  const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
+  const bonus = chain ? chain.n * chainBonus : 0
+
+  if (card.target.kind === "blink" && tgt) {
+    const from = hero.pos
+    hero.pos = tgt
+    c.ev.push({ t: "teleport", id: hero.id, from, to: tgt })
+    enterRift(c, hero)
+    heroMoved(c)
+  }
+  let dashDir = 0
+  if (card.target.kind === "dash" && tgt) {
+    dashDir = directionFor(cs, card, tgt)
+    const dest = dashDestination(cs, hero.pos, dashDir, tgt)
+    const path: Hex[] = [hero.pos]
+    let h = hero.pos
+    while (!eq(h, dest)) {
+      h = neighbor(h, dashDir)
+      path.push(h)
+    }
+    if (path.length > 1) {
+      hero.pos = dest
+      c.ev.push({ t: "move", id: hero.id, path })
+      heroMoved(c)
+    }
+  }
+
+  const cells = affectedCells(cs, card, tgt)
+  const units = cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u && u !== hero)
+  const pushDir = new Map<Unit, number>()
+  const center = tgt && card.target.kind === "cell" && card.target.radius ? tgt : null
+  for (const u of units) {
+    let d: number
+    if (card.target.kind === "dash") d = dashDir
+    else if (card.target.kind === "line" || card.target.kind === "beam") d = directionFor(cs, card, tgt!)
+    else if (center && !eq(center, u.pos)) d = dirTo(center, u.pos)
+    else d = dirTo(hero.pos, u.pos)
+    pushDir.set(u, d)
+  }
+  const attackFrom = hero.pos
+  if (units.length && card.kind === "attack" && (card.target.kind === "adjacent" || card.target.kind === "arc" || card.target.kind === "dash")) {
+    c.ev.push({ t: "attack", id: hero.id, dir: dirTo(hero.pos, units[0].pos) })
+  }
+  if (tgt && (card.target.kind === "line" || card.target.kind === "ranged") && card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg")) {
+    c.ev.push({ t: "projectile", from: hero.pos, to: cells[0] ?? tgt, enemy: false })
+  }
+  if (card.target.kind === "beam" && cells.length) c.ev.push({ t: "projectile", from: hero.pos, to: cells[cells.length - 1], enemy: false })
+  if (center) c.ev.push({ t: "blast", cells })
+  if (card.target.kind === "nova") c.ev.push({ t: "blast", cells })
+
+  let dealtTotal = 0
+  for (const e of card.effects) {
+    const alive = units.filter((u) => u.hp > 0 && (u === hero || cs.enemies.includes(u)))
+    switch (e.k) {
+      case "dmg":
+        for (const u of alive) {
+          for (let i = 0; i < (e.hits ?? 1); i++) {
+            if (u.hp <= 0) break
+            dealtTotal += damage(c, u, e.n + c.mods.attackBonus + bonus, { kind: "normal", from: attackFrom, unit: hero })
+          }
+        }
+        break
+      case "fracturedmg":
+        for (const u of alive) dealtTotal += damage(c, u, e.n * u.fracture, { kind: "normal", from: attackFrom, unit: hero })
+        break
+      case "blockdmg":
+        for (const u of alive) dealtTotal += damage(c, u, hero.block, { kind: "normal", from: attackFrom, unit: hero })
+        break
+      case "push":
+      case "pull": {
+        const sorted = [...alive].sort((a, b) => (e.k === "push" ? dist(b.pos, hero.pos) - dist(a.pos, hero.pos) : dist(a.pos, hero.pos) - dist(b.pos, hero.pos)))
+        let pushed = false
+        for (const u of sorted) {
+          if (u.hp <= 0) continue
+          const d = e.k === "push" ? pushDir.get(u)! : dirTo(u.pos, hero.pos)
+          pushUnit(c, u, d, e.n, { pull: e.k === "pull", byHero: true })
+          pushed = true
+        }
+        if (pushed) triggerRelics(c, "push")
+        break
+      }
+      case "block":
+        gainBlock(c, hero, e.n + c.mods.blockBonus + bonus)
+        break
+      case "burn":
+        for (const u of alive) addStatus(c, u, "burn", e.n + c.mods.burnBonus)
+        break
+      case "fracture":
+        for (const u of alive) addStatus(c, u, "fracture", e.n)
+        break
+      case "stun":
+        for (const u of alive) addStatus(c, u, "stun", 1)
+        break
+      case "reveal":
+        for (const u of alive) {
+          u.revealed = true
+          c.ev.push({ t: "reveal", id: u.id })
+        }
+        break
+      case "draw":
+        drawCards(c, e.n)
+        break
+      case "energy":
+        cs.energy += e.n
+        break
+      case "heal":
+        heal(c, hero, e.n)
+        break
+      case "selfdmg":
+        damage(c, hero, e.n, { kind: "self" })
+        break
+      case "corrupt":
+        addCorruption(run, e.n)
+        c.ev.push({ t: "corrupt", n: e.n })
+        break
+      case "lifesteal":
+        heal(c, hero, Math.ceil(dealtTotal / 2))
+        break
+      case "crystal":
+      case "voidify":
+      case "ember":
+        for (const h of cells) {
+          const cell = cellAt(cs, h)
+          if (!cell || unitAt(cs, h)) continue
+          if (cell.t !== "floor" && !(e.k === "ember" && cell.t === "ember")) continue
+          const t: Terrain = e.k === "crystal" ? "crystal" : e.k === "voidify" ? "void" : "ember"
+          cell.t = t
+          c.ev.push({ t: "terrain", at: h, terrain: t })
+        }
+        break
+      case "swap": {
+        const u = alive[0]
+        if (!u) break
+        const a = hero.pos
+        const b = u.pos
+        hero.pos = b
+        u.pos = a
+        c.ev.push({ t: "teleport", id: hero.id, from: a, to: b })
+        c.ev.push({ t: "teleport", id: u.id, from: b, to: a })
+        const cellA = cellAt(cs, a)
+        if (cellA.t === "void" && !hasTrait(cs, u, "flying")) {
+          c.ev.push({ t: "fall", id: u.id, at: a })
+          damage(c, u, 999, { kind: "fall" })
+        }
+        heroMoved(c)
+        break
+      }
+      case "chain":
+        break
+    }
+    if (cs.phase !== "player") break
+  }
+
+  if (!fromConsumable) {
+    if (card.exhaust) cs.exhausted.push(card)
+    else cs.discard.push(card)
+    cs.cardsThisTurn += 1
+    run.stats.maxCardsInTurn = Math.max(run.stats.maxCardsInTurn, cs.cardsThisTurn)
+    if (card.aspect !== "neutral") triggerRelics(c, "aspectPlayed", { aspect: card.aspect })
+    triggerRelics(c, "cardsPlayed")
+  } else {
+    run.stats.consumablesUsed += 1
+  }
+  if (cs.enemies.length === 0 && cs.phase === "player") cs.phase = "won"
+  return done(c)
+}
+
+export function useConsumable(cs: CombatState, run: RunState, uid: string, target: Hex | null): GameEvent[] {
+  const idx = run.consumables.findIndex((x) => x.uid === uid)
+  if (idx < 0) return []
+  const cons = run.consumables[idx]
+  const ev = playCard(cs, run, cons.card, target, true)
+  if (ev.length || cons.card.target.kind === "self" || cons.card.target.kind === "nova") {
+    run.consumables.splice(idx, 1)
+  }
+  return ev
+}
+
+export function freeMoveTargets(cs: CombatState): Hex[] {
+  if (cs.freeMoves <= 0 || cs.phase !== "player") return []
+  return neighbors(cs.hero.pos).filter((h) => canStand(cs, h))
+}
+
+export function freeMove(cs: CombatState, run: RunState, to: Hex): GameEvent[] {
+  if (!freeMoveTargets(cs).some((h) => eq(h, to))) return []
+  const c = ctxOf(cs, run)
+  const from = cs.hero.pos
+  cs.hero.pos = to
+  cs.freeMoves -= 1
+  c.ev.push({ t: "move", id: cs.hero.id, path: [from, to] })
+  enterRift(c, cs.hero)
+  heroMoved(c)
+  return done(c)
+}
+
+export function isVeiled(cs: CombatState, u: Unit): boolean {
+  return hasTrait(cs, u, "veiled") && !u.revealed && dist(u.pos, cs.hero.pos) > 1
+}
+
+export interface IntentArea {
+  cells: Hex[]
+  path: Hex[]
+  dmg: number
+  tracking?: boolean
+}
+
+export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
+  switch (it.k) {
+    case "strike":
+      return { cells: [neighbor(u.pos, it.dir)], path: [], dmg: it.dmg }
+    case "shoot": {
+      const tr = trace(cs, u.pos, it.dir, it.range)
+      return { cells: tr.impact ? [tr.impact] : [], path: tr.path, dmg: it.dmg }
+    }
+    case "lob":
+      return { cells: spiral(it.cell, it.radius).filter((h) => cellAt(cs, h)), path: [], dmg: it.dmg }
+    case "charge": {
+      const { path, hit } = chargePath(cs, u, it.dir, it.range)
+      return { cells: hit ? [hit] : [], path, dmg: it.dmg }
+    }
+    case "curse":
+      return { cells: [cs.hero.pos], path: [], dmg: it.dmg, tracking: true }
+    default:
+      return { cells: [], path: [], dmg: 0 }
+  }
+}
+
+function chargePath(cs: CombatState, u: Unit, d: number, range: number): { path: Hex[]; hit?: Hex } {
+  const flying = hasTrait(cs, u, "flying")
+  const path: Hex[] = []
+  let h = u.pos
+  for (let i = 0; i < range; i++) {
+    const next = neighbor(h, d)
+    if (unitAt(cs, next)) return { path, hit: next }
+    if (!canStand(cs, next, flying)) return { path }
+    path.push(next)
+    h = next
+  }
+  const after = neighbor(h, d)
+  return unitAt(cs, after) ? { path, hit: after } : { path }
+}
+
+export function dangerMap(cs: CombatState): Map<string, { dmg: number; tracking: boolean }> {
+  const m = new Map<string, { dmg: number; tracking: boolean }>()
+  for (const u of cs.enemies) {
+    if (u.stun > 0 || isVeiled(cs, u)) continue
+    for (const it of u.intents) {
+      const a = intentArea(cs, u, it)
+      for (const h of a.cells) {
+        const k = key(h)
+        const prev = m.get(k)
+        m.set(k, { dmg: (prev?.dmg ?? 0) + (u.illusion ? a.dmg : a.dmg), tracking: (prev?.tracking ?? false) || !!a.tracking })
+      }
+    }
+  }
+  return m
+}
+
+function executeIntent(c: Ctx, u: Unit, it: Intent): void {
+  const cs = c.cs
+  switch (it.k) {
+    case "strike": {
+      const h = neighbor(u.pos, it.dir)
+      c.ev.push({ t: "attack", id: u.id, dir: it.dir })
+      const v = unitAt(cs, h)
+      if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
+      else if (cellAt(cs, h)?.t === "crystal") breakCrystal(c, h)
+      break
+    }
+    case "shoot": {
+      const tr = trace(cs, u.pos, it.dir, it.range)
+      const to = tr.impact ?? tr.path[tr.path.length - 1] ?? neighbor(u.pos, it.dir)
+      c.ev.push({ t: "projectile", from: u.pos, to, enemy: true })
+      if (tr.impact) {
+        const v = unitAt(cs, tr.impact)
+        if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
+        else if (cellAt(cs, tr.impact)?.t === "crystal") breakCrystal(c, tr.impact)
+      }
+      break
+    }
+    case "lob": {
+      const cells = spiral(it.cell, it.radius).filter((h) => cellAt(cs, h))
+      c.ev.push({ t: "lob", from: u.pos, to: it.cell })
+      c.ev.push({ t: "blast", cells })
+      for (const h of cells) {
+        const v = unitAt(cs, h)
+        if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: it.cell })
+      }
+      break
+    }
+    case "charge": {
+      const { path, hit } = chargePath(cs, u, it.dir, it.range)
+      if (path.length) {
+        c.ev.push({ t: "move", id: u.id, path: [u.pos, ...path] })
+        u.pos = path[path.length - 1]
+      }
+      if (hit) {
+        const v = unitAt(cs, hit)
+        c.ev.push({ t: "attack", id: u.id, dir: it.dir })
+        if (v) {
+          damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
+          if (v.hp > 0) pushUnit(c, v, it.dir, 1)
+        }
+      }
+      break
+    }
+    case "curse": {
+      if (cs.hero.hp <= 0) break
+      c.ev.push({ t: "curse", id: u.id, to: cs.hero.id })
+      if (it.dmg > 0) damage(c, cs.hero, it.dmg, { kind: "normal", unit: u })
+      if (it.status && it.n && !u.illusion) addStatus(c, cs.hero, it.status, it.n)
+      break
+    }
+    case "summon": {
+      if (cs.enemies.length >= MAX_ENEMIES) break
+      const free = neighbors(u.pos).filter((h) => canStand(cs, h))
+      if (!free.length) break
+      const h = c.rng.pick(free)
+      const minionId = Object.values(cs.species).find((s) => s.tier === "minion")?.id
+      if (!minionId) break
+      const m = spawnUnit(cs, cs.species[minionId], h, c.run)
+      if (u.illusion) m.illusion = true
+      c.ev.push({ t: "spawn", id: m.id })
+      u.summonCd = 2
+      break
+    }
+    case "guard": {
+      for (const v of cs.enemies) if (dist(v.pos, u.pos) <= 2) gainBlock(c, v, it.n)
+      break
+    }
+    case "idle":
+      break
+  }
+}
+
+function breakCrystal(c: Ctx, h: Hex): void {
+  const cell = cellAt(c.cs, h)
+  if (cell?.t !== "crystal") return
+  cell.t = "floor"
+  c.ev.push({ t: "terrain", at: h, terrain: "floor" })
+}
+
+export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState): Unit {
+  cs.uid += 1
+  const mods = computeMods(run)
+  const hp = sp.hp + (sp.tier === "minion" ? 0 : mods.enemyHpBonus)
+  const u: Unit = {
+    id: `e${cs.uid}`,
+    side: "enemy",
+    species: sp.id,
+    pos,
+    hp,
+    maxHp: hp,
+    block: sp.tier === "minion" ? 0 : mods.enemyStartBlock,
+    burn: 0,
+    fracture: 0,
+    stun: 0,
+    facing: 4,
+    intents: [],
+    summonCd: 1,
+  }
+  cs.enemies.push(u)
+  return u
+}
+
+function tickStatuses(c: Ctx, u: Unit): void {
+  const cell = cellAt(c.cs, u.pos)
+  if (cell?.t === "ember" && !hasTrait(c.cs, u, "flying")) addStatus(c, u, "burn", 2)
+  if (u.burn > 0) {
+    const n = u.burn
+    u.burn -= 1
+    damage(c, u, n, { kind: "burn" })
+  }
+  if (u.fracture > 0) u.fracture -= 1
+}
+
+export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
+  if (cs.phase !== "player") return []
+  const c = ctxOf(cs, run)
+  const hero = cs.hero
+  cs.discard.push(...cs.hand)
+  cs.hand = []
+  tickStatuses(c, hero)
+  if (cs.phase !== "player") return done(c)
+  c.ev.push({ t: "phase", side: "enemy" })
+
+  for (const u of [...cs.enemies]) {
+    u.block = 0
+    tickStatuses(c, u)
+  }
+  if (cs.phase !== "player") return done(c)
+  for (const u of [...cs.enemies]) {
+    if (u.hp <= 0 || !cs.enemies.includes(u)) continue
+    if (u.stun > 0) {
+      u.stun = 0
+      c.ev.push({ t: "text", at: u.pos, text: TXT.stunned })
+      continue
+    }
+    for (const it of u.intents) {
+      if (u.hp <= 0 || cs.hero.hp <= 0) break
+      executeIntent(c, u, it)
+    }
+    if (cs.hero.hp <= 0) {
+      cs.phase = "lost"
+      return done(c)
+    }
+  }
+  if (cs.enemies.length === 0) {
+    cs.phase = "won"
+    return done(c)
+  }
+  for (const u of cs.enemies) {
+    if (hasTrait(cs, u, "regen")) heal(c, u, 2 + c.run.act)
+    if (u.summonCd && u.summonCd > 0) u.summonCd -= 1
+    const sp = speciesOf(cs, u)!
+    if (sp.tier === "boss" && !u.phase2 && u.hp <= u.maxHp / 2) {
+      u.phase2 = true
+      c.ev.push({ t: "text", at: u.pos, text: TXT.phase2 })
+      u.summonCd = 0
+    }
+  }
+  for (const u of [...cs.enemies]) planAndMove(c, u)
+  startPlayerTurn(c)
+  return done(c)
+}
+
+function planAndMove(c: Ctx, u: Unit): void {
+  const plan = planEnemy(c.cs, u, c.rng)
+  if (plan.path.length > 1) {
+    c.ev.push({ t: "move", id: u.id, path: plan.path })
+    u.pos = plan.path[plan.path.length - 1]
+    const cell = cellAt(c.cs, u.pos)
+    if (cell?.t === "rift") enterRift(c, u)
+  }
+  u.intents = plan.intents
+  u.facing = plan.facing
+}
+
+function startPlayerTurn(c: Ctx): void {
+  const cs = c.cs
+  cs.turn += 1
+  c.run.stats.turns += 1
+  cs.cardsThisTurn = 0
+  cs.energy = ENERGY_BASE + c.mods.maxEnergy
+  cs.freeMoves = 1 + c.mods.freeMoves
+  cs.hero.block = 0
+  c.ev.push({ t: "phase", side: "player" })
+  const handSize = Math.max(2, HAND_BASE + c.mods.handSize + (cellAt(cs, cs.hero.pos)?.t === "sanctum" ? 1 : 0))
+  drawCards(c, handSize)
+  triggerRelics(c, "turnStart")
+  takeSnapshot(c)
+}
+
+function takeSnapshot(c: Ctx): void {
+  c.cs.snapshot = null
+  c.cs.rng = c.rng.state
+  c.cs.snapshot = JSON.stringify({
+    cs: c.cs,
+    consumables: c.run.consumables,
+    corruption: c.run.corruption,
+    mutations: c.run.mutations,
+    maxHp: c.run.maxHp,
+    stats: c.run.stats,
+  })
+}
+
+export function resetTurn(run: RunState): boolean {
+  const cs = run.combat
+  if (!cs || !cs.resetAvailable || !cs.snapshot || cs.phase !== "player") return false
+  const snap = JSON.parse(cs.snapshot)
+  const restored: CombatState = snap.cs
+  restored.resetAvailable = false
+  restored.snapshot = cs.snapshot
+  run.combat = restored
+  run.consumables = snap.consumables
+  run.corruption = snap.corruption
+  run.mutations = snap.mutations
+  run.maxHp = snap.maxHp
+  run.stats = snap.stats
+  return true
+}
+
+export function buildEncounter(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
+  const best = run.bestiary[run.act - 1]
+  if (kind === "boss") {
+    const out = [best.boss]
+    if (run.act >= 2) out.push(best.minion)
+    return out
+  }
+  const out: Species[] = []
+  let budget = [0, 2.3, 3.4, 4.4][run.act] + run.step * 0.18
+  if (kind === "elite") {
+    const base = rng.pick(best.species)
+    out.push(eliteOf(rng, base, run.act))
+    budget = [0, 1.1, 1.8, 2.6][run.act]
+  }
+  const early = run.act === 1 && run.step <= 1
+  const pool = early ? best.species.slice(0, 3) : best.species
+  let guard = 0
+  while (budget > 0.4 && out.length < 5 && guard++ < 20) {
+    const s = rng.pick(pool)
+    out.push(s)
+    budget -= threatOf(s)
+  }
+  if (out.length < 2 && kind === "normal") out.push(best.minion)
+  return out
+}
+
+export function createCombat(run: RunState, kind: CombatState["kind"], seed: number): CombatState {
+  const rng = new Rng(seed)
+  const arena = generateArena(rng.fork("arena"), run.act, kind === "boss")
+  const roster = buildEncounter(run, kind, rng.fork("roster"))
+  const best = run.bestiary[run.act - 1]
+  const species: Record<string, Species> = {}
+  for (const s of [...roster, best.minion]) species[s.id] = s
+  const hero: Unit = {
+    id: "hero",
+    side: "hero",
+    pos: arena.heroSpawn,
+    hp: run.hp,
+    maxHp: run.maxHp,
+    block: 0,
+    burn: 0,
+    fracture: 0,
+    stun: 0,
+    facing: 2,
+    intents: [],
+  }
+  const deck = rng.fork("deck").shuffle(run.deck.map((c) => ({ ...c })))
+  const cs: CombatState = {
+    kind,
+    cells: arena.cells,
+    hero,
+    enemies: [],
+    species,
+    draw: deck,
+    hand: [],
+    discard: [],
+    exhausted: [],
+    energy: 0,
+    freeMoves: 0,
+    turn: 0,
+    cardsThisTurn: 0,
+    rng: rng.fork("combat").state,
+    resetAvailable: true,
+    snapshot: null,
+    phase: "player",
+    relicCounters: {},
+    uid: 0,
+    damageTaken: 0,
+  }
+  const spawns = [...arena.enemySpawns]
+  const pickSpawn = (boss: boolean): Hex | undefined => {
+    if (boss) {
+      spawns.sort((a, b) => Math.abs(a.r - 1) - Math.abs(b.r - 1) + (dist(a, hero.pos) < dist(b, hero.pos) ? 0.1 : -0.1))
+    }
+    return spawns.shift()
+  }
+  for (const sp of roster) {
+    const pos = pickSpawn(sp.tier === "boss")
+    if (!pos) break
+    spawnUnit(cs, sp, pos, run)
+    if (sp.traits.includes("mirage")) {
+      const p2 = spawns.shift()
+      if (p2) {
+        const ill = spawnUnit(cs, sp, p2, run)
+        ill.illusion = true
+        ill.hp = 1
+        ill.maxHp = cs.enemies[cs.enemies.length - 2].maxHp
+        ill.hp = ill.maxHp
+        if (rng.chance(0.5)) {
+          const a = cs.enemies[cs.enemies.length - 2]
+          ;[a.pos, ill.pos] = [ill.pos, a.pos]
+        }
+      }
+    }
+  }
+  const c = ctxOf(cs, run)
+  const mods = c.mods
+  if (mods.corruptionPerCombat) addCorruption(run, mods.corruptionPerCombat)
+  for (const u of [...cs.enemies]) planAndMove(c, u)
+  c.ev = []
+  if (mods.startBlock) gainBlock(c, hero, mods.startBlock)
+  if (mods.combatStartSelfDmg) damage(c, hero, mods.combatStartSelfDmg, { kind: "self" })
+  triggerRelics(c, "combatStart")
+  const startBlock = hero.block
+  startPlayerTurn(c)
+  hero.block += startBlock
+  takeSnapshot(c)
+  done(c)
+  return cs
+}

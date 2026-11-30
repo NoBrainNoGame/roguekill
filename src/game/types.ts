@@ -1,0 +1,356 @@
+import type { Hex } from "../engine/hex"
+
+export type Lang = "fr" | "en"
+export interface Loc {
+  fr: string
+  en: string
+}
+
+export const ALL_ASPECTS = ["void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger"] as const
+export type Aspect = (typeof ALL_ASPECTS)[number]
+
+export type TargetKind =
+  | "self"
+  | "adjacent"
+  | "line"
+  | "ranged"
+  | "arc"
+  | "beam"
+  | "nova"
+  | "cell"
+  | "blink"
+  | "dash"
+
+export interface Targeting {
+  kind: TargetKind
+  range?: number
+  radius?: number
+  needsEnemy?: boolean
+  needsEmpty?: boolean
+}
+
+export type Effect =
+  | { k: "dmg"; n: number; hits?: number }
+  | { k: "push"; n: number }
+  | { k: "pull"; n: number }
+  | { k: "block"; n: number }
+  | { k: "burn"; n: number }
+  | { k: "fracture"; n: number }
+  | { k: "stun" }
+  | { k: "draw"; n: number }
+  | { k: "energy"; n: number }
+  | { k: "crystal" }
+  | { k: "voidify" }
+  | { k: "ember" }
+  | { k: "heal"; n: number }
+  | { k: "selfdmg"; n: number }
+  | { k: "corrupt"; n: number }
+  | { k: "lifesteal" }
+  | { k: "blockdmg" }
+  | { k: "chain"; n: number }
+  | { k: "reveal" }
+  | { k: "swap" }
+  | { k: "fracturedmg"; n: number }
+
+export type Rarity = "common" | "rare" | "epic"
+export type CardKind = "attack" | "skill" | "move"
+
+export interface Card {
+  uid: string
+  tpl: string
+  name: Loc
+  aspect: Aspect | "neutral"
+  cost: number
+  rarity: Rarity
+  kind: CardKind
+  target: Targeting
+  effects: Effect[]
+  exhaust?: boolean
+  upgraded?: boolean
+  icon: number
+}
+
+export type StatKey =
+  | "maxEnergy"
+  | "handSize"
+  | "freeMoves"
+  | "attackBonus"
+  | "blockBonus"
+  | "bumpBonus"
+  | "burnBonus"
+  | "startBlock"
+  | "combatStartSelfDmg"
+  | "firstCardTax"
+  | "enemyHpBonus"
+  | "enemyStartBlock"
+  | "goldBonus"
+  | "healBonus"
+  | "corruptionPerCombat"
+
+export type Trigger =
+  | "combatStart"
+  | "turnStart"
+  | "aspectPlayed"
+  | "kill"
+  | "push"
+  | "damaged"
+  | "move"
+  | "bump"
+  | "cardsPlayed"
+
+export type RelicEffect =
+  | { k: "block"; n: number }
+  | { k: "draw"; n: number }
+  | { k: "energy"; n: number }
+  | { k: "dmgAdjacent"; n: number }
+  | { k: "dmgRandom"; n: number }
+  | { k: "burnRandom"; n: number }
+  | { k: "burnAll"; n: number }
+  | { k: "fractureAll"; n: number }
+  | { k: "heal"; n: number }
+  | { k: "thorns"; n: number }
+  | { k: "stat"; stat: StatKey; n: number }
+
+export interface Relic {
+  uid: string
+  name: Loc
+  trigger: Trigger | "passive"
+  aspect?: Aspect
+  every?: number
+  effect: RelicEffect
+  rarity: Rarity
+  icon: number
+  family: string
+}
+
+export interface Consumable {
+  uid: string
+  name: Loc
+  card: Card
+  icon: number
+}
+
+export interface StatMod {
+  stat: StatKey | "maxHp" | "corruption"
+  n: number
+}
+
+export interface Mutation {
+  uid: string
+  name: Loc
+  boon: StatMod | null
+  bane: StatMod
+  icon: number
+}
+
+export type Behavior = "brute" | "archer" | "mortar" | "charger" | "hexer" | "summoner" | "guardian"
+export type Trait =
+  | "shielded"
+  | "veiled"
+  | "flying"
+  | "mirage"
+  | "thorns"
+  | "heavy"
+  | "swift"
+  | "explosive"
+  | "regen"
+
+export type Tier = "minion" | "normal" | "elite" | "boss"
+
+export interface Species {
+  id: string
+  name: Loc
+  behaviors: Behavior[]
+  traits: Trait[]
+  hp: number
+  dmg: number
+  range: number
+  move: number
+  tier: Tier
+  sprite: number
+  body: number
+}
+
+export type Intent =
+  | { k: "strike"; dir: number; dmg: number }
+  | { k: "shoot"; dir: number; dmg: number; range: number }
+  | { k: "lob"; cell: Hex; dmg: number; radius: number }
+  | { k: "charge"; dir: number; dmg: number; range: number }
+  | { k: "curse"; dmg: number; status?: "burn" | "fracture"; n?: number }
+  | { k: "summon" }
+  | { k: "guard"; n: number }
+  | { k: "idle" }
+
+export interface Unit {
+  id: string
+  side: "hero" | "enemy"
+  species?: string
+  pos: Hex
+  hp: number
+  maxHp: number
+  block: number
+  burn: number
+  fracture: number
+  stun: number
+  facing: number
+  intents: Intent[]
+  illusion?: boolean
+  revealed?: boolean
+  summonCd?: number
+  phase2?: boolean
+}
+
+export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum"
+
+export interface Cell {
+  q: number
+  r: number
+  t: Terrain
+  pair?: string
+  deco: number
+}
+
+export interface CombatState {
+  kind: "normal" | "elite" | "boss"
+  cells: Record<string, Cell>
+  hero: Unit
+  enemies: Unit[]
+  species: Record<string, Species>
+  draw: Card[]
+  hand: Card[]
+  discard: Card[]
+  exhausted: Card[]
+  energy: number
+  freeMoves: number
+  turn: number
+  cardsThisTurn: number
+  rng: number
+  resetAvailable: boolean
+  snapshot: string | null
+  phase: "player" | "won" | "lost"
+  relicCounters: Record<string, number>
+  uid: number
+  damageTaken: number
+}
+
+export type DoorType = "combat" | "elite" | "rest" | "shop" | "event" | "treasure" | "rift" | "boss"
+
+export interface Door {
+  type: DoorType
+  veiled: boolean
+  seed: number
+}
+
+export interface HeroDef {
+  name: Loc
+  sprite: number
+  aspects: Aspect[]
+  maxHp: number
+  passive: Relic
+  deck: Card[]
+  consumable: Consumable | null
+}
+
+export interface ShopItem {
+  kind: "card" | "relic" | "consumable" | "remove"
+  price: number
+  card?: Card
+  relic?: Relic
+  consumable?: Consumable
+  sold?: boolean
+}
+
+export interface EventChoice {
+  id: string
+  label: Loc
+  hint: Loc
+  disabled?: boolean
+}
+
+export interface EventState {
+  tpl: string
+  title: Loc
+  text: Loc
+  choices: EventChoice[]
+  seed: number
+  result?: Loc
+}
+
+export type PickPurpose = "upgrade" | "remove" | "duplicate" | "replace"
+
+export interface RewardState {
+  cards: Card[]
+  relics: Relic[]
+  gold: number
+  relicTaken?: boolean
+  cardTaken?: boolean
+  consumable?: Consumable | null
+  consumableTaken?: boolean
+}
+
+export type Screen =
+  | "heroSelect"
+  | "doors"
+  | "combat"
+  | "reward"
+  | "shop"
+  | "rest"
+  | "event"
+  | "treasure"
+  | "gameover"
+  | "victory"
+
+export interface RunStats {
+  kills: number
+  voidKills: number
+  bumpKills: number
+  friendlyKills: number
+  maxCardsInTurn: number
+  flawless: number
+  consumablesUsed: number
+  bossesKilled: number
+  damageTaken: number
+  turns: number
+}
+
+export interface Bestiary {
+  species: Species[]
+  minion: Species
+  boss: Species
+}
+
+export interface RunState {
+  version: number
+  seed: number
+  daily?: boolean
+  act: number
+  step: number
+  screen: Screen
+  heroChoices?: HeroDef[]
+  heroName: Loc
+  heroSprite: number
+  aspects: Aspect[]
+  maxHp: number
+  hp: number
+  deck: Card[]
+  relics: Relic[]
+  consumables: Consumable[]
+  mutations: Mutation[]
+  gold: number
+  corruption: number
+  archetypes: Aspect[]
+  bestiary: Bestiary[]
+  doors: Door[]
+  currentDoor?: Door
+  combat?: CombatState
+  reward?: RewardState
+  shop?: ShopItem[]
+  event?: EventState
+  pick?: { purpose: PickPurpose; then: Screen; payload?: Card }
+  stats: RunStats
+  uid: number
+  unlocked: string[]
+  newUnlocks: string[]
+  hue: number
+  startedAt: number
+}

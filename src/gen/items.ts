@@ -1,0 +1,157 @@
+import { Rng } from "../engine/rng"
+import type { Aspect, Card, Consumable, Mutation, Rarity, Relic, RelicEffect, StatMod, Trigger } from "../game/types"
+import { ASPECT_ADJ, ASPECT_GEN, CONSUMABLE_NOUNS, MUTATION_NOUNS, RELIC_NOUNS, nounPhrase } from "./lexicon"
+
+interface RelicTpl {
+  family: string
+  aspect?: Aspect
+  rarity: Rarity
+  trigger: Trigger | "passive"
+  every?: [number, number]
+  perAspect?: boolean
+  effect: (rng: Rng) => RelicEffect
+}
+
+const R = (family: string, rarity: Rarity, trigger: Trigger | "passive", effect: (rng: Rng) => RelicEffect, extra: Partial<RelicTpl> = {}): RelicTpl => ({
+  family,
+  rarity,
+  trigger,
+  effect,
+  ...extra,
+})
+
+export const RELIC_TPLS: RelicTpl[] = [
+  R("core", "common", "combatStart", (r) => ({ k: "block", n: r.int(5, 9) })),
+  R("core", "common", "combatStart", () => ({ k: "draw", n: 2 })),
+  R("core", "rare", "turnStart", (r) => ({ k: "block", n: r.int(2, 3) })),
+  R("core", "rare", "turnStart", () => ({ k: "energy", n: 1 }), { every: [3, 3] }),
+  R("core", "common", "kill", (r) => ({ k: "heal", n: r.int(2, 3) })),
+  R("core", "rare", "kill", () => ({ k: "energy", n: 1 })),
+  R("core", "common", "kill", () => ({ k: "draw", n: 1 })),
+  R("core", "common", "damaged", (r) => ({ k: "thorns", n: r.int(2, 3) })),
+  R("core", "common", "move", (r) => ({ k: "block", n: r.int(2, 3) })),
+  R("core", "rare", "cardsPlayed", () => ({ k: "draw", n: 1 }), { every: [4, 4] }),
+  R("core", "rare", "cardsPlayed", (r) => ({ k: "dmgRandom", n: r.int(3, 5) }), { every: [3, 3] }),
+  R("core", "rare", "passive", () => ({ k: "stat", stat: "freeMoves", n: 1 })),
+  R("core", "rare", "passive", () => ({ k: "stat", stat: "blockBonus", n: 1 })),
+  R("core", "common", "passive", (r) => ({ k: "stat", stat: "goldBonus", n: r.int(6, 10) })),
+  R("core", "epic", "passive", () => ({ k: "stat", stat: "attackBonus", n: 1 })),
+  R("core", "epic", "passive", () => ({ k: "stat", stat: "maxEnergy", n: 1 })),
+  R("core", "epic", "passive", () => ({ k: "stat", stat: "handSize", n: 1 })),
+  R("aspect", "common", "aspectPlayed", (r) => ({ k: "block", n: r.int(2, 3) }), { perAspect: true }),
+  R("aspect", "rare", "aspectPlayed", (r) => ({ k: "dmgRandom", n: r.int(2, 3) }), { perAspect: true }),
+  R("aspect", "rare", "aspectPlayed", () => ({ k: "draw", n: 1 }), { perAspect: true, every: [3, 3] }),
+  R("void", "common", "push", (r) => ({ k: "block", n: r.int(1, 2) }), { aspect: "void" }),
+  R("void", "rare", "push", (r) => ({ k: "dmgRandom", n: r.int(1, 2) }), { aspect: "void" }),
+  R("ember", "common", "combatStart", (r) => ({ k: "burnAll", n: r.int(2, 3) }), { aspect: "ember" }),
+  R("ember", "rare", "turnStart", (r) => ({ k: "burnRandom", n: r.int(1, 2) }), { aspect: "ember" }),
+  R("ember", "rare", "passive", () => ({ k: "stat", stat: "burnBonus", n: 1 }), { aspect: "ember" }),
+  R("entropy", "common", "combatStart", (r) => ({ k: "fractureAll", n: r.int(1, 2) }), { aspect: "entropy" }),
+  R("crystal", "common", "combatStart", (r) => ({ k: "block", n: r.int(8, 12) }), { aspect: "crystal" }),
+  R("crystal", "rare", "passive", () => ({ k: "stat", stat: "startBlock", n: 4 }), { aspect: "crystal" }),
+  R("rift", "common", "move", () => ({ k: "draw", n: 1 }), { aspect: "rift", every: [2, 2] }),
+  R("rift", "rare", "move", (r) => ({ k: "dmgAdjacent", n: r.int(2, 3) }), { aspect: "rift" }),
+  R("hunger", "common", "kill", (r) => ({ k: "heal", n: r.int(3, 4) }), { aspect: "hunger" }),
+  R("echo", "rare", "cardsPlayed", () => ({ k: "energy", n: 1 }), { aspect: "echo", every: [4, 4] }),
+  R("eye", "common", "turnStart", () => ({ k: "draw", n: 1 }), { aspect: "eye", every: [2, 2] }),
+  R("collision", "common", "passive", () => ({ k: "stat", stat: "bumpBonus", n: 2 })),
+  R("collision", "rare", "bump", (r) => ({ k: "block", n: r.int(2, 3) })),
+  R("collision", "rare", "bump", () => ({ k: "energy", n: 1 }), { every: [3, 3] }),
+  R("discord", "rare", "kill", (r) => ({ k: "dmgRandom", n: r.int(3, 5) })),
+  R("discord", "common", "damaged", (r) => ({ k: "block", n: r.int(2, 3) })),
+]
+
+export function generateRelic(
+  rng: Rng,
+  opts: { uid: string; rarity?: Rarity; aspects: Aspect[]; families: string[]; exclude?: Relic[] },
+): Relic {
+  const pool = RELIC_TPLS.filter((t) => {
+    const famOk = t.family === "core" || t.family === "aspect" || opts.families.includes(t.family) || (t.aspect && opts.aspects.includes(t.aspect))
+    const aspOk = !t.aspect || opts.aspects.includes(t.aspect)
+    const rarOk = !opts.rarity || t.rarity === opts.rarity
+    return famOk && aspOk && rarOk
+  })
+  const tpl = rng.pick(pool.length ? pool : RELIC_TPLS.filter((t) => t.family === "core"))
+  const aspect = tpl.perAspect ? rng.pick(opts.aspects) : tpl.aspect
+  const every = tpl.every ? rng.int(tpl.every[0], tpl.every[1]) : undefined
+  const noun = rng.pick(RELIC_NOUNS)
+  const name = nounPhrase(rng, noun, aspect ?? rng.pick([...opts.aspects, "neutral" as const]))
+  return {
+    uid: opts.uid,
+    name,
+    trigger: tpl.trigger,
+    aspect,
+    every,
+    effect: tpl.effect(rng),
+    rarity: tpl.rarity,
+    icon: Math.floor(rng.next() * 2 ** 31),
+    family: tpl.family,
+  }
+}
+
+type ConsTpl = (rng: Rng, uid: string) => Omit<Card, "uid" | "name" | "icon" | "tpl" | "aspect" | "rarity">
+
+const CONS_TPLS: ConsTpl[] = [
+  (r) => ({ cost: 0, kind: "skill", target: { kind: "self" }, effects: [{ k: "heal", n: r.int(10, 16) }] }),
+  () => ({ cost: 0, kind: "skill", target: { kind: "self" }, effects: [{ k: "energy", n: 2 }] }),
+  (r) => ({ cost: 0, kind: "skill", target: { kind: "self" }, effects: [{ k: "block", n: r.int(12, 16) }] }),
+  (r) => ({ cost: 0, kind: "attack", target: { kind: "ranged", range: 5, needsEnemy: true }, effects: [{ k: "dmg", n: r.int(10, 14) }] }),
+  (r) => ({ cost: 0, kind: "attack", target: { kind: "cell", range: 5, radius: 1 }, effects: [{ k: "dmg", n: r.int(5, 7) }, { k: "burn", n: 2 }] }),
+  () => ({ cost: 0, kind: "move", target: { kind: "blink", range: 6 }, effects: [] }),
+  () => ({ cost: 0, kind: "skill", target: { kind: "self" }, effects: [{ k: "draw", n: 3 }] }),
+  () => ({ cost: 0, kind: "skill", target: { kind: "ranged", range: 6, needsEnemy: true }, effects: [{ k: "stun" }, { k: "reveal" }] }),
+  (r) => ({ cost: 0, kind: "skill", target: { kind: "nova" }, effects: [{ k: "push", n: 2 }, { k: "fracture", n: r.int(1, 2) }] }),
+]
+
+export function generateConsumable(rng: Rng, uid: string): Consumable {
+  const tpl = rng.pick(CONS_TPLS)
+  const base = tpl(rng, uid)
+  const noun = rng.pick(CONSUMABLE_NOUNS)
+  const aspect = rng.pick(["void", "ember", "crystal", "rift", "entropy", "eye", "hunger", "echo"] as const)
+  const gen = rng.pick(ASPECT_GEN[aspect])
+  const name = { fr: `${noun.fr} ${gen.fr}`, en: `${noun.en} ${gen.en}` }
+  const icon = Math.floor(rng.next() * 2 ** 31)
+  return {
+    uid,
+    name,
+    icon,
+    card: { ...base, uid: uid + "c", tpl: "consumable", name, aspect: "neutral", rarity: "common", icon, exhaust: true },
+  }
+}
+
+const BOONS: StatMod[] = [
+  { stat: "maxEnergy", n: 1 },
+  { stat: "handSize", n: 1 },
+  { stat: "freeMoves", n: 1 },
+  { stat: "attackBonus", n: 1 },
+  { stat: "blockBonus", n: 2 },
+  { stat: "maxHp", n: 12 },
+  { stat: "startBlock", n: 6 },
+  { stat: "goldBonus", n: 12 },
+]
+
+const BANES: StatMod[] = [
+  { stat: "maxHp", n: -10 },
+  { stat: "combatStartSelfDmg", n: 3 },
+  { stat: "firstCardTax", n: 1 },
+  { stat: "enemyHpBonus", n: 3 },
+  { stat: "enemyStartBlock", n: 4 },
+  { stat: "corruption", n: 5 },
+  { stat: "handSize", n: -1 },
+  { stat: "corruptionPerCombat", n: 1 },
+]
+
+const BOON_WEIGHT: Record<string, number> = { maxEnergy: 3, handSize: 2.5 }
+
+export function generateMutation(rng: Rng, uid: string, baneOnly = false): Mutation {
+  const boon = baneOnly ? null : rng.pick(BOONS)
+  const strong = boon ? (BOON_WEIGHT[boon.stat] ?? 1) > 2 : false
+  const banes = BANES.filter((b) => !boon || b.stat !== boon.stat)
+  let bane = { ...rng.pick(banes) }
+  if (strong) bane = { ...bane, n: bane.n * 2 }
+  const noun = rng.pick(MUTATION_NOUNS)
+  const aspect = rng.pick(["void", "entropy", "hunger", "eye"] as const)
+  const adj = rng.pick(ASPECT_ADJ[aspect])
+  const name = { fr: `${noun.fr} ${noun.g === "m" ? adj.m : adj.f}`, en: `${adj.en} ${noun.en}` }
+  return { uid, name, boon, bane, icon: Math.floor(rng.next() * 2 ** 31) }
+}

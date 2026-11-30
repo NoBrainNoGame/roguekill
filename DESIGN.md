@@ -1,0 +1,109 @@
+# ROGUEKILL — Design doc
+
+Roguelike deckbuilder tactique sur grille hexagonale, pensé pour mobile (portrait, une main), univers cosmique/weird, pixel art 1-bit + une couleur d'accent. Tout ce qui compose une run est généré procéduralement depuis une seed.
+
+Jeu : https://roguekill.nobrainnogame.ghom.fr
+
+## Décisions issues du grilling
+
+| Sujet | Décision |
+|---|---|
+| Plateau | Grille hex (pointy-top), 7 colonnes × 9 rangées, forme organique générée |
+| Contrôle | Un seul héros |
+| Run | 15-25 min, 3 actes |
+| Univers | Cosmique / weird |
+| Procédural | Cartes (effets composés), ennemis + IA, art pixel (sprites, icônes, tuiles), héros, reliques, mutations, consommables, événements, terrain, noms |
+| Économie de tour | 3 énergie / tour + 1 déplacement gratuit d'une case |
+| Deck | Petit deck serré : 8 au départ, 15 maximum |
+| Synergies | 8 aspects (mots-clés) communs + 2 aspects biaisés par héros |
+| Méta | Uniquement des déblocages de variété (horizontaux), obtenus par des exploits, jamais de puissance permanente |
+| Structure | Choix de portes (2-3 par étape) |
+| Difficulté | Impitoyable dès le début |
+| Information | Intentions ennemies visibles (cases menacées), sauf ennemis « weird » (Voilé, Mirage) |
+| Input | Tap carte → tap case, ou drag carte sur la case |
+| Undo | Une seule réinitialisation de tour par combat |
+| Orientation | Portrait, une main |
+| App | Sauvegarde auto permanente, PWA hors-ligne, vibrations |
+| Positionnel | Pousser/attirer, terrain procédural, ligne de vue, orientation (ennemis Blindés seulement) |
+| Héros | Choix parmi 3 héros générés |
+| Objets | Reliques, consommables, mutations (bonus + malus) |
+| Objectif de combat | Tuer tous les ennemis |
+| Esthétique | 1-bit + accent (l'accent change à chaque acte) |
+| Audio | SFX synthétisés + drone ambiant (WebAudio) |
+| Langues | FR + EN |
+| Onboarding | Aucun. Appui long sur n'importe quoi pour lire sa règle |
+| PV | Persistants entre les combats, soins rares |
+| Weird | L'UI glitche légèrement quand la corruption monte, sans jamais mentir |
+| Stack | TypeScript + @ghom/booyah (chips, state machines, tweens) + PixiJS 8, Vite |
+| Hébergement | Vercel, domaine roguekill.nobrainnogame.ghom.fr |
+
+## Boucle de combat
+
+1. Début du tour joueur : pioche 5, énergie = 3, armure remise à 0, déplacement gratuit disponible.
+2. Le joueur joue des cartes et/ou se déplace d'une case gratuitement.
+3. Fin du tour : la main est défaussée, les statuts du héros s'écoulent.
+4. Phase ennemie : chaque ennemi, dans l'ordre affiché, exécute l'intention annoncée. Puis tous bougent et annoncent leur prochaine intention.
+
+Les intentions directionnelles sont **relatives à l'ennemi** : si tu le pousses, son attaque se déplace avec lui et peut toucher un autre ennemi (tir ami). Les intentions de zone visent une case absolue. Les malédictions suivent le héros (inesquivables, mais bloquables).
+
+### Règles de position
+
+- **Pousser / attirer** : direction depuis le héros (ou depuis le centre d'une zone).
+- **Collision** : une unité poussée contre un obstacle, un bord ou une autre unité subit 2 dégâts (l'autre unité aussi). Un cristal percuté se brise.
+- **Gouffre** : une unité non volante poussée dans le vide meurt. Le héros y perd 10 PV et reste sur sa case.
+- **Ligne de vue** : rochers, cristaux et unités bloquent les tirs.
+- **Blindé** : un ennemi blindé fait face à sa cible ; les dégâts reçus de face (3 directions avant) sont divisés par deux.
+
+### Terrain
+
+Sol, Gouffre, Rocher (indestructible), Cristal (1 PV, créé par des cartes), Faille (paire de téléporteurs), Brasier (brûlure 2 en fin de tour), Sanctuaire (pioche +1 si le héros y commence son tour).
+
+## Les 8 aspects
+
+| Aspect | Identité | Débloqué |
+|---|---|---|
+| Vide | Pousser, attirer, gouffres | Départ |
+| Braise | Brûlure, zones | Départ |
+| Cristal | Armure, cristaux, dégâts = armure | Départ |
+| Faille | Téléportation, échange, charge | Départ |
+| Entropie | Fracture, frappes multiples | Départ |
+| Écho | Chaîne (bonus par carte déjà jouée ce tour), cartes à 0 | Exploit |
+| Œil | Pioche, énergie, étourdissement, révélation | Exploit |
+| Faim | Payer en PV, vol de vie, corruption | Exploit |
+
+Chaque carte est assemblée depuis un gabarit d'aspect (forme de ciblage + effets), dimensionnée par un budget (coût × rareté), puis nommée par un générateur bilingue.
+
+Ciblages : soi, adjacent, ligne (projectile), portée (avec ligne de vue), arc (3 cases), rayon (perce), nova (tout autour), case (zone), saut (téléportation), charge.
+
+## Statuts
+
+Armure, Brûlure (dégâts en fin de tour, -1), Fracture (+1 dégât par cumul sur chaque coup, -1 par tour), Étourdi (saute sa prochaine action).
+
+## Ennemis
+
+Chaque run génère un bestiaire par acte (espèces récurrentes, donc apprenables). Une espèce = comportement + traits + stats + sprite + nom.
+
+Comportements : Brute (corps à corps), Tireur (ligne), Mortier (zone différée), Chargeur (fonce et pousse), Envoûteur (malédiction qui suit le héros), Invocateur, Gardien (protège ses alliés).
+
+Traits : Blindé, Voilé (intention cachée tant que le héros n'est pas adjacent ou qu'on ne la révèle pas), Volant, Mirage (une copie est une illusion), Épines, Lourd (impoussable), Rapide, Explosif, Régénération.
+
+Boss : un par acte, deux actions par tour, change de phase à 50 % PV.
+
+## Run
+
+- Choix du héros parmi 3 générés (nom, sprite, PV, 2 aspects, passif, deck de départ).
+- 3 actes × 6 étapes + boss. À chaque étape, 2-3 portes (certaines voilées) : Combat, Élite, Repos, Bazar, Événement, Trésor.
+- Récompenses : 1 carte parmi 3 (ou passer), éclats (monnaie), reliques sur élites/boss/trésors.
+- Repos : soigner 30 %, améliorer une carte, ou retirer une carte.
+- Corruption : monte via la Faim et les mutations ; tous les 10 points, une mutation néfaste. Pilote l'intensité des glitchs.
+
+## Méta (déblocages de variété)
+
+Débloqués par des exploits, jamais par du grind : nouveaux aspects, nouvelles familles de reliques, un 4e choix de héros, des portes Faille, etc. Les stats et l'historique sont conservés.
+
+## Technique
+
+- `src/engine` : intégration booyah ↔ Pixi, RNG seedé, hex, input (tap / appui long / drag), audio, sauvegarde, i18n.
+- `src/gen` : tous les générateurs (purs, déterministes).
+- `src/game` : logique pure (combat, run, méta), testée avec Vitest.
+- `src/scenes` + `src/ui` : vues booyah/Pixi.

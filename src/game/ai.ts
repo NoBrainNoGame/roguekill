@@ -1,0 +1,195 @@
+import { type Hex, axisDir, dirTo, dist, eq, key, neighbor, neighbors } from "../engine/hex"
+import type { Rng } from "../engine/rng"
+import { canStand, cellAt, dangerMap, hasTrait, isBlockingTerrain, speciesOf, unitAt } from "./combat"
+import type { Behavior, CombatState, Intent, Species, Unit } from "./types"
+
+export interface Plan {
+  path: Hex[]
+  intents: Intent[]
+  facing: number
+}
+
+function reachable(cs: CombatState, u: Unit, move: number): Map<string, Hex[]> {
+  const flying = hasTrait(cs, u, "flying")
+  const out = new Map<string, Hex[]>([[key(u.pos), [u.pos]]])
+  let frontier: Hex[][] = [[u.pos]]
+  for (let step = 0; step < move; step++) {
+    const next: Hex[][] = []
+    for (const path of frontier) {
+      const last = path[path.length - 1]
+      for (const n of neighbors(last)) {
+        const k = key(n)
+        if (out.has(k)) continue
+        if (!canStand(cs, n, flying)) continue
+        const p = [...path, n]
+        out.set(k, p)
+        next.push(p)
+      }
+    }
+    frontier = next
+  }
+  return out
+}
+
+function clearLine(cs: CombatState, from: Hex, to: Hex, self: Unit): boolean {
+  const d = axisDir(from, to)
+  if (d === null) return false
+  let h = from
+  const n = dist(from, to)
+  for (let i = 1; i < n; i++) {
+    h = neighbor(h, d)
+    const c = cellAt(cs, h)
+    if (!c || isBlockingTerrain(c.t)) return false
+    const v = unitAt(cs, h)
+    if (v && v !== self) return false
+  }
+  return true
+}
+
+function chargeClear(cs: CombatState, from: Hex, to: Hex, self: Unit): boolean {
+  const d = axisDir(from, to)
+  if (d === null) return false
+  let h = from
+  const n = dist(from, to)
+  const flying = hasTrait(cs, self, "flying")
+  for (let i = 1; i < n; i++) {
+    h = neighbor(h, d)
+    const v = unitAt(cs, h)
+    if (v && v !== self) return false
+    const c = cellAt(cs, h)
+    if (!c) return false
+    if (!(c.t === "floor" || c.t === "ember" || c.t === "sanctum" || c.t === "rift" || (flying && c.t === "void"))) return false
+  }
+  return true
+}
+
+function canAttackFrom(cs: CombatState, sp: Species, b: Behavior, c: Hex, hero: Hex, self: Unit): boolean {
+  const d = dist(c, hero)
+  switch (b) {
+    case "brute":
+      return d === 1
+    case "guardian":
+      return d === 1
+    case "archer":
+      return d >= 1 && d <= sp.range && clearLine(cs, c, hero, self)
+    case "charger":
+      return d >= 2 && d <= sp.range + 1 && chargeClear(cs, c, hero, self)
+    case "mortar":
+      return d >= 2 && d <= sp.range
+    case "hexer":
+    case "summoner":
+      return true
+  }
+}
+
+function preferredDist(b: Behavior, sp: Species): number {
+  switch (b) {
+    case "brute":
+    case "guardian":
+      return 1
+    case "archer":
+      return Math.min(3, sp.range)
+    case "charger":
+      return 3
+    case "mortar":
+      return 4
+    case "hexer":
+    case "summoner":
+      return 4
+  }
+}
+
+function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex, hero: Hex, phase2: boolean): Intent {
+  const dmg = sp.dmg + (phase2 ? 2 : 0)
+  const can = canAttackFrom(cs, sp, b, c, hero, u)
+  switch (b) {
+    case "brute":
+      return can ? { k: "strike", dir: dirTo(c, hero), dmg } : { k: "idle" }
+    case "archer":
+      return can ? { k: "shoot", dir: axisDir(c, hero)!, dmg, range: sp.range } : { k: "idle" }
+    case "charger":
+      return can ? { k: "charge", dir: axisDir(c, hero)!, dmg, range: sp.range } : { k: "idle" }
+    case "mortar": {
+      if (!can) return { k: "idle" }
+      return { k: "lob", cell: { ...hero }, dmg: Math.max(2, dmg - 2), radius: 1 }
+    }
+    case "hexer": {
+      const status = sp.sprite % 2 === 0 ? "burn" : "fracture"
+      return { k: "curse", dmg: Math.max(1, dmg), status, n: sp.tier === "boss" ? 3 : 2 }
+    }
+    case "summoner":
+      if ((u.summonCd ?? 0) <= 0 && cs.enemies.length < 6) return { k: "summon" }
+      return { k: "curse", dmg: Math.max(1, Math.floor(dmg / 2) + 1) }
+    case "guardian": {
+      const allies = cs.enemies.filter((v) => v !== u && dist(v.pos, c) <= 2)
+      if (allies.length && (!can || (u.hp % 2 === 0))) return { k: "guard", n: 4 + Math.floor(sp.dmg / 2) }
+      return can ? { k: "strike", dir: dirTo(c, hero), dmg } : { k: "guard", n: 3 }
+    }
+  }
+}
+
+function heroField(cs: CombatState, flying: boolean): Map<string, number> {
+  const field = new Map<string, number>([[key(cs.hero.pos), 0]])
+  const queue: Hex[] = [cs.hero.pos]
+  while (queue.length) {
+    const h = queue.shift()!
+    const d = field.get(key(h))!
+    for (const n of neighbors(h)) {
+      const k = key(n)
+      if (field.has(k)) continue
+      const c = cellAt(cs, n)
+      if (!c || c.t === "rock" || c.t === "crystal" || (c.t === "void" && !flying)) continue
+      field.set(k, d + 1)
+      queue.push(n)
+    }
+  }
+  return field
+}
+
+export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
+  const sp = speciesOf(cs, u)!
+  const hero = cs.hero.pos
+  const primary = sp.behaviors[0]
+  const reach = reachable(cs, u, sp.move)
+  const danger = dangerMap(cs)
+  let best: Hex[] = [u.pos]
+  let bestScore = -Infinity
+  const flying = hasTrait(cs, u, "flying")
+  const field = heroField(cs, flying)
+  const canAttackNow = sp.behaviors.some((b) => canAttackFrom(cs, sp, b, u.pos, hero, u))
+  for (const path of reach.values()) {
+    const c = path[path.length - 1]
+    if (eq(c, hero)) continue
+    let score = 0
+    let attacks = 0
+    for (const b of sp.behaviors) if (canAttackFrom(cs, sp, b, c, hero, u)) attacks++
+    const pref = preferredDist(primary, sp)
+    const d = dist(c, hero)
+    const walk = field.get(key(c)) ?? d + 6
+    score += attacks * 100
+    if (attacks === 0) score -= walk * 5
+    else if (d < pref) score -= (pref - d) * 3
+    if (canAttackNow && path.length === 1) score += 4
+    if (primary === "summoner" || primary === "hexer" || primary === "mortar") score -= d <= 1 ? 25 : 0
+    const cell = cellAt(cs, c)
+    if (cell?.t === "ember" && !flying) score -= 10
+    if (!flying && !hasTrait(cs, u, "heavy")) {
+      for (const n of neighbors(c)) if (cellAt(cs, n)?.t === "void") score -= 1.5
+    }
+    if (danger.has(key(c))) score -= 6
+    if (primary === "guardian") {
+      for (const v of cs.enemies) if (v !== u && dist(v.pos, c) <= 2) score += 6
+    }
+    score -= (path.length - 1) * 0.3
+    score += rng.next() * 2
+    if (score > bestScore) {
+      bestScore = score
+      best = path
+    }
+  }
+  const dest = best[best.length - 1]
+  const intents: Intent[] = sp.behaviors.map((b) => buildIntent(cs, u, sp, b, dest, hero, !!u.phase2))
+  const filtered = intents.filter((i) => i.k !== "idle")
+  const facing = dest && !eq(dest, hero) ? dirTo(dest, hero) : u.facing
+  return { path: best, intents: filtered.length ? filtered : [{ k: "idle" }], facing }
+}
