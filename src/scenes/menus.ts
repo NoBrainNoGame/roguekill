@@ -1,4 +1,4 @@
-import { showVessel } from "../ui/vessel"
+import { showCombatLog, showVessel } from "../ui/vessel"
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang, loc, t } from "../engine/i18n"
@@ -402,6 +402,12 @@ export class EndScene extends Scene {
       const jb = button(t("showJournal"), 220, 42, () => showVessel("journal"))
       jb.position.set(W / 2 - 110, G.H - 172)
       this.root.addChild(jb)
+    }
+    const finalLog = run.combat?.log ?? (won ? run.lastCombatLog : undefined)
+    if (finalLog?.length) {
+      const cb = button(won ? t("lastCombatLog") : t("combatLog"), 220, 42, () => showCombatLog(finalLog, won ? t("lastCombatLog") : t("combatLog")))
+      cb.position.set(W / 2 - 110, G.H - 224)
+      this.root.addChild(cb)
     }
     const again = button(t("newRun"), 220, 46, () => {
       G.run = newRun(Math.floor(Math.random() * 2 ** 31), G.meta)

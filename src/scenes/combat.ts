@@ -39,6 +39,7 @@ import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { automatonTexture, creatureTexture, heroTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip } from "../ui/hud"
+import { showCombatLog } from "../ui/vessel"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, toast, txt } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
 import { applyRunAccent } from "./menus"
@@ -591,6 +592,33 @@ export class CombatScene extends Scene {
     }
   }
 
+  private drawLogFeed(): void {
+    const cs = this.cs
+    const log = (cs.log ?? []).filter((e) => !e.text.fr.startsWith("—"))
+    const lang = getLang()
+    const panel = box(W - 16, this.infoH, { border: SHADOW })
+    panel.position.set(8, this.infoY)
+    this.info.addChild(panel)
+    const head = txt(t("combatLog"), { size: 13, color: SHADOW + 0x404040, ax: 1 })
+    head.position.set(W - 14, this.infoY + 2)
+    this.info.addChild(head)
+    const rows = Math.max(1, Math.floor((this.infoH - 18) / 15))
+    const last = log.slice(-rows)
+    let y = this.infoY + this.infoH - 4
+    for (let i = last.length - 1; i >= 0; i--) {
+      const e = last[i]
+      const fresh = i >= last.length - 2
+      const tt = txt(e.text[lang], { size: 14, color: e.tone === "info" ? 0x8a877f : e.tone === "good" ? palette.accent : PAPER, ay: 1, wrap: 9999 })
+      if (tt.width > W - 40) tt.scale.set((W - 40) / tt.width)
+      tt.position.set(16, y)
+      tt.alpha = fresh ? 1 : 0.7
+      this.info.addChild(tt)
+      y -= 15
+      if (y < this.infoY + 4) break
+    }
+    press(panel, { tap: () => showCombatLog(cs.log ?? []), long: () => showCombatLog(cs.log ?? []) })
+  }
+
   private drawInfo(card: Card): void {
     const cs = this.cs
     const lang = getLang()
@@ -623,6 +651,7 @@ export class CombatScene extends Scene {
     const cs = this.cs
     this.bar.position.set(0, this.barY)
     const card = this.activeCard()
+    if (!card && this.infoH >= 34) this.drawLogFeed()
     if (card && this.infoH >= 56) this.drawInfo(card)
     else if (card) {
       const lang = getLang()

@@ -5,7 +5,7 @@ import { G, W } from "../engine/services"
 import { computeMods } from "../game/mods"
 import { STEPS_PER_ACT } from "../game/run"
 import { aspectName, cardText, mutationText, relicText } from "../game/text"
-import { ALL_ASPECTS, type Card, type RunState } from "../game/types"
+import { ALL_ASPECTS, type Card, type CombatLogEntry, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { glyphTexture, heroTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { inspectRelic, overlayBase } from "./hud"
@@ -220,10 +220,71 @@ function deckTab(run: RunState, c: Container): number {
   return y + 10
 }
 
+export function showCombatLog(log: CombatLogEntry[], title = t("combatLog")): void {
+  const { layer, close } = overlayBase()
+  const head = txt(title, { size: 22, color: palette.accent, ax: 0.5 })
+  head.position.set(W / 2, 12)
+  layer.addChild(head)
+  const top = 44
+  const viewH = G.H - 58 - top
+  const content = new Container()
+  const mask = new Graphics()
+  mask.rect(0, top, W, viewH).fill({ color: 0xffffff })
+  layer.addChild(mask)
+  const view = new Container()
+  view.position.set(0, top)
+  view.mask = mask
+  view.addChild(content)
+  layer.addChild(view)
+  const lang = getLang()
+  let y = 4
+  if (!log.length) y = para(content, y, t("journalEmpty"), { color: GREY })
+  for (const e of log) {
+    const line = e.text[lang]
+    if (line.startsWith("—")) {
+      const tt = txt(line.replace(/—/g, "").trim(), { size: 16, color: e.enemy ? PAPER : palette.accent })
+      tt.position.set(12, y + 4)
+      const bar = new Graphics()
+      bar.rect(12 + tt.width + 8, y + 14, W - 36 - tt.width, 1).fill({ color: SHADOW })
+      content.addChild(tt, bar)
+      y += 26
+      continue
+    }
+    const tt = txt(line, { size: 15, color: e.tone === "info" ? GREY : e.tone === "good" ? palette.accent : PAPER, wrap: W - 34, lineHeight: 14 })
+    tt.position.set(22, y)
+    if (e.tone === "bad") {
+      const bar = new Graphics()
+      bar.rect(12, y, 3, tt.height).fill({ color: palette.accent })
+      content.addChild(bar)
+    }
+    content.addChild(tt)
+    y += tt.height + 3
+  }
+  const h = y + 10
+  content.hitArea = new Rectangle(0, 0, W, Math.max(viewH, h))
+  let scrollY = 0
+  const scrollBy = (dy: number) => {
+    scrollY = Math.max(Math.min(0, viewH - h), Math.min(0, scrollY + dy))
+    content.y = scrollY
+  }
+  press(content, { dragStart: () => {}, dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale) })
+  scrollBy(-1e6)
+  const closeB = button(t("close"), 180, 42, close)
+  closeB.position.set(W / 2 - 90, G.H - 50)
+  layer.addChild(closeB)
+}
+
 function journalTab(run: RunState, c: Container): number {
   const lang = getLang()
   const log = run.log ?? []
   let y = 6
+  const clog = run.combat?.log ?? run.lastCombatLog
+  if (clog?.length) {
+    const b = button(run.combat ? t("combatLog") : t("lastCombatLog"), W - 24, 36, () => showCombatLog(clog, run.combat ? t("combatLog") : t("lastCombatLog")), { size: 17, accent: !!run.combat })
+    b.position.set(12, y)
+    c.addChild(b)
+    y += 46
+  }
   if (!log.length) return para(c, y, t("journalEmpty"), { color: GREY })
   let lastAct = -1
   let lastStep = -1

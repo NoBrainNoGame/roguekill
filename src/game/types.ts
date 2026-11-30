@@ -291,6 +291,13 @@ export interface Cell {
   deco: number
 }
 
+export interface CombatLogEntry {
+  turn: number
+  enemy: boolean
+  tone: "good" | "bad" | "info"
+  text: Loc
+}
+
 export interface CombatState {
   kind: "normal" | "elite" | "boss"
   cells: Record<string, Cell>
@@ -317,6 +324,7 @@ export interface CombatState {
   storedEnergy?: number
   bonusDraw?: number
   feast?: number
+  log?: CombatLogEntry[]
   lastHit?: string
   portals?: string[]
   lastPlayed?: Card
@@ -446,4 +454,5 @@ export interface RunState {
   startedAt: number
   ended?: boolean
   log?: import("./journal").LogEntry[]
+  lastCombatLog?: CombatLogEntry[]
 }

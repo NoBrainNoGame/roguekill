@@ -31,3 +31,18 @@ describe("journal", () => {
     }
   })
 })
+
+describe("combat log", () => {
+  it("names who dealt damage to whom", () => {
+    const run = newRun(4243, newMeta())
+    chooseHero(run, run.heroChoices![0])
+    enterDoor(run, 0)
+    const cs = run.combat!
+    for (let i = 0; i < 6 && cs.phase === "player"; i++) endTurn(cs, run)
+    const lines = cs.log!.map((e) => e.text.fr)
+    expect(lines.some((l) => /^— Tour ennemi —$/.test(l))).toBe(true)
+    expect(lines.some((l) => / → Toi : \d+ dégâts?/.test(l))).toBe(true)
+    const hit = cs.log!.find((e) => / → Toi : [1-9]/.test(e.text.fr))
+    if (hit) expect(hit.tone).toBe("bad")
+  })
+})

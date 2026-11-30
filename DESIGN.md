@@ -145,6 +145,8 @@ Boss : un par acte, deux actions par tour, change de phase à 50 % PV.
 
 Chaque run tient un journal (400 entrées max, sauvegardé avec la run) : départ, portes, ennemis rencontrés, victoires (tours, PV perdus), récompenses, achats, repos, améliorations et retraits, événements et choix, mutations, changement d'acte, et la cause de la mort. Consultable en pleine partie via l'onglet Journal du Vaisseau, et depuis l'écran de fin (« Lire le journal »).
 
+Journal du combat : chaque combat note tour par tour qui inflige combien de dégâts à qui (avec l'Armure absorbée et les PV restants), les soins, l'Armure, les statuts, les cartes jouées, les reliques déclenchées, les morts, invocations, étourdissements, Emprise, Exécution et la Rage du vide. Les dernières lignes s'affichent sous le plateau (touche pour tout lire) ; il reste consultable depuis l'onglet Journal du Vaisseau (dernier combat après une victoire) et depuis l'écran de fin.
+
 ## Méta (déblocages de variété)
 
 Débloqués par des exploits, jamais par du grind : nouveaux aspects, nouvelles familles de reliques, un 4e choix de héros, des portes Faille, des héros à trois aspects, etc. Les stats et l'historique sont conservés.

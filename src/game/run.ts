@@ -183,6 +183,7 @@ export function rewardCards(run: RunState, rng: Rng, count: number, elite = fals
 
 export function winCombat(run: RunState): void {
   const cs = run.combat!
+  run.lastCombatLog = cs.log ?? []
   const hpBefore = run.hp
   run.hp = Math.max(0, cs.hero.hp)
   if (cs.damageTaken === 0) run.stats.flawless += 1
