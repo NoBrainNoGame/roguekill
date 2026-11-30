@@ -281,11 +281,8 @@ const ICONS: { icon: string; label: Loc }[] = [
   { icon: "gold", label: { fr: "Éclats (monnaie)", en: "Shards (currency)" } },
   { icon: "deck", label: { fr: "Pioche", en: "Draw" } },
   { icon: "dmg", label: { fr: "Dégâts", en: "Damage" } },
-  { icon: "range", label: { fr: "Cible à distance, avec ligne de vue ; suivi de la portée", en: "Distant target, needs line of sight; followed by range" } },
-  { icon: "tgAdj", label: { fr: "Cible une case adjacente. Une carte sans aucune icône de ciblage s'applique à toi.", en: "Targets an adjacent cell. A card with no targeting icon applies to you." } },
   { icon: "tgLine", label: { fr: "Projectile en ligne droite : touche le premier obstacle ; suivi de la portée", en: "Straight projectile: hits the first obstacle; followed by range" } },
   { icon: "tgCell", label: { fr: "Cible une case sans ligne de vue ; suivi de la portée", en: "Targets a cell without line of sight; followed by range" } },
-  { icon: "blink", label: { fr: "Saut vers une case libre ; suivi de la portée", en: "Jump to a free cell; followed by range" } },
   { icon: "charge", label: { fr: "Charge en ligne droite ; suivi de la portée", en: "Straight-line charge; followed by range" } },
   { icon: "aoeArc", label: { fr: "Zone : les 3 cases devant toi", en: "Area: the 3 cells in front of you" } },
   { icon: "aoeNova", label: { fr: "Zone : les 6 cases autour de toi", en: "Area: the 6 cells around you" } },
@@ -326,6 +323,7 @@ function glossaryTab(c: Container): number {
     y = entry(c, y, ok, name, rest.join(":").trim(), s.icon)
   }
   y = section(c, y + 4, t("cxIcons"))
+  y = para(c, y, t("cxRangeNote"), { color: PAPER, size: 15 })
   for (const i of ICONS) y = entry(c, y, true, i.label[lang], "", i.icon)
   y = section(c, y + 4, t("cxIntents"))
   for (const i of INTENTS) y = entry(c, y, true, i.label[lang], "", i.icon)

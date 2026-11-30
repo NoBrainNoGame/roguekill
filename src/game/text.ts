@@ -53,10 +53,10 @@ export function cardArchetype(card: Card, lang: Lang): string {
 }
 
 export function targetFooter(t: Targeting): { lead: string | null; range: number | null; aoe: string | null } {
-  const range = t.kind === "self" || t.kind === "adjacent" || t.kind === "arc" || t.kind === "nova" ? 1 : (t.range ?? 1)
-  const lead: Record<string, string | null> = { self: null, adjacent: "tgAdj", arc: null, nova: null, ranged: "range", line: "tgLine", beam: "tgLine", cell: "tgCell", blink: "blink", dash: "charge" }
+  const lead: Record<string, string | null> = { self: null, adjacent: null, arc: null, nova: null, ranged: null, line: "tgLine", beam: "tgLine", cell: "tgCell", blink: null, dash: "charge" }
+  const range = t.kind === "self" || t.kind === "nova" ? null : t.kind === "adjacent" || t.kind === "arc" ? 1 : (t.range ?? 1)
   const aoe = t.kind === "arc" ? "aoeArc" : t.kind === "nova" ? "aoeNova" : t.kind === "beam" ? "aoeBeam" : t.kind === "cell" && t.radius ? "aoeBlast" : null
-  return { lead: lead[t.kind] ?? null, range: range > 1 ? range : null, aoe }
+  return { lead: lead[t.kind] ?? null, range, aoe }
 }
 
 export function targetLabel(t: Targeting, lang: Lang): string {

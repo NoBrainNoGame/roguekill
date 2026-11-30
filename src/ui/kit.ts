@@ -146,7 +146,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   }
   const top = o.big ? 102 : 43
   const fcol = playable ? palette.accent : SHADOW
-  const reach = targetIcons(card.target, o.big ? 18 : 12, o.big ? 3 : 2, fcol, playable, "reach")
+  const reach = targetIcons(card.target, o.big ? 20 : 14, o.big ? 3 : 2, fcol, playable, "reach")
   const area = targetIcons(card.target, o.big ? 18 : 12, o.big ? 3 : 2, fcol, playable, "area")
   const half = w / 2 - 4
   if (reach.width > half) reach.scale.set(half / reach.width)
@@ -233,7 +233,6 @@ export function targetIcons(target: Card["target"], fsize: number, gs: number, f
   }
   if (tf.lead) addIcon(tf.lead)
   if (tf.range !== null) {
-    if (!tf.lead) addIcon("range")
     const rt = txt(String(tf.range), { size: fsize, ay: 1, color: fcol })
     rt.position.set(fx - gap + (gs >= 3 ? 3 : 1), 0)
     foot.addChild(rt)

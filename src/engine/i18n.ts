@@ -34,6 +34,7 @@ const UI = {
   cxTraits: { fr: "Traits ennemis", en: "Enemy traits" },
   cxTerrains: { fr: "Terrains", en: "Terrains" },
   cxStatuses: { fr: "Statuts et mots-clés", en: "Statuses and keywords" },
+  cxRangeNote: { fr: "En bas à gauche d'une carte, le chiffre seul est sa portée : 1 = une case adjacente. Sans chiffre ni icône, la carte s'applique à toi. En bas à droite : la zone touchée.", en: "Bottom-left of a card, the lone number is its range: 1 = an adjacent cell. With no number nor icon, the card applies to you. Bottom-right: the area hit." },
   cxIcons: { fr: "Icônes", en: "Icons" },
   cxIntents: { fr: "Intentions ennemies", en: "Enemy intents" },
   cxPoints: { fr: "{n} points", en: "{n} points" },
