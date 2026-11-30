@@ -71,15 +71,27 @@ export async function initApp(): Promise<void> {
   app.ticker.add(() => tickGlitch())
 }
 
+export function safeArea(): { top: number; right: number; bottom: number; left: number } {
+  const el = document.getElementById("safe")
+  if (!el) return { top: 0, right: 0, bottom: 0, left: 0 }
+  const cs = getComputedStyle(el)
+  const n = (v: string) => parseFloat(v) || 0
+  return { top: n(cs.paddingTop), right: n(cs.paddingRight), bottom: n(cs.paddingBottom), left: n(cs.paddingLeft) }
+}
+
 export function applyLayout(): void {
   const vw = window.innerWidth
   const vh = window.innerHeight
-  const scale = Math.min(vw / W, vh / 600)
+  const sa = safeArea()
+  const top = sa.top + (G.settings?.extraTop ?? 0)
+  const usableW = Math.max(200, vw - sa.left - sa.right)
+  const usableH = Math.max(300, vh - top - sa.bottom)
+  const scale = Math.min(usableW / W, usableH / 600)
   G.scale = scale
-  G.H = Math.max(600, Math.floor(vh / scale))
+  G.H = Math.max(600, Math.floor(usableH / scale))
   G.world.scale.set(scale)
-  G.world.x = Math.floor((vw - W * scale) / 2)
-  G.world.y = 0
+  G.world.x = Math.floor(sa.left + (usableW - W * scale) / 2)
+  G.world.y = Math.floor(top)
   G.textRes = Math.min(4, Math.max(1, (window.devicePixelRatio || 1) * scale))
   G.app.stage.hitArea = new Rectangle(0, 0, vw, vh)
 }

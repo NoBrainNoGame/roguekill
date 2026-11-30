@@ -90,6 +90,8 @@ const UI = {
   language: { fr: "Langue : Français", en: "Language: English" },
   sound: { fr: "Son : {v}", en: "Sound: {v}" },
   haptics: { fr: "Vibrations : {v}", en: "Haptics: {v}" },
+  topMargin: { fr: "Marge haute : {v}", en: "Top margin: {v}" },
+  auto: { fr: "auto", en: "auto" },
   on: { fr: "oui", en: "on" },
   off: { fr: "non", en: "off" },
   menu: { fr: "Menu", en: "Menu" },

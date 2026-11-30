@@ -2,7 +2,7 @@ import { Container, Graphics, Rectangle } from "pixi.js"
 import { audio } from "../engine/audio"
 import { setHaptics } from "../engine/haptics"
 import { getLang, setLang, t } from "../engine/i18n"
-import { press } from "../engine/pixi"
+import { applyLayout, press } from "../engine/pixi"
 import { G, W, persist } from "../engine/services"
 import { recordRun } from "../game/meta"
 import { computeMods } from "../game/mods"
@@ -162,14 +162,14 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
   const { layer, close } = overlayBase()
   const run = G.run
   const head = txt(t("menu"), { size: 26, title: true, ax: 0.5, color: palette.accent })
-  head.position.set(W / 2, 30)
+  head.position.set(W / 2, 22)
   layer.addChild(head)
-  let y = 90
+  let y = 76
   const add = (label: string, fn: () => void, accent = false) => {
-    const b = button(label, 240, 44, fn, { accent })
+    const b = button(label, 240, 42, fn, { accent })
     b.position.set(W / 2 - 120, y)
     layer.addChild(b)
-    y += 54
+    y += 50
   }
   add(t("resume"), close, true)
   if (run && run.deck.length) add(t("viewDeck"), () => showDeck(run.deck, `${t("deck")} (${run.deck.length}/15)`))
@@ -204,13 +204,24 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     close()
     showMenu(onTitle, onAbandon, extra)
   })
+  const steps = [0, 16, 32, 48]
+  const cur = G.settings.extraTop ?? 0
+  add(t("topMargin", { v: cur ? `${t("auto")} +${cur}` : t("auto") }), () => {
+    G.settings.extraTop = steps[(steps.indexOf(cur) + 1) % steps.length]
+    persist()
+    close()
+    applyLayout()
+    window.dispatchEvent(new Event("resize"))
+    extra?.()
+    showMenu(onTitle, onAbandon, extra)
+  })
   if (run) {
     add(t("backToTitle"), () => {
       close()
       onTitle()
     })
     let armed = false
-    const ab = button(t("abandon"), 240, 44, () => {
+    const ab = button(t("abandon"), 240, 42, () => {
       if (!armed) {
         armed = true
         ;(ab.children[1] as ReturnType<typeof txt>).text = t("abandonConfirm")
