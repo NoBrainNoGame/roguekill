@@ -380,10 +380,33 @@ const MOTIF: Record<string, Prob> = {
   },
 }
 
+function proceduralMotif(seed: number): Prob {
+  const r = new Rng(seed ^ 0x5bd1e995)
+  const parts: Prob[] = []
+  const n = r.int(2, 3)
+  for (let i = 0; i < n; i++) {
+    const kind = r.int(0, 5)
+    const cy = r.float(0.25, 0.75)
+    const a = r.float(0.08, 0.22)
+    const b = r.float(0.18, 0.42)
+    if (kind === 0) parts.push((x, y, sz) => (Math.abs(Math.hypot(x, y - sz * cy) - sz * b) < sz * 0.07 ? 0.92 : 0))
+    if (kind === 1) parts.push((x, y, sz) => (x < sz * a && Math.abs(y - sz / 2) < sz * b ? 0.9 : 0))
+    if (kind === 2) parts.push((x, y, sz) => (Math.abs(y - sz * cy) < sz * a * 0.6 && x < sz * b ? 0.9 : 0))
+    if (kind === 3) parts.push((x, y, sz) => (x + Math.abs(y - sz * cy) < sz * b ? 0.85 : 0))
+    if (kind === 4) parts.push((x, y, sz) => (y > sz * (cy - b) && y < sz * cy + 1 && x < ((y - sz * (cy - b)) / (sz * b + 1)) * sz * a * 2 ? 0.88 : 0))
+    const teeth = r.int(3, 6)
+    if (kind === 5) parts.push((x, y, sz) => {
+      const d = Math.hypot(x, y - sz / 2)
+      return d < sz * b && Math.cos(Math.atan2(y - sz / 2, x) * teeth) > 0.2 ? 0.8 : 0
+    })
+  }
+  return (x, y, sz) => Math.max(0.03, ...parts.map((f) => f(x, y, sz)))
+}
+
 export function iconPix(seed: number, size: number, motif: string, fill: Col, accentRate = 0.15): Pix {
   const rng = new Rng(seed)
   const half = size / 2
-  const prob = MOTIF[motif] ?? MOTIF.neutral
+  const prob = motif === "neutral" ? proceduralMotif(seed) : (MOTIF[motif] ?? MOTIF.neutral)
   const p = new Pix(size, size)
   for (let y = 0; y < size; y++)
     for (let x = 0; x < half; x++) {
@@ -396,8 +419,18 @@ export function iconPix(seed: number, size: number, motif: string, fill: Col, ac
   return p
 }
 
+function filled(p: Pix): number {
+  let n = 0
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.get(x, y)) n++
+  return n
+}
+
 export function cardIconTexture(seed: number, aspect: string): Texture {
-  return cached(`ci:${seed}:${aspect}`, () => outline(iconPix(seed, 14, aspect, C.PAPER, 0.18)))
+  return cached(`ci:${seed}:${aspect}`, () => {
+    let p = iconPix(seed, 14, aspect, C.PAPER, 0.18)
+    for (let k = 1; aspect === "neutral" && k < 6 && filled(p) < 30; k++) p = iconPix(seed + k * 7919, 14, aspect, C.PAPER, 0.18)
+    return outline(p)
+  })
 }
 
 export function relicTexture(seed: number): Texture {
