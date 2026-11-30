@@ -61,35 +61,49 @@ export function nounPhrase(rng: Rng, noun: Noun, aspect: Aspect | "neutral"): Lo
   return { fr: `${noun.fr} ${gen.fr}`, en: `${noun.en} ${gen.en}` }
 }
 
-const SYL_A = ["va", "yth", "ze", "kor", "um", "ae", "xo", "lith", "or", "nah", "sha", "qua", "vex", "il", "mor", "rhu", "tza", "eon", "gul", "ny"]
-const SYL_B = ["l", "th", "r", "n", "x", "ss", "gh", "'", "m", "z", "k", "v"]
-const SYL_C = ["ar", "oth", "ia", "ul", "eth", "on", "a", "ix", "orr", "ae", "um", "yl", "is", "ek"]
+const N_START = ["Ka", "Ve", "Sy", "Or", "Ny", "Za", "Ae", "Il", "Mo", "Ru", "Te", "Xa", "Lu", "Ya", "Ce", "Da", "Kae", "Vo", "Thal", "Ish", "Eo", "Ner", "Sel", "Aru"]
+const N_MID = ["ra", "li", "no", "ve", "sa", "mi", "ta", "ze"]
+const N_END = ["ra", "rel", "lith", "nos", "vek", "sha", "mir", "dra", "ris", "non", "thar", "vyn", "lune", "zek", "phos", "dis", "rok", "ael"]
 
-export function cosmicName(rng: Rng, syllables = 2): string {
-  let s = rng.pick(SYL_A)
-  for (let i = 1; i < syllables; i++) s += rng.pick(SYL_B) + rng.pick(SYL_C)
-  if (rng.chance(0.3)) s += rng.pick(["a", "h", "ith", "os", ""])
-  return s.charAt(0).toUpperCase() + s.slice(1)
+const VOWELS = "aeiouy"
+function join(a: string, b: string): string {
+  if (VOWELS.includes(a[a.length - 1].toLowerCase()) && VOWELS.includes(b[0])) return a + b.slice(1)
+  return a + b
 }
 
-const HERO_TITLES: Noun[] = [
-  n("Main", "f", "Hand"),
-  n("Voix", "f", "Voice"),
-  n("Ombre", "f", "Shade"),
-  n("Sentinelle", "f", "Sentinel"),
-  n("Héraut", "m", "Herald"),
-  n("Échine", "f", "Spine"),
-  n("Lame", "f", "Blade"),
-  n("Veille", "f", "Vigil"),
-  n("Pèlerin", "m", "Pilgrim"),
-  n("Spectre", "m", "Specter"),
-]
+export function cosmicName(rng: Rng, syllables = 2): string {
+  let s = rng.pick(N_START)
+  if (syllables >= 3) s = join(s, rng.pick(N_MID))
+  return join(s, rng.pick(N_END))
+}
 
-export function heroName(rng: Rng, aspect: Aspect): Loc {
-  const first = cosmicName(rng, rng.int(1, 2))
-  const title = rng.pick(HERO_TITLES)
-  const gen = rng.pick(ASPECT_GEN[aspect])
-  return { fr: `${first}, ${title.fr} ${gen.fr}`, en: `${first}, ${title.en} ${gen.en}` }
+const HERO_VERBS: Record<Aspect, [string, string][]> = {
+  void: [["Ouvre", "Opener"], ["Pousse", "Pusher"]],
+  ember: [["Brûle", "Burner"], ["Attise", "Stoker"]],
+  crystal: [["Garde", "Warden"], ["Taille", "Carver"]],
+  rift: [["Passe", "Walker"], ["Plie", "Bender"]],
+  entropy: [["Brise", "Breaker"], ["Ronge", "Gnawer"]],
+  echo: [["Chante", "Singer"], ["Sonne", "Ringer"]],
+  eye: [["Guette", "Watcher"], ["Perce", "Piercer"]],
+  hunger: [["Mange", "Eater"], ["Boit", "Drinker"]],
+}
+
+const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
+  void: [["Gouffres", "Chasm"], ["Étoiles", "Star"]],
+  ember: [["Cendres", "Ash"], ["Braises", "Ember"]],
+  crystal: [["Prismes", "Prism"], ["Rocs", "Stone"]],
+  rift: [["Mondes", "World"], ["Murailles", "Wall"]],
+  entropy: [["Os", "Bone"], ["Ruines", "Ruin"]],
+  echo: [["Échos", "Echo"], ["Cloches", "Bell"]],
+  eye: [["Voiles", "Veil"], ["Ombres", "Shadow"]],
+  hunger: [["Âmes", "Soul"], ["Chairs", "Flesh"]],
+}
+
+export function heroName(rng: Rng, aspects: Aspect[]): Loc {
+  const first = cosmicName(rng, rng.chance(0.12) ? 3 : 2)
+  const verb = rng.pick(HERO_VERBS[aspects[0]])
+  const obj = rng.pick(HERO_OBJECTS[aspects[1] ?? aspects[0]])
+  return { fr: `${first}, ${verb[0]}-${obj[0]}`, en: `${first}, ${obj[1]}-${verb[1]}` }
 }
 
 export const RELIC_NOUNS: Noun[] = [
@@ -128,36 +142,39 @@ export const MUTATION_NOUNS: Noun[] = [
   n("Bouche", "f", "Mouth"),
 ]
 
-const ENEMY_NOUNS: Record<string, Noun[]> = {
-  brute: [n("Broyeur", "m", "Crusher"), n("Colosse", "m", "Colossus"), n("Horreur", "f", "Horror"), n("Masse", "f", "Hulk")],
-  archer: [n("Épineux", "m", "Spiner"), n("Tireur", "m", "Shooter"), n("Dard", "m", "Stinger"), n("Arbalète", "f", "Ballista")],
-  mortar: [n("Semeur", "m", "Sower"), n("Pondeuse", "f", "Spawner"), n("Obusier", "m", "Howitzer"), n("Vésicule", "f", "Vesicle")],
-  charger: [n("Bélier", "m", "Ram"), n("Comète", "f", "Comet"), n("Fonceur", "m", "Rusher"), n("Bolide", "m", "Bolide")],
-  hexer: [n("Murmure", "m", "Whisper"), n("Envoûteur", "m", "Hexer"), n("Chuchoteuse", "f", "Mutterer"), n("Augure", "m", "Augur")],
-  summoner: [n("Matrice", "f", "Matrix"), n("Ruche", "f", "Hive"), n("Couveuse", "f", "Brooder"), n("Nid", "m", "Nest")],
-  guardian: [n("Gardien", "m", "Warden"), n("Bouclier", "m", "Shield"), n("Sentinelle", "f", "Sentry"), n("Rempart", "m", "Rampart")],
-  minion: [n("Larve", "f", "Larva"), n("Spore", "f", "Spore"), n("Mite", "f", "Mite"), n("Grouillant", "m", "Crawler")],
+const ARCHETYPE: Record<string, Noun> = {
+  brute: n("Cogneur", "m", "Brute"),
+  archer: n("Tireur", "m", "Shooter"),
+  mortar: n("Bombardier", "m", "Bomber"),
+  charger: n("Chargeur", "m", "Charger"),
+  hexer: n("Envoûteur", "m", "Hexer"),
+  summoner: n("Pondeuse", "f", "Spawner"),
+  guardian: n("Gardien", "m", "Warden"),
+  minion: n("Larve", "f", "Larva"),
 }
 
-const ENEMY_ADJ: Adj[] = [
-  a("pâle", "pâle", "Pale"),
-  a("sans visage", "sans visage", "Faceless"),
-  a("gluant", "gluante", "Slimy"),
-  a("tordu", "tordue", "Twisted"),
-  a("stellaire", "stellaire", "Stellar"),
-  a("aveugle", "aveugle", "Blind"),
-  a("hurlant", "hurlante", "Howling"),
-  a("fractal", "fractale", "Fractal"),
-  a("ancien", "ancienne", "Elder"),
-  a("noyé", "noyée", "Drowned"),
-]
+const TRAIT_ADJ: Record<string, Adj> = {
+  shielded: a("blindé", "blindée", "Armored"),
+  veiled: a("voilé", "voilée", "Veiled"),
+  flying: a("volant", "volante", "Flying"),
+  mirage: a("double", "double", "Twin"),
+  thorns: a("épineux", "épineuse", "Thorny"),
+  heavy: a("lourd", "lourde", "Heavy"),
+  swift: a("rapide", "rapide", "Swift"),
+  explosive: a("explosif", "explosive", "Explosive"),
+  regen: a("vivace", "vivace", "Regrowing"),
+}
 
-export function enemyName(rng: Rng, behavior: string, boss = false): Loc {
-  const noun = rng.pick(ENEMY_NOUNS[behavior] ?? ENEMY_NOUNS.brute)
-  if (boss) {
+export function enemyName(behaviors: string[], traits: string[], tier: string, rng?: Rng): Loc {
+  if (tier === "boss" && rng) {
     const who = cosmicName(rng, 3)
-    return { fr: `${who}, ${noun.fr}`, en: `${who}, the ${noun.en}` }
+    const [b1, b2] = behaviors.map((b) => ARCHETYPE[b] ?? ARCHETYPE.brute)
+    if (!b2) return { fr: `${who}, ${b1.fr}`, en: `${who}, the ${b1.en}` }
+    return { fr: `${who}, ${b1.fr} et ${b2.fr}`, en: `${who}, ${b1.en} and ${b2.en}` }
   }
-  const adj = rng.pick(ENEMY_ADJ)
-  return { fr: `${noun.fr} ${noun.g === "m" ? adj.m : adj.f}`, en: `${adj.en} ${noun.en}` }
+  const noun = ARCHETYPE[tier === "minion" ? "minion" : behaviors[0]] ?? ARCHETYPE.brute
+  const adjs = traits.map((t) => TRAIT_ADJ[t]).filter(Boolean).slice(0, 2)
+  const fr = [noun.fr, ...adjs.map((x) => (noun.g === "m" ? x.m : x.f))].join(" ")
+  const en = [...adjs.map((x) => x.en), noun.en].join(" ")
+  return { fr, en }
 }

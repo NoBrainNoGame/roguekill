@@ -24,7 +24,7 @@ export function generateHero(rng: Rng, aspects: Aspect[], families: string[], ui
     deck.push(card)
   }
   return {
-    name: heroName(rng, pair[0]),
+    name: heroName(rng, pair),
     sprite: Math.floor(rng.next() * 2 ** 31),
     aspects: pair,
     maxHp,

@@ -54,7 +54,7 @@ function makeSpecies(rng: Rng, id: string, act: number, behaviors: Behavior[], t
   }
   return {
     id,
-    name: enemyName(rng, tier === "minion" ? "minion" : main, tier === "boss"),
+    name: enemyName(behaviors, traits, tier, rng),
     behaviors,
     traits,
     hp,
@@ -76,6 +76,7 @@ export function generateBestiary(rng: Rng, act: number): Bestiary {
   })
   const minion = makeSpecies(rng, `a${act}m`, act, ["brute"], "minion", rng.chance(0.4) ? 1 : 0)
   minion.traits = minion.traits.filter((t) => t === "explosive" || t === "flying" || t === "swift")
+  minion.name = enemyName(minion.behaviors, minion.traits, "minion")
   const bossPool: Behavior[] = ["brute", "archer", "mortar", "charger", "hexer", "summoner"]
   const b1 = rng.pick(bossPool)
   const b2 = rng.pick(bossPool.filter((b) => b !== b1))
@@ -89,13 +90,15 @@ export function generateBestiary(rng: Rng, act: number): Bestiary {
 
 export function eliteOf(rng: Rng, s: Species, act: number): Species {
   const extra = pickTraits(rng, BASES[s.behaviors[0]].traits.filter((t) => !s.traits.includes(t)), 1)
+  const traits = [...s.traits, ...extra]
   return {
     ...s,
     id: s.id + "e",
+    name: enemyName(s.behaviors, traits, "elite"),
     tier: "elite",
     hp: Math.round(s.hp * BALANCE.eliteHpMult + BALANCE.eliteHpPerAct * act),
     dmg: s.dmg + BALANCE.eliteDmgBonus,
-    traits: [...s.traits, ...extra],
+    traits,
     move: s.move + (extra.includes("swift") ? 1 : 0),
   }
 }
