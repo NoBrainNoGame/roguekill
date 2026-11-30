@@ -15,7 +15,8 @@ import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
 import type { Aspect, Card, Door, Legacy, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
 
 export const STEPS_PER_ACT = 6
-export const MAX_DECK = 20
+import { MAX_DECK } from "./balance"
+export { MAX_DECK }
 export const MIN_DECK = 5
 export const MAX_CONSUMABLES = 3
 export const ACTS = 3
@@ -263,17 +264,19 @@ export function takeRewardCard(run: RunState, uid: string): void {
   if (!r || r.cardTaken) return
   const card = r.cards.find((c) => c.uid === uid)
   if (!card) return
-  r.cardTaken = true
-  if (run.deck.length < MAX_DECK) logCard(run, card, "reward")
+  if (run.deck.length < MAX_DECK) {
+    r.cardTaken = true
+    logCard(run, card, "reward")
+  }
   addCardOrReplace(run, card, run.screen)
 }
 
-export function addCardOrReplace(run: RunState, card: Card, then: RunState["screen"]): void {
+export function addCardOrReplace(run: RunState, card: Card, then: RunState["screen"], shopIndex?: number): void {
   if (run.deck.length < MAX_DECK) {
     run.deck.push(card)
     return
   }
-  run.pick = { purpose: "replace", then, payload: card }
+  run.pick = { purpose: "replace", then, payload: card, shopIndex }
 }
 
 export function takeRewardRelic(run: RunState, uid: string): void {
@@ -361,8 +364,14 @@ export function applyPick(run: RunState, uid: string | null): void {
   const then = p.then
   delete run.pick
   if (uid === null) {
+    if (p.purpose === "replace" && p.shopIndex !== undefined) {
+      const it = run.shop?.[p.shopIndex]
+      if (it && it.sold) {
+        it.sold = false
+        run.gold += it.price
+      }
+    }
     run.screen = then
-    if (then === "rest") return
     return
   }
   const idx = run.deck.findIndex((c) => c.uid === uid)
@@ -388,6 +397,7 @@ export function applyPick(run: RunState, uid: string | null): void {
       if (p.payload) {
         logReplace(run, run.deck[idx], p.payload)
         run.deck[idx] = p.payload
+        if (run.reward?.cards.some((c) => c.uid === p.payload!.uid)) run.reward.cardTaken = true
       }
       break
   }
@@ -416,7 +426,7 @@ export function buyShopItem(run: RunState, index: number): boolean {
   it.sold = true
   if (it.kind === "card" && it.card) {
     if (run.deck.length < MAX_DECK) logCard(run, it.card, "shop", it.price)
-    addCardOrReplace(run, it.card, "shop")
+    addCardOrReplace(run, it.card, "shop", index)
   }
   if (it.kind === "relic" && it.relic) {
     gainRelic(run, it.relic)

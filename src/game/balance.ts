@@ -1,3 +1,5 @@
+export const MAX_DECK = 20
+
 export const BALANCE = {
   enemyHpActGrowth: 0.55,
   enemyDmgPerAct: 2,

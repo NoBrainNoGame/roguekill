@@ -472,7 +472,7 @@ export interface RunState {
   reward?: RewardState
   shop?: ShopItem[]
   event?: EventState
-  pick?: { purpose: PickPurpose; then: Screen; payload?: Card }
+  pick?: { purpose: PickPurpose; then: Screen; payload?: Card; shopIndex?: number }
   stats: RunStats
   uid: number
   unlocked: string[]

@@ -1,6 +1,7 @@
 import { Rng } from "../engine/rng"
 import type { EventChoice, EventState, Loc } from "../game/types"
 import { cosmicName } from "./lexicon"
+import { MAX_DECK } from "../game/balance"
 
 export interface EventTpl {
   id: string
@@ -93,7 +94,7 @@ export const EVENT_TPLS: EventTpl[] = [
         en: "In the glass, another you holds a card you already own.",
       },
       choices: [
-        { id: "dup", label: { fr: "Prendre son double", en: "Take the copy" }, hint: { fr: "Dupliquer une carte.", en: "Duplicate a card." }, disabled: ctx.deckSize >= 15 },
+        { id: "dup", label: { fr: "Prendre son double", en: "Take the copy" }, hint: { fr: "Dupliquer une carte.", en: "Duplicate a card." }, disabled: ctx.deckSize >= MAX_DECK },
         { id: "break", label: { fr: "Briser", en: "Shatter" }, hint: { fr: "+30 éclats, +3 corruption.", en: "+30 shards, +3 corruption." } },
         leave(),
       ],

@@ -115,8 +115,9 @@ function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabl
 
 function relicTile(rel: Relic, w: number, h: number, state: "open" | "chosen" | "lost"): Container {
   const c = new Container()
-  const lost = state === "lost"
-  c.addChild(box(w, h, { border: lost ? SHADOW : state === "chosen" ? palette.accent : rarityColor(rel.rarity), thick: rel.rarity === "epic" && !lost ? 3 : 2 }))
+  const chosen = state === "chosen"
+  const lost = state === "lost" || chosen
+  c.addChild(box(w, h, { border: lost ? SHADOW : rarityColor(rel.rarity), thick: rel.rarity === "epic" && !lost ? 3 : 2 }))
   const lang = getLang()
   const ic = sprite(relicTexture(rel.icon), 3, 0.5, 0.5)
   ic.position.set(w / 2, 26)
@@ -136,9 +137,10 @@ function relicTile(rel: Relic, w: number, h: number, state: "open" | "chosen" | 
   }
   desc.position.set(w / 2, top)
   c.addChild(desc)
-  const foot = txt(state === "chosen" ? t("taken") : t(rel.rarity), { size: 14, ax: 0.5, ay: 1, color: lost ? SHADOW : palette.accent })
+  const foot = txt(chosen ? t("taken") : t(rel.rarity), { size: 14, ax: 0.5, ay: 1, color: lost && !chosen ? SHADOW : palette.accent })
   foot.position.set(w / 2, h - 3)
   c.addChild(foot)
+  if (state === "lost") c.alpha = 0.5
   return c
 }
 
@@ -770,7 +772,7 @@ export class PickScene extends Scene {
           () => this.rebuild(),
         )
       },
-      p.purpose === "replace" ? t("skip") : t("cancel"),
+      t("cancel"),
       () => {
         applyPick(run, null)
         persist()
