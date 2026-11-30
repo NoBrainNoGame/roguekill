@@ -1,0 +1,466 @@
+import { Rng } from "../engine/rng"
+
+export const C = { T: 0, INK: 1, PAPER: 2, ACC: 3, DIM: 4, SHADOW: 5 } as const
+export type Col = (typeof C)[keyof typeof C]
+
+export class Pix {
+  data: Uint8Array
+  constructor(
+    public w: number,
+    public h: number,
+  ) {
+    this.data = new Uint8Array(w * h)
+  }
+  set(x: number, y: number, c: Col): void {
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return
+    this.data[y * this.w + x] = c
+  }
+  get(x: number, y: number): Col {
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return 0
+    return this.data[y * this.w + x] as Col
+  }
+}
+
+
+export function outline(src: Pix, color: Col = C.INK): Pix {
+  const out = new Pix(src.w + 2, src.h + 2)
+  for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) if (src.get(x, y)) out.set(x + 1, y + 1, src.get(x, y))
+  for (let y = 0; y < out.h; y++)
+    for (let x = 0; x < out.w; x++) {
+      if (out.get(x, y)) continue
+      const n = out.get(x - 1, y) || out.get(x + 1, y) || out.get(x, y - 1) || out.get(x, y + 1)
+      if (n && n !== color) out.set(x, y, color)
+    }
+  return out
+}
+
+export type Prob = (x: number, y: number, s: number) => number
+
+const BODIES: Prob[] = [
+  (x, y, s) => 1.15 - Math.hypot(x / (s / 2), (y - s / 2) / (s / 2)),
+  (x, y, s) => (y < s * 0.3 ? 0.95 - x / (s * 0.25) : y < s * 0.7 ? 1 - x / (s * 0.4) : x > s * 0.08 && x < s * 0.3 ? 0.8 : 0.1),
+  (x, y, s) => (y > s * 0.25 && y < s * 0.7 ? 1 - x / (s * 0.55) + 0.2 : y >= s * 0.7 ? (x % 2 ? 0.7 : 0.1) : 0.25 - x / s),
+  (x, y, s) => 0.55 + 0.4 * Math.sin(x * 2.1 + y * 1.3) - x / (s * 0.8),
+  (x, y, s) => (y < s * 0.55 ? 1.1 - Math.hypot(x / (s * 0.45), (y - s * 0.35) / (s * 0.3)) : x % 2 === 0 ? 0.75 - x / s : 0.1),
+  (x, y, s) => 1.2 - Math.hypot(x / (s * 0.42), (y - s / 2) / (s * 0.42)),
+  (x, y, s) => {
+    const d = Math.hypot(x, y - s / 2)
+    const a = Math.atan2(y - s / 2, x)
+    return d < s * 0.28 ? 1 : Math.cos(a * 6) > 0.75 && d < s * 0.5 ? 0.95 : 0.03
+  },
+  (x, y, s) => {
+    const cx = s * 0.12 + Math.sin((y / s) * Math.PI * 2) * s * 0.08
+    return y < s * 0.28 ? (x < s * 0.26 ? 0.95 : 0.05) : Math.abs(x - cx) < s * 0.12 ? 0.95 : 0.04
+  },
+  (x, y, s) => (y > s * 0.3 && y < s * 0.62 ? (x < s * 0.45 ? 0.95 : 0.1) : (y >= s * 0.62 || y < s * 0.3) && Math.floor(x) % 2 === 0 && x < s * 0.48 ? 0.8 : 0.03),
+]
+
+function smoothKeepLargest(g: boolean[][]): boolean[][] {
+  const h = g.length
+  const w = g[0].length
+  const cnt = (x: number, y: number) => {
+    let n = 0
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && g[y + dy]?.[x + dx]) n++
+    return n
+  }
+  const s = g.map((row, y) => row.map((v, x) => (v ? cnt(x, y) >= 2 : cnt(x, y) >= 5)))
+  const seen = s.map((r) => r.map(() => false))
+  let best: [number, number][] = []
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!s[y][x] || seen[y][x]) continue
+      const comp: [number, number][] = []
+      const st: [number, number][] = [[x, y]]
+      seen[y][x] = true
+      while (st.length) {
+        const [cx, cy] = st.pop()!
+        comp.push([cx, cy])
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const nx = cx + dx
+          const ny = cy + dy
+          if (nx >= 0 && ny >= 0 && nx < w && ny < h && s[ny][nx] && !seen[ny][nx]) {
+            seen[ny][nx] = true
+            st.push([nx, ny])
+          }
+        }
+      }
+      if (comp.length > best.length) best = comp
+    }
+  const out = s.map((r) => r.map(() => false))
+  for (const [x, y] of best) out[y][x] = true
+  return out
+}
+
+export function creaturePix(seed: number, size: number, body: number, fill: Col, eye: Col): Pix {
+  const rng = new Rng(seed)
+  const half = size / 2
+  const prob = BODIES[body % BODIES.length]
+  let g: boolean[][] = []
+  let tries = 0
+  do {
+    g = []
+    for (let y = 0; y < size; y++) {
+      const row: boolean[] = new Array(size).fill(false)
+      for (let x = 0; x < half; x++) {
+        const v = rng.next() < prob(half - 1 - x + 0.5, y + 0.5, size)
+        row[x] = v
+        row[size - 1 - x] = v
+      }
+      g.push(row)
+    }
+    g = smoothKeepLargest(g)
+    tries++
+  } while (g.flat().filter(Boolean).length < size * size * (tries > 12 ? 0.22 : 0.36) && tries < 24)
+  const p = new Pix(size, size)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (g[y][x]) p.set(x, y, fill)
+  for (let y = 1; y < size - 1; y++)
+    for (let x = 1; x < half; x++) {
+      if (g[y][x] && (x + y * 2) % 4 === 0 && rng.chance(0.25) && y > size * 0.5) {
+        p.set(x, y, C.SHADOW)
+        p.set(size - 1 - x, y, C.SHADOW)
+      }
+    }
+  const eyeRows: number[] = []
+  for (let y = Math.floor(size * 0.2); y < size * 0.55; y++) if (g[y].filter(Boolean).length >= 4) eyeRows.push(y)
+  const ey = eyeRows.length ? rng.pick(eyeRows) : Math.floor(size * 0.35)
+  const cyclops = rng.chance(0.25)
+  if (cyclops) {
+    p.set(half - 1, ey, eye)
+    p.set(half, ey, eye)
+    if (rng.chance(0.5)) {
+      p.set(half - 1, ey + 1, eye)
+      p.set(half, ey + 1, eye)
+    }
+  } else {
+    const ex = rng.int(1, Math.max(1, Math.floor(half * 0.6)))
+    p.set(half - 1 - ex, ey, eye)
+    p.set(half + ex, ey, eye)
+    if (rng.chance(0.3)) {
+      p.set(half - 1 - ex, ey + 2, eye)
+      p.set(half + ex, ey + 2, eye)
+    }
+  }
+  return outline(p)
+}
+
+
+export interface CreatureSpec {
+  seed: number
+  body: number
+  tier: "minion" | "normal" | "elite" | "boss" | "hero"
+  behaviors?: string[]
+  traits?: string[]
+}
+
+const M = 3
+
+export function creatureSprite(o: CreatureSpec): Pix {
+  const size = o.tier === "boss" ? 16 : o.tier === "minion" ? 10 : 12
+  const fill: Col = o.tier === "hero" ? C.ACC : C.PAPER
+  const eyeCol: Col = o.tier === "boss" || o.tier === "elite" || o.traits?.includes("berserk") ? C.ACC : C.INK
+  const base = creaturePix(o.seed, size, o.body, fill, eyeCol)
+  const W = base.w - 2 + M * 2
+  const H = base.h - 2 + M * 2
+  const p = new Pix(W, H)
+  const ox = M
+  const oy = M
+  for (let y = 1; y < base.h - 1; y++) for (let x = 1; x < base.w - 1; x++) {
+    const c = base.get(x, y)
+    if (c && c !== C.INK) p.set(ox + x - 1, oy + y - 1, c)
+    else if (c === C.INK && x > 1 && y > 1 && x < base.w - 2 && y < base.h - 2) p.set(ox + x - 1, oy + y - 1, c)
+  }
+  const rng = new Rng(o.seed ^ 0x9e3779b9)
+  const has = (y: number, x: number) => !!p.get(x, y) && p.get(x, y) !== C.INK
+  const rows: { y: number; l: number; r: number }[] = []
+  for (let y = 0; y < H; y++) {
+    let l = -1
+    let r = -1
+    for (let x = 0; x < W; x++) if (has(y, x)) {
+      if (l < 0) l = x
+      r = x
+    }
+    if (l >= 0) rows.push({ y, l, r })
+  }
+  if (!rows.length) return outline(p)
+  const top = rows[0].y
+  const bot = rows[rows.length - 1].y
+  const mid = Math.floor(W / 2)
+  const rowAt = (y: number) => rows.find((r) => r.y === y) ?? rows[Math.floor(rows.length / 2)]
+  const midY = Math.floor((top + bot) / 2)
+  const maxR = Math.max(...rows.map((r) => r.r))
+  const minL = Math.min(...rows.map((r) => r.l))
+  const sym = (x: number, y: number, c: Col) => {
+    p.set(x, y, c)
+    p.set(W - 1 - x, y, c)
+  }
+  const bodyPix = () => {
+    const out: [number, number][] = []
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (has(y, x)) out.push([x, y])
+    return out
+  }
+  const traits = new Set(o.traits ?? [])
+  const beh = o.behaviors ?? []
+
+  if (traits.has("flying")) {
+    const r = rowAt(top + 2)
+    for (let k = 0; k < 3; k++) {
+      sym(r.l - 1 - k, r.y - k + 1, C.DIM)
+      sym(r.l - 1 - k, r.y - k + 2, C.DIM)
+      if (k < 2) sym(r.l - 1 - k, r.y - k + 3, C.SHADOW)
+    }
+  }
+  if (traits.has("veiled")) for (const [x, y] of bodyPix()) if ((x + y) % 2 === 0) p.set(x, y, C.DIM)
+  if (traits.has("mirage")) for (const [x, y] of bodyPix()) if (!p.get(x - 2, y)) p.set(x - 2, y, C.DIM)
+  if (traits.has("explosive")) for (let i = 0; i < 4; i++) {
+    const [x, y] = rng.pick(bodyPix())
+    p.set(x, y, C.ACC)
+  }
+  if (traits.has("regen")) for (let i = 0; i < 3; i++) {
+    const [x, y] = rng.pick(bodyPix().filter(([, y]) => y > midY))
+    p.set(x, y, C.ACC)
+  }
+  if (traits.has("berserk")) for (let k = 0; k < 4; k++) if (has(midY - 1 + k, mid - 2 + k)) p.set(mid - 2 + k, midY - 1 + k, C.ACC)
+  if (traits.has("splitting")) for (let y = top + 1; y < bot; y++) if (has(y, mid)) p.set(mid, y, C.INK)
+  if (traits.has("heavy")) {
+    const r = rowAt(bot)
+    for (let x = r.l - 1; x <= r.r + 1; x++) p.set(x, bot + 1, C.SHADOW)
+  }
+  if (traits.has("swift")) for (const dy of [-1, 1, 3]) {
+    const r = rowAt(midY + dy)
+    p.set(r.l - 2, r.y, C.SHADOW)
+    p.set(r.l - 3, r.y, C.SHADOW)
+  }
+  if (traits.has("pyrophore")) {
+    const r = rowAt(bot)
+    for (let x = r.l; x <= r.r; x += 2) p.set(x, bot + 1, C.ACC)
+  }
+  if (traits.has("thorns")) for (const r of rows) if ((r.y - top) % 2 === 0) {
+    p.set(r.l - 1, r.y, C.PAPER)
+    p.set(r.r + 1, r.y, C.PAPER)
+  }
+  if (traits.has("shielded")) {
+    const x = Math.max(1, minL - 1)
+    for (let y = midY - 3; y <= midY + 3; y++) {
+      p.set(x, y, C.PAPER)
+      if (Math.abs(y - midY) <= 2) p.set(x - 1, y, C.PAPER)
+    }
+    p.set(x - 1, midY, C.ACC)
+    p.set(x, midY, C.ACC)
+  }
+
+  const prim = beh[0]
+  for (const b of beh) {
+    const main = b === prim
+    switch (b) {
+      case "brute": {
+        const r = rowAt(midY)
+        for (let y = midY; y <= midY + 2; y++) sym(r.l - 1, y, C.PAPER)
+        sym(r.l - 2, midY + 2, C.PAPER)
+        break
+      }
+      case "archer": {
+        const x = Math.min(W - 1, maxR + 2)
+        for (let y = midY - 3; y <= midY + 3; y++) p.set(x - (Math.abs(y - midY) >= 3 ? 1 : 0), y, C.PAPER)
+        for (let y = midY - 2; y <= midY + 2; y++) if (!has(y, x - 1)) p.set(x - 1, y, C.SHADOW)
+        p.set(x - 1, midY, C.ACC)
+        break
+      }
+      case "mortar":
+        for (let y = top - 3; y < top; y++) {
+          p.set(mid - 1, y, C.PAPER)
+          p.set(mid, y, C.PAPER)
+        }
+        p.set(mid - 1, top - 3, C.ACC)
+        p.set(mid, top - 3, C.ACC)
+        break
+      case "charger": {
+        const r = rowAt(top)
+        sym(r.l, top - 1, C.PAPER)
+        sym(r.l - 1, top - 2, C.PAPER)
+        if (main) sym(r.l - 1, top - 3, C.PAPER)
+        break
+      }
+      case "guardian": {
+        const r = rowAt(bot - 2)
+        for (let y = bot - 3; y <= bot; y++) for (let x = mid - 2; x <= mid + 1; x++) p.set(x, y, y === bot - 3 || x === mid - 2 || x === mid + 1 ? C.PAPER : C.SHADOW)
+        p.set(mid - 1, bot - 2, C.ACC)
+        p.set(mid, bot - 2, C.ACC)
+        void r
+        break
+      }
+      case "summoner":
+        sym(1, top, C.ACC)
+        sym(2, top - 1, C.ACC)
+        sym(1, top - 1, C.PAPER)
+        break
+      case "hexer":
+        for (let k = 0; k < 3; k++) for (let x = mid - 2 + k; x <= mid + 1 - k; x++) p.set(x, top - 1 - k, C.SHADOW)
+        p.set(mid - 1, top - 3, C.ACC)
+        break
+      case "pyro":
+        for (const [dx, dy] of [[0, -1], [-1, -2], [1, -2], [0, -3], [-1, -1]]) p.set(mid + dx, top + dy, dy === -3 ? C.PAPER : C.ACC)
+        break
+      case "blinker":
+        for (const [x, y] of bodyPix()) if (!p.get(x + 2, y)) p.set(x + 2, y, C.DIM)
+        break
+      case "kamikaze":
+        p.set(mid, top - 1, C.SHADOW)
+        p.set(mid + 1, top - 2, C.SHADOW)
+        p.set(mid + 2, top - 3, C.ACC)
+        break
+      case "leech":
+        for (let y = bot + 1; y <= bot + 3; y++) {
+          p.set(mid - 2, y, y === bot + 3 ? C.ACC : C.PAPER)
+          p.set(mid + 1, y, y === bot + 3 ? C.ACC : C.PAPER)
+        }
+        break
+      case "shover": {
+        const y0 = top + 1
+        const x0 = Math.max(0, minL - 2)
+        for (let x = x0; x < x0 + 3; x++) {
+          sym(x, y0, C.PAPER)
+          sym(x, y0 + 1, x === x0 ? C.SHADOW : C.PAPER)
+        }
+        sym(x0, y0 - 1, C.PAPER)
+        break
+      }
+      case "harpooner": {
+        const r = rowAt(midY)
+        const x = r.r + 1
+        for (let y = top; y <= midY + 2; y++) p.set(x + 1, y, C.SHADOW)
+        p.set(x + 2, top, C.PAPER)
+        p.set(x + 2, top + 1, C.PAPER)
+        p.set(x + 1, top - 1, C.PAPER)
+        break
+      }
+      case "healer":
+        for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) p.set(mid + dx, midY + 1 + dy, C.ACC)
+        break
+    }
+  }
+
+  if (o.tier === "elite") {
+    const r = rowAt(top)
+    sym(r.l, top - 1, C.ACC)
+    p.set(mid, top - 1, C.ACC)
+    p.set(mid - 1, top - 1, C.ACC)
+  }
+  if (o.tier === "boss") {
+    const r = rowAt(top)
+    for (let x = r.l; x <= W - 1 - r.l; x++) p.set(x, top - 1, C.ACC)
+    for (const x of [r.l, mid - 1, mid, W - 1 - r.l]) p.set(x, top - 2, C.ACC)
+    sym(r.l, top - 3, C.PAPER)
+  }
+  return outline(crop(p))
+}
+
+function crop(p: Pix): Pix {
+  let x0 = p.w
+  let y0 = p.h
+  let x1 = -1
+  let y1 = -1
+  for (let y = 0; y < p.h; y++)
+    for (let x = 0; x < p.w; x++)
+      if (p.get(x, y)) {
+        x0 = Math.min(x0, x)
+        y0 = Math.min(y0, y)
+        x1 = Math.max(x1, x)
+        y1 = Math.max(y1, y)
+      }
+  if (x1 < 0) return p
+  const left = x0
+  const right = p.w - 1 - x1
+  const m = Math.min(left, right)
+  const out = new Pix(p.w - 2 * m, y1 - y0 + 1)
+  for (let y = y0; y <= y1; y++) for (let x = m; x < p.w - m; x++) out.set(x - m, y - y0, p.get(x, y))
+  return out
+}
+
+const OBJ: Record<string, string[]> = {
+  shield: [".#########.", "###########", "##ooo#ooo##", "##o#####o##", "##o##+##o##", "##o#+++#o##", "##o##+##o##", ".##o###o##.", "..##o#o##..", "...##o##...", "....###....", ".....#....."],
+  armor: ["##......##", "###.##.###", "##########", "#o######o#", "#o##++##o#", "#o######o#", ".#o####o#.", ".##oooo##.", ".########.", "..######.."],
+  book: ["..#########", ".#ooooooo##", "#########o#", "#+++#####o#", "#+#+#ooo#o#", "#+++#####o#", "#####ooo#o#", "#########o#", "#ooooo###o#", "#########o.", "#########..", ".oooooooo.."],
+  battery: ["...##...", ".######.", ".#oooo#.", ".#++++#.", ".#oooo#.", ".#++++#.", ".#oooo#.", ".#++++#.", ".######."],
+  heart: [".##...##.", "####.####", "#++######", "#+#######", "#########", ".#######.", "..#####..", "...###...", "....#...."],
+  orb: ["...####...", ".##++++##.", ".#++##++#.", "#++####++#", "#+######+#", "#++####++#", ".#++##++#.", ".##++++##.", "...####..."],
+  dagger: [".........##", "........#+#", ".......#+#.", "......#+#..", ".....#+#...", "....#+#....", ".o.#+#.....", "..o##......", "..oo.......", ".o..o......", "o.........."],
+  thorn: [".#.##.#.", "..####..", "##o..o##", ".#....#.", "##o..o##", "..####..", ".#.##.#."],
+  torch: ["....+.....", "...+++....", "..++#++...", "..+###+...", "...###....", "..#####...", "..#ooo#...", "...#o#....", "...#o#....", "...#o#....", "...#o#....", "...ooo...."],
+  lantern: ["....##....", "...#..#...", "..######..", ".#o####o#.", ".#o#++#o#.", ".#o++++o#.", ".#o#++#o#.", ".#o####o#.", "..######..", "...####..."],
+  hammer: ["##########", "##########", "#oooooooo#", "....##....", "....##....", "....#o....", "....#o....", "....#o....", "....#o....", "....++...."],
+  hourglass: ["##########", ".#++++++#.", "..#++++#..", "...#++#...", "....##....", "...#..#...", "..#..+.#..", ".#..+++.#.", "##########"],
+  chalice: ["##########", "#oooooooo#", "#o++++++o#", ".#o++++o#.", "..#oooo#..", "...####...", "....##....", "....##....", "...####...", "..######.."],
+  fang: ["..####..", ".#oooo#.", "#o####o#", "#o####o#", ".#o##o#.", ".#o##o#.", "..#o+#..", "..#oo#..", "...#+...", "...+...."],
+  gauntlet: [".#.#.#....", ".#.#.#.#..", ".#.#.#.#..", ".#######..", ".########.", ".#######o#", ".#######o.", ".######o..", "..#+#+#...", "..#####..."],
+  boot: ["..#####...", "..#ooo#...", "..#####...", "..#####...", "..#####...", "..######..", "..#######.", ".#########", ".##+######", ".oooooooo#"],
+  purse: ["...#..#...", "....##....", "...####...", "..#o##o#..", ".########.", "#########o", "####++###o", "###+##+##o", "####++###o", ".#######o.", "..oooooo.."],
+  coin: ["..######..", ".#oooooo#.", "#o######o#", "#o##++##o#", "#o#+##+#o#", "#o##++##o#", "#o######o#", ".#oooooo#.", "..######.."],
+  gear: ["...#..#...", "..######..", ".########.", "####oo####", "###o..o###", "###o..o###", "####oo####", ".########.", "..######..", "...#..#..."],
+  amulet: ["#........#", ".#......#.", "..#....#..", "...#..#...", "...####...", "..#++++#..", ".#++##++#.", ".#+####+#.", "..#++++#..", "...####..."],
+}
+
+const NOUN_OBJ: [RegExp, string][] = [
+  [/^(Scale\b(?!s)|Carapace|Shield|Aegis|Bulwark)/, "shield"],
+  [/^(Breastplate|Cuirass)/, "armor"],
+  [/^(Grimoire|Scroll|Bookmark|Herbarium|Blueprint)/, "book"],
+  [/^(Cell|Battery|Phial)/, "battery"],
+  [/^(Beating Heart|Heart)/, "heart"],
+  [/^(Spark|Star Heart|Reactor)/, "orb"],
+  [/^(Whirling Blade|Dart|Dagger|Needle|Stiletto|Knife|Blade)/, "dagger"],
+  [/^(Thorn|Bramble|Urchin)/, "thorn"],
+  [/^(Torch|Wick|Flint|Bellows)/, "torch"],
+  [/^(Lantern|Censer|Brazier)/, "lantern"],
+  [/^(Chisel|Hammer|Crack)/, "hammer"],
+  [/(Hourglass)/, "hourglass"],
+  [/^(Chalice|Balm|Bandage)/, "chalice"],
+  [/^(Jaw|Fang)/, "fang"],
+  [/^(Gauntlet|Fist|Whetstone|Six-Fingered|Extra Hand)/, "gauntlet"],
+  [/^(Boot|Sandal|Feather|Wings)/, "boot"],
+  [/^(Purse|Coffer|Scales)/, "purse"],
+  [/^(Coin)/, "coin"],
+  [/^(Cog|Bolt)/, "gear"],
+  [/^(Talisman|Amulet|Fetish|Signet)/, "amulet"],
+]
+
+const PAYLOAD_OBJ: Record<string, string> = {
+  block: "shield", draw: "book", nextDraw: "book", energy: "battery", storeEnergy: "battery", dmgAdjacent: "thorn", dmgRandom: "dagger",
+  burnRandom: "torch", burnAll: "lantern", fractureRandom: "hammer", fractureAll: "hammer", heal: "chalice", thorns: "thorn", feast: "fang",
+  empower: "gauntlet", moves: "boot", gold: "purse", summonAuto: "gear", stat: "amulet",
+}
+
+const TRIGGER_BADGE: Record<string, string[]> = {
+  combatStart: ["+.+", ".+.", "+.+"],
+  turnStart: [".+.", "+++", ".+."],
+  turnEnd: ["++.", "+..", "++."],
+  kill: ["+++", "+.+", ".+."],
+  damaged: ["+.+", "+++", "..."],
+  move: ["..+", ".++", "+++"],
+  cardsPlayed: ["+++", "+.+", "+++"],
+  aspectPlayed: [".+.", "+.+", ".+."],
+}
+
+export function relicObjectPix(seed: number, noun: string | undefined, trigger: string, effect: string): Pix {
+  const rng = new Rng(seed)
+  const key = (noun && NOUN_OBJ.find(([re]) => re.test(noun))?.[1]) || PAYLOAD_OBJ[effect] || "amulet"
+  const g = OBJ[key]
+  const w = Math.max(...g.map((r) => r.length))
+  const flip = rng.chance(0.5) && ["dagger", "torch", "boot", "gauntlet", "hammer", "fang"].includes(key)
+  const badge = TRIGGER_BADGE[trigger]
+  const p = new Pix(w + (badge ? 2 : 0), g.length + (badge ? 2 : 0))
+  const swap = rng.chance(0.4)
+  g.forEach((row, y) =>
+    [...row].forEach((ch, x0) => {
+      const x = flip ? w - 1 - x0 : x0
+      if (ch === "#") p.set(x, y, C.PAPER)
+      else if (ch === "o") p.set(x, y, C.SHADOW)
+      else if (ch === "+") p.set(x, y, swap && rng.chance(0.25) ? C.PAPER : C.ACC)
+    }),
+  )
+  if (badge) badge.forEach((row, y) => [...row].forEach((ch, x) => ch === "+" && p.set(w - 1 + x, g.length - 1 + y, C.ACC)))
+  return outline(p)
+}

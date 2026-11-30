@@ -37,7 +37,7 @@ import { loseCombat, winCombat } from "../game/run"
 import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { automatonTexture, creatureTexture, glyphTexture, heroTexture, overlayTexture, potionTex, tileTexture } from "../gfx/sprites"
+import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
@@ -207,7 +207,7 @@ export class CombatScene extends Scene {
         1100 + i * 320,
         () => {
           const f = pool[Math.floor(Math.random() * pool.length)]
-          v.body.texture = creatureTexture(f.sprite, f.tier === "boss" ? 16 : f.tier === "minion" ? 10 : 12, f.body, f.tier === "boss" ? "boss" : "enemy")
+          v.body.texture = speciesTexture(f)
           v.body.alpha = 0.55
         },
         () => {
@@ -244,7 +244,7 @@ export class CombatScene extends Scene {
     const c = new Container()
     const sp = speciesOf(this.cs, u)
     const boss = sp?.tier === "boss"
-    const tex = u.side === "hero" ? heroTexture(this.run.heroSprite, this.run.aspects) : u.side === "ally" ? automatonTexture(u.auto ?? "turret") : creatureTexture(sp!.sprite, boss ? 16 : sp!.tier === "minion" ? 10 : 12, sp!.body, boss ? "boss" : "enemy")
+    const tex = u.side === "hero" ? heroTexture(this.run.heroSprite, this.run.aspects) : u.side === "ally" ? automatonTexture(u.auto ?? "turret") : speciesTexture(sp!)
     const shield = new Graphics()
     c.addChild(shield)
     if (u.side === "hero") {
@@ -257,11 +257,6 @@ export class CombatScene extends Scene {
     body.anchor.set(0.5, 0.5)
     body.scale.set(2)
     body.position.set(0, boss ? -4 : -2)
-    if (sp?.tier === "elite") {
-      const crown = new Graphics()
-      for (let i = 0; i < 3; i++) crown.rect(-6 + i * 5, -22, 3, 3).fill({ color: palette.accent })
-      c.addChild(crown)
-    }
     c.addChild(body)
     c.addChild(aura)
     const hud = new Container()
@@ -1938,7 +1933,7 @@ export class CombatScene extends Scene {
         if (u.stunGuard) lines.push({ text: lang === "fr" ? `Tenace : immunisé à l'étourdissement (${u.stunGuard} tours).` : `Tenacious: immune to stun (${u.stunGuard} turns).`, size: 15, color: palette.accent })
         if (u.fury) lines.push({ text: lang === "fr" ? `Furie : attaques +${u.fury}.` : `Fury: attacks +${u.fury}.`, size: 15, color: palette.accent })
       }
-      inspect(sp.name[lang], lines, { icon: creatureTexture(sp.sprite, sp.tier === "boss" ? 16 : sp.tier === "minion" ? 10 : 12, sp.body, sp.tier === "boss" ? "boss" : "enemy") })
+      inspect(sp.name[lang], lines, { icon: speciesTexture(sp) })
       return
     }
     if (cell) {

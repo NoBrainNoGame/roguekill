@@ -1,49 +1,31 @@
 import { Texture } from "pixi.js"
-import { effectIconCells, type IconCell, miniGlyph, potionShape, relicFrame, relicPayloadShape } from "./effectIcons"
+import { effectIconCells, type IconCell, potionShape } from "./effectIcons"
 import { Rng } from "../engine/rng"
+import { C, type Col, Pix, type Prob, creaturePix, creatureSprite, outline, relicObjectPix } from "./pixcore"
+export { C, Pix }
 import type { Terrain } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "./palette"
 
-export const C = { T: 0, INK: 1, PAPER: 2, ACC: 3, DIM: 4, SHADOW: 5 } as const
-type Col = (typeof C)[keyof typeof C]
-
-export class Pix {
-  data: Uint8Array
-  constructor(
-    public w: number,
-    public h: number,
-  ) {
-    this.data = new Uint8Array(w * h)
+function toTexture(p: Pix): Texture {
+  const cv = document.createElement("canvas")
+  cv.width = p.w
+  cv.height = p.h
+  const ctx = cv.getContext("2d")!
+  const img = ctx.createImageData(p.w, p.h)
+  const cols = [0, INK, PAPER, palette.accent, palette.accentDim, SHADOW]
+  for (let i = 0; i < p.data.length; i++) {
+    const c = p.data[i]
+    if (!c) continue
+    const v = cols[c]
+    img.data[i * 4] = (v >> 16) & 255
+    img.data[i * 4 + 1] = (v >> 8) & 255
+    img.data[i * 4 + 2] = v & 255
+    img.data[i * 4 + 3] = 255
   }
-  set(x: number, y: number, c: Col): void {
-    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return
-    this.data[y * this.w + x] = c
-  }
-  get(x: number, y: number): Col {
-    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return 0
-    return this.data[y * this.w + x] as Col
-  }
-  toTexture(): Texture {
-    const cv = document.createElement("canvas")
-    cv.width = this.w
-    cv.height = this.h
-    const ctx = cv.getContext("2d")!
-    const img = ctx.createImageData(this.w, this.h)
-    const cols = [0, INK, PAPER, palette.accent, palette.accentDim, SHADOW]
-    for (let i = 0; i < this.data.length; i++) {
-      const c = this.data[i]
-      if (!c) continue
-      const v = cols[c]
-      img.data[i * 4] = (v >> 16) & 255
-      img.data[i * 4 + 1] = (v >> 8) & 255
-      img.data[i * 4 + 2] = v & 255
-      img.data[i * 4 + 3] = 255
-    }
-    ctx.putImageData(img, 0, 0)
-    const tex = Texture.from(cv)
-    tex.source.scaleMode = "nearest"
-    return tex
-  }
+  ctx.putImageData(img, 0, 0)
+  const tex = Texture.from(cv)
+  tex.source.scaleMode = "nearest"
+  return tex
 }
 
 const cache = new Map<string, Texture>()
@@ -51,136 +33,10 @@ export function cached(k: string, make: () => Pix): Texture {
   const full = `${k}|${palette.hue.toFixed(3)}`
   let t = cache.get(full)
   if (!t) {
-    t = make().toTexture()
+    t = toTexture(make())
     cache.set(full, t)
   }
   return t
-}
-
-function outline(src: Pix, color: Col = C.INK): Pix {
-  const out = new Pix(src.w + 2, src.h + 2)
-  for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) if (src.get(x, y)) out.set(x + 1, y + 1, src.get(x, y))
-  for (let y = 0; y < out.h; y++)
-    for (let x = 0; x < out.w; x++) {
-      if (out.get(x, y)) continue
-      const n = out.get(x - 1, y) || out.get(x + 1, y) || out.get(x, y - 1) || out.get(x, y + 1)
-      if (n && n !== color) out.set(x, y, color)
-    }
-  return out
-}
-
-type Prob = (x: number, y: number, s: number) => number
-
-const BODIES: Prob[] = [
-  (x, y, s) => 1.15 - Math.hypot(x / (s / 2), (y - s / 2) / (s / 2)),
-  (x, y, s) => (y < s * 0.3 ? 0.95 - x / (s * 0.25) : y < s * 0.7 ? 1 - x / (s * 0.4) : x > s * 0.08 && x < s * 0.3 ? 0.8 : 0.1),
-  (x, y, s) => (y > s * 0.25 && y < s * 0.7 ? 1 - x / (s * 0.55) + 0.2 : y >= s * 0.7 ? (x % 2 ? 0.7 : 0.1) : 0.25 - x / s),
-  (x, y, s) => 0.55 + 0.4 * Math.sin(x * 2.1 + y * 1.3) - x / (s * 0.8),
-  (x, y, s) => (y < s * 0.55 ? 1.1 - Math.hypot(x / (s * 0.45), (y - s * 0.35) / (s * 0.3)) : x % 2 === 0 ? 0.75 - x / s : 0.1),
-  (x, y, s) => 1.2 - Math.hypot(x / (s * 0.42), (y - s / 2) / (s * 0.42)),
-  (x, y, s) => {
-    const d = Math.hypot(x, y - s / 2)
-    const a = Math.atan2(y - s / 2, x)
-    return d < s * 0.28 ? 1 : Math.cos(a * 6) > 0.75 && d < s * 0.5 ? 0.95 : 0.03
-  },
-  (x, y, s) => {
-    const cx = s * 0.12 + Math.sin((y / s) * Math.PI * 2) * s * 0.08
-    return y < s * 0.28 ? (x < s * 0.26 ? 0.95 : 0.05) : Math.abs(x - cx) < s * 0.12 ? 0.95 : 0.04
-  },
-  (x, y, s) => (y > s * 0.3 && y < s * 0.62 ? (x < s * 0.45 ? 0.95 : 0.1) : (y >= s * 0.62 || y < s * 0.3) && Math.floor(x) % 2 === 0 && x < s * 0.48 ? 0.8 : 0.03),
-]
-
-function smoothKeepLargest(g: boolean[][]): boolean[][] {
-  const h = g.length
-  const w = g[0].length
-  const cnt = (x: number, y: number) => {
-    let n = 0
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && g[y + dy]?.[x + dx]) n++
-    return n
-  }
-  const s = g.map((row, y) => row.map((v, x) => (v ? cnt(x, y) >= 2 : cnt(x, y) >= 5)))
-  const seen = s.map((r) => r.map(() => false))
-  let best: [number, number][] = []
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      if (!s[y][x] || seen[y][x]) continue
-      const comp: [number, number][] = []
-      const st: [number, number][] = [[x, y]]
-      seen[y][x] = true
-      while (st.length) {
-        const [cx, cy] = st.pop()!
-        comp.push([cx, cy])
-        for (const [dx, dy] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ]) {
-          const nx = cx + dx
-          const ny = cy + dy
-          if (nx >= 0 && ny >= 0 && nx < w && ny < h && s[ny][nx] && !seen[ny][nx]) {
-            seen[ny][nx] = true
-            st.push([nx, ny])
-          }
-        }
-      }
-      if (comp.length > best.length) best = comp
-    }
-  const out = s.map((r) => r.map(() => false))
-  for (const [x, y] of best) out[y][x] = true
-  return out
-}
-
-export function creaturePix(seed: number, size: number, body: number, fill: Col, eye: Col): Pix {
-  const rng = new Rng(seed)
-  const half = size / 2
-  const prob = BODIES[body % BODIES.length]
-  let g: boolean[][] = []
-  let tries = 0
-  do {
-    g = []
-    for (let y = 0; y < size; y++) {
-      const row: boolean[] = new Array(size).fill(false)
-      for (let x = 0; x < half; x++) {
-        const v = rng.next() < prob(half - 1 - x + 0.5, y + 0.5, size)
-        row[x] = v
-        row[size - 1 - x] = v
-      }
-      g.push(row)
-    }
-    g = smoothKeepLargest(g)
-    tries++
-  } while (g.flat().filter(Boolean).length < size * size * (tries > 12 ? 0.22 : 0.36) && tries < 24)
-  const p = new Pix(size, size)
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (g[y][x]) p.set(x, y, fill)
-  for (let y = 1; y < size - 1; y++)
-    for (let x = 1; x < half; x++) {
-      if (g[y][x] && (x + y * 2) % 4 === 0 && rng.chance(0.25) && y > size * 0.5) {
-        p.set(x, y, C.SHADOW)
-        p.set(size - 1 - x, y, C.SHADOW)
-      }
-    }
-  const eyeRows: number[] = []
-  for (let y = Math.floor(size * 0.2); y < size * 0.55; y++) if (g[y].filter(Boolean).length >= 4) eyeRows.push(y)
-  const ey = eyeRows.length ? rng.pick(eyeRows) : Math.floor(size * 0.35)
-  const cyclops = rng.chance(0.25)
-  if (cyclops) {
-    p.set(half - 1, ey, eye)
-    p.set(half, ey, eye)
-    if (rng.chance(0.5)) {
-      p.set(half - 1, ey + 1, eye)
-      p.set(half, ey + 1, eye)
-    }
-  } else {
-    const ex = rng.int(1, Math.max(1, Math.floor(half * 0.6)))
-    p.set(half - 1 - ex, ey, eye)
-    p.set(half + ex, ey, eye)
-    if (rng.chance(0.3)) {
-      p.set(half - 1 - ex, ey + 2, eye)
-      p.set(half + ex, ey + 2, eye)
-    }
-  }
-  return outline(p)
 }
 
 export function heroPix(seed: number, aspects: string[]): Pix {
@@ -412,6 +268,10 @@ export function heroTexture(seed: number, aspects: string[]): Texture {
   return cached(`hero:${seed}:${aspects.join(",")}`, () => heroPix(seed, aspects))
 }
 
+export function speciesTexture(sp: { sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }): Texture {
+  return cached(`sp:${sp.sprite}:${sp.body}:${sp.tier}:${sp.behaviors.join(",")}:${sp.traits.join(",")}`, () => creatureSprite({ seed: sp.sprite, body: sp.body, tier: sp.tier as "normal", behaviors: sp.behaviors, traits: sp.traits }))
+}
+
 export function creatureTexture(seed: number, size: number, body: number, kind: "enemy" | "hero" | "boss"): Texture {
   return cached(`cr:${seed}:${size}:${body}:${kind}`, () => {
     if (kind === "hero") return creaturePix(seed, size, [1, 4, 1, 3][seed % 4], C.ACC, C.INK)
@@ -505,51 +365,13 @@ export function cardIcon(card: { icon: number; aspect: string; effects: { k: str
   return cardIconTexture(card.icon, card.aspect, card.effects.map((e) => e.k), card.target.kind)
 }
 
-function miniInto(p: Pix, glyph: string[], ox: number, oy: number, c: Col): void {
-  glyph.forEach((row, y) => [...row].forEach((ch, x) => ch === "#" && p.set(ox + x, oy + y, c)))
+
+export function relicTexture(seed: number, trigger?: string, effect?: { k: string; stat?: string }, noun?: string): Texture {
+  return cached(`ri:${seed}:${trigger ?? ""}:${effect?.k ?? ""}:${noun ?? ""}`, () => relicObjectPix(seed, noun, trigger ?? "", effect?.k ?? ""))
 }
 
-export function relicTexture(seed: number, trigger?: string, effect?: { k: string; stat?: string }): Texture {
-  return cached(`ri:${seed}:${trigger ?? ""}:${effect?.k ?? ""}:${effect?.stat ?? ""}`, () => {
-    const rng = new Rng(seed)
-    if (!trigger || !effect) {
-      const s = 10
-      const shape = rng.int(0, 3)
-      const p = new Pix(s, s)
-      for (let y = 0; y < s; y++)
-        for (let x = 0; x < s / 2; x++) {
-          const cx = s / 2 - 1 - x + 0.5
-          const cy = y + 0.5 - s / 2
-          const d = Math.hypot(cx, cy)
-          let on = false
-          if (shape === 0) on = d > 2.2 && d < 4.6
-          if (shape === 1) on = cx + Math.abs(cy) < 4.6
-          if (shape === 2) on = Math.abs(cy) < 4.6 && cx < 3.5 - cy * 0.3
-          if (shape === 3) on = d < 4.6 && (Math.abs(cx) < 1.2 || Math.abs(cy) < 1.2 || d < 2.6)
-          if (!on || rng.chance(0.08)) continue
-          const c: Col = d < 1.8 ? C.ACC : rng.chance(0.12) ? C.SHADOW : C.PAPER
-          p.set(x, y, c)
-          p.set(s - 1 - x, y, c)
-        }
-      return outline(p)
-    }
-    const s = 12
-    const frame = relicFrame(trigger)
-    const p = new Pix(s, s)
-    for (let y = 0; y < s; y++)
-      for (let x = 0; x < s / 2; x++) {
-        if (!frame(s / 2 - 1 - x + 0.5, y)) continue
-        const c: Col = rng.chance(0.15) ? C.SHADOW : C.PAPER
-        p.set(x, y, c)
-        p.set(s - 1 - x, y, c)
-      }
-    miniInto(p, miniGlyph(relicPayloadShape(effect.k, effect.stat)), 4 + (rng.chance(0.5) ? 0 : 1) - 0, 4, C.ACC)
-    return outline(p)
-  })
-}
-
-export function relicTex(r: { icon: number; trigger: string; effect: { k: string; stat?: string } }): Texture {
-  return relicTexture(r.icon, r.trigger, r.effect as { k: string; stat?: string })
+export function relicTex(r: { icon: number; trigger: string; effect: { k: string; stat?: string }; name?: { en: string } }): Texture {
+  return relicTexture(r.icon, r.trigger, r.effect as { k: string; stat?: string }, r.name?.en)
 }
 
 export function potionTexture(seed: number, effects?: string[], targetKind?: string): Texture {
