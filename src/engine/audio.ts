@@ -25,6 +25,7 @@ export type Sfx =
   | "door"
   | "heal"
   | "create"
+  | "relic"
   | "exhaust"
 
 class Synth {
@@ -195,6 +196,10 @@ class Synth {
       case "create":
         for (let i = 0; i < 4; i++) this.tone("sine", 900 + i * 260, 1300 + i * 300, 0.07, 0.07, i * 0.035)
         this.burst(0.15, 5000, 2, 0.06, "highpass", 0.02)
+        break
+      case "relic":
+        this.tone("triangle", 1320, 1760, 0.09, 0.09)
+        this.tone("sine", 1980, 2640, 0.12, 0.05, 0.04)
         break
       case "exhaust":
         this.burst(0.32, 2200, 2.5, 0.22, "bandpass", 0, 300)

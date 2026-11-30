@@ -273,7 +273,7 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
   inspectorStack.push(layer)
 }
 
-export function inspectCard(card: Card, mods?: Mods): void {
+export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []): void {
   const lang = getLang()
   const lines: InspectLine[] = [
     { text: `${t("cost", { n: card.cost })} · ${targetLabel(card.target, lang)} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
@@ -282,6 +282,7 @@ export function inspectCard(card: Card, mods?: Mods): void {
   ]
   for (const k of cardKeywords(card)) if (KEYWORDS[k]) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
   for (const e of card.effects) if (e.k === "summon") lines.push({ text: autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang), color: PAPER, size: 15 })
+  lines.push(...extra)
   inspect(cardTitle(card, lang), lines, { icon: cardIconTexture(card.icon, card.aspect), iconScale: 3 })
 }
 

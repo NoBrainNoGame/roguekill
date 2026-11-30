@@ -21,6 +21,8 @@ import {
   isVeiled,
   playCard,
   rangeCells,
+  relicProgress,
+  relicsFedBy,
   resetTurn,
   speciesOf,
   unitAt,
@@ -29,7 +31,7 @@ import {
 } from "../game/combat"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
-import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, targetLabel, TERRAIN, TRAIT } from "../game/text"
+import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, relicEffectShort, relicText, targetLabel, TERRAIN, TRAIT } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { automatonTexture, creatureTexture, heroTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
@@ -535,9 +537,24 @@ export class CombatScene extends Scene {
     const strip = relicStrip(this.run, W - 110)
     strip.position.set(8, 34)
     this.hud.addChild(strip)
+    const fed = new Set((this.activeCard() ? relicsFedBy(cs, this.run, this.activeCard()!) : []).map((r) => r.uid))
     this.run.relics.forEach((r, i) => {
       const s = strip.children[i] as Sprite
-      if (s) this.relicSprites.set(r.uid, s)
+      if (!s) return
+      this.relicSprites.set(r.uid, s)
+      const cx = strip.x + s.x + s.width / 2
+      if (fed.has(r.uid)) {
+        const g = new Graphics()
+        g.rect(strip.x + s.x - 2, strip.y + s.y - 2, s.width + 4, s.height + 4).stroke({ color: palette.accent, width: 2 })
+        this.hud.addChildAt(g, this.hud.getChildIndex(strip))
+      }
+      const pr = relicProgress(cs, r)
+      if (pr) {
+        const ready = pr[0] === pr[1] - 1
+        const tt = txt(`${pr[0]}/${pr[1]}`, { size: 12, ax: 0.5, ay: 0, color: ready ? palette.accent : 0xa9a59b })
+        tt.position.set(cx, strip.y + s.y + s.height - 3)
+        this.hud.addChild(tt)
+      }
     })
     let x = W - 8
     for (const k of [...this.run.consumables].reverse()) {
@@ -755,6 +772,17 @@ export class CombatScene extends Scene {
       cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
       this.shownCards.set(card.uid, { card, x: x0 + i * spacing, y: this.handY })
       this.cardViews.set(card.uid, cv)
+      const feeds = relicsFedBy(cs, this.run, card)
+      if (feeds.length) {
+        const mk = sprite(glyphTexture("spark", "accent"), 2, 0.5, 0.5)
+        mk.position.set(CARD_W - 8, card.upgraded ? 22 : 8)
+        cv.addChild(mk)
+        if (feeds.length > 1) {
+          const nt = txt(String(feeds.length), { size: 12, ax: 1, ay: 0.5, color: palette.accent })
+          nt.position.set(CARD_W - 14, mk.y)
+          cv.addChild(nt)
+        }
+      }
       const was = before.get(card.uid)
       if (was) this.slide(cv, was)
       else if (!prev.has(card.uid)) {
@@ -769,7 +797,7 @@ export class CombatScene extends Scene {
       }
       press(cv, {
         tap: () => this.onCardTap(card),
-        long: () => inspectCard(card, mods),
+        long: () => inspectCard(card, mods, this.feedLines(card)),
         dragStart: (e) => this.dragStart(card, e),
         dragMove: (e) => this.dragMove(e),
         dragEnd: (e) => this.dragEnd(card, e),
@@ -782,6 +810,131 @@ export class CombatScene extends Scene {
         const selView = this.hand.children[selIdx]
         this.hand.setChildIndex(selView, this.hand.children.length - 1)
       }
+    }
+  }
+
+  private feedLines(card: Card): { text: string; color?: number; size?: number }[] {
+    const lang = getLang()
+    const feeds = relicsFedBy(this.cs, this.run, card)
+    if (!feeds.length) return []
+    const out: { text: string; color?: number; size?: number }[] = [{ text: lang === "fr" ? "Déclenche tes reliques :" : "Triggers your relics:", color: palette.accent, size: 16 }]
+    for (const r of feeds) {
+      const pr = relicProgress(this.cs, r)
+      out.push({ text: `${r.name[lang]}${pr ? ` (${pr[0]}/${pr[1]})` : ""} — ${relicText(r, lang)}`, size: 15 })
+    }
+    return out
+  }
+
+  private relicCombo = 0
+  private comboText: Container | null = null
+
+  private hudFloat(x: number, y: number, text: string, color = PAPER, size = 14): void {
+    const tt = txt(text, { size, ax: 0.5, ay: 0.5, color })
+    const bg = new Graphics()
+    bg.rect(-tt.width / 2 - 3, -tt.height / 2, tt.width + 6, tt.height).fill({ color: INK, alpha: 0.85 })
+    bg.rect(-tt.width / 2 - 3, -tt.height / 2, tt.width + 6, tt.height).stroke({ color, width: 1 })
+    const c = new Container()
+    c.addChild(bg, tt)
+    c.position.set(Math.max(tt.width / 2 + 4, Math.min(W - tt.width / 2 - 4, x)), y)
+    this.cardFx.addChild(c)
+    const y0 = c.y
+    this.spawn(
+      new Sequence([
+        tween(900, (k) => {
+          if (c.destroyed) return
+          c.y = y0 + k * 14
+          c.alpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1
+        }),
+        new Lambda(() => !c.destroyed && c.destroy({ children: true })),
+      ]),
+    )
+  }
+
+  private relicFx(uid: string, n: number): void {
+    const s = this.relicSprites.get(uid)
+    const r = this.run.relics.find((x) => x.uid === uid)
+    if (!s || s.destroyed || !r) return
+    const sx = s.x
+    const sy = s.y
+    const base = s.scale.x
+    const parent = s.parent
+    const p = this.root.toLocal(s.toGlobal({ x: s.texture.width / 2, y: s.texture.height / 2 }))
+    audio.play("relic")
+    const ring = new Graphics()
+    this.cardFx.addChild(ring)
+    this.spawn(
+      new Sequence([
+        tween(380, (k) => {
+          if (!s.destroyed && s.parent === parent) {
+            const sc = base * (1 + Math.sin(k * Math.PI) * 0.6)
+            s.scale.set(sc)
+            s.position.set(sx - (s.texture.width * (sc - base)) / 2, sy - (s.texture.height * (sc - base)) / 2)
+          }
+          if (ring.destroyed) return
+          ring.clear()
+          const rr = 10 + k * 22
+          ring.rect(p.x - rr, p.y - rr, rr * 2, rr * 2).stroke({ color: palette.accent, width: 2, alpha: 1 - k })
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2 + k
+            ring.rect(p.x + Math.cos(a) * rr * 1.2 - 1, p.y + Math.sin(a) * rr * 1.2 - 1, 3, 3).fill({ color: PAPER, alpha: 1 - k })
+          }
+        }),
+        new Lambda(() => {
+          if (!s.destroyed) {
+            s.scale.set(base)
+            s.position.set(sx, sy)
+          }
+          if (!ring.destroyed) ring.destroy()
+        }),
+      ]),
+    )
+    const label = relicEffectShort(r, n, getLang())
+    if (label) this.hudFloat(p.x, p.y + 24, label, palette.accent, 14)
+    const selfFx = ["block", "heal", "draw", "energy", "empower", "feast", "storeEnergy", "nextDraw", "summonAuto", "gold"]
+    const hv = this.views.get(this.cs.hero.id)
+    if (selfFx.includes(r.effect.k) && hv) {
+      const to = { x: this.board.x + hv.c.x, y: this.board.y + hv.c.y - 10 }
+      const dot = new Graphics()
+      dot.rect(-3, -3, 6, 6).fill({ color: palette.accent })
+      const trail = new Graphics()
+      this.cardFx.addChild(trail, dot)
+      this.spawn(
+        new Sequence([
+          tween(420, (k) => {
+            if (dot.destroyed) return
+            const x = p.x + (to.x - p.x) * k
+            const y = p.y + (to.y - p.y) * k - Math.sin(k * Math.PI) * 30
+            dot.position.set(x, y)
+            trail.rect(x - 1, y - 1, 2, 2).fill({ color: palette.accent, alpha: 0.6 })
+            trail.alpha = 1 - k * 0.5
+          }, easeInQuad),
+          new Lambda(() => {
+            if (!dot.destroyed) dot.destroy()
+            if (!trail.destroyed) trail.destroy()
+          }),
+        ]),
+      )
+    }
+    this.relicCombo += 1
+    if (this.relicCombo >= 2) {
+      if (this.comboText && !this.comboText.destroyed) this.comboText.destroy({ children: true })
+      const c = new Container()
+      const tt = txt(`${getLang() === "fr" ? "SYNERGIE" : "SYNERGY"} ×${this.relicCombo}`, { size: 16, ax: 0.5, ay: 0.5, color: INK, title: true })
+      const bg = new Graphics()
+      bg.rect(-tt.width / 2 - 6, -tt.height / 2 - 2, tt.width + 12, tt.height + 4).fill({ color: palette.accent })
+      c.addChild(bg, tt)
+      c.position.set(W / 2, this.boardY + 10)
+      this.cardFx.addChild(c)
+      this.comboText = c
+      if (this.relicCombo >= 3) triggerGlitch(0.25, 140)
+      this.spawn(
+        new Sequence([
+          tween(160, (k) => !c.destroyed && c.scale.set(1.5 - 0.5 * k)),
+          new Wait(700),
+          tween(300, (k) => !c.destroyed && (c.alpha = 1 - k)),
+          new Lambda(() => !c.destroyed && c.destroy({ children: true })),
+        ]),
+      )
     }
   }
 
@@ -1161,6 +1314,7 @@ export class CombatScene extends Scene {
   }
 
   private async animate(ev: GameEvent[]): Promise<void> {
+    this.relicCombo = 0
     const chips: Chip[] = []
     for (const e of ev) {
       const c = this.eventChip(e)
@@ -1550,12 +1704,7 @@ export class CombatScene extends Scene {
       case "text":
         return new Sequence([new Lambda(() => this.floatText(this.px(e.at), loc(e.text), palette.accent, 15)), new Wait(120)])
       case "relic":
-        return new Lambda(() => {
-          const s = this.relicSprites.get(e.uid)
-          if (!s) return
-          const sy = s.y
-          this.spawn(new Sequence([tween(260, (k) => !s.destroyed && (s.y = sy - Math.sin(k * Math.PI) * 6)), new Lambda(() => !s.destroyed && (s.y = sy))]))
-        })
+        return new Sequence([new Lambda(() => this.relicFx(e.uid, e.n)), new Wait(140)])
       case "draw":
         return null
       case "phase":

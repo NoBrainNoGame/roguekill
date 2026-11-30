@@ -165,3 +165,19 @@ describe("hunger", () => {
     expect(cs.enemies[0].hp).toBe(14)
   })
 })
+
+describe("spectral exhaust", () => {
+  it("spectral cards count as exhausted when played and when they fade", () => {
+    const run = setup()
+    const cs = run.combat!
+    run.relics = [{ uid: "rx", name: { fr: "", en: "" }, trigger: "exhaust", effect: { k: "block", n: 1 }, rarity: "common", icon: 1, family: "core" } as never]
+    playCard(cs, run, card([{ k: "block", n: 2 }, { k: "echo" }], { kind: "self" }, "skill"), null)
+    playCard(cs, run, card([{ k: "block", n: 2 }, { k: "echo" }], { kind: "self" }, "skill"), null)
+    const before = cs.hero.block
+    playCard(cs, run, cs.hand[0], null)
+    expect(cs.hero.block).toBe(before + 2 + 1)
+    expect(cs.hand.filter((h) => h.ghost)).toHaveLength(1)
+    const ev = endTurn(cs, run)
+    expect(ev.filter((e) => e.t === "relic")).toHaveLength(1)
+  })
+})

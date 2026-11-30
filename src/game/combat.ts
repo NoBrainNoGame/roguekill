@@ -30,7 +30,7 @@ export type GameEvent =
   | { t: "curse"; id: string; to: string }
   | { t: "reveal"; id: string }
   | { t: "text"; at: Hex; text: Loc }
-  | { t: "relic"; uid: string }
+  | { t: "relic"; uid: string; n: number }
   | { t: "draw"; n: number }
   | { t: "phase"; side: "enemy" | "player" }
   | { t: "corrupt"; n: number }
@@ -334,7 +334,7 @@ function triggerRelicsInner(c: Ctx, trig: Trigger, info: { aspect?: string; sour
 function applyRelic(c: Ctx, r: Relic, n: number, source?: Unit): void {
   const e = r.effect
   const hero = c.cs.hero
-  c.ev.push({ t: "relic", uid: r.uid })
+  c.ev.push({ t: "relic", uid: r.uid, n })
   switch (e.k) {
     case "block":
       gainBlock(c, hero, n)
@@ -930,6 +930,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   if (!card.effects.some((e) => e.k === "replay")) cs.lastPlayed = card
   if (!fromConsumable) {
     if (card.ghost) {
+      triggerRelics(c, "exhaust")
     } else if (card.exhaust) {
       cs.exhausted.push(card)
       triggerRelics(c, "exhaust")
@@ -946,6 +947,51 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   }
   if (cs.enemies.length === 0 && cs.phase === "player") cs.phase = "won"
   return done(c)
+}
+
+export function relicsFedBy(cs: CombatState, run: RunState, card: Card): Relic[] {
+  const fx = new Set(card.effects.map((e) => e.k))
+  const cost = cardCost(cs, run, card)
+  return run.relics.filter((r) => {
+    switch (r.trigger) {
+      case "aspectPlayed":
+        return r.aspect === card.aspect
+      case "zeroCost":
+        return cost === 0
+      case "exhaust":
+        return !!card.exhaust || !!card.ghost
+      case "ghostPlayed":
+        return !!card.ghost
+      case "push":
+      case "bump":
+        return fx.has("push") || fx.has("pull")
+      case "summoned":
+        return fx.has("summon")
+      case "terrainMade":
+        return fx.has("crystal") || fx.has("voidify") || fx.has("ember") || fx.has("portal")
+      case "crystalBreak":
+        return fx.has("shatter")
+      case "stunned":
+        return fx.has("stun")
+      case "charmed":
+        return fx.has("charm")
+      case "move":
+        return card.target.kind === "blink" || card.target.kind === "dash" || fx.has("swap")
+      case "healed":
+        return fx.has("heal") || fx.has("lifesteal")
+      case "cardsPlayed":
+        return !!r.every && (cs.cardsThisTurn + 1) % r.every === 0
+      default:
+        return false
+    }
+  })
+}
+
+export function relicProgress(cs: CombatState, r: Relic): [number, number] | null {
+  if (!r.every || r.every < 2) return null
+  if (r.trigger === "turnStart") return [cs.turn % r.every, r.every]
+  if (r.trigger === "cardsPlayed") return [cs.cardsThisTurn % r.every, r.every]
+  return [(cs.relicCounters[r.uid] ?? 0) % r.every, r.every]
 }
 
 export function ghostOf(cs: CombatState, card: Card): Card | null {
@@ -1301,7 +1347,10 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   const hero = cs.hero
   triggerRelics(c, "turnEnd", { qty: { energyLeft: cs.energy, movesLeft: cs.freeMoves, handLeft: cs.hand.length } })
   if (cs.phase !== "player") return done(c)
+  const faded = cs.hand.filter((h) => h.ghost).length
   cs.hand = cs.hand.filter((h) => !h.ghost)
+  for (let i = 0; i < faded && cs.phase === "player"; i++) triggerRelics(c, "exhaust")
+  if (cs.phase !== "player") return done(c)
   tickStatuses(c, hero)
   if (cs.phase !== "player") return done(c)
   if (cs.allies?.length) {

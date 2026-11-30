@@ -109,7 +109,7 @@ export const KEYWORDS: Record<string, Loc> = {
   impact: L("Impact X : à ton arrivée, inflige X à chaque ennemi adjacent.", "Impact X: when you land, deal X to each adjacent enemy."),
   echo: L("Réplique : ajoute à ta main une copie Spectrale de cette carte.", "Replica: adds a Spectral copy of this card to your hand."),
   replay: L("Rejoue : ajoute à ta main une copie Spectrale de la dernière carte jouée ce tour.", "Replay: adds a Spectral copy of the last card played this turn to your hand."),
-  ghost: L("Spectrale : coûte 0, disparaît après usage ou en fin de tour.", "Spectral: costs 0, vanishes after use or at end of turn."),
+  ghost: L("Spectrale : coûte 0 et s'épuise après usage ou en fin de tour (compte comme une carte épuisée pour tes reliques).", "Spectral: costs 0 and exhausts after use or at end of turn (counts as an exhausted card for your relics)."),
   charm: L("Emprise X : l'ennemi s'en prend à l'ennemi le plus proche au lieu de toi, pour ses X prochaines attaques. Ses intentions changent tout de suite ; s'il ne peut atteindre personne, il se rapproche de ses alliés. Les boss sont immunisés.", "Thrall X: the enemy attacks the nearest enemy instead of you, for its next X attacks. Its intents change right away; if it can't reach anyone, it moves toward its allies. Bosses are immune."),
   feast: L("Festin : chaque ennemi tué par cette carte te donne +1 dégât sur toutes tes attaques jusqu'à la fin du combat.", "Feast: each enemy killed by this card gives you +1 damage on all your attacks until the end of combat."),
   execute: L("Exécute X : tue la cible si elle a X PV ou moins, Armure ignorée.", "Execute X: kills the target if it has X HP or less, ignoring Block."),
@@ -271,6 +271,14 @@ const SCALE_UNIT: Record<string, Loc> = {
 const COND: Record<string, Loc> = {
   fullHp: L("si tes PV sont au max", "if your HP is full"),
   lowHp: L("si tes PV sont sous la moitié", "if you are below half HP"),
+}
+
+export function relicEffectShort(r: Relic, n: number, lang: Lang): string {
+  if (r.effect.k === "summonAuto") return autoName(r.effect.auto, lang)
+  const f = RFX[r.effect.k]
+  if (!f) return ""
+  const s = tr(f, lang, { n }).replace(/\s*\(.*\)$/, "")
+  return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
 export function relicText(r: Relic, lang: Lang): string {
