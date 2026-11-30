@@ -40,7 +40,7 @@ Jeu : https://roguekill.nobrainnogame.ghom.fr
 ## Boucle de combat
 
 1. Début du tour joueur : pioche jusqu'à 5 cartes en main (seules les cartes manquantes), énergie = 3, armure remise à 0, déplacement gratuit disponible.
-2. Le joueur joue des cartes et/ou se déplace d'une case gratuitement.
+2. Le joueur joue des cartes et/ou se déplace d'une case gratuitement. Glisser une carte le long de la main la range ailleurs (les autres glissent pour lui faire de la place).
 3. Fin du tour : les cartes non jouées restent en main (les copies Spectrales disparaissent), les statuts du héros s'écoulent.
 4. Phase ennemie : chaque ennemi, dans l'ordre affiché, exécute l'intention annoncée. Puis tous bougent et annoncent leur prochaine intention.
 

@@ -75,6 +75,7 @@ export class CombatScene extends Scene {
   private hand!: Container
   private cardFx!: Container
   private shownCards = new Map<string, { card: Card; x: number; y: number }>()
+  private cardViews = new Map<string, Container>()
   private views = new Map<string, UnitView>()
   private tileSprites = new Map<string, Sprite>()
   private relicSprites = new Map<string, Sprite>()
@@ -134,6 +135,7 @@ export class CombatScene extends Scene {
     this.info = new Container()
     this.cardFx = new Container()
     this.shownCards.clear()
+    this.cardViews.clear()
     this.root.addChild(this.board, this.hud, this.info, this.bar, this.hand, this.cardFx)
     this.board.hitArea = new Rectangle(-10, -10, BOARD_W + 20, boardH + 20)
     press(this.board, {
@@ -688,7 +690,51 @@ export class CombatScene extends Scene {
     this.bar.addChild(end)
   }
 
+  private handSlots(n: number): { x0: number; spacing: number } {
+    const spacing = n <= 5 ? CARD_W + 6 : (W - 16 - CARD_W) / (n - 1)
+    return { x0: (W - (spacing * (n - 1) + CARD_W)) / 2, spacing }
+  }
+
+  private slide(cv: Container, from: { x: number; y: number; s: number; r: number; a: number }): void {
+    const to = { x: cv.x, y: cv.y }
+    if (Math.abs(from.x - to.x) < 0.5 && Math.abs(from.y - to.y) < 0.5 && from.s === 1 && from.r === 0 && from.a === 1) return
+    cv.position.set(from.x, from.y)
+    cv.scale.set(from.s)
+    cv.rotation = from.r
+    cv.alpha = from.a
+    this.spawn(
+      tween(210, (k) => {
+        if (cv.destroyed) return
+        cv.position.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k)
+        cv.scale.set(from.s + (1 - from.s) * k)
+        cv.rotation = from.r * (1 - k)
+        cv.alpha = from.a + (1 - from.a) * k
+      }),
+    )
+  }
+
+  private relayoutHand(): void {
+    const cs = this.cs
+    const { x0, spacing } = this.handSlots(cs.hand.length)
+    cs.hand.forEach((card, i) => {
+      const cv = this.cardViews.get(card.uid)
+      if (!cv || cv.destroyed) return
+      const sel = this.selected?.uid === card.uid
+      const from = { x: cv.x, y: cv.y, s: cv.scale.x, r: cv.rotation, a: cv.alpha }
+      cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
+      this.hand.setChildIndex(cv, Math.min(i, this.hand.children.length - 1))
+      const s = this.shownCards.get(card.uid)
+      if (s) s.x = x0 + i * spacing
+      this.slide(cv, from)
+    })
+    const sv = this.selected && this.cardViews.get(this.selected.uid)
+    if (sv && !sv.destroyed) this.hand.setChildIndex(sv, this.hand.children.length - 1)
+  }
+
   private drawHand(): void {
+    const before = new Map<string, { x: number; y: number; s: number; r: number; a: number }>()
+    for (const [uid, v] of this.cardViews) if (!v.destroyed) before.set(uid, { x: v.x, y: v.y, s: v.scale.x, r: v.rotation, a: v.alpha })
+    this.cardViews.clear()
     for (const ch of this.hand.removeChildren()) ch.destroy({ children: true })
     const cs = this.cs
     const n = cs.hand.length
@@ -697,9 +743,7 @@ export class CombatScene extends Scene {
       this.shownCards.clear()
       return
     }
-    const spacing = n <= 5 ? CARD_W + 6 : (W - 16 - CARD_W) / (n - 1)
-    const total = spacing * (n - 1) + CARD_W
-    const x0 = (W - total) / 2
+    const { x0, spacing } = this.handSlots(n)
     const mods = this.viewMods()
     const prev = this.shownCards
     this.shownCards = new Map()
@@ -710,7 +754,10 @@ export class CombatScene extends Scene {
       const cv = cardView(card, { cost, mods, playable: cost <= cs.energy, tall: this.tall })
       cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
       this.shownCards.set(card.uid, { card, x: x0 + i * spacing, y: this.handY })
-      if (!prev.has(card.uid)) {
+      this.cardViews.set(card.uid, cv)
+      const was = before.get(card.uid)
+      if (was) this.slide(cv, was)
+      else if (!prev.has(card.uid)) {
         if (card.ghost) this.animCreate(cv, fresh)
         else this.animDraw(cv, fresh)
         fresh++
@@ -1028,6 +1075,25 @@ export class CombatScene extends Scene {
     const h = this.hexAt(e)
     const card = this.selected
     if (!card) return
+    const rp = toLocal(this.root, e)
+    if (rp.y > this.handY - 24) {
+      const cs = this.cs
+      const from = cs.hand.findIndex((c) => c.uid === card.uid)
+      const { x0, spacing } = this.handSlots(cs.hand.length)
+      const to = Math.max(0, Math.min(cs.hand.length - 1, Math.round((rp.x - x0 - CARD_W / 2) / spacing)))
+      if (from >= 0 && to !== from) {
+        cs.hand.splice(to, 0, cs.hand.splice(from, 1)[0])
+        audio.play("draw")
+        this.relayoutHand()
+      }
+      if (this.preview) {
+        this.preview = null
+        this.drawOverlays()
+        this.drawIntents()
+        this.drawBar()
+      }
+      return
+    }
     const valid = this.canAfford(card) ? validTargets(this.cs, card) : []
     const self = card.target.kind === "self" || card.target.kind === "nova"
     const next = h && !self && valid.some((v) => eq(v, h)) ? h : null
@@ -1054,6 +1120,10 @@ export class CombatScene extends Scene {
     if (h && !self && this.preview && eq(h, this.preview)) {
       void this.tryPlay(card, h)
       return
+    }
+    if (p.y > this.handY - 24) {
+      this.selected = null
+      persist()
     }
     this.preview = null
     this.refresh()
