@@ -296,6 +296,15 @@ export class HeroSelectScene extends Scene {
     })
     reroll.position.set(10, G.H - 60)
     this.root.addChild(reroll)
+    const home = button("‹", 40, 36, () => {
+      if (this.spinning) return this.skip()
+      audio.play("ui")
+      G.run = null
+      persist()
+      this.go("title")
+    })
+    home.position.set(8, 8)
+    this.root.addChild(home)
     const maxD = G.meta.maxDepth ?? 0
     if (maxD > 0) {
       const chosen = Math.min(maxD, G.meta.depth ?? 0)
