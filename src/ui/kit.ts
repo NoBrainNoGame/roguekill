@@ -145,10 +145,16 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     c.addChild(up)
   }
   const top = o.big ? 102 : 43
-  const foot = targetIcons(card.target, o.big ? 18 : 12, o.big ? 3 : 2, playable ? palette.accent : SHADOW, playable)
-  if (foot.width > w - 4) foot.scale.set((w - 4) / foot.width)
-  foot.position.set(Math.round(w / 2 - foot.width / 2), h - (o.big ? 6 : 3))
-  c.addChild(foot)
+  const fcol = playable ? palette.accent : SHADOW
+  const reach = targetIcons(card.target, o.big ? 18 : 12, o.big ? 3 : 2, fcol, playable, "reach")
+  const area = targetIcons(card.target, o.big ? 18 : 12, o.big ? 3 : 2, fcol, playable, "area")
+  const half = w / 2 - 4
+  if (reach.width > half) reach.scale.set(half / reach.width)
+  if (area.width > half) area.scale.set(half / area.width)
+  const fy = h - (o.big ? 6 : 3)
+  reach.position.set(o.big ? 8 : 4, fy)
+  area.position.set(Math.round(w - (o.big ? 8 : 4) - area.width), fy)
+  c.addChild(reach, area)
   const head = txt(cardArchetype(card, getLang()).toUpperCase(), { size: o.big ? 16 : 10, ax: 0.5, ay: 0, color: playable ? palette.accent : SHADOW })
   head.position.set(w / 2, top - (o.big ? 2 : 3))
   c.addChild(head)
@@ -211,8 +217,9 @@ export function fitLine(line: string, size: number, maxW: number, color: number 
   return c
 }
 
-export function targetIcons(target: Card["target"], fsize: number, gs: number, fcol: number, bright = true): Container {
-  const tf = targetFooter(target)
+export function targetIcons(target: Card["target"], fsize: number, gs: number, fcol: number, bright = true, part: "all" | "reach" | "area" = "all"): Container {
+  const tf0 = targetFooter(target)
+  const tf = { lead: part === "area" ? null : tf0.lead, range: part === "area" ? null : tf0.range, aoe: part === "reach" ? null : tf0.aoe }
   const foot = new Container()
   const gap = gs >= 3 ? 6 : 3
   let fx = 0
