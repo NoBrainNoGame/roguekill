@@ -177,7 +177,22 @@ export function toLocal(c: Container, e: FederatedPointerEvent): { x: number; y:
 }
 
 export function tween(duration: number, onTick: (t: number) => void, ease: (t: number) => number = easeOutQuad): Tween {
-  return new Tween({ from: 0, to: 1, duration, easing: ease, onTick: (v: number) => onTick(v) })
+  let broken = false
+  return new Tween({
+    from: 0,
+    to: 1,
+    duration,
+    easing: ease,
+    onTick: (v: number) => {
+      if (broken) return
+      try {
+        onTick(v)
+      } catch (err) {
+        broken = true
+        console.warn("tween aborted", err)
+      }
+    },
+  })
 }
 
 export abstract class Scene extends Composite {
@@ -224,10 +239,30 @@ export abstract class Scene extends Composite {
   play(chip: Chip): Promise<void> {
     return new Promise((resolve) => {
       G.lock += 1
-      const c = this._activateChildChip(chip)
+      let done = false
       const finish = () => {
+        if (done) return
+        done = true
+        clearTimeout(watchdog)
         G.lock = Math.max(0, G.lock - 1)
         resolve()
+      }
+      const watchdog = window.setTimeout(() => {
+        console.warn("animation watchdog")
+        try {
+          if (c.state !== "inactive") c.terminate()
+        } catch {
+          /* already gone */
+        }
+        finish()
+      }, 12000)
+      let c: Chip
+      try {
+        c = this._activateChildChip(chip)
+      } catch (err) {
+        console.warn(err)
+        finish()
+        return
       }
       if (c.state === "inactive") finish()
       else c.once("terminated", finish)

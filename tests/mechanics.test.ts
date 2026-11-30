@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest"
+import { key } from "../src/engine/hex"
+import { Rng } from "../src/engine/rng"
+import { endTurn, playCard, resetTurn } from "../src/game/combat"
+import { newMeta } from "../src/game/meta"
+import { chooseHero, enterDoor, newRun } from "../src/game/run"
+import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
+import { generateCard } from "../src/gen/cards"
+
+function setup(): RunState {
+  const run = newRun(777, newMeta())
+  chooseHero(run, run.heroChoices![0])
+  run.relics = []
+  enterDoor(run, 0)
+  const cs = run.combat!
+  const cells: Record<string, Cell> = {}
+  for (let q = -1; q <= 6; q++) for (let r = 0; r <= 2; r++) cells[key({ q, r })] = { q, r, t: "floor", deco: 0 }
+  cs.cells = cells
+  cs.hero.pos = { q: 0, r: 1 }
+  cs.hero.hp = 40
+  cs.hero.maxHp = 40
+  cs.energy = 9
+  const sp: Species = { id: "t", name: { fr: "T", en: "T" }, behaviors: ["brute"], traits: [], hp: 20, dmg: 3, range: 1, move: 1, tier: "normal", sprite: 1, body: 0 }
+  cs.species = { t: sp }
+  cs.enemies = [enemy("e1", 1, 1)]
+  return run
+}
+
+function enemy(id: string, q: number, r: number): Unit {
+  return { id, side: "enemy", species: "t", pos: { q, r }, hp: 20, maxHp: 20, block: 0, burn: 0, fracture: 0, stun: 0, facing: 3, intents: [{ k: "idle" }] }
+}
+
+const card = (effects: Card["effects"], target: Card["target"] = { kind: "adjacent", needsEnemy: true }): Card => ({
+  uid: "x" + Math.random(),
+  tpl: "test",
+  name: { fr: "t", en: "t" },
+  aspect: "void",
+  cost: 0,
+  rarity: "common",
+  kind: "attack",
+  target,
+  effects,
+  icon: 1,
+})
+
+describe("mechanics", () => {
+  it("pushing an enemy into the void kills it", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 2, r: 1 })].t = "void"
+    cs.enemies.push(enemy("e2", 4, 1))
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies.find((e) => e.id === "e1")).toBeUndefined()
+    expect(run.stats.voidKills).toBe(1)
+  })
+
+  it("collision deals 2 to both units", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies.push(enemy("e2", 2, 1))
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies.map((e) => e.hp)).toEqual([18, 18])
+  })
+
+  it("shielded enemies halve frontal damage only", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.species.t.traits = ["shielded"]
+    cs.enemies[0].facing = 3
+    playCard(cs, run, card([{ k: "dmg", n: 10 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(15)
+    cs.enemies[0].facing = 0
+    playCard(cs, run, card([{ k: "dmg", n: 10 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(5)
+  })
+
+  it("heavy enemies cannot be pushed", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.species.t.traits = ["heavy"]
+    playCard(cs, run, card([{ k: "push", n: 2 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].pos).toEqual({ q: 1, r: 1 })
+  })
+
+  it("enemy strikes hit whatever stands on the telegraphed cell (friendly fire)", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("e1", 3, 1), enemy("e2", 4, 1)]
+    cs.enemies[1].intents = [{ k: "strike", dir: 3, dmg: 7 }]
+    cs.hand = []
+    endTurn(cs, run)
+    expect(cs.enemies.find((e) => e.id === "e1")!.hp).toBe(13)
+  })
+
+  it("reset restores the start of the turn once", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.snapshot = JSON.stringify({ cs, consumables: run.consumables, corruption: run.corruption, mutations: run.mutations, maxHp: run.maxHp, stats: run.stats })
+    playCard(cs, run, card([{ k: "dmg", n: 10 }]), { q: 1, r: 1 })
+    expect(run.combat!.enemies[0].hp).toBe(10)
+    expect(resetTurn(run)).toBe(true)
+    expect(run.combat!.enemies[0].hp).toBe(20)
+    expect(resetTurn(run)).toBe(false)
+  })
+
+  it("generation is deterministic per seed", () => {
+    const a = generateCard(new Rng(42), { uid: "a", aspect: "ember", rarity: "rare" })
+    const b = generateCard(new Rng(42), { uid: "a", aspect: "ember", rarity: "rare" })
+    expect(a).toEqual(b)
+    const r1 = newRun(99, newMeta())
+    const r2 = newRun(99, newMeta())
+    expect(r1.heroChoices).toEqual(r2.heroChoices)
+    expect(r1.bestiary).toEqual(r2.bestiary)
+  })
+
+  it("every generated card has at least one effect and a sane cost", () => {
+    for (let i = 0; i < 2000; i++) {
+      const c = generateCard(new Rng(i), { uid: "c", rarity: (["common", "rare", "epic"] as const)[i % 3] })
+      expect(c.effects.length + (c.target.kind === "blink" ? 1 : 0)).toBeGreaterThan(0)
+      expect(c.cost).toBeGreaterThanOrEqual(0)
+      expect(c.cost).toBeLessThanOrEqual(3)
+      for (const e of c.effects) if ("n" in e) expect(e.n).toBeGreaterThan(0)
+    }
+  })
+})

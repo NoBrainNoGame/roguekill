@@ -174,7 +174,7 @@ export function creaturePix(seed: number, size: number, body: number, fill: Col,
 
 export function creatureTexture(seed: number, size: number, body: number, kind: "enemy" | "hero" | "boss"): Texture {
   return cached(`cr:${seed}:${size}:${body}:${kind}`, () => {
-    if (kind === "hero") return creaturePix(seed, size, 1, C.ACC, C.INK)
+    if (kind === "hero") return creaturePix(seed, size, [1, 4, 1, 3][seed % 4], C.ACC, C.INK)
     if (kind === "boss") return creaturePix(seed, size, body, C.PAPER, C.ACC)
     return creaturePix(seed, size, body, C.PAPER, C.INK)
   })

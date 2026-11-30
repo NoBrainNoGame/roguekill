@@ -777,10 +777,10 @@ export class CombatScene extends Scene {
     this.root.addChild(c)
     this.spawn(
       new Sequence([
-        tween(160, (k) => (c.scale.y = k)),
+        tween(160, (k) => !c.destroyed && (c.scale.y = k)),
         new Wait(500),
-        tween(200, (k) => (c.alpha = 1 - k)),
-        new Lambda(() => c.destroy({ children: true })),
+        tween(200, (k) => !c.destroyed && (c.alpha = 1 - k)),
+        new Lambda(() => !c.destroyed && c.destroy({ children: true })),
       ]),
     )
   }
@@ -797,10 +797,11 @@ export class CombatScene extends Scene {
     this.spawn(
       new Sequence([
         tween(600, (k) => {
+          if (c.destroyed) return
           c.y = y0 - k * 18
           c.alpha = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1
         }),
-        new Lambda(() => c.destroy({ children: true })),
+        new Lambda(() => !c.destroyed && c.destroy({ children: true })),
       ]),
     )
   }
@@ -1076,7 +1077,7 @@ export class CombatScene extends Scene {
           const s = this.relicSprites.get(e.uid)
           if (!s) return
           const sy = s.y
-          this.spawn(new Sequence([tween(260, (k) => (s.y = sy - Math.sin(k * Math.PI) * 6)), new Lambda(() => (s.y = sy))]))
+          this.spawn(new Sequence([tween(260, (k) => !s.destroyed && (s.y = sy - Math.sin(k * Math.PI) * 6)), new Lambda(() => !s.destroyed && (s.y = sy))]))
         })
       case "draw":
         return new Lambda(() => audio.play("draw"))
