@@ -643,6 +643,28 @@ export class EventScene extends MapScene {
       this.root.addChild(res)
       y += res.height + 14
     }
+    if (e.resultCards) {
+      const [before, after] = e.resultCards
+      const mods = computeMods(run)
+      const a = cardView(before, { big: true, mods })
+      a.position.set(16, y)
+      a.alpha = 0.6
+      const b = cardView(after, { big: true, mods })
+      b.position.set(W - 16 - 150, y)
+      press(a, { tap: () => inspectCard(before, mods), long: () => inspectCard(before, mods) })
+      press(b, { tap: () => inspectCard(after, mods), long: () => inspectCard(after, mods) })
+      const arrow = txt("→", { size: 30, ax: 0.5, ay: 0.5, color: palette.accent })
+      arrow.position.set(W / 2, y + 105)
+      this.root.addChild(a, b, arrow)
+      y += 222
+      for (const line of cardDiff(before, after, getLang())) {
+        const l = txt("◆ " + line, { size: 18, color: palette.accent, wrap: W - 48 })
+        l.position.set(24, y)
+        this.root.addChild(l)
+        y += l.height + 4
+      }
+      y += 10
+    }
     if (run.reward) y = renderRewardItems(this, y, this.startRoulette(`e:${run.seed}:${run.act}:${run.step}:${e.seed}`))
     const next = button(t("next"), 200, 46, () => {
       advance(run)

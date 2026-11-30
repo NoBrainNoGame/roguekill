@@ -8,7 +8,7 @@ import { BALANCE } from "./balance"
 import { cardSupported, relicSupported } from "./synergy"
 import { fxUnlocked } from "./unlocks"
 import { createCombat } from "./combat"
-import { cardDiff, aspectName } from "./text"
+import { aspectName } from "./text"
 import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
 import { type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
@@ -472,9 +472,8 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         const i = run.deck.indexOf(c)
         const up = upgradeCard(c)
         run.deck[i] = up
-        const dfr = cardDiff(c, up, "fr").join(" · ")
-        const den = cardDiff(c, up, "en").join(" · ")
-        out = { fr: `Une carte est affûtée : ${dfr}`, en: `A card is sharpened: ${den}` }
+        e.resultCards = [c, up]
+        out = res("Une carte est affûtée :", "A card is sharpened:")
       } else out = res("Il n'y a rien à affûter.", "There is nothing to sharpen.")
       break
     }

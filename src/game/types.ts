@@ -396,6 +396,7 @@ export interface EventState {
   choices: EventChoice[]
   seed: number
   result?: Loc
+  resultCards?: [Card, Card]
 }
 
 export type PickPurpose = "upgrade" | "remove" | "duplicate" | "replace"

@@ -650,7 +650,8 @@ export function cardDiff(a: Card, b: Card, lang: Lang): string[] {
       continue
     }
     if (ea.k === eb.k && "n" in ea && "n" in eb && ea.n !== eb.n) {
-      out.push(effectText({ ...ea, n: `${ea.n} → ${eb.n}` } as unknown as Effect, lang))
+      const mark = 987654
+      out.push(effectText({ ...ea, n: mark } as Effect, lang).replace(String(mark), `${ea.n} → ${eb.n}`))
     } else if (effectText(ea, lang) !== effectText(eb, lang)) {
       out.push(`${effectText(ea, lang)} → ${effectText(eb, lang)}`)
     }
