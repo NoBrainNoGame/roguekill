@@ -259,3 +259,28 @@ export const STATUS: Record<string, Loc> = {
   stun: KEYWORDS.stun,
   block: KEYWORDS.block,
 }
+
+export function cardDiff(a: Card, b: Card, lang: Lang): string[] {
+  const out: string[] = []
+  if (a.cost !== b.cost) out.push(lang === "fr" ? `Coût ${a.cost} → ${b.cost}` : `Cost ${a.cost} → ${b.cost}`)
+  const ta = targetLabel(a.target, lang)
+  const tb = targetLabel(b.target, lang)
+  if (ta !== tb) out.push(`${ta} → ${tb}`)
+  const n = Math.max(a.effects.length, b.effects.length)
+  for (let i = 0; i < n; i++) {
+    const ea = a.effects[i]
+    const eb = b.effects[i]
+    if (!ea || !eb) {
+      if (eb) out.push("+ " + effectText(eb, lang))
+      if (ea) out.push("− " + effectText(ea, lang))
+      continue
+    }
+    if (ea.k === eb.k && "n" in ea && "n" in eb && ea.n !== eb.n) {
+      out.push(effectText({ ...ea, n: `${ea.n} → ${eb.n}` } as unknown as Effect, lang))
+    } else if (effectText(ea, lang) !== effectText(eb, lang)) {
+      out.push(`${effectText(ea, lang)} → ${effectText(eb, lang)}`)
+    }
+  }
+  if (!!a.exhaust !== !!b.exhaust) out.push((b.exhaust ? "+ " : "− ") + tr(FX.exhaust, lang))
+  return out
+}

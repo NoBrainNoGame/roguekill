@@ -5,6 +5,7 @@ import { generateEvent } from "../gen/events"
 import { generateHero } from "../gen/heroes"
 import { generateConsumable, generateMutation, generateRelic } from "../gen/items"
 import { createCombat } from "./combat"
+import { cardDiff } from "./text"
 import { type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
 import type { Card, Door, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
@@ -355,8 +356,11 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       if (candidates.length) {
         const c = rng.pick(candidates)
         const i = run.deck.indexOf(c)
-        run.deck[i] = upgradeCard(c)
-        out = { fr: `${c.name.fr} est affûtée.`, en: `${c.name.en} is sharpened.` }
+        const up = upgradeCard(c)
+        run.deck[i] = up
+        const dfr = cardDiff(c, up, "fr").join(" · ")
+        const den = cardDiff(c, up, "en").join(" · ")
+        out = { fr: `${c.name.fr} est affûtée. ${dfr}`, en: `${c.name.en} is sharpened. ${den}` }
       } else out = res("Il n'y a rien à affûter.", "There is nothing to sharpen.")
       break
     }

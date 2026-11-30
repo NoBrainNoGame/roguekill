@@ -18,8 +18,9 @@ import {
   takeRewardConsumable,
   takeRewardRelic,
 } from "../game/run"
-import { cardText, relicText } from "../game/text"
-import type { Card, Consumable, Relic } from "../game/types"
+import { cardDiff, cardText, relicText } from "../game/text"
+import type { Card, Consumable, PickPurpose, Relic } from "../game/types"
+import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { doorTexture, glyphTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { abandonRun, relicStrip, showDeck, showMenu } from "../ui/hud"
@@ -486,6 +487,76 @@ export class EventScene extends MapScene {
   }
 }
 
+function pickPreview(purpose: PickPurpose, card: Card, payload: Card | undefined, onConfirm: () => void, onCancel: () => void): void {
+  closeInspector()
+  const run = G.run!
+  const mods = computeMods(run)
+  const lang = getLang()
+  const layer = new Container()
+  const bg = new Graphics()
+  bg.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.95 })
+  bg.eventMode = "static"
+  layer.addChild(bg)
+  const after = purpose === "upgrade" ? upgradeCard(card) : purpose === "replace" ? payload : undefined
+  let y = 16
+  if (after) {
+    const leftLabel = txt(purpose === "upgrade" ? t("before") : t("outgoing"), { size: 18, ax: 0.5, color: 0xa9a59b })
+    leftLabel.position.set(16 + 75, y)
+    const rightLabel = txt(purpose === "upgrade" ? t("after") : t("incoming"), { size: 18, ax: 0.5, color: palette.accent })
+    rightLabel.position.set(W - 16 - 75, y)
+    layer.addChild(leftLabel, rightLabel)
+    y += 24
+    const a = cardView(card, { big: true, mods, playable: purpose === "upgrade" })
+    a.position.set(16, y)
+    const b = cardView(after, { big: true, mods })
+    b.position.set(W - 16 - 150, y)
+    if (purpose === "replace") a.alpha = 0.6
+    press(a, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
+    press(b, { tap: () => inspectCard(after, mods), long: () => inspectCard(after, mods) })
+    const arrow = txt("→", { size: 30, ax: 0.5, ay: 0.5, color: palette.accent })
+    arrow.position.set(W / 2, y + 105)
+    layer.addChild(a, b, arrow)
+    y += 222
+  } else {
+    const c = cardView(card, { big: true, mods })
+    c.position.set(W / 2 - 75, y + 10)
+    press(c, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
+    layer.addChild(c)
+    y += 236
+  }
+  if (purpose === "upgrade" && after) {
+    const head = txt(t("changes"), { size: 19, color: 0xa9a59b })
+    head.position.set(24, y)
+    layer.addChild(head)
+    y += 24
+    const diff = cardDiff(card, after, lang)
+    for (const line of diff.length ? diff : [t("noChange")]) {
+      const l = txt("◆ " + line, { size: 20, color: palette.accent, wrap: W - 48 })
+      l.position.set(24, y)
+      layer.addChild(l)
+      y += l.height + 4
+    }
+  } else if (purpose === "remove" || purpose === "duplicate") {
+    const l = txt(purpose === "remove" ? t("removeWarn") : t("duplicateWarn"), { size: 19, ax: 0.5, align: "center", wrap: W - 40, color: palette.accent })
+    l.position.set(W / 2, y)
+    layer.addChild(l)
+  }
+  const close = () => layer.destroy({ children: true })
+  const label = purpose === "upgrade" ? t("confirmUpgrade") : purpose === "remove" ? t("confirmRemove") : purpose === "duplicate" ? t("confirmDuplicate") : t("confirmReplace")
+  const ok = button(label, 240, 48, () => {
+    close()
+    onConfirm()
+  }, { accent: true })
+  ok.position.set(W / 2 - 120, G.H - 120)
+  const back = button(t("back"), 240, 44, () => {
+    close()
+    onCancel()
+  })
+  back.position.set(W / 2 - 120, G.H - 62)
+  layer.addChild(ok, back)
+  G.overlay.addChild(layer)
+}
+
 export class PickScene extends Scene {
   build(): void {
     const run = G.run!
@@ -494,19 +565,23 @@ export class PickScene extends Scene {
     let title = p.purpose === "upgrade" ? t("pickUpgrade") : p.purpose === "remove" ? t("pickRemove") : p.purpose === "duplicate" ? t("pickDuplicate") : t("pickReplace")
     if (p.payload) title += ` ← ${loc(p.payload.name)}`
     const cards = p.purpose === "upgrade" ? run.deck.filter((c) => !c.upgraded) : run.deck
-    if (p.payload) {
-      const nc = cardView(p.payload, { mods: computeMods(run) })
-      nc.position.set(W / 2 - CARD_W / 2, G.H / 2 - CARD_H / 2)
-      this.root.addChild(nc)
-    }
     showDeck(
       cards,
       title,
       (card) => {
-        audio.play(p.purpose === "remove" ? "death" : "reward")
-        applyPick(run, card.uid)
-        persist()
-        this.go()
+        audio.play("ui")
+        pickPreview(
+          p.purpose,
+          card,
+          p.payload,
+          () => {
+            audio.play(p.purpose === "remove" ? "death" : "reward")
+            applyPick(run, card.uid)
+            persist()
+            this.go()
+          },
+          () => this.rebuild(),
+        )
       },
       p.purpose === "replace" ? t("skip") : t("cancel"),
       () => {
