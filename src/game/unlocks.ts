@@ -54,11 +54,11 @@ export const PACKS: Pack[] = [
   { id: "p-sanctum", name: L("Les sanctuaires", "Sanctums"), items: ["terrain:sanctum"] },
 ]
 
-export const BASE_ASPECT_LIST: Aspect[] = ["void", "ember", "crystal"]
-export const ASPECT_ORDER: Aspect[] = ["rift", "entropy", "forge", "echo", "eye", "hunger"]
+export const BASE_ASPECT_LIST: Aspect[] = []
+export const ASPECT_ORDER: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge", "echo", "eye", "hunger"]
 
 export function aspectKillThreshold(i: number): number {
-  return Math.round(20 * Math.pow(i + 1, 1.35))
+  return Math.round(5 * Math.pow(i + 1, 1.45))
 }
 
 export function nextAspectByKills(unlocked: string[]): { aspect: Aspect; at: number } | null {

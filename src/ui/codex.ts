@@ -43,7 +43,7 @@ export function itemLabel(id: string, lang: Lang): string {
   const [kind, v] = id.split(":")
   switch (kind) {
     case "aspect":
-      return `${lang === "fr" ? "Aspect" : "Aspect"} ${aspectName(v, lang)}`
+      return `${lang === "fr" ? "Lignée" : "Lineage"} ${aspectName(v, lang)}`
     case "card": {
       const c = generateCard(new Rng(7), { tpl: v, uid: "x", rarity: "common" })
       return `${lang === "fr" ? "Carte" : "Card"} « ${cardLines(c, lang).join(" · ")} » (${aspectName(c.aspect, lang)})`

@@ -82,7 +82,7 @@ export function chooseHero(run: RunState, hero: HeroDef): void {
   run.screen = "doors"
   run.doors = generateDoors(run)
   run.log = []
-  journal(run, "door", "info", (l) => (l === "fr" ? `${hero.name.fr} s'éveille dans le vide. Aspects : ${hero.aspects.map((a) => aspectName(a, l)).join(", ")}. ${hero.maxHp} PV, ${hero.deck.length} cartes.` : `${hero.name.en} awakens in the void. Aspects: ${hero.aspects.map((a) => aspectName(a, l)).join(", ")}. ${hero.maxHp} HP, ${hero.deck.length} cards.`))
+  journal(run, "door", "info", (l) => (l === "fr" ? `${hero.name.fr} s'éveille dans le vide. Lignées : ${hero.aspects.map((a) => aspectName(a, l)).join(", ")}. ${hero.maxHp} PV, ${hero.deck.length} cartes.` : `${hero.name.en} awakens in the void. Lineages: ${hero.aspects.map((a) => aspectName(a, l)).join(", ")}. ${hero.maxHp} HP, ${hero.deck.length} cards.`))
   if (run.legacy) {
     const lg = run.legacy
     journal(run, "power", "good", (l) => (l === "fr" ? `Héritage de ${lg.name.fr}.` : `Legacy of ${lg.name.en}.`))

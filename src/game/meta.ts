@@ -53,14 +53,14 @@ export const UNLOCKS: Unlock[] = [
   },
   {
     id: "hero:triple",
-    name: { fr: "Héros à trois aspects", en: "Three-aspect heroes" },
+    name: { fr: "Héros à trois lignées", en: "Three-lineage heroes" },
     cond: { fr: "Vaincre un boss.", en: "Defeat a boss." },
     check: (r) => r.stats.bossesKilled >= 1,
   },
 ]
 
 export function newMeta(): MetaState {
-  return { version: 3, unlocked: [], runs: 0, wins: 0, bestAct: 0, kills: 0, history: [], insight: 0 }
+  return { version: 4, unlocked: [], runs: 0, wins: 0, bestAct: 0, kills: 0, history: [], insight: 0 }
 }
 
 export function unlockedAspects(unlocked: string[]): Aspect[] {
@@ -113,14 +113,13 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
 }
 
 export function migrateMeta(meta: MetaState): void {
-  if ((meta.version ?? 1) < 2) {
-    meta.version = 2
+  const v = meta.version ?? 1
+  if (v >= 4) return
+  if (meta.runs > 0) for (const a of ["void", "ember", "crystal", "rift", "entropy", "forge"]) if (!meta.unlocked.includes(`aspect:${a}`)) meta.unlocked.push(`aspect:${a}`)
+  applyKills(meta)
+  if (v < 2) {
     meta.insight = 0
     if (meta.runs > 0) applyInsight(meta, meta.runs * 6 + meta.wins * 10)
   }
-  if (meta.version < 3) {
-    meta.version = 3
-    if (meta.runs > 0) for (const a of ["rift", "entropy", "forge"]) if (!meta.unlocked.includes(`aspect:${a}`)) meta.unlocked.push(`aspect:${a}`)
-    applyKills(meta)
-  }
+  meta.version = 4
 }

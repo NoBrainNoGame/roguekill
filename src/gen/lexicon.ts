@@ -106,8 +106,10 @@ const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
 
 export function heroName(rng: Rng, aspects: Aspect[]): Loc {
   const first = cosmicName(rng, rng.chance(0.12) ? 3 : 2)
-  const verb = rng.pick(HERO_VERBS[aspects[0]])
-  const obj = rng.pick(HERO_OBJECTS[aspects[1] ?? aspects[0]])
+  const keys = Object.keys(HERO_VERBS) as Aspect[]
+  const a0 = aspects[0] ?? rng.pick(keys)
+  const verb = rng.pick(HERO_VERBS[a0])
+  const obj = rng.pick(HERO_OBJECTS[aspects[1] ?? a0])
   return { fr: `${first}, ${verb[0]}-${obj[0]}`, en: `${first}, ${obj[1]}-${verb[1]}` }
 }
 
