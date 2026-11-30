@@ -963,8 +963,8 @@ export class CombatScene extends Scene {
       const bg = new Graphics()
       bg.rect(-tt.width / 2 - 6, -tt.height / 2 - 2, tt.width + 12, tt.height + 4).fill({ color: palette.accent })
       c.addChild(bg, tt)
-      c.position.set(W / 2, this.boardY + 10)
-      this.cardFx.addChild(c)
+      c.position.set(W / 2, this.barY - 18)
+      this.cardFx.addChildAt(c, 0)
       this.comboText = c
       if (this.relicCombo >= 3) triggerGlitch(0.25, 140)
       this.spawn(
