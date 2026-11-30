@@ -151,7 +151,7 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
     case "burn":
       return tr(FX.burn, lang, { n: e.n + (mods?.burnBonus ?? 0) })
     case "tutor":
-      return tr(e.n > 1 ? L("Pioche {n} cartes {t}", "Draw {n} {t} cards") : L("Pioche {n} carte {t}", "Draw {n} {t} card"), lang, { n: e.n, t: tagLabel(e.tag, lang) })
+      return tr(e.n > 1 ? L("Pioche {n} cartes «{t}»", "Draw {n} \"{t}\" cards") : L("Pioche {n} carte «{t}»", "Draw {n} \"{t}\" card"), lang, { n: e.n, t: tagLabel(e.tag, lang) })
     case "summon":
       return tr(L("Invoque {a} ({s})", "Summon {a} ({s})"), lang, { a: autoName(e.auto, lang), s: autoStat(e.auto, e.n + (mods?.automatonPower ?? 0), lang) })
     default:
