@@ -623,7 +623,10 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     if (src.kind === "bump") c.run.stats.bumpKills += 1
     if (src.unit && src.unit.side === "enemy") c.run.stats.friendlyKills += 1
     triggerRelics(c, "kill")
-    if (hasPerk(c.cs, "hunger") && !u.illusion) heal(c, c.cs.hero, 2)
+    if (hasPerk(c.cs, "hunger") && !u.illusion) {
+      c.cs.feast = (c.cs.feast ?? 0) + 1
+      c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: "Festin +1", en: "Feast +1" } })
+    }
     if (u.burn > 0) {
       const near = neighbors(u.pos).map((h) => unitAt(c.cs, h)).filter((v): v is Unit => !!v && v.side === "enemy" && v.hp > 0)
       if (near.length) c.ev.push({ t: "text", at: u.pos, text: TXT.contagion })
@@ -684,7 +687,7 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
     if (!cell || cell.t === "rock" || cell.t === "crystal" || other) {
       c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
       if (opts.byHero) triggerRelics(c, "bump")
-      const bump = bumpDamage(c) + (opts.byHero && hasPerk(c.cs, "void") ? 2 : 0)
+      const bump = bumpDamage(c)
       damage(c, u, bump, { kind: "bump" })
       if (other) damage(c, other, bump, { kind: "bump" })
       if (cell?.t === "crystal") breakCrystal(c, next)
@@ -874,7 +877,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of sorted) {
           if (u.hp <= 0) continue
           const d = e.k === "push" ? pushDir.get(u)! : dirTo(u.pos, hero.pos)
-          pushUnit(c, u, d, e.n, { pull: e.k === "pull", byHero: true })
+          pushUnit(c, u, d, e.n + (hasPerk(cs, "void") ? 1 : 0), { pull: e.k === "pull", byHero: true })
           pushed = true
         }
         if (pushed) triggerRelics(c, "push")
@@ -887,13 +890,13 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) addStatus(c, u, "burn", e.n + c.mods.burnBonus)
         break
       case "fracture":
-        for (const u of alive) addStatus(c, u, "fracture", e.n + (hasPerk(cs, "entropy") ? 1 : 0))
+        for (const u of alive) addStatus(c, u, "fracture", e.n)
         break
       case "stun":
         for (const u of alive) {
           addStatus(c, u, "stun", 1)
+          if (hasPerk(cs, "eye")) u.stun = Math.max(u.stun, 2)
           triggerRelics(c, "stunned")
-          if (hasPerk(cs, "eye")) drawCards(c, 1)
         }
         break
       case "empower":
@@ -914,6 +917,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "summon":
         if (tgt && canStand(cs, tgt)) {
           spawnAlly(c, e.auto, e.n, tgt)
+          if (hasPerk(cs, "forge")) alliesAct(c, cs.allies![cs.allies!.length - 1])
           triggerRelics(c, "summoned")
         }
         break
@@ -1016,7 +1020,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           if (cell.t !== "floor" && !(e.k === "ember" && cell.t === "ember")) continue
           const t: Terrain = e.k === "crystal" ? "crystal" : e.k === "voidify" ? "void" : "ember"
           cell.t = t
-          if (t === "crystal") cell.hp = BALANCE.crystalHp
+          if (t === "crystal") {
+            cell.hp = BALANCE.crystalHp
+            cell.ck = e.k === "crystal" && e.v ? e.v : "dmg"
+          }
           c.ev.push({ t: "terrain", at: h, terrain: t })
           changed++
         }
@@ -1430,25 +1437,34 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
 function damageCrystal(c: Ctx, h: Hex, n: number): void {
   const cell = cellAt(c.cs, h)
   if (cell?.t !== "crystal" || n <= 0) return
-  const hp = crystalHp(c.cs, h) - n
+  const before = crystalHp(c.cs, h)
+  const hp = before - n
   c.ev.push({ t: "cellHit", at: { ...h }, amount: n })
-  if (hp <= 0) breakCrystal(c, h)
+  if (hp <= 0) breakCrystal(c, h, 0, before)
   else cell.hp = hp
 }
 
-export function breakCrystal(c: Ctx, h: Hex, bonus = 0): void {
+export function breakCrystal(c: Ctx, h: Hex, bonus = 0, hpBefore?: number): void {
   const cell = cellAt(c.cs, h)
   if (cell?.t !== "crystal") return
+  const power = Math.max(1, (hpBefore ?? crystalHp(c.cs, h)) + bonus)
+  const kind = cell.ck ?? "dmg"
   cell.t = "floor"
   delete cell.hp
+  delete cell.ck
   c.ev.push({ t: "terrain", at: h, terrain: "floor" })
   const around = neighbors(h).filter((n) => cellAt(c.cs, n))
   c.ev.push({ t: "blast", cells: around })
-  for (const n of around) {
-    const v = unitAt(c.cs, n)
-    if (v && c.cs.enemies.includes(v)) damage(c, v, BALANCE.crystalShard + bonus, { kind: "normal", from: h, label: { fr: "Éclats de cristal", en: "Crystal shards" } })
-  }
-  if (hasPerk(c.cs, "crystal")) gainBlock(c, c.cs.hero, 3)
+  const prev = c.cause
+  c.cause = { fr: "Cristal", en: "Crystal" }
+  if (kind === "dmg") {
+    for (const n of around) {
+      const v = unitAt(c.cs, n)
+      if (v && c.cs.enemies.includes(v)) damage(c, v, power, { kind: "normal", from: h, label: { fr: "Éclats de cristal", en: "Crystal shards" } })
+    }
+  } else if (kind === "heal") heal(c, c.cs.hero, Math.ceil(power / 2))
+  else gainBlock(c, c.cs.hero, power)
+  c.cause = prev
   triggerRelics(c, "crystalBreak")
 }
 
@@ -1481,10 +1497,10 @@ function tickStatuses(c: Ctx, u: Unit): void {
   if (u.burn > 0) {
     const n = u.burn
     u.burn -= 1
-    damage(c, u, n, { kind: "burn" })
+    damage(c, u, n + (u.side === "enemy" && hasPerk(c.cs, "ember") ? 1 : 0), { kind: "burn" })
     if (u.side === "enemy") triggerRelics(c, "burnTick")
   }
-  if (u.fracture > 0) u.fracture -= 1
+  if (u.fracture > 0 && !(u.side === "enemy" && hasPerk(c.cs, "entropy"))) u.fracture -= 1
 }
 
 export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
@@ -1494,6 +1510,15 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   triggerRelics(c, "turnEnd", { qty: { energyLeft: cs.energy, movesLeft: cs.freeMoves, handLeft: cs.hand.length } })
   if (cs.phase !== "player") return done(c)
   const faded = cs.hand.filter((h) => h.ghost).length
+  if (hasPerk(cs, "crystal")) {
+    let grown = 0
+    for (const cl of Object.values(cs.cells)) {
+      if (cl.t !== "crystal") continue
+      cl.hp = Math.min(BALANCE.crystalHp * 2, (cl.hp ?? BALANCE.crystalHp) + 1)
+      grown++
+    }
+    if (grown) clog(c, "good", (l) => (l === "fr" ? `Tes cristaux grandissent (+1 PV).` : `Your crystals grow (+1 HP).`))
+  }
   cs.hand = cs.hand.filter((h) => !h.ghost)
   for (let i = 0; i < faded && cs.phase === "player"; i++) triggerRelics(c, "exhaust")
   if (cs.phase !== "player") return done(c)
@@ -1516,7 +1541,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   for (const u of [...cs.enemies]) {
     if (u.hp <= 0 || !cs.enemies.includes(u)) continue
     if (u.stun > 0) {
-      u.stun = 0
+      u.stun -= 1
       c.ev.push({ t: "text", at: u.pos, text: TXT.stunned })
       clog(c, "good", (l) => (l === "fr" ? `${unitName(cs, u, l)} est étourdi et passe son tour.` : `${unitName(cs, u, l)} is stunned and skips its turn.`))
       continue
@@ -1794,9 +1819,9 @@ function nearestEnemy(cs: CombatState, from: Hex, filter: (e: Unit) => boolean =
     .sort((a, b) => dist(a.pos, from) - dist(b.pos, from) || a.hp - b.hp)[0]
 }
 
-function alliesAct(c: Ctx): void {
+function alliesAct(c: Ctx, only?: Unit): void {
   const cs = c.cs
-  for (const a of [...(cs.allies ?? [])]) {
+  for (const a of only ? [only] : [...(cs.allies ?? [])]) {
     if (a.hp <= 0 || !cs.allies!.includes(a) || cs.phase !== "player") continue
     const p = (a.power ?? 0) + c.mods.automatonPower
     switch (a.auto) {

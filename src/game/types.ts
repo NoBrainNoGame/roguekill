@@ -43,7 +43,7 @@ export type Effect =
   | { k: "stun" }
   | { k: "draw"; n: number }
   | { k: "energy"; n: number }
-  | { k: "crystal" }
+  | { k: "crystal"; v?: "heal" | "block" }
   | { k: "shatter"; n: number }
   | { k: "combust"; n: number }
   | { k: "stoke"; n: number }
@@ -291,6 +291,7 @@ export interface Cell {
   t: Terrain
   pair?: string
   hp?: number
+  ck?: "dmg" | "heal" | "block"
   deco: number
 }
 

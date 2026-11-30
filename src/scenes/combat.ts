@@ -382,7 +382,7 @@ export class CombatScene extends Scene {
     for (const ch of this.cellStats.removeChildren()) ch.destroy({ children: true })
     for (const c of Object.values(this.cs.cells)) {
       if (c.t !== "crystal") continue
-      const band = statBand([["heart", crystalHp(this.cs, c), false]])
+      const band = statBand([[c.ck === "heal" ? "heart" : c.ck === "block" ? "block" : "dmg", crystalHp(this.cs, c), true]])
       const p = this.px(c)
       band.position.set(p.x + band.x, p.y + 14)
       this.cellStats.addChild(band)

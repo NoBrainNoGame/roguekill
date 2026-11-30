@@ -126,8 +126,8 @@ const FX: Dict = {
   draw: L("Pioche {n}", "Draw {n}"),
   energy: L("+{n} Énergie", "+{n} Energy"),
   crystal: L("Crée un Cristal", "Create a Crystal"),
-  crystalArc: L("Crée 3 Cristaux devant toi", "Create 3 Crystals in front"),
-  crystalNova: L("Crée des Cristaux autour", "Create Crystals around you"),
+  crystalArc: L("Crée 3 Cristaux{v} devant toi", "Create 3{v} Crystals in front"),
+  crystalNova: L("Crée des Cristaux{v} autour", "Create{v} Crystals around you"),
   shatter: L("Brise tous les Cristaux, éclats +{n}", "Shatter every Crystal, shards +{n}"),
   combust: L("Combustion ×{n}", "Combust ×{n}"),
   move: L("+{n} Déplacement", "+{n} Move"),
@@ -157,8 +157,15 @@ const FX: Dict = {
   exhaust: L("Épuisable", "Exhaust"),
 }
 
+function crystalSuffix(v: "heal" | "block" | undefined, lang: Lang): string {
+  if (!v) return ""
+  return lang === "fr" ? (v === "heal" ? " de soin" : " d'armure") : v === "heal" ? " healing" : " armor"
+}
+
 export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
   switch (e.k) {
+    case "crystal":
+      return lang === "fr" ? `Crée un Cristal${crystalSuffix(e.v, lang)}` : `Create a${crystalSuffix(e.v, lang)} Crystal`
     case "dmg": {
       const n = e.n + (mods?.attackBonus ?? 0)
       return e.hits ? tr(FX.dmghits, lang, { n, h: e.hits }) : tr(FX.dmg, lang, { n })
@@ -177,7 +184,7 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
 }
 
 export function cardLines(card: Card, lang: Lang, mods?: Mods): string[] {
-  const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, {}) : effectText(e, lang, mods)))
+  const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, { v: crystalSuffix(e.v, lang) }) : effectText(e, lang, mods)))
 
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
   if (card.ghost) parts.push(tr(FX.ghost, lang))
@@ -283,7 +290,7 @@ export function compactLine(line: string, lang: Lang): LineToken[] {
 }
 
 export function cardText(card: Card, lang: Lang, mods?: Mods): string {
-  const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, {}) : effectText(e, lang, mods)))
+  const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, { v: crystalSuffix(e.v, lang) }) : effectText(e, lang, mods)))
   if (!parts.length) parts.push(card.target.kind === "blink" ? (lang === "fr" ? `Téléportation (${targetLabel(card.target, lang)})` : `Teleport (${targetLabel(card.target, lang)})`) : targetLabel(card.target, lang))
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
   if (card.ghost) parts.push(tr(FX.ghost, lang))
@@ -313,7 +320,7 @@ export const KEYWORDS: Record<string, Loc> = {
   lifesteal: L("Vol de vie : soigne la moitié des dégâts infligés.", "Lifesteal: heals half the damage dealt."),
   corrupt: L("Corruption : tous les 10 points, une mutation néfaste.", "Corruption: every 10 points, a harmful mutation."),
   reveal: L("Démasque : un ennemi Voilé montre ses intentions jusqu'à la fin du combat. Sans effet sur un ennemi non Voilé.", "Unmask: a Veiled enemy shows its intents until the end of combat. No effect on non-Veiled enemies."),
-  crystal: L("Cristal : obstacle de 6 PV qui bloque tirs et passages. Tes attaques et celles des ennemis l'abîment, une collision le brise net. En se brisant, il projette des éclats : 4 dégâts à chaque ennemi adjacent.", "Crystal: a 6 HP obstacle that blocks shots and movement. Your attacks and enemy attacks damage it, a collision shatters it outright. When it breaks, it sprays shards: 4 damage to each adjacent enemy."),
+  crystal: L("Cristal : obstacle de 6 PV qui bloque tirs et passages. Les attaques l'abîment, une collision le brise net. En éclatant, il libère une puissance égale à ses PV avant le choc : un cristal de dégâts blesse chaque ennemi adjacent, un cristal de soin te soigne de la moitié, un cristal d'armure te donne autant d'Armure.", "Crystal: a 6 HP obstacle that blocks shots and movement. Attacks damage it, a collision shatters it outright. When it bursts it releases power equal to its HP before the hit: a damage crystal hurts each adjacent enemy, a healing crystal heals you for half, an armor crystal gives you that much Block."),
   shatter: L("Brise tous les Cristaux du plateau : chacun projette ses éclats (4 + le bonus) sur les ennemis adjacents. Un ennemi entouré de plusieurs cristaux est touché plusieurs fois.", "Shatters every Crystal on the board: each sprays its shards (4 + the bonus) on adjacent enemies. An enemy next to several crystals is hit several times."),
   voidify: L("Gouffre : toute unité non volante qui y tombe meurt.", "Chasm: any non-flying unit that falls in dies."),
   ember: L("Brasier : finir son tour dessus inflige Brûlure 2.", "Pyre: ending a turn on it inflicts Burn 2."),
@@ -397,15 +404,15 @@ export const FX_NAME: Record<string, Loc> = {
 }
 
 export const ASPECT_PERK: Record<string, Loc> = {
-  void: L("Atout Gravité : tes collisions infligent +2, et le vide ne te fait jamais tomber.", "Gravity perk: your collisions deal +2, and the void never makes you fall."),
-  ember: L("Atout Ignifugé : tu es immunisé à la Brûlure et aux Brasiers.", "Fireproof perk: you are immune to Burn and Pyres."),
-  crystal: L("Atout Prisme : chaque Cristal qui se brise te donne 3 Armure.", "Prism perk: every Crystal that shatters gives you 3 Block."),
+  void: L("Atout Gravité : tes poussées et attractions déplacent d'une case de plus, et le vide ne te fait jamais tomber.", "Gravity perk: your pushes and pulls move one cell further, and the void never makes you fall."),
+  ember: L("Atout Fournaise : la Brûlure des ennemis leur inflige +1 à chaque tour, et tu es immunisé à la Brûlure et aux Brasiers.", "Furnace perk: enemy Burn deals +1 each turn, and you are immune to Burn and Pyres."),
+  crystal: L("Atout Croissance : à la fin de chacun de tes tours, tes cristaux gagnent 1 PV (ils grandissent, et éclatent plus fort).", "Growth perk: at the end of each of your turns, your crystals gain 1 HP (they grow, and burst harder)."),
   rift: L("Atout Phase : +1 Déplacement gratuit par tour.", "Phase perk: +1 free Move per turn."),
-  entropy: L("Atout Usure : la Fracture que tu infliges avec tes cartes est augmentée de 1.", "Wear perk: Fracture you inflict with cards is increased by 1."),
-  forge: L("Atout Ingénieur : tes automates ont +1 de puissance.", "Engineer perk: your automatons have +1 power."),
+  entropy: L("Atout Usure : la Fracture des ennemis ne diminue plus à la fin de leur tour.", "Wear perk: enemy Fracture no longer decreases at the end of their turn."),
+  forge: L("Atout Ingénieur : tes automates agissent dès leur invocation et ont +1 de puissance.", "Engineer perk: your automatons act as soon as they are summoned and have +1 power."),
   echo: L("Atout Résonance : la 3e carte que tu joues chaque tour se répète (copie Spectrale).", "Resonance perk: the 3rd card you play each turn repeats (Spectral copy)."),
-  eye: L("Atout Clairvoyance : les ennemis Voilés te sont toujours révélés, et chaque étourdissement te fait piocher 1.", "Clairvoyance perk: Veiled enemies are always revealed to you, and every stun draws you 1."),
-  hunger: L("Atout Vorace : chaque ennemi tué te soigne de 2.", "Voracious perk: every enemy killed heals you for 2."),
+  eye: L("Atout Clairvoyance : tes étourdissements durent 2 tours, et les ennemis Voilés te sont toujours révélés.", "Clairvoyance perk: your stuns last 2 turns, and Veiled enemies are always revealed to you."),
+  hunger: L("Atout Vorace : chaque ennemi tué te donne +1 Festin (+1 dégât à toutes tes attaques ce combat).", "Voracious perk: each enemy killed grants +1 Feast (+1 damage to all your attacks this combat)."),
 }
 
 export const ASPECT_DESC: Record<string, Loc> = {
@@ -640,7 +647,7 @@ export const TERRAIN: Record<Terrain, { name: Loc; desc: Loc }> = {
   floor: { name: L("Sol", "Floor"), desc: L("Rien de spécial. Pour l'instant.", "Nothing special. For now.") },
   void: { name: L("Gouffre", "Chasm"), desc: L("Une unité non volante qui y est poussée meurt. Toi, tu perds 10 PV et restes au bord.", "A non-flying unit pushed in dies. You lose 10 HP and stay on the edge.") },
   rock: { name: L("Rocher", "Rock"), desc: L("Bloque les passages et les tirs. Collision : 2 dégâts.", "Blocks movement and shots. Collision: 2 damage.") },
-  crystal: { name: L("Cristal", "Crystal"), desc: L("Bloque les passages et les tirs. Tes attaques peuvent le viser. Une collision le brise net. En se brisant : 4 dégâts aux ennemis adjacents.", "Blocks movement and shots. Your attacks can target it. A collision shatters it outright. When it breaks: 4 damage to adjacent enemies.") },
+  crystal: { name: L("Cristal", "Crystal"), desc: L("Bloque les passages et les tirs. Tes attaques peuvent le viser, une collision le brise net. En éclatant, libère ses PV : dégâts aux ennemis adjacents, soin ou Armure selon le cristal.", "Blocks movement and shots. Your attacks can target it, a collision shatters it outright. When it bursts, releases its HP: damage to adjacent enemies, healing or Block depending on the crystal.") },
   rift: { name: L("Faille", "Rift"), desc: L("Y entrer téléporte vers la faille jumelle.", "Entering it teleports to the twin rift.") },
   ember: { name: L("Brasier", "Pyre"), desc: L("Finir son tour dessus : Brûlure 2.", "Ending a turn on it: Burn 2.") },
   sanctum: { name: L("Sanctuaire", "Sanctum"), desc: L("Commencer ton tour dessus : pioche 1 carte de plus.", "Starting your turn on it: draw 1 extra card.") },

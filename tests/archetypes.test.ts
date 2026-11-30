@@ -228,7 +228,7 @@ describe("crystal hp", () => {
     cs.enemies[0].pos = { q: 2, r: 1 }
     playCard(cs, run, strike, { q: 1, r: 1 })
     expect(cs.cells[key({ q: 1, r: 1 })].t).toBe("floor")
-    expect(cs.enemies[0].hp).toBe(16)
+    expect(cs.enemies[0].hp).toBe(18)
     const stun = card([{ k: "stun" }])
     cs.cells[key({ q: 1, r: 1 })].t = "crystal"
     cs.enemies[0].pos = { q: 4, r: 1 }
@@ -262,22 +262,36 @@ describe("move effect", () => {
 })
 
 describe("aspect perks", () => {
-  it("ember heroes ignore burn, hunger heroes heal on kill, entropy adds fracture", () => {
+  it("each lineage perk pushes its own synergy", () => {
     const run = setup()
     const cs = run.combat!
-    cs.perks = ["ember", "hunger", "entropy"]
-    cs.hero.hp = 30
-    cs.enemies[0].intents = [{ k: "curse", dmg: 0, status: "burn", n: 3 }]
-    cs.enemies[0].hp = 4
+    cs.perks = ["ember", "hunger", "entropy", "void"]
+    cs.enemies[0].hp = 30
+    cs.enemies[0].maxHp = 30
     playCard(cs, run, card([{ k: "fracture", n: 2 }]), { q: 1, r: 1 })
-    expect(cs.enemies[0].fracture).toBe(3)
-    playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
-    expect(cs.hero.hp).toBe(32)
-    const run2 = setup()
-    const cs2 = run2.combat!
-    cs2.perks = ["ember"]
-    cs2.enemies[0].intents = [{ k: "curse", dmg: 0, status: "burn", n: 3 }]
-    endTurn(cs2, run2)
-    expect(cs2.hero.burn).toBe(0)
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].pos).toEqual({ q: 3, r: 1 })
+    cs.enemies[0].burn = 3
+    cs.enemies[0].intents = [{ k: "idle" }]
+    const hpBefore = cs.enemies[0].hp
+    endTurn(cs, run)
+    expect(cs.enemies[0].fracture).toBe(2)
+    expect(hpBefore - cs.enemies[0].hp).toBe(4)
+    cs.enemies[0].hp = 1
+    cs.enemies[0].pos = { q: 1, r: 1 }
+    cs.hero.pos = { q: 0, r: 1 }
+    playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
+    expect(cs.feast).toBe(1)
+  })
+
+  it("crystal heroes grow their crystals and ember heroes ignore burn", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.perks = ["crystal", "ember"]
+    Object.assign(cs.cells[key({ q: 3, r: 2 })], { t: "crystal", hp: 6 })
+    cs.enemies[0].intents = [{ k: "curse", dmg: 0, status: "burn", n: 3 }]
+    endTurn(cs, run)
+    expect(cs.cells[key({ q: 3, r: 2 })].hp).toBe(7)
+    expect(cs.hero.burn).toBe(0)
   })
 })
