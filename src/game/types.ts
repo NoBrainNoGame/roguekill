@@ -6,7 +6,7 @@ export interface Loc {
   en: string
 }
 
-export const ALL_ASPECTS = ["void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge"] as const
+export const ALL_ASPECTS = ["void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon"] as const
 
 export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy"] as const
 export type AutoKind = (typeof AUTO_KINDS)[number]
@@ -77,6 +77,32 @@ export type Effect =
   | { k: "decay"; n: number }
   | { k: "overclock"; n: number }
   | { k: "inferno" }
+  | { k: "flood" }
+  | { k: "drown"; n: number }
+  | { k: "undertow"; n: number }
+  | { k: "sow" }
+  | { k: "nurture"; n: number }
+  | { k: "harvest"; n: number }
+  | { k: "root" }
+  | { k: "bleed"; n: number }
+  | { k: "frenzy"; n: number }
+  | { k: "transfuse" }
+  | { k: "zap"; n: number }
+  | { k: "static" }
+  | { k: "overload" }
+  | { k: "discharge"; n: number }
+  | { k: "acid"; n: number }
+  | { k: "dissolve" }
+  | { k: "vanish"; n: number }
+  | { k: "ambush"; n: number }
+  | { k: "resonance"; n: number }
+  | { k: "chord"; n: number }
+  | { k: "crescendo" }
+  | { k: "silence" }
+  | { k: "silver"; n: number }
+  | { k: "moontide"; n: number }
+  | { k: "eclipse" }
+  | { k: "moonward"; n: number }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"
@@ -288,10 +314,13 @@ export interface Unit {
   phase2?: boolean
   stunGuard?: number
   fury?: number
+  bleed?: number
+  corrode?: number
+  root?: number
   charm?: number
 }
 
-export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum"
+export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum" | "water" | "seed"
 
 export interface Cell {
   q: number
@@ -300,6 +329,7 @@ export interface Cell {
   pair?: string
   hp?: number
   ck?: "dmg" | "heal" | "block"
+  g?: number
   deco: number
 }
 
@@ -352,6 +382,13 @@ export interface CombatState {
   damageTaken: number
   empower?: number
   spikes?: number
+  charge?: number
+  tempo?: number
+  lastCost?: number
+  moonOff?: number
+  veil?: number
+  lastSeen?: Hex
+  bloodGuard?: number
   storedEnergy?: number
   bonusDraw?: number
   feast?: number

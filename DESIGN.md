@@ -58,7 +58,7 @@ Les intentions directionnelles sont **relatives à l'ennemi** : si tu le pousses
 
 Sol, Gouffre, Rocher (indestructible), Cristal (1 PV, créé par des cartes), Faille (paire de téléporteurs), Brasier (brûlure 2 en fin de tour), Sanctuaire (pioche +1 si le héros y commence son tour).
 
-## Les 9 aspects
+## Les 17 lignées (aspects)
 
 | Aspect | Identité | Débloqué |
 |---|---|---|
@@ -81,6 +81,16 @@ Une carte ou potion dont tous les effets visent des ennemis (dégâts, statuts, 
 Lisibilité des synergies : une carte qui alimente une relique porte un losange (et le nombre de reliques) ; la sélectionner encadre ces reliques ; l'appui long les liste avec leur progression. Les reliques « toutes les N fois » affichent leur compteur (en couleur quand la prochaine les déclenche). Quand une relique se déclenche, elle grossit, émet un anneau et un libellé de son effet, et envoie une traînée vers le héros si elle le cible ; plusieurs déclenchements d'une même action affichent « SYNERGIE ×N ». Les cartes Spectrales comptent comme épuisées (jouées ou disparues en fin de tour).
 
 Chaque aspect a une mécanique qui laisse une trace (terrain, statut qui se propage, copies, ennemis retournés, puissance qui grandit) et des reliques qui s'y branchent (Contagion, Désintégration, Faille traversée, carte Spectrale jouée, Emprise, Festin).
+
+### Les 8 lignées ajoutées
+- **Marée** : cases d'Eau (+1 dégât par coup, glissade d'une case de plus quand on est poussé). Inondation, Noyade (×2 sur l'eau), Ressac (attire tout le monde), Vague. Atout Houle : l'eau ne te gêne pas, collisions sur l'eau +2.
+- **Sève** : Graines qui poussent à chaque fin de tour et éclosent au 3e cran (4 dégâts autour, soin si adjacent). Semis, Arrosage, Récolte, Racines (immobilise). Atout Floraison : graines à moitié poussées, éclosion soigne 5.
+- **Sang** : Saignée (coûte des PV), Saignement (PV perdus à chaque déplacement), Frénésie (+1 par 5 PV manquants), Transfusion (Armure → PV). Atout Pacte : chaque PV perdu pendant ton tour donne 1 Armure (6 max).
+- **Tonnerre** : Charges (+1 par carte Tonnerre ; à 3, Surcharge : 4 dégâts aux voisins des cibles). Arc électrique, Charge statique, Survoltage, Décharge. Atout Orage : 2 Charges au départ.
+- **Rouille** : Corrosion (retire l'Armure, plus d'Armure ni de soin pendant X tours), Dissolution (Armure retirée ×2 en dégâts). Atout Oxyde : l'Armure retirée aux ennemis te revient.
+- **Ombre** : Voile (les ennemis visent ta dernière position connue), Pas de l'ombre, Embuscade (×2 sous le Voile). Atout Furtivité : +3 aux attaques sous le Voile.
+- **Chœur** : Tempo (+1 si la carte coûte au moins autant que la précédente, sinon 0). Résonance, Accord, Crescendo, Silence. Atout : le Tempo ne retombe pas entre les tours.
+- **Lune** : quatre phases, une par tour. Argent (×2 pleine lune), Garde lunaire (×2 nouvelle lune), Marée lunaire (pousse ou attire), Éclipse (annule tirs et malédictions). Atout Lunaison : combat à la pleine lune.
 
 ## Automates (aspect Forge)
 
@@ -157,7 +167,7 @@ Journal du combat : chaque combat note tour par tour qui inflige combien de dég
 
 Le jeu commence volontairement simple et s'enrichit en jouant (`src/game/unlocks.ts`, `src/game/depth.ts`).
 
-- **Lignées** (nom affiché des « aspects » : Vide, Braise, Cristal…) : un nouveau joueur n'en a aucune et joue un héros neutre. Elles s'éveillent en cumulant des ennemis vaincus, toutes runs confondues : Vide 5, Braise 14, Cristal 25, Faille 37, Entropie 52, Forge 67, Écho 84, Œil 102, Faim 121. Les effets d'une lignée (paquets de révélations et trophées) ne peuvent être révélés qu'une fois cette lignée éveillée.
+- **Lignées** (nom affiché des « aspects » : Vide, Braise, Cristal…) : un nouveau joueur n'en a aucune et joue un héros neutre. Elles s'éveillent en cumulant des ennemis vaincus, toutes runs confondues : Vide 5, Braise 14, Cristal 25, Faille 37, Entropie 52, Forge 67, Écho 84, Œil 102, Faim 121, puis Marée, Sève, Sang, Tonnerre, Rouille, Ombre, Chœur, Lune (141 à 304 victimes). Les effets d'une lignée (paquets de révélations et trophées) ne peuvent être révélés qu'une fois cette lignée éveillée.
 - **Atout de lignée** (assez fort pour orienter le deck) : Vide : poussées et attractions +1 case, ne tombe jamais. Braise : la Brûlure des ennemis inflige +1 par tour, immunité à la Brûlure et aux Brasiers. Cristal : tes cristaux gagnent 1 PV à la fin de chacun de tes tours. Faille : +1 déplacement par tour. Entropie : la Fracture des ennemis ne diminue plus. Forge : automates actifs dès leur invocation, +1 puissance. Écho : la 3e carte de chaque tour se répète (Spectrale). Œil : étourdissements de 2 tours, ennemis Voilés révélés. Faim : +1 Festin par ennemi tué.
 - **Cristaux** : 6 PV ; en éclatant ils libèrent une puissance égale à leurs PV avant le choc. Trois sortes : dégâts (aux ennemis adjacents), soin (la moitié, pour toi), armure (autant d'Armure).
 - **Assemblage procédural à chaque run** : il n'existe plus de modèles de cartes fixes (sauf Frappe, Garde, Pas). Un catalogue de 45 effets individuels (effets principaux avec leurs ciblages possibles, effets secondaires) est assemblé au lancement de chaque run en modèles inédits, pour le neutre et chaque lignée éveillée (`composeTemplates`, `src/gen/cards.ts`). Les reliques combinent un déclencheur débloqué et un effet compatible, valorisés selon la fréquence du déclencheur (`composeRelic`). Les espèces ennemies peuvent combiner deux comportements et tirent leurs traits parmi tous les traits débloqués. On ne débloque que des effets individuels (`fx:*`, déclencheurs `relic:*`, comportements, traits, terrains).

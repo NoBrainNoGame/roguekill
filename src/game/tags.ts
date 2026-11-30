@@ -62,6 +62,12 @@ const ARCH_GROUP: Record<string, string> = {
   heal: "heal", lifesteal: "heal",
   burn: "status", fracture: "status", stun: "status", charm: "status", reveal: "status", stoke: "status",
   push: "control", pull: "control", swap: "control",
+  drown: "attack", frenzy: "attack", ambush: "attack", resonance: "attack", silver: "attack", zap: "attack", discharge: "attack", dissolve: "attack", harvest: "attack",
+  chord: "defense", moonward: "defense", vanish: "defense",
+  bleed: "status", acid: "status", root: "status",
+  undertow: "control", moontide: "control", silence: "control", eclipse: "control",
+  flood: "terrain", sow: "terrain", nurture: "terrain",
+  transfuse: "heal",
 }
 
 export function archetypeKey(card: Card): string {

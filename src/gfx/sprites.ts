@@ -321,6 +321,52 @@ export function heroPix(seed: number, aspects: string[]): Pix {
           sym(armX - 1, Math.min(14, torsoTop + 6), C.PAPER)
         }
         break
+      case "tide":
+        for (let x = 1; x < N - 1; x++) if ((x + seed) % 3 !== 0 && !get(x, 15)) set(x, 15, C.ACC)
+        sym(armX, torsoTop + 2, C.PAPER)
+        break
+      case "sap":
+        sym(7 - headW - 1, headTop, C.ACC)
+        sym(7 - headW - 2, headTop - 1, C.ACC)
+        sym(7 - torsoW - shoulder - 1, torsoTop, C.ACC)
+        break
+      case "blood":
+        for (let y = torsoTop; y <= torsoBot; y += 2) if (get(7, y)) set(7, y, C.INK)
+        sym(armX, torsoTop + 4, C.ACC)
+        break
+      case "thunder":
+        set(7, headTop - 1, C.PAPER)
+        set(8, headTop - 2, C.PAPER)
+        set(7, headTop - 3, C.ACC)
+        sym(armX - 1, torsoTop + 1, C.ACC)
+        break
+      case "rust":
+        for (let i = 0; i < 5; i++) {
+          const x = rng.int(5, 10)
+          const y = rng.int(torsoTop, torsoBot)
+          if (get(x, y)) set(x, y, C.SHADOW)
+        }
+        break
+      case "shadow":
+        for (let y = headTop - 1; y <= headBot; y++) {
+          sym(7 - headW - 1, y, C.DIM)
+        }
+        for (let x = 7 - headW; x <= 8 + headW; x++) set(x, headTop - 1, C.DIM)
+        break
+      case "choir":
+        sym(7 - headW - 1, headTop + 1, C.PAPER)
+        sym(7 - headW - 2, headTop, C.PAPER)
+        set(14, 3, C.ACC)
+        set(14, 4, C.ACC)
+        set(13, 5, C.ACC)
+        break
+      case "moon":
+        set(2, 1, C.PAPER)
+        set(1, 2, C.PAPER)
+        set(1, 3, C.PAPER)
+        set(2, 4, C.PAPER)
+        for (let x = 7 - headW; x <= 8 + headW; x++) set(x, headTop - 1, C.PAPER)
+        break
       case "forge":
         if (big) {
           for (let x = 7 - headW; x <= 8 + headW; x++) set(x, eyeY, C.PAPER)
@@ -616,6 +662,19 @@ export function tileTexture(t: Terrain, deco: number): Texture {
         p.set(Math.round(cx - 0.5 + Math.cos(ang) * r), Math.round(cy - 0.5 + Math.sin(ang) * r * 1.1), a % 5 === 0 ? C.PAPER : C.ACC)
       }
     }
+    if (t === "water") {
+      for (let y = 0; y < HEX_H; y++)
+        for (let x = 0; x < HEX_W; x++) {
+          if (!inMask(x, y)) continue
+          const w = Math.sin((x + y * 0.4 + v * 3) * 0.9)
+          if ((y + (x > cx ? 1 : 0)) % 4 === 1 && w > 0.2 && Math.abs(x + 0.5 - cx) < 11) p.set(x, y, w > 0.75 ? C.PAPER : C.ACC)
+        }
+    }
+    if (t === "seed") {
+      for (let y = 0; y < 6; y++) for (let x = -1; x <= 0; x++) p.set(cx + x, cy + 2 - y, C.ACC)
+      for (const [dx, dy] of [[-3, -3], [-2, -4], [-4, -4], [1, -5], [2, -6], [3, -5]]) p.set(cx + dx, cy + dy, C.PAPER)
+      for (let x = -3; x <= 2; x++) p.set(cx + x, cy + 3, C.DIM)
+    }
     if (t === "sanctum") {
       for (let a = 0; a < 32; a++) {
         const ang = (a / 32) * Math.PI * 2
@@ -710,6 +769,9 @@ const GLYPHS: Record<string, string[]> = {
   heart: [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."],
   block: ["#######", "#.....#", "#.....#", ".#...#.", "..#.#..", "...#..."],
   energy: ["...##", "..##.", ".####", "..##.", ".##..", "##..."],
+  leaf: ["..##.", ".###.", "####.", ".#...", "#...."],
+  drop: ["..#..", ".###.", "#####", "#####", ".###."],
+  moon: [".###.", "##...", "#....", "##...", ".###."],
   trophy: ["#######", "#.###.#", ".#####.", "..###..", "...#...", "..###..", ".#####."],
   gold: ["..#..", ".###.", "##.##", ".###.", "..#.."],
   deck: [".####", ".#..#", "####.", "#..#.", "####."],

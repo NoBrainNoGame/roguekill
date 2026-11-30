@@ -1,6 +1,7 @@
 import { Rng } from "../engine/rng"
 import { pickTutorTag } from "../game/tags"
 import { AUTO } from "../game/automata"
+import { ALL_ASPECTS } from "../game/types"
 import type { Aspect, AutoKind, Card, CardKind, Effect, Rarity, Targeting } from "../game/types"
 
 type ScalKey =
@@ -30,6 +31,22 @@ type ScalKey =
   | "plunder"
   | "decay"
   | "overclock"
+  | "drown"
+  | "undertow"
+  | "nurture"
+  | "harvest"
+  | "bleed"
+  | "frenzy"
+  | "zap"
+  | "discharge"
+  | "acid"
+  | "vanish"
+  | "ambush"
+  | "resonance"
+  | "chord"
+  | "silver"
+  | "moontide"
+  | "moonward"
 
 interface Scal {
   s: ScalKey
@@ -56,7 +73,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno"])
+const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "zap", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -114,6 +131,22 @@ const UNIT_COST: Record<ScalKey, number> = {
   plunder: 0.6,
   decay: 3.2,
   overclock: 2.6,
+  drown: 1.35,
+  undertow: 4,
+  nurture: 2.6,
+  harvest: 1.5,
+  bleed: 1.3,
+  frenzy: 1.15,
+  zap: 2.1,
+  discharge: 3,
+  acid: 1.6,
+  vanish: 1.6,
+  ambush: 1.3,
+  resonance: 1.2,
+  chord: 1.15,
+  silver: 1.4,
+  moontide: 2,
+  moonward: 1.35,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -151,6 +184,26 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 3
     case "inferno":
       return 5.5 * m
+    case "flood":
+      return 3
+    case "sow":
+      return 2.5
+    case "root":
+      return 4 * m
+    case "transfuse":
+      return 3
+    case "overload":
+      return 4
+    case "static":
+      return 1.5
+    case "dissolve":
+      return 4 * m
+    case "crescendo":
+      return 1.5
+    case "silence":
+      return 6
+    case "eclipse":
+      return 5
     case "lifesteal":
       return 2
     case "push":
@@ -262,6 +315,35 @@ export const FX_DEFS: FxDef[] = [
   { id: "selfdmg", aspect: "hunger", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "selfdmg", n: r.int(2, 4) }) } },
   { id: "corrupt", aspect: "hunger", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "corrupt", n: r.int(1, 2) }) } },
   { id: "feast", aspect: "hunger", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "feast" }) } },
+  { id: "flood", aspect: "tide", kind: "skill", main: { targets: ["area"], specs: () => [F({ k: "flood" }), S("dmg", 1, 0)], costs: [1] } },
+  { id: "drown", aspect: "tide", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("drown", 1)] } },
+  { id: "undertow", aspect: "tide", kind: "skill", main: { targets: ["self"], specs: () => [S("undertow", 0.6, 1, 2), S("block", 0.4, 0)], costs: [1, 2] } },
+  { id: "wave", aspect: "tide", kind: "attack", main: { targets: ["beam"], specs: (r) => [S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] } },
+  { id: "sow", aspect: "sap", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "sow" }), S("block", 1, 0)], costs: [0, 1] } },
+  { id: "nurture", aspect: "sap", kind: "skill", main: { targets: ["self"], specs: () => [S("nurture", 0.6, 1, 2), S("draw", 0.4, 0, 1)], costs: [0, 1] } },
+  { id: "harvest", aspect: "sap", kind: "attack", main: { targets: ["self"], specs: () => [S("harvest", 1, 1)], costs: [1, 2] } },
+  { id: "root", aspect: "sap", kind: "skill", main: { targets: ["ranged", "adjacent"], specs: () => [F({ k: "root" }), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => F({ k: "root" }) } },
+  { id: "bloodlet", aspect: "blood", kind: "attack", main: { targets: ["adjacent", "arc", "dash"], specs: (r) => [S("dmg", 1), F({ k: "selfdmg", n: r.int(2, 4) })] } },
+  { id: "bleed", aspect: "blood", kind: "skill", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("bleed", 1, 1)] }, rider: { needs: "unit", spec: () => S("bleed", 0.4, 1) } },
+  { id: "transfuse", aspect: "blood", kind: "skill", main: { targets: ["self"], specs: () => [S("block", 1), F({ k: "transfuse" })], costs: [1, 2] } },
+  { id: "frenzy", aspect: "blood", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("frenzy", 1)] } },
+  { id: "zap", aspect: "thunder", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("zap", 1)] } },
+  { id: "static", aspect: "thunder", kind: "skill", rider: { needs: "any", spec: () => F({ k: "static" }) } },
+  { id: "overload", aspect: "thunder", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "overload" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "discharge", aspect: "thunder", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("discharge", 1, 1, 3)], costs: [1, 2], minRarity: "rare" } },
+  { id: "acid", aspect: "rust", kind: "skill", main: { targets: ["ranged", "adjacent", "area", "arc"], specs: () => [S("acid", 0.6, 1, 3), S("dmg", 0.4, 0)] }, rider: { needs: "unit", spec: () => S("acid", 0.3, 1, 2) } },
+  { id: "dissolve", aspect: "rust", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [F({ k: "dissolve" }), S("dmg", 1, 0)] } },
+  { id: "vanish", aspect: "shadow", kind: "skill", main: { targets: ["self"], specs: () => [S("vanish", 1, 1)], costs: [1] } },
+  { id: "shadowstep", aspect: "shadow", kind: "move", main: { targets: ["blink"], specs: () => [S("vanish", 1, 1)], costs: [1, 2] } },
+  { id: "ambush", aspect: "shadow", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("ambush", 1)] } },
+  { id: "resonance", aspect: "choir", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("resonance", 1)] } },
+  { id: "chord", aspect: "choir", kind: "skill", main: { targets: ["self"], specs: () => [S("chord", 1)] } },
+  { id: "crescendo", aspect: "choir", kind: "skill", rider: { needs: "any", spec: () => F({ k: "crescendo" }) } },
+  { id: "silence", aspect: "choir", kind: "skill", main: { targets: ["nova"], specs: () => [F({ k: "silence" }), S("block", 1, 0)], costs: [1, 2] } },
+  { id: "silver", aspect: "moon", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("silver", 1)] } },
+  { id: "moontide", aspect: "moon", kind: "skill", main: { targets: ["ranged", "line", "arc"], specs: () => [S("moontide", 0.5, 1, 2), S("dmg", 0.5, 0)] } },
+  { id: "eclipse", aspect: "moon", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "eclipse" }), S("block", 1, 0)], costs: [1, 2], minRarity: "rare" } },
+  { id: "moonward", aspect: "moon", kind: "skill", main: { targets: ["self"], specs: () => [S("moonward", 1)] } },
   { id: "execute", aspect: "hunger", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("dmg", 0.45), S("execute", 0.55, 3)] } },
 ]
 
@@ -420,7 +502,7 @@ export interface CardGenOptions {
   tpls?: TplDesc[]
 }
 
-const ALL_ASPECT_KEYS: (Aspect | "neutral")[] = ["neutral", "void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge"]
+const ALL_ASPECT_KEYS: (Aspect | "neutral")[] = ["neutral", ...ALL_ASPECTS]
 
 export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   let pool: Tpl[]

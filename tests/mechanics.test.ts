@@ -165,6 +165,63 @@ describe("new effects", () => {
   })
 })
 
+describe("new lineages", () => {
+  it("tide: water adds damage and makes pushes slide further", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 1, r: 1 })].t = "water"
+    playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(14)
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].pos).toEqual({ q: 3, r: 1 })
+  })
+
+  it("sap: seeds grow each turn and bloom around them", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].pos = { q: 3, r: 1 }
+    playCard(cs, run, card([{ k: "sow" }], { kind: "cell", range: 3, needsEmpty: true }), { q: 2, r: 1 })
+    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("seed")
+    playCard(cs, run, card([{ k: "harvest", n: 2 }], { kind: "self" }), null)
+    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
+    expect(cs.enemies[0].hp).toBe(14)
+  })
+
+  it("rust: corroded enemies cannot gain block; dissolve turns block into damage", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].block = 4
+    playCard(cs, run, card([{ k: "dissolve" }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].block).toBe(0)
+    expect(cs.enemies[0].hp).toBe(12)
+    playCard(cs, run, card([{ k: "acid", n: 2 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].corrode).toBe(2)
+  })
+
+  it("thunder, choir and moon resources", () => {
+    const run = setup()
+    const cs = run.combat!
+    const zap: Card = { ...card([{ k: "zap", n: 3 }], { kind: "ranged", range: 4, needsEnemy: true }), aspect: "thunder" }
+    playCard(cs, run, zap, { q: 1, r: 1 })
+    expect(cs.charge).toBe(1)
+    expect(cs.tempo).toBe(1)
+    playCard(cs, run, card([{ k: "discharge", n: 2 }], { kind: "ranged", range: 4, needsEnemy: true }), { q: 1, r: 1 })
+    expect(cs.charge).toBe(0)
+    cs.moonOff = (((2 - cs.turn) % 4) + 4) % 4
+    const before = cs.enemies[0].hp
+    playCard(cs, run, card([{ k: "silver", n: 3 }]), { q: 1, r: 1 })
+    expect(before - cs.enemies[0].hp).toBe(6)
+  })
+
+  it("shadow: veiled hero is targeted at the last known position", () => {
+    const run = setup()
+    const cs = run.combat!
+    playCard(cs, run, card([{ k: "vanish", n: 2 }], { kind: "self" }), null)
+    expect(cs.veil).toBe(1)
+    expect(cs.lastSeen).toEqual({ q: 0, r: 1 })
+  })
+})
+
 describe("bosses", () => {
   it("are tenacious after a stun, never fall into the void and grow a carapace", () => {
     const run = setup()

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { ALL_ASPECTS } from "../src/game/types"
 import { Rng } from "../src/engine/rng"
 import { fxIdsOfCard } from "../src/gen/cards"
 import { migrateMeta, newMeta, recordRun } from "../src/game/meta"
@@ -35,7 +36,7 @@ describe("progressive unlocks", () => {
     const got = applyInsight(meta, revealCost(meta.unlocked))
     expect(got.map((p) => p.id)).toEqual(["p-tools"])
     expect(meta.unlocked).toContain("fx:move")
-    for (const a of ["void", "ember", "crystal", "rift", "entropy", "forge", "echo", "eye", "hunger"]) meta.unlocked.push(`aspect:${a}`)
+    for (const a of ALL_ASPECTS) meta.unlocked.push(`aspect:${a}`)
     applyInsight(meta, 10_000)
     expect(nextPack(meta.unlocked)).toBeNull()
     expect(PACKS.every((p) => meta.unlocked.includes(p.id))).toBe(true)

@@ -1,5 +1,7 @@
 # Idées de nouvelles lignées
 
+> Les 8 lignées ci-dessous sont implémentées (version simplifiée décrite dans DESIGN.md). La Rouille a été recentrée sur les défenses et les soins pour ne pas doubler la Fracture d'Entropie.
+
 Chaque lignée doit apporter **un mécanisme de plateau propre** (pas seulement des chiffres), **un atout de héros** qui rend la synergie évidente, 3 à 5 effets de cartes, 1 à 3 déclencheurs de reliques et un trait visuel pour le sprite du héros.
 
 ## Marée (eau, flux)

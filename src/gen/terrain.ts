@@ -6,7 +6,7 @@ import { terrainUnlocked } from "../game/unlocks"
 export const COLS = 7
 export const ROWS = 9
 
-export const WALKABLE: ReadonlySet<Terrain> = new Set(["floor", "ember", "rift", "sanctum"])
+export const WALKABLE: ReadonlySet<Terrain> = new Set(["floor", "ember", "rift", "sanctum", "water", "seed"])
 
 export interface Arena {
   cells: Record<string, Cell>

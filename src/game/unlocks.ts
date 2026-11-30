@@ -14,6 +14,7 @@ export const ADV_FX = new Set([
   "charm",
   "feast", "execute", "corrupt",
   "weaken", "spikes", "plunder", "decay", "overclock", "inferno",
+  "undertow", "harvest", "transfuse", "discharge", "dissolve", "ambush", "silence", "eclipse",
 ])
 
 export const ADV_TRIGGERS = new Set<Trigger>(["bump", "reshuffle", "zeroCost", "consumable", "stunned", "crystalBreak", "terrainMade", "voidFall", "illusion", "summoned", "contagion", "disintegrate", "riftUsed", "ghostPlayed", "charmed"])
@@ -46,6 +47,14 @@ export const PACKS: Pack[] = [
   { id: "p-ruses", name: L("Ruses du survivant", "Survivor's tricks"), items: ["fx:weaken", "fx:spikes"] },
   { id: "p-greed", name: L("L'avidité", "Greed"), items: ["fx:plunder"] },
   { id: "p-convert", name: L("Reliques de conversion", "Conversion relics"), items: ["relic:terrainMade"] },
+  { id: "p-tide2", name: L("Marée : le Ressac", "Tide: the Undertow"), aspects: ["tide"], items: ["fx:undertow"] },
+  { id: "p-sap2", name: L("Sève : la Récolte", "Sap: the Harvest"), aspects: ["sap"], items: ["fx:harvest"] },
+  { id: "p-blood2", name: L("Sang : la Transfusion", "Blood: Transfusion"), aspects: ["blood"], items: ["fx:transfuse"] },
+  { id: "p-thunder2", name: L("Tonnerre : la Décharge", "Thunder: Discharge"), aspects: ["thunder"], items: ["fx:discharge"] },
+  { id: "p-rust2", name: L("Rouille : la Dissolution", "Rust: Dissolve"), aspects: ["rust"], items: ["fx:dissolve"] },
+  { id: "p-shadow2", name: L("Ombre : l'Embuscade", "Shadow: Ambush"), aspects: ["shadow"], items: ["fx:ambush"] },
+  { id: "p-choir2", name: L("Chœur : le Silence", "Choir: Silence"), aspects: ["choir"], items: ["fx:silence"] },
+  { id: "p-moon2", name: L("Lune : l'Éclipse", "Moon: the Eclipse"), aspects: ["moon"], items: ["fx:eclipse"] },
   { id: "p-pyro", name: L("Les Brasiers et les pyromanes", "Pyres and pyromaniacs"), items: ["terrain:ember", "enemy:pyro", "trait:pyrophore"] },
   { id: "p-blink", name: L("Les Failles et les rôdeurs", "Rifts and stalkers"), items: ["terrain:rift", "enemy:blinker", "trait:mirage"] },
   { id: "p-kamikaze", name: L("Les kamikazes", "Kamikazes"), items: ["enemy:kamikaze", "trait:explosive"] },
@@ -58,7 +67,7 @@ export const PACKS: Pack[] = [
 ]
 
 export const BASE_ASPECT_LIST: Aspect[] = []
-export const ASPECT_ORDER: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge", "echo", "eye", "hunger"]
+export const ASPECT_ORDER: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge", "echo", "eye", "hunger", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon"]
 
 export function aspectKillThreshold(i: number): number {
   return Math.round(5 * Math.pow(i + 1, 1.45))

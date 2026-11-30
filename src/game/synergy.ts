@@ -1,6 +1,6 @@
 import type { Card, Relic } from "./types"
 
-export type Need = "crystal" | "burn" | "fracture" | "ally" | "push" | "terrain" | "stun" | "charm" | "ghost" | "exhaust" | "move" | "zero"
+export type Need = "crystal" | "burn" | "fracture" | "ally" | "push" | "terrain" | "stun" | "charm" | "ghost" | "exhaust" | "move" | "zero" | "seed" | "veil" | "water"
 
 export function cardNeeds(card: Card): Need[] {
   const out = new Set<Need>()
@@ -9,6 +9,9 @@ export function cardNeeds(card: Card): Need[] {
     if (e.k === "combust" || e.k === "stoke") out.add("burn")
     if (e.k === "fracturedmg") out.add("fracture")
     if (e.k === "activate" || e.k === "repair") out.add("ally")
+    if (e.k === "nurture" || e.k === "harvest") out.add("seed")
+    if (e.k === "ambush") out.add("veil")
+    if (e.k === "drown") out.add("water")
   }
   return [...out]
 }
@@ -21,6 +24,9 @@ export function cardProvides(card: Card): Need[] {
     if (e.k === "ember" || e.k === "voidify" || e.k === "portal") out.add("terrain")
     if (e.k === "fracture") out.add("fracture")
     if (e.k === "summon") out.add("ally")
+    if (e.k === "sow") out.add("seed").add("terrain")
+    if (e.k === "vanish") out.add("veil")
+    if (e.k === "flood") out.add("water").add("terrain")
     if (e.k === "push" || e.k === "pull") out.add("push")
     if (e.k === "stun") out.add("stun")
     if (e.k === "charm") out.add("charm")

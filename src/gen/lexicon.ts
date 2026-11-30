@@ -26,6 +26,14 @@ export const ASPECT_ADJ: Record<Aspect | "neutral", Adj[]> = {
   eye: [a("voyant", "voyante", "Seeing"), a("lucide", "lucide", "Lucid"), a("insomniaque", "insomniaque", "Sleepless"), a("fixe", "fixe", "Staring")],
   hunger: [a("affamé", "affamée", "Starving"), a("vorace", "vorace", "Voracious"), a("sanglant", "sanglante", "Bloody"), a("rongé", "rongée", "Gnawed")],
   forge: [a("mécanique", "mécanique", "Mechanical"), a("huilé", "huilée", "Oiled"), a("articulé", "articulée", "Jointed"), a("riveté", "rivetée", "Riveted")],
+  tide: [a("salé", "salée", "Briny"), a("noyé", "noyée", "Drowned"), a("houleux", "houleuse", "Surging"), a("trempé", "trempée", "Soaked")],
+  sap: [a("verdoyant", "verdoyante", "Verdant"), a("noueux", "noueuse", "Gnarled"), a("fleuri", "fleurie", "Blooming"), a("enraciné", "enracinée", "Rooted")],
+  blood: [a("écarlate", "écarlate", "Scarlet"), a("saignant", "saignante", "Bleeding"), a("pactisé", "pactisée", "Sworn"), a("vermeil", "vermeille", "Vermilion")],
+  thunder: [a("orageux", "orageuse", "Stormy"), a("chargé", "chargée", "Charged"), a("grondant", "grondante", "Rumbling"), a("fulgurant", "fulgurante", "Fulgent")],
+  rust: [a("oxydé", "oxydée", "Oxidized"), a("rongé", "rongée", "Corroded"), a("acide", "acide", "Acidic"), a("écaillé", "écaillée", "Flaking")],
+  shadow: [a("voilé", "voilée", "Veiled"), a("furtif", "furtive", "Stealthy"), a("obscur", "obscure", "Dim"), a("muet", "muette", "Silent")],
+  choir: [a("choral", "chorale", "Choral"), a("harmonique", "harmonique", "Harmonic"), a("vibrant", "vibrante", "Vibrant"), a("rythmé", "rythmée", "Rhythmic")],
+  moon: [a("lunaire", "lunaire", "Lunar"), a("argenté", "argentée", "Silvered"), a("croissant", "croissante", "Waxing"), a("pâle", "pâle", "Pale")],
   neutral: [a("simple", "simple", "Plain"), a("vieux", "vieille", "Old"), a("fidèle", "fidèle", "Faithful"), a("nu", "nue", "Bare")],
 }
 
@@ -39,6 +47,14 @@ export const ASPECT_GEN: Record<Aspect | "neutral", Loc[]> = {
   eye: [{ fr: "de l'Œil", en: "of the Eye" }, { fr: "des Veilleurs", en: "of the Watchers" }, { fr: "du Regard", en: "of the Gaze" }],
   hunger: [{ fr: "de la Faim", en: "of Hunger" }, { fr: "du Festin", en: "of the Feast" }, { fr: "des Dents", en: "of Teeth" }],
   forge: [{ fr: "des Rouages", en: "of Cogs" }, { fr: "de la Forge", en: "of the Forge" }, { fr: "des Automates", en: "of Automata" }],
+  tide: [{ fr: "des Marées", en: "of Tides" }, { fr: "du Ressac", en: "of the Surf" }, { fr: "des Profondeurs", en: "of the Deep" }],
+  sap: [{ fr: "de la Sève", en: "of Sap" }, { fr: "des Racines", en: "of Roots" }, { fr: "des Ronces", en: "of Brambles" }],
+  blood: [{ fr: "du Sang", en: "of Blood" }, { fr: "du Pacte", en: "of the Pact" }, { fr: "des Veines", en: "of Veins" }],
+  thunder: [{ fr: "du Tonnerre", en: "of Thunder" }, { fr: "de l'Orage", en: "of the Storm" }, { fr: "des Éclairs", en: "of Lightning" }],
+  rust: [{ fr: "de l'Oxyde", en: "of Oxide" }, { fr: "de l'Acide", en: "of Acid" }, { fr: "des Épaves", en: "of Wrecks" }],
+  shadow: [{ fr: "de l'Ombre", en: "of Shadow" }, { fr: "du Voile", en: "of the Veil" }, { fr: "des Silences", en: "of Silences" }],
+  choir: [{ fr: "du Chœur", en: "of the Choir" }, { fr: "des Hymnes", en: "of Hymns" }, { fr: "du Tempo", en: "of Tempo" }],
+  moon: [{ fr: "de la Lune", en: "of the Moon" }, { fr: "des Phases", en: "of Phases" }, { fr: "de l'Éclipse", en: "of the Eclipse" }],
   neutral: [{ fr: "du Voyageur", en: "of the Traveler" }, { fr: "d'Antan", en: "of Old" }],
 }
 
@@ -52,6 +68,14 @@ export const ASPECT_LABEL: Record<Aspect | "neutral", Loc> = {
   eye: { fr: "Œil", en: "Eye" },
   hunger: { fr: "Faim", en: "Hunger" },
   forge: { fr: "Forge", en: "Forge" },
+  tide: { fr: "Marée", en: "Tide" },
+  sap: { fr: "Sève", en: "Sap" },
+  blood: { fr: "Sang", en: "Blood" },
+  thunder: { fr: "Tonnerre", en: "Thunder" },
+  rust: { fr: "Rouille", en: "Rust" },
+  shadow: { fr: "Ombre", en: "Shadow" },
+  choir: { fr: "Chœur", en: "Choir" },
+  moon: { fr: "Lune", en: "Moon" },
   neutral: { fr: "Neutre", en: "Neutral" },
 }
 
@@ -90,6 +114,14 @@ const HERO_VERBS: Record<Aspect, [string, string][]> = {
   eye: [["Guette", "Watcher"], ["Perce", "Piercer"]],
   hunger: [["Mange", "Eater"], ["Boit", "Drinker"]],
   forge: [["Forge", "Smith"], ["Monte", "Builder"]],
+  tide: [["Noie", "Drowner"], ["Brise", "Breaker"]],
+  sap: [["Sème", "Sower"], ["Cueille", "Reaper"]],
+  blood: [["Saigne", "Bleeder"], ["Jure", "Oathkeeper"]],
+  thunder: [["Foudroie", "Striker"], ["Gronde", "Roarer"]],
+  rust: [["Ronge", "Corroder"], ["Dissout", "Dissolver"]],
+  shadow: [["Voile", "Veiler"], ["Traque", "Stalker"]],
+  choir: [["Chante", "Cantor"], ["Rythme", "Drummer"]],
+  moon: [["Veille", "Keeper"], ["Éclipse", "Eclipser"]],
 }
 
 const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
@@ -102,6 +134,14 @@ const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
   eye: [["Voiles", "Veil"], ["Ombres", "Shadow"]],
   hunger: [["Âmes", "Soul"], ["Chairs", "Flesh"]],
   forge: [["Rouages", "Cog"], ["Automates", "Golem"]],
+  tide: [["Vagues", "Wave"], ["Abysses", "Deep"]],
+  sap: [["Ronces", "Thorn"], ["Graines", "Seed"]],
+  blood: [["Veines", "Vein"], ["Pactes", "Pact"]],
+  thunder: [["Orages", "Storm"], ["Nues", "Cloud"]],
+  rust: [["Armures", "Armor"], ["Épaves", "Wreck"]],
+  shadow: [["Silences", "Silence"], ["Ombres", "Shade"]],
+  choir: [["Hymnes", "Hymn"], ["Cloches", "Bell"]],
+  moon: [["Lunes", "Moon"], ["Nuits", "Night"]],
 }
 
 export function heroName(rng: Rng, aspects: Aspect[]): Loc {

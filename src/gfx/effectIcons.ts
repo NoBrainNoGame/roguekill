@@ -50,6 +50,10 @@ export const SHAPES: Record<string, Shape> = {
     const d = Math.hypot(x, y - 6.5)
     return d < 2.2 || (d < 6.5 && Math.cos(Math.atan2(y - 6.5, x) * 6) > 0.6)
   },
+  drop: (x, y) => (Math.hypot(x, y - 8.5) < 4.2 || (y < 8.5 && y > 1 && x < (y - 1) * 0.45)) && !(Math.hypot(x - 1.5, y - 8) < 1),
+  leaf: (x, y) => (Math.abs(x - (12 - y) * 0.25) < 3.2 - Math.abs(y - 6) * 0.45 && between(y, 1, 11)) || (x < 0.6 && between(y, 8, 13)),
+  moon: (x, y) => Math.hypot(x, y - 6.5) < 5.6 && !(Math.hypot(x - 0, y - 4.5) < 4.2),
+  note: (x, y) => (between(y, 1, 10) && Math.abs(x - 2.5) < 0.6) || (Math.hypot(x - 1, y - 10.5) < 1.9) || (between(y, 1, 3) && x > 2 && x < 5),
   hand: (x, y) => (between(y, 6, 12) && x < 3.5) || (between(y, 1, 6) && Math.floor(x) % 2 === 0 && x < 3.5),
 }
 
@@ -97,6 +101,32 @@ const EFFECT_SHAPE: Record<string, string> = {
   replay: "chain",
   corrupt: "skull",
   selfdmg: "heart",
+  flood: "drop",
+  drown: "drop",
+  undertow: "pullArrows",
+  sow: "leaf",
+  nurture: "leaf",
+  harvest: "burst",
+  root: "chain",
+  bleed: "drop",
+  frenzy: "skull",
+  transfuse: "heart",
+  zap: "bolt",
+  static: "bolt",
+  overload: "bolt",
+  discharge: "burst",
+  acid: "drop",
+  dissolve: "crack",
+  vanish: "ring",
+  ambush: "blade",
+  resonance: "note",
+  chord: "note",
+  crescendo: "note",
+  silence: "star",
+  silver: "moon",
+  moontide: "moon",
+  eclipse: "moon",
+  moonward: "moon",
 }
 
 const MINI: Record<string, string[]> = {
@@ -124,6 +154,10 @@ const MINI: Record<string, string[]> = {
   hand: ["#.#", "###", "###"],
   multi: ["#.#", "#.#", "###"],
   dash: ["#..", "##.", "#.."],
+  drop: [".#.", "###", ".#."],
+  leaf: [".##", "##.", "#.."],
+  moon: ["##.", "#..", "##."],
+  note: [".##", ".#.", "##."],
 }
 
 export function shapeOf(k: string): string {
@@ -159,6 +193,14 @@ const ASPECT_TEXTURE: Record<string, { accent: number; holes?: number; ghost?: b
   hunger: { accent: 0.25, holes: 0.05 },
   forge: { accent: 0.15 },
   neutral: { accent: 0.12 },
+  tide: { accent: 0.3 },
+  sap: { accent: 0.25 },
+  blood: { accent: 0.3, holes: 0.04 },
+  thunder: { accent: 0.3 },
+  rust: { accent: 0.1, holes: 0.1 },
+  shadow: { accent: 0.08, ghost: true },
+  choir: { accent: 0.2 },
+  moon: { accent: 0.15, core: true },
 }
 
 export function effectIconCells(seed: number, aspect: string, effects: string[], targetKind?: string, size = 14): IconCell[] {
