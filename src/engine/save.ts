@@ -6,6 +6,7 @@ export interface Settings {
   sound: boolean
   haptics: boolean
   extraTop: number
+  showStats: boolean
 }
 
 const K_RUN = "roguekill.run.v1"
@@ -38,5 +39,5 @@ export const loadMeta = (): MetaState => {
   return m
 }
 export const saveMeta = (m: MetaState) => write(K_META, m)
-export const loadSettings = (): Settings => ({ lang: null, sound: true, haptics: true, extraTop: 0, ...(read<Settings>(K_SET) ?? {}) })
+export const loadSettings = (): Settings => ({ lang: null, sound: true, haptics: true, extraTop: 0, showStats: true, ...(read<Settings>(K_SET) ?? {}) })
 export const saveSettings = (s: Settings) => write(K_SET, s)

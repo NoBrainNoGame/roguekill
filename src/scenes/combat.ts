@@ -145,8 +145,10 @@ export class CombatScene extends Scene {
       this.tiles.addChild(s)
       this.tileSprites.set(key(c), s)
     }
+    this.intentsReady = true
     this.syncUnits()
     this.refresh()
+    this.applyLabels()
     if (this.cs.phase !== "player") void this.finish()
     else this.rollIntro()
   }
@@ -157,11 +159,13 @@ export class CombatScene extends Scene {
     const run = this.run
     const roll = this.startRoulette(`c:${run.seed}:${run.act}:${run.step}:${run.currentDoor?.seed ?? 0}`, () => {
       this.overlays.visible = true
-      this.intents.visible = true
+      this.intentsReady = true
+      this.applyLabels()
       this.refresh()
     })
     if (!roll) return
     this.overlays.visible = false
+    this.intentsReady = false
     this.intents.visible = false
     const terrains: Terrain[] = ["floor", "floor", "rock", "void", "crystal", "ember", "rift", "sanctum"]
     for (const c of Object.values(cs.cells)) {
@@ -364,6 +368,14 @@ export class CombatScene extends Scene {
     this.drawHud()
     this.drawBar()
     this.drawHand()
+  }
+
+  private intentsReady = true
+
+  private applyLabels(): void {
+    const on = G.settings.showStats !== false
+    this.stats.visible = on
+    this.intents.visible = on && this.intentsReady
   }
 
   protected _onTick(): void {
@@ -599,14 +611,14 @@ export class CombatScene extends Scene {
     press(en, { tap: () => inspect(t("energy"), [getLang() === "fr" ? "Chaque carte coûte de l'énergie. Elle revient à chaque tour. Tu as aussi 1 déplacement gratuit d'une case par tour : touche une case adjacente en pointillés." : "Each card costs energy. It refills every turn. You also get 1 free one-cell move per turn: tap a dotted adjacent cell."]) })
     this.bar.addChild(en)
     const piles = new Container()
-    piles.addChild(box(86, 40, { border: SHADOW }))
+    piles.addChild(box(70, 40, { border: SHADOW }))
     const dg = glyph("deck", "paper", 2)
     dg.position.set(8, 20)
     piles.addChild(dg)
-    const pt = txt(`${cs.draw.length} · ${cs.discard.length}`, { size: 20, ay: 0.5 })
+    const pt = txt(`${cs.draw.length}·${cs.discard.length}`, { size: 19, ay: 0.5 })
     pt.position.set(24, 19)
     piles.addChild(pt)
-    piles.position.set(78, 2)
+    piles.position.set(76, 2)
     press(piles, {
       tap: () => {
         const lang = getLang()
@@ -625,22 +637,45 @@ export class CombatScene extends Scene {
       },
     })
     this.bar.addChild(piles)
+    const eye = new Container()
+    const on = G.settings.showStats !== false
+    eye.addChild(box(36, 40, { border: on ? PAPER : SHADOW, fill: on ? INK : INK }))
+    const eg2 = sprite(glyphTexture("eye", on ? "paper" : "ink"), 3)
+    eg2.position.set(18, 20)
+    eye.addChild(eg2)
+    if (!on) {
+      const slash = new Graphics()
+      slash.moveTo(8, 32).lineTo(28, 8).stroke({ color: SHADOW + 0x333333, width: 2 })
+      eye.addChild(slash)
+    }
+    eye.position.set(150, 2)
+    press(eye, {
+      tap: () => {
+        G.settings.showStats = !on
+        persist()
+        audio.play("ui")
+        this.applyLabels()
+        this.drawBar()
+      },
+      long: () => inspect(t("toggleStats"), [t("toggleStatsHint")]),
+    })
+    this.bar.addChild(eye)
     const reset = new Container()
     const canReset = cs.resetAvailable && cs.turn >= 1
-    reset.addChild(box(44, 40, { border: canReset ? PAPER : SHADOW }))
+    reset.addChild(box(36, 40, { border: canReset ? PAPER : SHADOW }))
     const rg = sprite(glyphTexture("reset", canReset ? "paper" : "ink"), 3)
-    rg.position.set(22, 20)
+    rg.position.set(18, 20)
     reset.addChild(rg)
-    reset.position.set(170, 2)
+    reset.position.set(190, 2)
     press(reset, {
       tap: () => this.doReset(),
       long: () => inspect(t("reset"), [canReset ? (getLang() === "fr" ? "Restaure le début de ce tour. Une seule fois par combat." : "Restores the start of this turn. Once per combat.") : t("resetUsed")]),
     })
     this.bar.addChild(reset)
     const end = card
-      ? button(t("back"), W - 230, 40, () => this.deselect(), { size: 18 })
-      : button(t("endTurn"), W - 230, 40, () => this.doEndTurn(), { accent: true, size: 18 })
-    end.position.set(222, 2)
+      ? button(t("back"), W - 238, 40, () => this.deselect(), { size: 18 })
+      : button(t("endTurn"), W - 238, 40, () => this.doEndTurn(), { accent: true, size: 18 })
+    end.position.set(230, 2)
     this.bar.addChild(end)
   }
 

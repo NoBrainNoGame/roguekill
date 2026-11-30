@@ -11,6 +11,8 @@ const UI = {
   chooseHero: { fr: "Choisis ton vaisseau", en: "Choose your vessel" },
   yourVessel: { fr: "Ton vaisseau", en: "Your vessel" },
   reroll: { fr: "Relancer", en: "Reroll" },
+  toggleStats: { fr: "Afficher les stats", en: "Show stats" },
+  toggleStatsHint: { fr: "Affiche ou masque les PV, l'Armure, les statuts et les intentions dessinés par-dessus les personnages. Les zones de danger restent visibles. L'appui long sur une unité donne toujours le détail.", en: "Shows or hides the HP, Block, statuses and intents drawn over characters. Danger zones stay visible. Long-press a unit for full details anytime." },
   noConsumable: { fr: "Aucun consommable", en: "No consumable" },
   vessel: { fr: "Vaisseau", en: "Vessel" },
   consumables: { fr: "Consommables", en: "Consumables" },
