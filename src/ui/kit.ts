@@ -5,7 +5,7 @@ import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { autoDesc } from "../game/automata"
-import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS, targetLabel } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, targetFooter, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS, targetLabel } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { cardIconTexture, glyphTexture } from "../gfx/sprites"
@@ -145,19 +145,33 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     c.addChild(up)
   }
   const top = o.big ? 102 : 43
-  const [tName, tRange] = targetLabel(card.target, getLang()).split(" · ")
+  const tf = targetFooter(card.target, getLang())
   const foot = new Container()
   const fcol = playable ? palette.accent : SHADOW
   const fsize = o.big ? 18 : 12
-  const nameT = txt(tName, { size: fsize, ay: 1, color: fcol })
-  foot.addChild(nameT)
-  if (tRange) {
-    const ic = sprite(glyphTexture("range", playable ? "accent" : "ink"), o.big ? 2 : 1, 0, 1)
-    ic.position.set(nameT.width + (o.big ? 6 : 3), -Math.round(fsize * 0.28))
-    const rt = txt(tRange, { size: fsize, ay: 1, color: fcol })
-    rt.position.set(ic.x + ic.width + (o.big ? 3 : 2), 0)
-    foot.addChild(ic, rt)
+  const gs = o.big ? 2 : 1
+  const gap = o.big ? 5 : 3
+  let fx = 0
+  const addIcon = (name: string) => {
+    const ic = sprite(glyphTexture(name, "accent"), gs, 0, 0.5)
+    if (!playable) ic.alpha = 0.35
+    ic.position.set(fx, -Math.round(fsize * 0.42))
+    foot.addChild(ic)
+    fx += ic.width + gap
   }
+  if (tf.label) {
+    const nameT = txt(tf.label, { size: fsize, ay: 1, color: fcol })
+    foot.addChild(nameT)
+    fx += nameT.width + gap
+  }
+  if (tf.range !== null) {
+    addIcon("range")
+    const rt = txt(String(tf.range), { size: fsize, ay: 1, color: fcol })
+    rt.position.set(fx - gap + (o.big ? 3 : 1), 0)
+    foot.addChild(rt)
+    fx = rt.x + rt.width + gap
+  }
+  if (tf.aoe) addIcon(tf.aoe)
   if (foot.width > w - 4) foot.scale.set((w - 4) / foot.width)
   foot.position.set(Math.round(w / 2 - foot.width / 2), h - (o.big ? 6 : 3))
   c.addChild(foot)

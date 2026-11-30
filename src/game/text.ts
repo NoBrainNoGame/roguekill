@@ -52,6 +52,25 @@ export function cardArchetype(card: Card, lang: Lang): string {
   return ARCHETYPE[group[k ?? ""] ?? "tactic"][lang]
 }
 
+const FOOT: Dict = {
+  self: L("Soi", "Self"),
+  adjacent: L("Adjacent", "Adjacent"),
+  line: L("Ligne", "Line"),
+  ranged: L("", ""),
+  arc: L("Adjacent", "Adjacent"),
+  beam: L("Ligne", "Line"),
+  nova: L("Soi", "Self"),
+  cell: L("Case", "Cell"),
+  blink: L("Case libre", "Free cell"),
+  dash: L("Ligne libre", "Clear line"),
+}
+
+export function targetFooter(t: Targeting, lang: Lang): { label: string; range: number | null; aoe: string | null } {
+  const range = t.kind === "self" || t.kind === "adjacent" || t.kind === "arc" || t.kind === "nova" ? 1 : (t.range ?? 1)
+  const aoe = t.kind === "arc" ? "aoeArc" : t.kind === "nova" ? "aoeNova" : t.kind === "beam" ? "aoeBeam" : t.kind === "cell" && t.radius ? "aoeBlast" : null
+  return { label: FOOT[t.kind][lang], range: range > 1 ? range : null, aoe }
+}
+
 export function targetLabel(t: Targeting, lang: Lang): string {
   const k = t.kind === "cell" && t.radius ? "cellr" : t.kind
   return tr(TARGET[k], lang, { r: t.range ?? 1 })
