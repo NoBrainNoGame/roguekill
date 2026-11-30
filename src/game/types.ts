@@ -44,6 +44,15 @@ export type Effect =
   | { k: "energy"; n: number }
   | { k: "crystal" }
   | { k: "shatter"; n: number }
+  | { k: "combust"; n: number }
+  | { k: "stoke"; n: number }
+  | { k: "portal" }
+  | { k: "impact"; n: number }
+  | { k: "echo" }
+  | { k: "replay" }
+  | { k: "charm"; n: number }
+  | { k: "feast" }
+  | { k: "execute"; n: number }
   | { k: "voidify" }
   | { k: "ember" }
   | { k: "heal"; n: number }
@@ -76,6 +85,7 @@ export interface Card {
   effects: Effect[]
   exhaust?: boolean
   upgraded?: boolean
+  ghost?: boolean
   icon: number
 }
 
@@ -123,6 +133,11 @@ export type Trigger =
   | "voidFall"
   | "illusion"
   | "summoned"
+  | "contagion"
+  | "disintegrate"
+  | "riftUsed"
+  | "ghostPlayed"
+  | "charmed"
 
 export type Scale = "energyLeft" | "movesLeft" | "handLeft" | "blockLeft" | "corruption10" | "missingHp10" | "gold25" | "enemies" | "allies"
 export type RelicCond = "fullHp" | "lowHp"
@@ -138,6 +153,7 @@ export type RelicEffect =
   | { k: "fractureAll"; n: number }
   | { k: "heal"; n: number }
   | { k: "thorns"; n: number }
+  | { k: "feast"; n: number }
   | { k: "empower"; n: number }
   | { k: "storeEnergy"; n: number }
   | { k: "nextDraw"; n: number }
@@ -261,6 +277,7 @@ export interface Unit {
   revealed?: boolean
   summonCd?: number
   phase2?: boolean
+  charm?: number
 }
 
 export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum"
@@ -298,6 +315,9 @@ export interface CombatState {
   empower?: number
   storedEnergy?: number
   bonusDraw?: number
+  feast?: number
+  portals?: string[]
+  lastPlayed?: Card
 }
 
 export type DoorType = "combat" | "elite" | "rest" | "shop" | "event" | "treasure" | "rift" | "boss"

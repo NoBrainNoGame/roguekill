@@ -17,7 +17,8 @@ function checkInvariants(run: RunState) {
     if (u.side === "enemy") expect(u.hp).toBeGreaterThan(0)
     expect(u.hp).toBeLessThanOrEqual(u.maxHp)
   }
-  expect(cs.hand.length + cs.draw.length + cs.discard.length + cs.exhausted.length).toBe(run.deck.length)
+  const real = (l: { ghost?: boolean }[]) => l.filter((x) => !x.ghost).length
+  expect(real(cs.hand) + real(cs.draw) + real(cs.discard) + real(cs.exhausted)).toBe(run.deck.length)
 }
 
 function botTurn(run: RunState): void {

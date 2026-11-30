@@ -309,6 +309,7 @@ export class CombatScene extends Scene {
     if (u.burn > 0) mid.push(["burn", u.burn, true])
     if (u.fracture > 0) mid.push(["fracture", u.fracture, false])
     if (u.stun > 0 && u.side !== "enemy") mid.push(["stun", u.stun, false])
+    if (u.charm) mid.push(["charm", u.charm, true])
     if (mid.length) {
       const band = statBand(mid)
       band.y = -2
@@ -317,6 +318,7 @@ export class CombatScene extends Scene {
     if (u.side === "hero") {
       const top: [string, number, boolean][] = []
       if (this.cs.empower) top.push(["power", this.cs.empower, true])
+      if (this.cs.feast) top.push(["fang", this.cs.feast, true])
       if (this.cs.storedEnergy) top.push(["energy", this.cs.storedEnergy, false])
       if (this.cs.bonusDraw) top.push(["deck", this.cs.bonusDraw, false])
       if (top.length) {
@@ -1377,6 +1379,7 @@ export class CombatScene extends Scene {
       if (u.burn) lines.push(KEYWORDS.burn[lang] + ` (${u.burn})`)
       if (u.fracture) lines.push(KEYWORDS.fracture[lang] + ` (${u.fracture})`)
       if (cs.empower) lines.push(KEYWORDS.empower[lang] + ` (${cs.empower})`)
+      if (cs.feast) lines.push(lang === "fr" ? `Festin ${cs.feast} : +${cs.feast} dégâts sur toutes tes attaques ce combat.` : `Feast ${cs.feast}: +${cs.feast} damage on all your attacks this combat.`)
       if (cs.storedEnergy) lines.push(lang === "fr" ? `+${cs.storedEnergy} Énergie au prochain tour.` : `+${cs.storedEnergy} Energy next turn.`)
       if (cs.bonusDraw) lines.push(lang === "fr" ? `Pioche ${cs.bonusDraw} de plus au prochain tour.` : `Draw ${cs.bonusDraw} more next turn.`)
       if (computeMods(this.run).backstabBonus) lines.push(lang === "fr" ? "Le petit arc blanc d'un ennemi montre où il regarde : frappe-le de l'autre côté." : "An enemy's small white arc shows where it faces: hit it from the other side.")
@@ -1389,6 +1392,7 @@ export class CombatScene extends Scene {
       const idx = cs.enemies.indexOf(u) + 1
       const lines: { text: string; color?: number; size?: number }[] = []
       lines.push({ text: `${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}${u.burn ? ` · ${KEYWORDS.burn[lang].split(":")[0]} ${u.burn}` : ""}${u.fracture ? ` · Fracture ${u.fracture}` : ""}`, size: 17 })
+      if (u.charm) lines.push({ text: KEYWORDS.charm[lang].split(":")[0].replace("X", String(u.charm)) + (lang === "fr" ? " : attaque ses alliés." : ": attacks its allies."), color: palette.accent })
       if (u.stun > 0) lines.push({ text: t("stunnedLabel"), color: palette.accent })
       else if (isVeiled(cs, u)) lines.push({ text: t("hidden"), color: palette.accent })
       else for (const it of u.intents) lines.push({ text: intentText(it as Intent, lang), color: palette.accent })

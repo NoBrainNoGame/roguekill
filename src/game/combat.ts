@@ -2,7 +2,7 @@ import { type Hex, axisDir, dirTo, dist, eq, key, line, mod6, neighbor, neighbor
 import { Rng } from "../engine/rng"
 import { eliteOf, threatOf, withExtraTraits } from "../gen/enemies"
 import { generateArena, WALKABLE } from "../gen/terrain"
-import { planEnemy } from "./ai"
+import { planEnemy, retarget } from "./ai"
 import { BALANCE, rageBonus, threatHpMult, threatTraits } from "./balance"
 import { cardHasTag } from "./tags"
 import { MAX_ALLIES, AUTO } from "./automata"
@@ -44,6 +44,11 @@ const TXT = {
   phase2: { fr: "Phase 2", en: "Phase 2" },
   blocked: { fr: "Bloqué", en: "Blocked" },
   float: { fr: "Flotte", en: "Floats" },
+  contagion: { fr: "Contagion", en: "Contagion" },
+  disintegrate: { fr: "Désintégration", en: "Disintegration" },
+  charmed: { fr: "Emprise", en: "Enthralled" },
+  immune: { fr: "Immunisé", en: "Immune" },
+  executed: { fr: "Exécuté", en: "Executed" },
 }
 
 export const HAND_BASE = 5
@@ -124,7 +129,7 @@ function trace(cs: CombatState, from: Hex, d: number, range: number, stopAtUnits
 }
 
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
-const hasUnitEffect = (card: Card) => card.effects.some((e) => ["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal"].includes(e.k))
+const hasUnitEffect = (card: Card) => card.effects.some((e) => ["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute"].includes(e.k))
 
 export function validTargets(cs: CombatState, card: Card): Hex[] {
   const t = card.target
@@ -369,6 +374,10 @@ function applyRelic(c: Ctx, r: Relic, n: number, source?: Unit): void {
     case "empower":
       gainPower(c, n)
       break
+    case "feast":
+      c.cs.feast = (c.cs.feast ?? 0) + n
+      c.ev.push({ t: "text", at: hero.pos, text: { fr: `Festin +${n}`, en: `Feast +${n}` } })
+      break
     case "storeEnergy":
       c.cs.storedEnergy = (c.cs.storedEnergy ?? 0) + n
       c.ev.push({ t: "text", at: hero.pos, text: { fr: `+${n} Énergie (prochain tour)`, en: `+${n} Energy (next turn)` } })
@@ -398,7 +407,7 @@ function gainPower(c: Ctx, n: number): void {
 }
 
 export function attackBonusNow(cs: CombatState, run: RunState, mods: Mods = computeMods(run)): number {
-  let b = mods.attackBonus
+  let b = mods.attackBonus + (cs.feast ?? 0)
   if (mods.lowHpAttack && cs.hero.hp <= cs.hero.maxHp / 2) b += mods.lowHpAttack
   if (mods.corruptionAttack) b += mods.corruptionAttack * Math.floor(run.corruption / 10)
   return b
@@ -508,6 +517,22 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     if (src.kind === "bump") c.run.stats.bumpKills += 1
     if (src.unit && src.unit.side === "enemy") c.run.stats.friendlyKills += 1
     triggerRelics(c, "kill")
+    if (u.burn > 0) {
+      const near = neighbors(u.pos).map((h) => unitAt(c.cs, h)).filter((v): v is Unit => !!v && v.side === "enemy" && v.hp > 0)
+      if (near.length) c.ev.push({ t: "text", at: u.pos, text: TXT.contagion })
+      for (const v of near) addStatus(c, v, "burn", u.burn)
+      if (near.length) triggerRelics(c, "contagion")
+    }
+    if (u.fracture > 0) {
+      const cells = neighbors(u.pos).filter((h) => cellAt(c.cs, h))
+      c.ev.push({ t: "text", at: u.pos, text: TXT.disintegrate })
+      c.ev.push({ t: "blast", cells })
+      triggerRelics(c, "disintegrate")
+      for (const h of cells) {
+        const v = unitAt(c.cs, h)
+        if (v && v.side === "enemy") damage(c, v, u.fracture, { kind: "normal", from: u.pos })
+      }
+    }
     if (hasTrait(c.cs, u, "explosive")) {
       c.ev.push({ t: "blast", cells: neighbors(u.pos) })
       for (const h of neighbors(u.pos)) {
@@ -570,6 +595,7 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
     const from = u.pos
     u.pos = next
     c.ev.push({ t: "push", id: u.id, from, to: next })
+    if (cell.t === "ember" && !flying && u.side === "enemy") addStatus(c, u, "burn", 2)
     if (cell.t === "rift" && enterRift(c, u)) return
   }
 }
@@ -583,6 +609,7 @@ function enterRift(c: Ctx, u: Unit): boolean {
   const from = u.pos
   u.pos = to
   c.ev.push({ t: "teleport", id: u.id, from, to })
+  triggerRelics(c, "riftUsed")
   return true
 }
 
@@ -650,7 +677,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   const chainBonus = cs.cardsThisTurn
   const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
   const bonus = chain ? chain.n * chainBonus : 0
-  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg")
+  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust")
   const power = usesPower ? (cs.empower ?? 0) : 0
   if (power) cs.empower = 0
   const atk = attackBonusNow(cs, run, c.mods)
@@ -703,6 +730,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   if (card.target.kind === "nova") c.ev.push({ t: "blast", cells })
 
   let dealtTotal = 0
+  const ghosts: Card[] = []
   for (const e of card.effects) {
     const alive = units.filter((u) => u.hp > 0 && cs.enemies.includes(u))
     const movable = units.filter((u) => u.hp > 0 && (cs.enemies.includes(u) || (cs.allies ?? []).includes(u)))
@@ -792,6 +820,62 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "lifesteal":
         heal(c, hero, Math.ceil(dealtTotal / 2))
         break
+      case "combust":
+        for (const u of alive) {
+          const b = u.burn
+          if (b <= 0) continue
+          u.burn = 0
+          dealtTotal += damage(c, u, b * e.n + power, { kind: "normal", from: attackFrom, unit: hero })
+        }
+        break
+      case "stoke":
+        for (const u of [...cs.enemies]) if (u.burn > 0) addStatus(c, u, "burn", e.n + c.mods.burnBonus)
+        break
+      case "portal":
+        if (tgt) openPortal(c, tgt)
+        break
+      case "impact": {
+        const near = neighbors(hero.pos).filter((h) => cellAt(cs, h))
+        c.ev.push({ t: "blast", cells: near })
+        for (const h of near) {
+          const v = unitAt(cs, h)
+          if (v && v.side === "enemy") dealtTotal += damage(c, v, e.n + atk + bonus + power, { kind: "normal", from: hero.pos, unit: hero })
+        }
+        break
+      }
+      case "echo":
+        if (!card.ghost) ghosts.push(card)
+        break
+      case "replay":
+        if (cs.lastPlayed) ghosts.push(cs.lastPlayed)
+        break
+      case "charm":
+        for (const u of alive) {
+          if (speciesOf(cs, u)?.tier === "boss") {
+            c.ev.push({ t: "text", at: u.pos, text: TXT.immune })
+            continue
+          }
+          u.charm = Math.max(u.charm ?? 0, e.n)
+          c.ev.push({ t: "text", at: u.pos, text: TXT.charmed })
+          retarget(cs, u)
+          triggerRelics(c, "charmed")
+        }
+        break
+      case "execute":
+        for (const u of alive) {
+          if (u.hp > e.n) continue
+          c.ev.push({ t: "text", at: u.pos, text: TXT.executed })
+          kill(c, u, { kind: "normal", unit: hero })
+        }
+        break
+      case "feast": {
+        const eaten = units.filter((u) => u.side === "enemy" && u.hp <= 0 && !u.illusion).length
+        if (eaten) {
+          cs.feast = (cs.feast ?? 0) + eaten
+          c.ev.push({ t: "text", at: hero.pos, text: { fr: `Festin +${eaten}`, en: `Feast +${eaten}` } })
+        }
+        break
+      }
       case "shatter": {
         const crystals = Object.values(cs.cells).filter((cl) => cl.t === "crystal")
         for (const cl of crystals) breakCrystal(c, { q: cl.q, r: cl.r }, e.n)
@@ -836,12 +920,22 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (cs.phase !== "player") break
   }
 
+  for (const g of ghosts) {
+    const copy = ghostOf(cs, g)
+    if (copy && cs.hand.length < 10) {
+      cs.hand.push(copy)
+      c.ev.push({ t: "draw", n: 1 })
+    }
+  }
+  if (!card.effects.some((e) => e.k === "replay")) cs.lastPlayed = card
   if (!fromConsumable) {
-    if (card.exhaust) {
+    if (card.ghost) {
+    } else if (card.exhaust) {
       cs.exhausted.push(card)
       triggerRelics(c, "exhaust")
     } else cs.discard.push(card)
     if (cost === 0) triggerRelics(c, "zeroCost")
+    if (card.ghost) triggerRelics(c, "ghostPlayed")
     cs.cardsThisTurn += 1
     run.stats.maxCardsInTurn = Math.max(run.stats.maxCardsInTurn, cs.cardsThisTurn)
     if (card.aspect !== "neutral") triggerRelics(c, "aspectPlayed", { aspect: card.aspect })
@@ -852,6 +946,48 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   }
   if (cs.enemies.length === 0 && cs.phase === "player") cs.phase = "won"
   return done(c)
+}
+
+export function ghostOf(cs: CombatState, card: Card): Card | null {
+  const copy: Card = JSON.parse(JSON.stringify(card))
+  copy.effects = copy.effects.filter((e) => e.k !== "echo" && e.k !== "replay")
+  if (!copy.effects.length && copy.target.kind !== "blink") return null
+  cs.uid += 1
+  copy.uid = `g${cs.uid}`
+  copy.cost = 0
+  copy.ghost = true
+  delete copy.exhaust
+  delete copy.name
+  return copy
+}
+
+function openPortal(c: Ctx, tgt: Hex): void {
+  const cs = c.cs
+  for (const k of cs.portals ?? []) {
+    const old = cs.cells[k]
+    if (old?.t === "rift") {
+      old.t = "floor"
+      delete old.pair
+      c.ev.push({ t: "terrain", at: { q: old.q, r: old.r }, terrain: "floor" })
+    }
+  }
+  cs.portals = []
+  const okCell = (h: Hex) => {
+    const cl = cellAt(cs, h)
+    return !!cl && (cl.t === "floor" || cl.t === "ember")
+  }
+  let home: Hex | undefined = okCell(cs.hero.pos) ? cs.hero.pos : neighbors(cs.hero.pos).find((h) => okCell(h) && !unitAt(cs, h) && !eq(h, tgt))
+  if (!home || !okCell(tgt) || eq(home, tgt)) return
+  const a = cellAt(cs, home)
+  const b = cellAt(cs, tgt)
+  a.t = "rift"
+  b.t = "rift"
+  a.pair = key(tgt)
+  b.pair = key(home)
+  cs.portals = [key(home), key(tgt)]
+  c.ev.push({ t: "terrain", at: { ...home }, terrain: "rift" })
+  c.ev.push({ t: "terrain", at: { ...tgt }, terrain: "rift" })
+  triggerRelics(c, "terrainMade")
 }
 
 export function useConsumable(cs: CombatState, run: RunState, uid: string, target: Hex | null): GameEvent[] {
@@ -1013,6 +1149,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
     }
     case "curse": {
       if (cs.hero.hp <= 0) break
+      if (it.target?.startsWith("e") && !cs.enemies.some((x) => x.id === it.target && x.hp > 0)) break
       const tgt = curseTarget(cs, it)
       c.ev.push({ t: "curse", id: u.id, to: tgt.id })
       if (it.dmg > 0) damage(c, tgt, it.dmg, { kind: "normal", unit: u })
@@ -1164,7 +1301,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   const hero = cs.hero
   triggerRelics(c, "turnEnd", { qty: { energyLeft: cs.energy, movesLeft: cs.freeMoves, handLeft: cs.hand.length } })
   if (cs.phase !== "player") return done(c)
-  cs.discard.push(...cs.hand)
+  cs.discard.push(...cs.hand.filter((h) => !h.ghost))
   cs.hand = []
   tickStatuses(c, hero)
   if (cs.phase !== "player") return done(c)
@@ -1191,6 +1328,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
       if (u.hp <= 0 || cs.hero.hp <= 0) break
       executeIntent(c, u, it)
     }
+    if (u.charm && u.intents.some((it) => it.k !== "idle")) u.charm -= 1
     if (cs.hero.hp <= 0) {
       cs.phase = "lost"
       return done(c)
@@ -1239,6 +1377,7 @@ function startPlayerTurn(c: Ctx): void {
   cs.turn += 1
   c.run.stats.turns += 1
   cs.cardsThisTurn = 0
+  cs.lastPlayed = undefined
   cs.energy = ENERGY_BASE + c.mods.maxEnergy + (cs.storedEnergy ?? 0)
   cs.storedEnergy = 0
   cs.freeMoves = 1 + c.mods.freeMoves
@@ -1405,7 +1544,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
 
 export function curseTarget(cs: CombatState, it: Extract<Intent, { k: "curse" }>): Unit {
   if (it.target && it.target !== "hero") {
-    const a = cs.allies?.find((x) => x.id === it.target && x.hp > 0)
+    const a = cs.allies?.find((x) => x.id === it.target && x.hp > 0) ?? cs.enemies.find((x) => x.id === it.target && x.hp > 0)
     if (a) return a
   }
   return cs.hero

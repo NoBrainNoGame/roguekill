@@ -20,6 +20,10 @@ type ScalKey =
   | "summon"
   | "repair"
   | "shatter"
+  | "combust"
+  | "stoke"
+  | "impact"
+  | "execute"
 
 interface Scal {
   s: ScalKey
@@ -46,7 +50,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap"])
+const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -94,6 +98,10 @@ const UNIT_COST: Record<ScalKey, number> = {
   summon: 1,
   repair: 0.8,
   shatter: 1.4,
+  combust: 4,
+  stoke: 2.2,
+  impact: 1.5,
+  execute: 0.9,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -107,6 +115,16 @@ function fixedCost(e: Effect, t: Targeting): number {
       return t.kind === "nova" ? 9 : t.kind === "arc" ? 4.5 : 2
     case "voidify":
       return 8
+    case "portal":
+      return 3.5
+    case "echo":
+      return 4
+    case "replay":
+      return 5
+    case "charm":
+      return 6.5 * e.n * m
+    case "feast":
+      return 2
     case "ember":
       return t.kind === "arc" ? 4 : 2.5
     case "selfdmg":
@@ -156,6 +174,8 @@ export const TEMPLATES: Tpl[] = [
   { id: "flare", aspect: "ember", kind: "attack", costs: [1, 2], target: () => ({ kind: "arc" }), fx: () => [S("dmg", 0.5), S("burn", 0.5)] },
   { id: "pyre", aspect: "ember", kind: "skill", costs: [2], target: (r) => ({ kind: "cell", range: r.int(3, 4), radius: 1 }), fx: () => [S("burn", 1)] },
   { id: "firewall", aspect: "ember", kind: "skill", costs: [1, 2], target: () => ({ kind: "arc" }), fx: () => [F({ k: "ember" }), S("burn", 1)] },
+  { id: "combust", aspect: "ember", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "ranged", range: r.int(2, 4), needsEnemy: true }), fx: () => [S("combust", 1, 1, 2)] },
+  { id: "stoke", aspect: "ember", kind: "skill", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("stoke", 0.7, 1), S("block", 0.3, 0)] },
   { id: "immolate", aspect: "ember", kind: "attack", costs: [2, 3], target: () => ({ kind: "nova" }), fx: () => [S("burn", 0.7), S("dmg", 0.3)] },
 
   { id: "carapace", aspect: "crystal", kind: "skill", costs: [1, 2], target: () => ({ kind: "self" }), fx: () => [S("block", 1)] },
@@ -169,16 +189,22 @@ export const TEMPLATES: Tpl[] = [
   { id: "blink", aspect: "rift", kind: "move", costs: [0, 1], target: (r) => ({ kind: "blink", range: r.int(3, 5) }), fx: (r) => [r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 2)] },
   { id: "swap", aspect: "rift", kind: "move", costs: [1], target: (r) => ({ kind: "ranged", range: r.int(3, 5), needsEnemy: true }), fx: () => [F({ k: "swap" }), S("dmg", 1, 0)] },
   { id: "dash", aspect: "rift", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "dash", range: r.int(2, 4) }), fx: () => [S("dmg", 0.7), F({ k: "push", n: 1 })] },
+  { id: "gate", aspect: "rift", kind: "skill", costs: [1], target: (r) => ({ kind: "cell", range: r.int(3, 5), needsEmpty: true }), fx: (r) => [F({ k: "portal" }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)] },
+  { id: "rupture", aspect: "rift", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "blink", range: r.int(2, 4) }), fx: () => [S("impact", 1)] },
   { id: "phase", aspect: "rift", kind: "move", costs: [1], target: () => ({ kind: "blink", range: 2 }), fx: () => [F({ k: "energy", n: 1 }), S("block", 1, 0)], minRarity: "rare" },
 
   { id: "crack", aspect: "entropy", kind: "attack", costs: [1], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 0.5), S("fracture", 0.5, 1)] },
   { id: "decay", aspect: "entropy", kind: "skill", costs: [1], target: (r) => ({ kind: "ranged", range: r.int(3, 4), needsEnemy: true }), fx: () => [S("fracture", 1, 1)] },
   { id: "shatter", aspect: "entropy", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("fracturedmg", 1, 1, 4)], minRarity: "rare" },
+  { id: "rot", aspect: "entropy", kind: "skill", costs: [1, 2], target: (r) => ({ kind: "cell", range: r.int(3, 4), radius: 1 }), fx: () => [S("fracture", 1, 1)] },
   { id: "flurry", aspect: "entropy", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1, 1, undefined, [2, 4])] },
   { id: "wither", aspect: "entropy", kind: "skill", costs: [1, 2], target: () => ({ kind: "nova" }), fx: () => [S("fracture", 1, 1)] },
 
   { id: "chain", aspect: "echo", kind: "attack", costs: [1], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 0.6), S("chain", 0.4, 1, 3)] },
   { id: "reverb", aspect: "echo", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("block", 0.6), S("chain", 0.4, 1, 3)] },
+  { id: "resound", aspect: "echo", kind: "attack", costs: [1], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1), F({ k: "echo" })] },
+  { id: "afterimage", aspect: "echo", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("block", 1, 2), F({ k: "echo" })] },
+  { id: "mirror", aspect: "echo", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [F({ k: "replay" }), S("chain", 1, 0, 2)], minRarity: "rare" },
   { id: "quick", aspect: "echo", kind: "attack", costs: [0], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1)] },
   { id: "echoline", aspect: "echo", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "line", range: r.int(3, 4), needsEnemy: true }), fx: () => [S("dmg", 0.6), S("chain", 0.4, 1, 3)] },
 
@@ -203,12 +229,14 @@ export const TEMPLATES: Tpl[] = [
   { id: "windup", aspect: "neutral", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("empower", 0.6, 2), S("draw", 0.4, 1, 1)] },
   { id: "glimpse", aspect: "eye", kind: "skill", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("draw", 1, 1, 3)] },
   { id: "stare", aspect: "eye", kind: "skill", costs: [1, 2], target: (r) => ({ kind: "ranged", range: r.int(3, 5), needsEnemy: true }), fx: () => [F({ k: "stun" }), F({ k: "reveal" }), S("dmg", 1, 0)] },
+  { id: "thrall", aspect: "eye", kind: "skill", costs: [1, 2], target: (r) => ({ kind: "ranged", range: r.int(3, 5), needsEnemy: true }), fx: () => [F({ k: "charm", n: 1 }), S("draw", 1, 0, 1)] },
   { id: "insight", aspect: "eye", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [F({ k: "energy", n: 1 }), S("draw", 1, 1, 2)], minRarity: "rare" },
   { id: "gaze", aspect: "eye", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "beam", range: r.int(4, 6) }), fx: () => [F({ k: "reveal" }), S("dmg", 1)] },
 
   { id: "bloodlet", aspect: "hunger", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: (r) => [F({ k: "selfdmg", n: r.int(2, 4) }), r.chance(0.5) ? S("energy", 1, 1, 2) : S("draw", 1, 1, 3)] },
   { id: "devour", aspect: "hunger", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1), F({ k: "lifesteal" })] },
-  { id: "maw", aspect: "hunger", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: (r) => [F({ k: "corrupt", n: r.int(1, 2) }), S("dmg", 1)] },
+  { id: "maw", aspect: "hunger", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: (r) => [F({ k: "corrupt", n: r.int(1, 2) }), S("dmg", 1), F({ k: "feast" })] },
+  { id: "gorge", aspect: "hunger", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 0.45), S("execute", 0.55, 3), F({ k: "feast" })] },
   { id: "feast", aspect: "hunger", kind: "attack", costs: [1], target: (r) => ({ kind: "ranged", range: r.int(2, 4), needsEnemy: true }), fx: (r) => [F({ k: "selfdmg", n: r.int(1, 3) }), S("dmg", 1)] },
 ]
 
@@ -293,7 +321,7 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   }
 }
 
-const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter"])
+const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter", "combust", "stoke", "impact", "execute", "charm"])
 
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))
@@ -303,7 +331,7 @@ export function upgradeCard(card: Card): Card {
   c.effects = c.effects.map((e) => {
     if (!SCALABLE.has(e.k) || !("n" in e)) return e
     scaled = true
-    const n = e.k === "draw" || e.k === "chain" || e.k === "fracturedmg" || e.k === "tutor" ? e.n + 1 : Math.max(e.n + 1, Math.ceil(e.n * 1.35))
+    const n = e.k === "draw" || e.k === "chain" || e.k === "fracturedmg" || e.k === "tutor" || e.k === "combust" || e.k === "charm" ? e.n + 1 : Math.max(e.n + 1, Math.ceil(e.n * 1.35))
     return { ...e, n } as Effect
   })
   if (!scaled || (c.cost >= 2 && c.effects.length <= 1)) {

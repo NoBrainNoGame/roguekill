@@ -175,6 +175,10 @@ function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex,
 }
 
 export function pickTarget(cs: CombatState, u: Unit): Unit {
+  if ((u.charm ?? 0) > 0) {
+    const other = cs.enemies.filter((v) => v !== u && v.hp > 0).sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]
+    if (other) return other
+  }
   const decoys = (cs.allies ?? []).filter((a) => a.auto === "decoy" && a.hp > 0)
   if (decoys.length) return decoys.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]
   return cs.hero
@@ -242,12 +246,26 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
     }
   }
   const dest = best[best.length - 1]
+  const facing = dest && !eq(dest, hero) ? dirTo(dest, hero) : u.facing
+  return { path: best, intents: intentsFrom(cs, u, sp, dest, target), facing }
+}
+
+function intentsFrom(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit): Intent[] {
+  const charmed = (u.charm ?? 0) > 0 && target.side === "enemy"
   const intents: Intent[] = sp.behaviors.map((b) => {
-    const it = buildIntent(cs, u, sp, b, dest, hero, !!u.phase2)
+    const it = buildIntent(cs, u, sp, b, at, target.pos, !!u.phase2)
     if (it.k === "curse") it.target = target.id
+    if (charmed && (it.k === "heal" || it.k === "guard" || it.k === "summon")) return { k: "idle" }
     return it
   })
   const filtered = intents.filter((i) => i.k !== "idle")
-  const facing = dest && !eq(dest, hero) ? dirTo(dest, hero) : u.facing
-  return { path: best, intents: filtered.length ? filtered : [{ k: "idle" }], facing }
+  return filtered.length ? filtered : [{ k: "idle" }]
+}
+
+export function retarget(cs: CombatState, u: Unit): void {
+  const sp = speciesOf(cs, u)
+  if (!sp) return
+  const target = pickTarget(cs, u)
+  u.intents = intentsFrom(cs, u, sp, u.pos, target)
+  if (!eq(u.pos, target.pos)) u.facing = dirTo(u.pos, target.pos)
 }

@@ -63,18 +63,20 @@ Sol, Gouffre, Rocher (indestructible), Cristal (1 PV, créé par des cartes), Fa
 | Aspect | Identité | Débloqué |
 |---|---|---|
 | Vide | Pousser, attirer, gouffres | Départ |
-| Braise | Brûlure, zones | Départ |
+| Braise | Feu qui se propage : Brûlure, Brasiers (un ennemi poussé dessus prend feu), Contagion (un mort en feu transmet sa Brûlure), Attiser, Combustion (consomme la Brûlure en dégâts) | Départ |
 | Cristal | Armure, dégâts = armure, cristaux explosifs (éclats : 4 aux ennemis adjacents quand ils se brisent ; cartes qui les font tous détoner) | Départ |
-| Faille | Téléportation, échange, charge | Départ |
-| Entropie | Fracture, frappes multiples | Départ |
-| Écho | Chaîne (bonus par carte déjà jouée ce tour), cartes à 0 | Exploit |
-| Œil | Pioche, énergie, étourdissement, révélation | Exploit |
-| Faim | Payer en PV, vol de vie, corruption | Exploit |
+| Faille | Espace : paires de portails (toute unité qui entre ressort par l'autre), sauts avec Impact à l'arrivée, échange, charge | Départ |
+| Entropie | Réactions en chaîne : Fracture de zone, frappes multiples, Désintégration (un mort fracturé explose sur ses voisins) | Départ |
+| Écho | Jouer deux fois : Répliques (copies Spectrales à 0 qui disparaissent en fin de tour), Rejouer la carte précédente, Chaîne | Exploit |
+| Œil | Manipulation : Emprise (l'ennemi attaque ses alliés, intentions recalculées tout de suite), pioche, énergie, étourdissement, Démasque | Exploit |
+| Faim | Grandir en dévorant : Festin (+1 dégât à toutes tes attaques par ennemi tué, pour le combat), Exécution (tue sous X PV, Armure ignorée), payer en PV ou Corruption | Exploit |
 | Forge | Automates invoqués qui agissent seuls en fin de tour | Départ |
 
 Chaque carte est assemblée depuis un gabarit d'aspect (forme de ciblage + effets), dimensionnée par un budget (coût × rareté), puis nommée par un générateur bilingue.
 
 Ciblages : soi, adjacent, ligne (projectile), portée (avec ligne de vue), arc (3 cases), rayon (perce), nova (tout autour), case (zone), saut (téléportation), charge.
+
+Chaque aspect a une mécanique qui laisse une trace (terrain, statut qui se propage, copies, ennemis retournés, puissance qui grandit) et des reliques qui s'y branchent (Contagion, Désintégration, Faille traversée, carte Spectrale jouée, Emprise, Festin).
 
 ## Automates (aspect Forge)
 

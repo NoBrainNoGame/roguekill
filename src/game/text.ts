@@ -43,6 +43,16 @@ const FX: Dict = {
   crystalArc: L("Crée des Cristaux sur les 3 cases devant toi", "Create Crystals on the 3 cells in front of you"),
   crystalNova: L("Crée des Cristaux sur toutes les cases libres autour de toi", "Create Crystals on every free cell around you"),
   shatter: L("Brise tous les Cristaux, éclats +{n}", "Shatter every Crystal, shards +{n}"),
+  combust: L("Combustion ×{n}", "Combust ×{n}"),
+  stoke: L("Attise {n}", "Stoke {n}"),
+  portal: L("Ouvre une Faille", "Open a Rift"),
+  impact: L("Impact {n}", "Impact {n}"),
+  echo: L("Réplique", "Replica"),
+  replay: L("Rejoue la carte précédente", "Replay the previous card"),
+  charm: L("Emprise {n}", "Thrall {n}"),
+  feast: L("Festin", "Feast"),
+  execute: L("Exécute à {n} PV ou moins", "Execute at {n} HP or less"),
+  ghost: L("Spectrale", "Spectral"),
   voidify: L("Crée un Gouffre", "Create a Chasm"),
   ember: L("Embrase le sol", "Set the ground ablaze"),
   heal: L("Soigne {n}", "Heal {n}"),
@@ -83,6 +93,7 @@ export function cardText(card: Card, lang: Lang, mods?: Mods): string {
   const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, {}) : effectText(e, lang, mods)))
   if (!parts.length) parts.push(card.target.kind === "blink" ? (lang === "fr" ? `Téléportation (${targetLabel(card.target, lang)})` : `Teleport (${targetLabel(card.target, lang)})`) : targetLabel(card.target, lang))
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
+  if (card.ghost) parts.push(tr(FX.ghost, lang))
   return parts.join(". ") + "."
 }
 
@@ -90,8 +101,18 @@ export const KEYWORDS: Record<string, Loc> = {
   push: L("Repousse : éloigne la cible de toi. Collision (obstacle, unité, bord) : 2 dégâts. Gouffre : chute mortelle.", "Push: moves the target away from you. Collision (obstacle, unit, edge): 2 damage. Chasm: deadly fall."),
   pull: L("Attire : rapproche la cible de toi, avec les mêmes collisions.", "Pull: draws the target toward you, with the same collisions."),
   block: L("Armure : absorbe les dégâts jusqu'à ton prochain tour.", "Block: absorbs damage until your next turn."),
-  burn: L("Brûlure X : X dégâts en fin de tour, puis -1.", "Burn X: X damage at end of turn, then -1."),
-  fracture: L("Fracture X : chaque coup reçu inflige +X. -1 par tour.", "Fracture X: every hit taken deals +X. -1 per turn."),
+  burn: L("Brûlure X : X dégâts en fin de tour, puis -1. Contagion : un ennemi qui meurt en feu transmet sa Brûlure aux ennemis adjacents.", "Burn X: X damage at end of turn, then -1. Contagion: an enemy that dies burning passes its Burn to adjacent enemies."),
+  fracture: L("Fracture X : chaque coup reçu inflige +X. -1 par tour. Désintégration : un ennemi qui meurt fracturé explose et inflige X aux ennemis adjacents.", "Fracture X: every hit taken deals +X. -1 per turn. Disintegration: an enemy that dies fractured explodes, dealing X to adjacent enemies."),
+  combust: L("Combustion ×X : consume toute la Brûlure de la cible et inflige X fois cette valeur, tout de suite.", "Combust ×X: consumes all of the target's Burn and deals X times that amount, right now."),
+  stoke: L("Attise X : tous les ennemis déjà en feu gagnent X Brûlure.", "Stoke X: every enemy already burning gains X Burn."),
+  portal: L("Faille : crée deux portails liés, un sur ta case et un sur la case ciblée. Toute unité qui entre dans l'un (en marchant, poussée ou attirée) ressort par l'autre. Une seule paire à toi à la fois.", "Rift: creates two linked portals, one on your cell and one on the target cell. Any unit entering one (walking, pushed or pulled) comes out of the other. Only one pair of yours at a time."),
+  impact: L("Impact X : à ton arrivée, inflige X à chaque ennemi adjacent.", "Impact X: when you land, deal X to each adjacent enemy."),
+  echo: L("Réplique : ajoute à ta main une copie Spectrale de cette carte.", "Replica: adds a Spectral copy of this card to your hand."),
+  replay: L("Rejoue : ajoute à ta main une copie Spectrale de la dernière carte jouée ce tour.", "Replay: adds a Spectral copy of the last card played this turn to your hand."),
+  ghost: L("Spectrale : coûte 0, disparaît après usage ou en fin de tour.", "Spectral: costs 0, vanishes after use or at end of turn."),
+  charm: L("Emprise X : l'ennemi s'en prend à l'ennemi le plus proche au lieu de toi, pour ses X prochaines attaques. Ses intentions changent tout de suite ; s'il ne peut atteindre personne, il se rapproche de ses alliés. Les boss sont immunisés.", "Thrall X: the enemy attacks the nearest enemy instead of you, for its next X attacks. Its intents change right away; if it can't reach anyone, it moves toward its allies. Bosses are immune."),
+  feast: L("Festin : chaque ennemi tué par cette carte te donne +1 dégât sur toutes tes attaques jusqu'à la fin du combat.", "Feast: each enemy killed by this card gives you +1 damage on all your attacks until the end of combat."),
+  execute: L("Exécute X : tue la cible si elle a X PV ou moins, Armure ignorée.", "Execute X: kills the target if it has X HP or less, ignoring Block."),
   stun: L("Étourdi : saute sa prochaine action.", "Stunned: skips its next action."),
   chain: L("Chaîne +X : +X dégâts et armure par carte déjà jouée ce tour.", "Chain +X: +X damage and block per card already played this turn."),
   exhaust: L("Épuisable : retirée du combat après usage.", "Exhaust: removed from the combat after use."),
@@ -129,18 +150,19 @@ export function cardKeywords(card: Card): string[] {
   if (card.effects.some((e) => e.k === "push" || e.k === "pull" || e.k === "dmg")) out.add("push")
   if (!card.effects.some((e) => e.k === "push")) out.delete("push")
   if (card.exhaust && card.tpl !== "consumable") out.add("exhaust")
+  if (card.ghost || card.effects.some((e) => e.k === "echo" || e.k === "replay")) out.add("ghost")
   return [...out]
 }
 
 export const ASPECT_DESC: Record<string, Loc> = {
   void: L("Vide : déplacer les ennemis. Repousser et attirer pour les jeter dans les gouffres, les écraser contre les obstacles ou les placer dans les tirs de leurs alliés. Peut créer des gouffres.", "Void: move enemies around. Push and pull them into chasms, slam them into obstacles or into their allies' shots. Can create chasms."),
-  ember: L("Braise : dégâts sur la durée. Applique la Brûlure, frappe des zones et embrase le sol. Fort contre les groupes et les ennemis qui restent en place.", "Ember: damage over time. Applies Burn, hits areas and sets the ground ablaze. Strong against groups and enemies that stay put."),
+  ember: L("Braise : le feu qui se propage. Applique la Brûlure, embrase le sol (un ennemi poussé sur un Brasier prend feu) et la Contagion fait passer la Brûlure d'un mort à ses voisins. Attise les flammes, puis consume-les d'un coup avec la Combustion.", "Ember: fire that spreads. Applies Burn, sets the ground ablaze (an enemy pushed onto a Pyre catches fire) and Contagion passes Burn from the dead to their neighbours. Stoke the flames, then consume them at once with Combust."),
   crystal: L("Cristal : défense qui devient attaque. Beaucoup d'Armure, des dégâts égaux à ton Armure, et des cristaux qui explosent en éclats : pose-les au contact des ennemis, pousse-les dedans ou fais-les tous détoner.", "Crystal: defense that turns into offense. Lots of Block, damage equal to your Block, and crystals that burst into shards: plant them next to enemies, push enemies into them or detonate them all."),
-  rift: L("Faille : mobilité. Téléportation, échange de place avec un ennemi et charges. Sert à esquiver les attaques et à frapper de dos.", "Rift: mobility. Teleports, swapping places with an enemy and charges. Used to dodge attacks and strike from behind."),
-  entropy: L("Entropie : affaiblir puis briser. Applique la Fracture (+X dégâts subis par coup), frappe plusieurs fois et inflige des dégâts multipliés par la Fracture.", "Entropy: weaken, then shatter. Applies Fracture (+X damage taken per hit), hits several times and deals damage multiplied by Fracture."),
-  echo: L("Écho : enchaîner les cartes. Cartes bon marché, et Chaîne : +X dégâts et Armure par carte déjà jouée ce tour. Récompense les longs tours.", "Echo: chain your cards. Cheap cards, and Chain: +X damage and Block per card already played this turn. Rewards long turns."),
-  eye: L("Œil : contrôle et information. Pioche, Énergie, Étourdissement et Démasque des ennemis Voilés.", "Eye: control and information. Draw, Energy, Stun and Unmask Veiled enemies."),
-  hunger: L("Faim : payer pour frapper fort. Cartes puissantes qui coûtent des PV ou de la Corruption, vol de vie et soins en tuant. Certaines reliques transforment la Corruption en force.", "Hunger: pay to hit hard. Powerful cards that cost HP or Corruption, lifesteal and healing on kills. Some relics turn Corruption into strength."),
+  rift: L("Faille : maîtrise de l'espace. Ouvre des paires de portails où tout ce qui entre ressort ailleurs, téléporte-toi avec Impact pour frapper à l'arrivée, échange de place et charge. Envoie les ennemis poussés à l'autre bout du plateau.", "Rift: mastery of space. Open portal pairs where anything that enters comes out elsewhere, teleport with Impact to hit on landing, swap places and charge. Send pushed enemies to the other side of the board."),
+  entropy: L("Entropie : réactions en chaîne. Applique la Fracture (+X dégâts subis par coup) sur des groupes, puis tue un ennemi fracturé : il se Désintègre et blesse ses voisins, qui peuvent exploser à leur tour.", "Entropy: chain reactions. Apply Fracture (+X damage taken per hit) to groups, then kill a fractured enemy: it Disintegrates and hurts its neighbours, who may explode in turn."),
+  echo: L("Écho : jouer deux fois. Les Répliques ajoutent des copies Spectrales gratuites à ta main, d'autres cartes rejouent la précédente, et la Chaîne donne +X par carte déjà jouée ce tour. Plus tu joues de cartes, plus tout s'emballe.", "Echo: play it twice. Replicas add free Spectral copies to your hand, other cards replay the previous one, and Chain grants +X per card already played this turn. The more you play, the faster it snowballs."),
+  eye: L("Œil : manipuler l'ennemi. L'Emprise retourne un ennemi contre ses alliés et ses intentions changent sous tes yeux. Pioche, Énergie, Étourdissement et Démasque complètent le contrôle.", "Eye: manipulate the enemy. Thrall turns an enemy against its allies and you see its intents change. Draw, Energy, Stun and Unmask round out the control."),
+  hunger: L("Faim : grandir en dévorant. Les cartes Festin rendent toutes tes attaques plus fortes à chaque ennemi tué, l'Exécution achève les blessés quelle que soit leur Armure, et les cartes les plus puissantes coûtent des PV ou de la Corruption.", "Hunger: grow by devouring. Feast cards make all your attacks stronger with each enemy killed, Execute finishes the wounded regardless of Block, and the strongest cards cost HP or Corruption."),
   forge: L("Forge : invoquer des automates qui agissent seuls à la fin de ton tour. Tourelles, grappins, répulseurs, boucliers, soigneurs, drones et leurres qui détournent les coups. Ils occupent le terrain et peuvent être repoussés ou détruits.", "Forge: summon automatons that act on their own at the end of your turn. Turrets, grapples, repulsors, shields, menders, drones and decoys that draw fire. They hold ground and can be pushed or destroyed."),
   neutral: L("Neutre : cartes de base, sans aspect. Elles ne déclenchent pas les reliques liées à un aspect.", "Neutral: basic cards with no aspect. They do not trigger aspect relics."),
 }
@@ -207,6 +229,12 @@ const TRIG: Record<string, Loc> = {
   illusion: L("Tu dissipes une illusion", "You dispel an illusion"),
   summoned: L("Tu invoques un automate", "You summon an automaton"),
   summonedEvery: L("Tous les {e} automates invoqués", "Every {e} automatons summoned"),
+  contagion: L("La Contagion propage une Brûlure", "Contagion spreads Burn"),
+  disintegrate: L("Un ennemi se Désintègre", "An enemy Disintegrates"),
+  riftUsed: L("Une unité traverse une Faille", "A unit goes through a Rift"),
+  ghostPlayed: L("Tu joues une carte Spectrale", "You play a Spectral card"),
+  ghostPlayedEvery: L("Toutes les {e} cartes Spectrales", "Every {e} Spectral cards"),
+  charmed: L("Tu places un ennemi sous Emprise", "You enthrall an enemy"),
 }
 
 const RFX: Record<string, Loc> = {
@@ -225,6 +253,7 @@ const RFX: Record<string, Loc> = {
   nextDraw: L("pioche {n} de plus au prochain tour", "draw {n} more next turn"),
   gold: L("+{n} éclats", "+{n} shards"),
   fractureRandom: L("Fracture {n} à un ennemi au hasard", "Fracture {n} to a random enemy"),
+  feast: L("+{n} Festin (dégâts de tes attaques ce combat)", "+{n} Feast (your attack damage this combat)"),
 }
 
 const SCALE_UNIT: Record<string, Loc> = {

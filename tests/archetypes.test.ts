@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest"
+import { key } from "../src/engine/hex"
+import { endTurn, playCard } from "../src/game/combat"
+import { newMeta } from "../src/game/meta"
+import { chooseHero, enterDoor, newRun } from "../src/game/run"
+import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
+
+function setup(): RunState {
+  const run = newRun(777, newMeta())
+  chooseHero(run, run.heroChoices![0])
+  run.relics = []
+  enterDoor(run, 0)
+  const cs = run.combat!
+  const cells: Record<string, Cell> = {}
+  for (let q = -1; q <= 6; q++) for (let r = 0; r <= 2; r++) cells[key({ q, r })] = { q, r, t: "floor", deco: 0 }
+  cs.cells = cells
+  cs.hero.pos = { q: 0, r: 1 }
+  cs.hero.hp = 40
+  cs.hero.maxHp = 40
+  cs.hand = []
+  cs.energy = 9
+  const sp: Species = { id: "t", name: { fr: "T", en: "T" }, behaviors: ["brute"], traits: [], hp: 20, dmg: 3, range: 1, move: 1, tier: "normal", sprite: 1, body: 0 }
+  cs.species = { t: sp }
+  cs.enemies = [enemy("e1", 1, 1)]
+  return run
+}
+
+function enemy(id: string, q: number, r: number, hp = 20): Unit {
+  return { id, side: "enemy", species: "t", pos: { q, r }, hp, maxHp: hp, block: 0, burn: 0, fracture: 0, stun: 0, facing: 3, intents: [{ k: "idle" }] }
+}
+
+const card = (effects: Card["effects"], target: Card["target"] = { kind: "adjacent", needsEnemy: true }, kind: Card["kind"] = "attack"): Card => ({
+  uid: "x" + Math.random(),
+  tpl: "test",
+  aspect: "void",
+  cost: 0,
+  rarity: "common",
+  kind,
+  target,
+  effects,
+  icon: 1,
+})
+
+describe("ember", () => {
+  it("contagion passes burn to adjacent enemies on death", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].burn = 5
+    cs.enemies[0].hp = 3
+    cs.enemies.push(enemy("e2", 2, 1))
+    playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
+    expect(cs.enemies.map((e) => [e.id, e.burn])).toEqual([["e2", 5]])
+  })
+
+  it("pushing an enemy onto a pyre ignites it", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 2, r: 1 })].t = "ember"
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].burn).toBe(2)
+  })
+
+  it("combust consumes burn for burst damage and stoke feeds burning enemies only", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies.push(enemy("e2", 3, 1))
+    cs.enemies[0].burn = 3
+    playCard(cs, run, card([{ k: "stoke", n: 2 }], { kind: "self" }, "skill"), null)
+    expect(cs.enemies.map((e) => e.burn)).toEqual([5, 0])
+    playCard(cs, run, card([{ k: "combust", n: 2 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].burn).toBe(0)
+    expect(cs.enemies[0].hp).toBe(10)
+  })
+})
+
+describe("entropy", () => {
+  it("a fractured enemy disintegrates and can chain", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].fracture = 4
+    cs.enemies[0].hp = 2
+    cs.enemies.push(enemy("e2", 2, 1, 6), enemy("e3", 3, 1))
+    cs.enemies[1].fracture = 3
+    playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies.map((e) => e.id)).toEqual(["e3"])
+    expect(cs.enemies[0].hp).toBe(17)
+  })
+})
+
+describe("rift", () => {
+  it("portal links your cell and the target; pushed enemies come out the other side", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.hero.pos = { q: 2, r: 1 }
+    cs.enemies[0].pos = { q: 3, r: 1 }
+    playCard(cs, run, card([{ k: "portal" }], { kind: "cell", range: 5, needsEmpty: true }, "skill"), { q: 5, r: 0 })
+    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("rift")
+    expect(cs.cells[key({ q: 5, r: 0 })].pair).toBe(key({ q: 2, r: 1 }))
+    cs.hero.pos = { q: 4, r: 1 }
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 3, r: 1 })
+    expect(cs.enemies[0].pos).toEqual({ q: 5, r: 0 })
+    playCard(cs, run, card([{ k: "portal" }], { kind: "cell", range: 5, needsEmpty: true }, "skill"), { q: 1, r: 2 })
+    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
+  })
+
+  it("impact hits every enemy adjacent to the landing cell", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("e1", 4, 1), enemy("e2", 4, 0)]
+    playCard(cs, run, card([{ k: "impact", n: 5 }], { kind: "blink", range: 4 }), { q: 3, r: 1 })
+    expect(cs.enemies.map((e) => e.hp)).toEqual([15, 15])
+  })
+})
+
+describe("echo", () => {
+  it("replica adds a free spectral copy that vanishes after use or at end of turn", () => {
+    const run = setup()
+    const cs = run.combat!
+    const c = { ...card([{ k: "dmg", n: 4 }, { k: "echo" }]), cost: 1 }
+    playCard(cs, run, c, { q: 1, r: 1 })
+    expect(cs.hand).toHaveLength(1)
+    const g = cs.hand[0]
+    expect(g.ghost && g.cost === 0 && !g.effects.some((e) => e.k === "echo")).toBe(true)
+    playCard(cs, run, g, { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(12)
+    expect(cs.discard.filter((x) => x.ghost)).toHaveLength(0)
+    expect(cs.hand).toHaveLength(0)
+    playCard(cs, run, { ...card([{ k: "block", n: 3 }], { kind: "self" }, "skill") }, null)
+    playCard(cs, run, card([{ k: "replay" }], { kind: "self" }, "skill"), null)
+    expect(cs.hand.map((h) => h.effects[0].k)).toEqual(["block"])
+    endTurn(cs, run)
+    expect([...cs.discard, ...cs.draw, ...cs.hand].some((x) => x.ghost)).toBe(false)
+  })
+})
+
+describe("eye", () => {
+  it("thrall turns an enemy against the nearest enemy, immediately", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies.push(enemy("e2", 2, 1))
+    cs.enemies[0].intents = [{ k: "strike", dir: 3, dmg: 5 }]
+    playCard(cs, run, card([{ k: "charm", n: 1 }], { kind: "ranged", range: 3, needsEnemy: true }, "skill"), { q: 1, r: 1 })
+    expect(cs.enemies[0].charm).toBe(1)
+    expect(cs.enemies[0].intents[0]).toMatchObject({ k: "strike", dir: 0 })
+    const heroHp = cs.hero.hp
+    cs.enemies[1].intents = [{ k: "idle" }]
+    endTurn(cs, run)
+    expect(cs.hero.hp).toBe(heroHp)
+    expect(cs.enemies.find((e) => e.id === "e2")!.hp).toBeLessThan(20)
+    expect(cs.enemies.find((e) => e.id === "e1")!.charm).toBe(0)
+  })
+})
+
+describe("hunger", () => {
+  it("execute kills through block and feast grows every attack", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].hp = 6
+    cs.enemies[0].block = 10
+    cs.enemies.push(enemy("e2", 0, 2))
+    playCard(cs, run, card([{ k: "execute", n: 6 }, { k: "feast" }]), { q: 1, r: 1 })
+    expect(cs.enemies.map((e) => e.id)).toEqual(["e2"])
+    expect(cs.feast).toBe(1)
+    playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 0, r: 2 })
+    expect(cs.enemies[0].hp).toBe(14)
+  })
+})
