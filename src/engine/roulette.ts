@@ -1,0 +1,124 @@
+import { Container } from "pixi.js"
+import { audio } from "./audio"
+import { buzz } from "./haptics"
+import { G } from "./services"
+
+interface Slot {
+  lockAt: number
+  next: number
+  locked: boolean
+  spin: () => void
+  land: () => void
+}
+
+const revealed = new Set<string>()
+
+export function firstTime(key: string): boolean {
+  if (revealed.has(key)) return false
+  revealed.add(key)
+  return true
+}
+
+export class Roulette {
+  private slots: Slot[] = []
+  private start = performance.now()
+  private lastTick = 0
+  done = false
+
+  constructor(private onDone?: () => void) {
+    G.lock += 1
+  }
+
+  wrap(real: Container, lockAt: number, fake: () => Container): void {
+    const parent = real.parent
+    if (!parent) return
+    const layer = new Container()
+    layer.position.copyFrom(real.position)
+    layer.scale.copyFrom(real.scale)
+    parent.addChildAt(layer, parent.getChildIndex(real) + 1)
+    real.visible = false
+    const spin = () => {
+      for (const ch of layer.removeChildren()) ch.destroy({ children: true })
+      const f = fake()
+      f.alpha = 0.55
+      layer.addChild(f)
+    }
+    spin()
+    this.slots.push({
+      lockAt,
+      next: 0,
+      locked: false,
+      spin,
+      land: () => {
+        if (!layer.destroyed) layer.destroy({ children: true })
+        real.visible = true
+      },
+    })
+  }
+
+  custom(lockAt: number, spin: () => void, land: () => void): void {
+    spin()
+    this.slots.push({ lockAt, next: 0, locked: false, spin, land })
+  }
+
+  skip(): void {
+    const now = performance.now() - this.start
+    for (const s of this.slots) if (!s.locked) s.lockAt = Math.min(s.lockAt, now)
+  }
+
+  finish(): void {
+    if (this.done) return
+    for (const s of this.slots) {
+      if (s.locked) continue
+      s.locked = true
+      try {
+        s.land()
+      } catch {
+        /* target destroyed */
+      }
+    }
+    this.done = true
+    G.lock = Math.max(0, G.lock - 1)
+    this.onDone?.()
+  }
+
+  tick(): void {
+    if (this.done) return
+    const now = performance.now() - this.start
+    let landed = false
+    let ticked = false
+    for (const s of this.slots) {
+      if (s.locked) continue
+      if (now >= s.lockAt) {
+        s.locked = true
+        try {
+          s.land()
+        } catch {
+          /* target destroyed */
+        }
+        landed = true
+        continue
+      }
+      if (now >= s.next) {
+        try {
+          s.spin()
+        } catch {
+          s.locked = true
+        }
+        s.next = now + 45 + Math.max(0, 260 - (s.lockAt - now)) * 0.6
+        ticked = true
+      }
+    }
+    if (landed) {
+      audio.play("card")
+      buzz(8)
+    } else if (ticked && now - this.lastTick > 80) {
+      this.lastTick = now
+      audio.play("draw")
+    }
+    if (this.slots.every((s) => s.locked)) {
+      this.finish()
+      audio.play("reward")
+    }
+  }
+}

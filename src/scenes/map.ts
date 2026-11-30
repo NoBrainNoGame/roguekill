@@ -1,4 +1,6 @@
 import { BALANCE } from "../game/balance"
+import type { Roulette } from "../engine/roulette"
+import { Fakes } from "./fakes"
 import { Container, Graphics } from "pixi.js"
 import { audio } from "../engine/audio"
 import { buzz } from "../engine/haptics"
@@ -167,7 +169,9 @@ export class DoorsScene extends MapScene {
     const free = G.H - 130 - y - doorH
     if (free > 0) y += Math.floor(free * 0.35)
     this.track(G.H - 104)
-    doors.forEach((d, i) => {
+    const roll = this.startRoulette(`d:${run.seed}:${run.act}:${run.step}`)
+    const fakes = new Fakes(run)
+    const doorView = (d: { type: string; veiled: boolean; seed: number }) => {
       const c = new Container()
       const tex = doorTexture(d.type, d.veiled, d.seed)
       const scale = Math.min(dw / 26, (doorH - 70) / 36)
@@ -191,6 +195,11 @@ export class DoorsScene extends MapScene {
       const hint = txt(t(hintKey), { size: 15, ax: 0.5, color: 0xa9a59b, align: "center", wrap: dw + gap - 6, lineHeight: 14 })
       hint.position.set(dw / 2, s.height + 30)
       c.addChild(hint)
+      return c
+    }
+    doors.forEach((d, i) => {
+      const hintKey = (d.veiled ? "doorVeiledHint" : DOOR_LABEL[d.type] + "Hint") as UiKey
+      const c = doorView(d)
       c.position.set(gap + i * (dw + gap), y)
       press(c, {
         tap: () => {
@@ -203,6 +212,7 @@ export class DoorsScene extends MapScene {
         long: () => inspect(d.veiled ? t("doorVeiled") : t(DOOR_LABEL[d.type]), [t(hintKey)]),
       })
       this.root.addChild(c)
+      roll?.wrap(c, 500 + i * 450, () => doorView({ type: fakes.door(), veiled: false, seed: fakes.number(0, 99) }))
     })
     const deckB = button(`${t("deck")} (${run.deck.length})`, 150, 40, () => showDeck(run.deck, `${t("deck")} (${run.deck.length}/15)`))
     deckB.position.set(W / 2 - 75, G.H - 56)
@@ -232,7 +242,8 @@ export class RewardScene extends MapScene {
       this.root.addChild(head)
       y += 44
     }
-    y = renderRewardItems(this, y)
+    const roll = this.startRoulette(`r:${run.seed}:${run.act}:${run.step}:${run.screen}:${run.currentDoor?.seed ?? 0}`)
+    y = renderRewardItems(this, y, roll)
     const next = button(t("next"), 200, 46, () => {
       advance(run)
       this.go()
@@ -242,12 +253,9 @@ export class RewardScene extends MapScene {
   }
 }
 
-function renderRewardItems(scene: Scene, y0: number): number {
-  const run = G.run!
-  const r = run.reward!
-  let y = y0
-  const row = (iconTex: ReturnType<typeof relicTexture> | null, label: string, sub: string, taken: boolean, onTap: () => void, onLong?: () => void) => {
-    const c = new Container()
+function makeRow(iconTex: ReturnType<typeof relicTexture> | null, label: string, sub: string, taken: boolean): Container {
+  const c = new Container()
+  {
     c.addChild(box(W - 40, 48, { border: taken ? SHADOW : PAPER }))
     if (iconTex) {
       const s = sprite(iconTex, 2.5, 0.5, 0.5)
@@ -266,9 +274,22 @@ function renderRewardItems(scene: Scene, y0: number): number {
     const s2 = txt(sub, { size: 14, color: taken ? SHADOW : 0xa9a59b, wrap: W - 110, lineHeight: 13 })
     s2.position.set(50, 26)
     c.addChild(s2)
+  }
+  return c
+}
+
+function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = null): number {
+  const run = G.run!
+  const r = run.reward!
+  let y = y0
+  const fakes = new Fakes(run)
+  let slot = 0
+  const row = (iconTex: ReturnType<typeof relicTexture> | null, label: string, sub: string, taken: boolean, onTap: () => void, onLong?: () => void, fake?: () => Container) => {
+    const c = makeRow(iconTex, label, sub, taken)
     c.position.set(20, y)
     press(c, { tap: onTap, long: onLong })
     scene.root.addChild(c)
+    if (roll && fake) roll.wrap(c, 450 + slot++ * 380, fake)
     y += 56
   }
   if (r.gold > 0) {
@@ -280,7 +301,7 @@ function renderRewardItems(scene: Scene, y0: number): number {
       persist()
       scene.rebuild()
       toast(`+${r.gold}`, 70)
-    })
+    }, undefined, () => makeRow(glyphTexture("gold"), t("gold", { n: fakes.number(5, 70) }), "", false))
   }
   for (const rel of r.relics) {
     const taken = !!r.relicTaken
@@ -291,7 +312,10 @@ function renderRewardItems(scene: Scene, y0: number): number {
       takeRewardRelic(run, rel.uid)
       persist()
       scene.rebuild()
-    }, () => inspectRelic2(rel))
+    }, () => inspectRelic2(rel), () => {
+      const f = fakes.relic()
+      return makeRow(relicTexture(f.icon), f.name[getLang()], relicText(f, getLang()), false)
+    })
   }
   if (r.consumable) {
     const k = r.consumable
@@ -303,7 +327,10 @@ function renderRewardItems(scene: Scene, y0: number): number {
         persist()
         scene.rebuild()
       } else audio.play("error")
-    }, () => inspectConsumable(k))
+    }, () => inspectConsumable(k), () => {
+      const f = fakes.consumable()
+      return makeRow(potionTexture(f.icon), f.name[getLang()], cardText(f.card, getLang()), false)
+    })
   }
   if (r.cards.length) {
     const head = txt(r.cardTaken ? "" : t("takeCard"), { size: 18, ax: 0.5, color: 0xa9a59b })
@@ -329,6 +356,7 @@ function renderRewardItems(scene: Scene, y0: number): number {
         long: () => inspectCard(card, mods),
       })
       scene.root.addChild(cv)
+      roll?.wrap(cv, 450 + (slot + i) * 380, () => cardView(fakes.card(), { mods }))
     })
     y += CARD_H + 10
   }
@@ -398,6 +426,9 @@ export class ShopScene extends MapScene {
     const cards = items.map((it, i) => ({ it, i })).filter((x) => x.it.kind === "card")
     const gap = (W - 4 * CARD_W) / 5
     const mods = computeMods(run)
+    const roll = this.startRoulette(`s:${run.seed}:${run.act}:${run.step}:${run.currentDoor?.seed ?? 0}`)
+    const fakes = new Fakes(run)
+    let slot = 0
     cards.forEach(({ it, i }, k) => {
       const cv = cardView(it.card!, { mods, playable: !it.sold })
       cv.position.set(gap + k * (CARD_W + gap), y)
@@ -409,6 +440,7 @@ export class ShopScene extends MapScene {
         long: () => inspectCard(it.card!, mods),
       })
       this.root.addChild(cv)
+      if (!it.sold) roll?.wrap(cv, 450 + slot++ * 300, () => cardView(fakes.card(), { mods }))
       const p = txt(it.sold ? t("sold") : String(it.price), { size: 18, ax: 0.5, color: it.sold ? SHADOW : run.gold >= it.price ? PAPER : 0x8a5555 })
       p.position.set(gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 2)
       this.root.addChild(p)
@@ -449,6 +481,16 @@ export class ShopScene extends MapScene {
       c.position.set(20, y)
       press(c, { tap: () => this.buy(i), long: () => (it.relic ? inspectRelic2(it.relic) : it.consumable ? inspectConsumable(it.consumable) : null) })
       this.root.addChild(c)
+      if (!it.sold && it.kind === "relic")
+        roll?.wrap(c, 450 + slot++ * 300, () => {
+          const f = fakes.relic()
+          return makeRow(relicTexture(f.icon), f.name[getLang()], relicText(f, getLang()), false)
+        })
+      if (!it.sold && it.kind === "consumable")
+        roll?.wrap(c, 450 + slot++ * 300, () => {
+          const f = fakes.consumable()
+          return makeRow(potionTexture(f.icon), f.name[getLang()], cardText(f.card, getLang()), false)
+        })
       y += 52
     }
     const leave = button(t("leave"), 200, 44, () => {
@@ -509,7 +551,7 @@ export class EventScene extends MapScene {
       this.root.addChild(res)
       y += res.height + 14
     }
-    if (run.reward) y = renderRewardItems(this, y)
+    if (run.reward) y = renderRewardItems(this, y, this.startRoulette(`e:${run.seed}:${run.act}:${run.step}:${e.seed}`))
     const next = button(t("next"), 200, 46, () => {
       advance(run)
       this.go()

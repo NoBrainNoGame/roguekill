@@ -2,6 +2,7 @@ import { Composite, Signal, Tween, type Chip, easeOutQuad } from "@ghom/booyah"
 import { Application, Container, Filter, type FederatedPointerEvent, GlProgram, Rectangle, TextureStyle } from "pixi.js"
 import { INK } from "../gfx/palette"
 import { G, W, locked, persist, screenFor } from "./services"
+import { firstTime, Roulette } from "./roulette"
 
 const VERTEX = `in vec2 aPosition;
 out vec2 vTextureCoord;
@@ -209,6 +210,7 @@ export function tween(duration: number, onTick: (t: number) => void, ease: (t: n
 
 export abstract class Scene extends Composite {
   root!: Container
+  roulette: Roulette | null = null
   private _builtH = 0
   private _resizeTimer = 0
 
@@ -220,6 +222,7 @@ export abstract class Scene extends Composite {
   }
 
   protected _onTerminate(): void {
+    this.roulette = null
     clearTimeout(this._resizeTimer)
     G.lock = 0
     this.root.destroy({ children: true })
@@ -237,7 +240,25 @@ export abstract class Scene extends Composite {
 
   abstract build(): void
 
+  protected _onTick(): void {
+    this.roulette?.tick()
+  }
+
+  startRoulette(key: string, onDone?: () => void): Roulette | null {
+    if (!firstTime(key)) return null
+    const r = new Roulette(() => {
+      if (this.roulette === r) this.roulette = null
+      onDone?.()
+    })
+    this.roulette = r
+    this.root.hitArea = new Rectangle(-60, -60, W + 120, G.H + 120)
+    press(this.root, { tap: () => r.skip(), allowWhenLocked: true })
+    return r
+  }
+
   rebuild(): void {
+    this.roulette?.finish()
+    this.roulette = null
     this._builtH = G.H
     for (const c of this.root.removeChildren()) c.destroy({ children: true })
     this.build()

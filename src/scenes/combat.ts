@@ -30,7 +30,7 @@ import {
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
 import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, targetLabel, TERRAIN, TRAIT } from "../game/text"
-import type { Card, CombatState, Consumable, Intent, RunState, Unit } from "../game/types"
+import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { automatonTexture, creatureTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
@@ -144,6 +144,56 @@ export class CombatScene extends Scene {
     this.syncUnits()
     this.refresh()
     if (this.cs.phase !== "player") void this.finish()
+    else this.rollIntro()
+  }
+
+  private rollIntro(): void {
+    const cs = this.cs
+    if (cs.turn !== 1 || cs.cardsThisTurn !== 0) return
+    const run = this.run
+    const roll = this.startRoulette(`c:${run.seed}:${run.act}:${run.step}:${run.currentDoor?.seed ?? 0}`, () => {
+      this.overlays.visible = true
+      this.intents.visible = true
+      this.refresh()
+    })
+    if (!roll) return
+    this.overlays.visible = false
+    this.intents.visible = false
+    const terrains: Terrain[] = ["floor", "floor", "rock", "void", "crystal", "ember", "rift", "sanctum"]
+    for (const c of Object.values(cs.cells)) {
+      const s = this.tileSprites.get(key(c))
+      if (!s) continue
+      const [col, row] = axialToOffset(c)
+      roll.custom(
+        250 + row * 85 + col * 12,
+        () => (s.texture = tileTexture(terrains[Math.floor(Math.random() * terrains.length)], Math.floor(Math.random() * 4))),
+        () => (s.texture = tileTexture(c.t, c.deco)),
+      )
+    }
+    const best = run.bestiary[run.act - 1]
+    const pool = [...best.species, best.minion, best.boss]
+    cs.enemies.forEach((u, i) => {
+      const v = this.views.get(u.id)
+      const sp = speciesOf(cs, u)
+      if (!v || !sp) return
+      const real = v.body.texture
+      v.hp.visible = false
+      v.hpBox.visible = false
+      roll.custom(
+        1100 + i * 320,
+        () => {
+          const f = pool[Math.floor(Math.random() * pool.length)]
+          v.body.texture = creatureTexture(f.sprite, f.tier === "boss" ? 16 : f.tier === "minion" ? 10 : 12, f.body, f.tier === "boss" ? "boss" : "enemy")
+          v.body.alpha = 0.55
+        },
+        () => {
+          v.body.texture = real
+          v.body.alpha = 1
+          v.hp.visible = true
+          v.hpBox.visible = true
+        },
+      )
+    })
   }
 
   private px(h: Hex): { x: number; y: number } {
