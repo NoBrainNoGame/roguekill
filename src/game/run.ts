@@ -82,6 +82,8 @@ export function chooseHero(run: RunState, hero: HeroDef): void {
   run.doors = generateDoors(run)
   run.log = []
   journal(run, "door", "info", (l) => (l === "fr" ? `${hero.name.fr} s'éveille dans le vide. Aspects : ${hero.aspects.map((a) => aspectName(a, l)).join(", ")}. ${hero.maxHp} PV, ${hero.deck.length} cartes.` : `${hero.name.en} awakens in the void. Aspects: ${hero.aspects.map((a) => aspectName(a, l)).join(", ")}. ${hero.maxHp} HP, ${hero.deck.length} cards.`))
+  if ((run.depth ?? 0) > 0) journal(run, "skull", "bad", (l) => (l === "fr" ? `Profondeur ${run.depth}.` : `Depth ${run.depth}.`))
+  if ((run.depth ?? 0) >= 6) applyMutation(run, generateMutation(new Rng(seedFrom(run.seed, "depth-bane")), nextUid(run, "m"), true))
 }
 
 export function accentHue(run: RunState): number {
@@ -96,7 +98,7 @@ export function generateDoors(run: RunState): Door[] {
   if (run.step === STEPS_PER_ACT - 1) return [door("rest"), door("shop"), door(rng.chance(0.5) ? "elite" : "event", rng.chance(0.3))]
   const weights: [DoorType, number][] = [
     ["combat", 42],
-    ["elite", run.step >= 2 ? 14 : 0],
+    ["elite", run.step >= 2 ? ((run.depth ?? 0) >= 1 ? 28 : 14) : 0],
     ["event", 20],
     ["shop", 9],
     ["rest", 8],
@@ -329,7 +331,7 @@ export function advance(run: RunState): void {
 }
 
 export function restHeal(run: RunState): void {
-  const n = Math.round(run.maxHp * BALANCE.restHeal) + computeMods(run).healBonus
+  const n = Math.round(run.maxHp * ((run.depth ?? 0) >= 2 ? 0.15 : BALANCE.restHeal)) + computeMods(run).healBonus
   const before = run.hp
   run.hp = Math.min(run.maxHp, run.hp + n)
   journal(run, "heart", "good", (l) => (l === "fr" ? `Se repose : +${run.hp - before} PV (${run.hp}/${run.maxHp}).` : `Rests: +${run.hp - before} HP (${run.hp}/${run.maxHp}).`))

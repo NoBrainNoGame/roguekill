@@ -1588,7 +1588,7 @@ function startPlayerTurn(c: Ctx): void {
   const handSize = Math.max(2, HAND_BASE + c.mods.handSize + (cellAt(cs, cs.hero.pos)?.t === "sanctum" ? 1 : 0) + (cs.bonusDraw ?? 0))
   cs.bonusDraw = 0
   drawCards(c, Math.max(0, handSize - cs.hand.length))
-  const rage = rageBonus(cs.turn)
+  const rage = rageBonus(cs.turn, cs.depth)
   if (rage > 0 && cs.enemies.length) {
     c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `Rage du vide : ennemis +${rage}`, en: `Void rage: enemies +${rage}` } })
     clog(c, "bad", (l) => (l === "fr" ? `Rage du vide : toutes les attaques ennemies +${rage}.` : `Void rage: all enemy attacks +${rage}.`))
@@ -1627,14 +1627,32 @@ export function resetTurn(run: RunState): boolean {
 }
 
 export function buildEncounter(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
-  const extra = threatTraits(run.relics)
-  return buildEncounterBase(run, kind, rng).map((s) => (s.tier === "elite" || s.tier === "boss" ? withExtraTraits(rng, s, extra, run.unlocked) : s))
+  const d = run.depth ?? 0
+  const extra = threatTraits(run.relics) + (d >= 4 ? 1 : 0)
+  return buildEncounterBase(run, kind, rng).map((s0) => {
+    let s = s0.tier === "elite" || s0.tier === "boss" ? withExtraTraits(rng, s0, extra, run.unlocked) : s0
+    if (d >= 3 || d >= 8) s = { ...s, hp: d >= 3 ? Math.round(s.hp * 1.1) : s.hp, dmg: s.dmg + (d >= 8 ? 1 : 0) }
+    return s
+  })
+}
+
+function voidHeart(best: { boss: Species; species: Species[] }, rng: Rng): Species {
+  const extraB = best.species.map((s) => s.behaviors[0]).filter((b) => !best.boss.behaviors.includes(b))
+  return {
+    ...best.boss,
+    id: best.boss.id + "heart",
+    name: { fr: "Le Cœur du Vide", en: "The Heart of the Void" },
+    behaviors: [...best.boss.behaviors, rng.pick(extraB.length ? extraB : best.boss.behaviors)],
+    hp: Math.round(best.boss.hp * 1.25),
+    dmg: best.boss.dmg + 1,
+    traits: [...new Set([...best.boss.traits, "regen" as const])],
+  }
 }
 
 function buildEncounterBase(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
   const best = run.bestiary[run.act - 1]
   if (kind === "boss") {
-    const out = [best.boss]
+    const out = [run.act >= 3 && (run.depth ?? 0) >= 5 ? voidHeart(best, rng) : best.boss]
     for (let i = 0; i < BALANCE.bossMinions[run.act]; i++) out.push(best.minion)
     if (run.act >= 3) out.push(rng.pick(best.species))
     return out
@@ -1682,6 +1700,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   const deck = rng.fork("deck").shuffle(run.deck.map((c) => ({ ...c })))
   const cs: CombatState = {
     perks: [...run.aspects],
+    depth: run.depth ?? 0,
     kind,
     cells: arena.cells,
     hero,

@@ -112,7 +112,7 @@ export function runInsight(run: RunState, won: boolean): InsightBreakdown {
   const elites = run.stats.elitesKilled ?? 0
   if (elites) parts.push({ label: L("Élites vaincues", "Elites defeated"), n: elites * 2 })
   if (run.stats.bossesKilled) parts.push({ label: L("Gardiens vaincus", "Guardians defeated"), n: run.stats.bossesKilled * 3 })
-  if (won) parts.push({ label: L("Victoire", "Victory"), n: 6 })
+  if (won) parts.push({ label: L("Victoire", "Victory"), n: 6 + 2 * (run.depth ?? 0) })
   if (!parts.length) parts.push({ label: L("Premier pas", "First step"), n: 1 })
   return { total: parts.reduce((s, p) => s + p.n, 0), parts }
 }

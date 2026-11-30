@@ -123,7 +123,7 @@ function preferredDist(b: Behavior, sp: Species): number {
 }
 
 function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex, hero: Hex, phase2: boolean): Intent {
-  const dmg = sp.dmg + (phase2 ? 2 : 0) + rageBonus(cs.turn + 1) + (sp.traits.includes("berserk") && u.hp <= u.maxHp / 2 ? 3 : 0)
+  const dmg = sp.dmg + (phase2 ? 2 : 0) + rageBonus(cs.turn + 1, cs.depth) + (sp.traits.includes("berserk") && u.hp <= u.maxHp / 2 ? 3 : 0)
   const can = canAttackFrom(cs, sp, b, c, hero, u)
   switch (b) {
     case "brute":
@@ -257,7 +257,7 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
       .sort((a, b) => field.get(key(a))! - field.get(key(b))!)[0]
     if (wall) {
       facing = dirTo(dest, wall)
-      intents = [{ k: "strike", dir: facing, dmg: sp.dmg + rageBonus(cs.turn + 1) }]
+      intents = [{ k: "strike", dir: facing, dmg: sp.dmg + rageBonus(cs.turn + 1, cs.depth) }]
     }
   }
   return { path: best, intents, facing }

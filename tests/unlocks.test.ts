@@ -53,3 +53,21 @@ describe("progressive unlocks", () => {
     expect(m.unlocked).toContain("card:combust")
   })
 })
+
+describe("depths", () => {
+  it("a victory opens the next depth, and depth 5 brings the Heart of the Void", async () => {
+    const { buildEncounter } = await import("../src/game/combat")
+    const meta = newMeta()
+    const run = newRun(11, meta)
+    chooseHero(run, run.heroChoices![0])
+    recordRun(meta, run, true)
+    expect(meta.maxDepth).toBe(1)
+    const deep = newRun(12, meta)
+    deep.depth = 5
+    chooseHero(deep, deep.heroChoices![0])
+    deep.act = 3
+    const boss = buildEncounter(deep, "boss", new Rng(3))[0]
+    expect(boss.name.fr).toBe("Le Cœur du Vide")
+    expect(boss.behaviors.length).toBe(3)
+  })
+})

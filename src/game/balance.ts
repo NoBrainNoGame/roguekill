@@ -22,8 +22,8 @@ export const BALANCE = {
   crystalHp: 6,
 }
 
-export function rageBonus(turn: number): number {
-  return Math.max(0, turn - (BALANCE.rageStartTurn - 2))
+export function rageBonus(turn: number, depth = 0): number {
+  return Math.max(0, turn - ((depth >= 7 ? 4 : BALANCE.rageStartTurn) - 2))
 }
 
 export function relicCount(relics: unknown[]): number {

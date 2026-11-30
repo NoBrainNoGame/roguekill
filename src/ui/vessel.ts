@@ -110,6 +110,7 @@ function vesselTab(run: RunState, c: Container): number {
     ry += 22
   }
   stat("gold", t("gold", { n: run.gold }))
+  if (run.depth) stat("skull", t("depth", { n: run.depth }), palette.accent)
   if (run.corruption) stat("corruption", `${t("corruption")} ${run.corruption}`, palette.accent)
   stat("door", `${t("act", { n: run.act })} · ${run.step >= STEPS_PER_ACT ? "boss" : t("step", { n: run.step + 1, m: STEPS_PER_ACT })}`)
 

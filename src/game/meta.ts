@@ -1,5 +1,6 @@
 import type { Aspect, Loc, RunState } from "./types"
 import { applyInsight, applyKills, BASE_ASPECT_LIST, runInsight } from "./unlocks"
+import { MAX_DEPTH } from "./depth"
 
 export interface MetaState {
   version: number
@@ -10,6 +11,9 @@ export interface MetaState {
   kills: number
   history: { seed: number; act: number; won: boolean; hero: Loc; date: number }[]
   insight?: number
+  maxDepth?: number
+  depth?: number
+  victories?: number
 }
 
 export const BASE_ASPECTS: Aspect[] = BASE_ASPECT_LIST
@@ -88,6 +92,13 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
   meta.history.unshift({ seed: run.seed, act: run.act, won, hero: run.heroName, date: Date.now() })
   meta.history = meta.history.slice(0, 20)
   const fresh = [...checkUnlocks(meta, run), ...applyKills(meta).map((a) => `aspect:${a}`)]
+  if (won) {
+    const d = run.depth ?? 0
+    if (d + 1 > (meta.maxDepth ?? 0) && d < MAX_DEPTH) {
+      meta.maxDepth = d + 1
+      fresh.push(`depth:${d + 1}`)
+    }
+  }
   const gained = runInsight(run, won)
   run.insight = gained
   const packs = applyInsight(meta, gained.total)

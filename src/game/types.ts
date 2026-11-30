@@ -326,6 +326,7 @@ export interface CombatState {
   storedEnergy?: number
   bonusDraw?: number
   feast?: number
+  depth?: number
   perks?: Aspect[]
   storedMoves?: number
   log?: CombatLogEntry[]
@@ -460,5 +461,6 @@ export interface RunState {
   ended?: boolean
   log?: import("./journal").LogEntry[]
   lastCombatLog?: CombatLogEntry[]
+  depth?: number
   insight?: import("./unlocks").InsightBreakdown
 }

@@ -1,6 +1,7 @@
 import { showCombatLog, showVessel } from "../ui/vessel"
 import { itemLabel, scrollPanel, showCodex } from "../ui/codex"
 import { nextPack, type Pack, PACKS, revealCost } from "../game/unlocks"
+import { depthLines, MAX_DEPTH } from "../game/depth"
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang, loc, t } from "../engine/i18n"
@@ -18,7 +19,7 @@ import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
 import { creatureTexture, heroTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
-import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
 
 export function applyRunAccent(): void {
@@ -286,6 +287,30 @@ export class HeroSelectScene extends Scene {
     })
     reroll.position.set(10, G.H - 60)
     this.root.addChild(reroll)
+    const maxD = G.meta.maxDepth ?? 0
+    if (maxD > 0) {
+      const chosen = Math.min(maxD, G.meta.depth ?? 0)
+      run.depth = chosen
+      const row = new Container()
+      const label = txt(chosen ? t("depth", { n: chosen }) : t("depthNone"), { size: 18, ax: 0.5, ay: 0.5, color: chosen ? palette.accent : PAPER })
+      label.position.set(W / 2, 16)
+      const set = (d: number) => {
+        G.meta.depth = Math.max(0, Math.min(maxD, d))
+        persist()
+        audio.play("ui")
+        this.rebuild()
+      }
+      const minus = button("‹", 44, 32, () => set(chosen - 1), { size: 20, disabled: chosen <= 0 })
+      minus.position.set(W / 2 - 120, 0)
+      const plus = button("›", 44, 32, () => set(chosen + 1), { size: 20, disabled: chosen >= maxD })
+      plus.position.set(W / 2 + 76, 0)
+      const hit = new Container()
+      hit.hitArea = new Rectangle(W / 2 - 70, 0, 140, 32)
+      press(hit, { tap: () => showDepthInfo(chosen), long: () => showDepthInfo(chosen) })
+      row.addChild(minus, plus, label, hit)
+      row.position.set(0, G.H - 98)
+      this.root.addChild(row)
+    }
     const go = button(t("start"), W - 180, 48, () => {
       if (this.spinning) return this.skip()
       chooseHero(run, run.heroChoices![0])
@@ -521,6 +546,12 @@ export class RevealScene extends Scene {
     back.position.set(W / 2 + 4, G.H - 66)
     this.root.addChild(back)
   }
+}
+
+function showDepthInfo(d: number): void {
+  const lang = getLang()
+  const lines = depthLines(MAX_DEPTH, lang).map((l, i) => ({ text: l, color: i < d ? palette.accent : 0x77746c, size: 16 }))
+  inspect(d ? t("depth", { n: d }) : t("depthNone"), [{ text: t("depthHint"), color: 0xa9a59b, size: 15 }, ...lines])
 }
 
 function txtBlock(c: Container, y: number, s: string, color: number): number {
