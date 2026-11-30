@@ -193,6 +193,12 @@ const MOTIF: Record<string, Prob> = {
   eye: (x, y, s) => (Math.abs(y - s / 2) < s * 0.3 - x * 0.45 ? (Math.hypot(x, y - s / 2) < s * 0.15 ? 0.1 : 0.9) : 0.02),
   hunger: (x, y, s) => (y > s * 0.3 && y < s * 0.7 && x < s * 0.45 ? (y > s * 0.45 && y < s * 0.55 ? 0.05 : 0.9) : 0.05),
   neutral: (x, y, s) => (x < s * 0.12 || Math.abs(y - s * 0.4) < s * 0.08 ? 0.9 : 0.05),
+  forge: (x, y, s) => {
+    const d = Math.hypot(x, y - s / 2)
+    const ang = Math.atan2(y - s / 2, x)
+    const tooth = Math.cos(ang * 8) > 0.3
+    return d > s * 0.18 && (d < s * 0.33 || (tooth && d < s * 0.45)) ? 0.92 : d < s * 0.08 ? 0.8 : 0.03
+  },
 }
 
 export function iconPix(seed: number, size: number, motif: string, fill: Col, accentRate = 0.15): Pix {
@@ -438,6 +444,28 @@ const GLYPHS: Record<string, string[]> = {
   corruption: ["#.#.#", ".#.#.", "#.#.#", ".#.#.", "#.#.#"],
   play: ["#...", "##..", "###.", "##..", "#..."],
   power: ["..#..", ".###.", "#.#.#", "..#..", "..#.."],
+  pullg: ["..#..", "..#..", "#.#.#", ".###.", "..#.."],
+  pushg: ["..#..", ".###.", "#.#.#", "..#..", "..#.."],
+  lure: [".###.", "#...#", "#.#.#", "#...#", ".###."],
+}
+
+const AUTO_ART: Record<string, string[]> = {
+  turret: ["..........", "...####...", "..#aaaa#..", "..#a##a###", "..#aaaa#..", "...####...", "..######..", ".#.#..#.#.", ".########.", ".........."],
+  grapple: ["....##....", "...#..#...", "....##....", "....##....", "...####...", "..#aaaa#..", "..#a##a#..", "..######..", ".#......#.", ".########."],
+  repulsor: ["..#....#..", ".#..##..#.", "#..#aa#..#", "..#aaaa#..", "..#aaaa#..", "#..#aa#..#", ".#..##..#.", "..#....#..", "...####...", ".########."],
+  aegis: [".########.", ".#aaaaaa#.", ".#aa##aa#.", ".#a####a#.", ".#aa##aa#.", "..#aaaa#..", "..#aaaa#..", "...#aa#...", "....##....", ".........."],
+  mender: ["...####...", "...#aa#...", ".###aa###.", ".#aaaaaa#.", ".#aaaaaa#.", ".###aa###.", "...#aa#...", "...####...", "..#....#..", "..######.."],
+  drone: ["#........#", ".#......#.", "..######..", ".#aaaaaa#.", ".#a#aa#a#.", ".#aaaaaa#.", "..######..", ".#.#..#.#.", "#........#", ".........."],
+  decoy: ["..######..", ".#......#.", "#..####..#", "#.#aaaa#.#", "#.#a##a#.#", "#.#aaaa#.#", "#..####..#", ".#......#.", "..######..", "....##...."],
+}
+
+export function automatonTexture(kind: string): Texture {
+  return cached(`auto:${kind}`, () => {
+    const art = AUTO_ART[kind] ?? AUTO_ART.turret
+    const p = new Pix(art[0].length, art.length)
+    art.forEach((row, y) => [...row].forEach((ch, x) => ch !== "." && p.set(x, y, ch === "a" ? C.ACC : C.PAPER)))
+    return outline(p)
+  })
 }
 
 export function glyphTexture(name: string, color: "paper" | "accent" | "ink" = "paper"): Texture {

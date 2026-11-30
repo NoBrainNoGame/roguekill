@@ -58,7 +58,7 @@ Les intentions directionnelles sont **relatives à l'ennemi** : si tu le pousses
 
 Sol, Gouffre, Rocher (indestructible), Cristal (1 PV, créé par des cartes), Faille (paire de téléporteurs), Brasier (brûlure 2 en fin de tour), Sanctuaire (pioche +1 si le héros y commence son tour).
 
-## Les 8 aspects
+## Les 9 aspects
 
 | Aspect | Identité | Débloqué |
 |---|---|---|
@@ -70,10 +70,25 @@ Sol, Gouffre, Rocher (indestructible), Cristal (1 PV, créé par des cartes), Fa
 | Écho | Chaîne (bonus par carte déjà jouée ce tour), cartes à 0 | Exploit |
 | Œil | Pioche, énergie, étourdissement, révélation | Exploit |
 | Faim | Payer en PV, vol de vie, corruption | Exploit |
+| Forge | Automates invoqués qui agissent seuls en fin de tour | Départ |
 
 Chaque carte est assemblée depuis un gabarit d'aspect (forme de ciblage + effets), dimensionnée par un budget (coût × rareté), puis nommée par un générateur bilingue.
 
 Ciblages : soi, adjacent, ligne (projectile), portée (avec ligne de vue), arc (3 cases), rayon (perce), nova (tout autour), case (zone), saut (téléportation), charge.
+
+## Automates (aspect Forge)
+
+Alliés invoqués sur une case libre (portée 2), maximum 4 (le plus ancien disparaît). Ils agissent seuls à la fin du tour du joueur, avant les ennemis, bloquent les cases, peuvent être poussés, tomber dans le vide ou être détruits. Les attaques du héros ne les blessent pas, mais ses poussées les déplacent.
+
+- **Tourelle** : tire sur l'ennemi le plus proche en ligne de vue (portée 4).
+- **Grappin** : attire vers lui l'ennemi aligné le plus proche (portée 5).
+- **Répulseur** : blesse et repousse les ennemis adjacents.
+- **Égide** : donne de l'Armure au héros et aux automates proches.
+- **Soigneur** : soigne le héros s'il est proche.
+- **Drone** : avance vers l'ennemi le plus proche et le frappe.
+- **Leurre** : les ennemis le ciblent en priorité à la place du héros.
+
+Cartes de soutien : Surcharge (les automates agissent tout de suite) et Réparation. Reliques : bonus à l'invocation, +1 à l'effet des automates, leurre ou tourelle en début de combat, Armure ou Puissance par automate en jeu.
 
 ## Statuts
 

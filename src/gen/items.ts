@@ -123,6 +123,14 @@ export const RELIC_TPLS: RelicTpl[] = [
   R("hunger", "common", "turnStart", () => ({ k: "block", n: 2 }), { aspect: "hunger", scale: "corruption10" }),
   R("hunger", "rare", "healed", () => ({ k: "empower", n: 2 }), { aspect: "hunger" }),
   R("collision", "rare", "bump", () => ({ k: "empower", n: 2 })),
+  R("forge", "common", "summoned", (r) => ({ k: "block", n: r.int(2, 3) }), { aspect: "forge" }),
+  R("forge", "rare", "summoned", () => ({ k: "draw", n: 1 }), { aspect: "forge", every: [2, 2] }),
+  R("forge", "rare", "summoned", () => ({ k: "empower", n: 2 }), { aspect: "forge" }),
+  R("forge", "rare", "passive", () => ({ k: "stat", stat: "automatonPower", n: 1 }), { aspect: "forge" }),
+  R("forge", "common", "combatStart", (r) => ({ k: "summonAuto", auto: "decoy", n: r.int(6, 8) }), { aspect: "forge" }),
+  R("forge", "rare", "combatStart", () => ({ k: "summonAuto", auto: "turret", n: 2 }), { aspect: "forge" }),
+  R("forge", "common", "turnStart", () => ({ k: "block", n: 2 }), { aspect: "forge", scale: "allies" }),
+  R("forge", "rare", "turnEnd", () => ({ k: "empower", n: 1 }), { aspect: "forge", scale: "allies" }),
 ]
 
 export function generateRelic(

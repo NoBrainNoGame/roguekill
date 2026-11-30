@@ -23,6 +23,7 @@ const ZERO: Mods = {
   backstabBonus: 0,
   lowHpAttack: 0,
   corruptionAttack: 0,
+  automatonPower: 0,
 }
 
 export function computeMods(run: RunState): Mods {

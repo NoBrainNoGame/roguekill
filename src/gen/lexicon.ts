@@ -25,6 +25,7 @@ export const ASPECT_ADJ: Record<Aspect | "neutral", Adj[]> = {
   echo: [a("résonnant", "résonnante", "Resonant"), a("répété", "répétée", "Repeating"), a("lointain", "lointaine", "Distant"), a("double", "double", "Twin")],
   eye: [a("voyant", "voyante", "Seeing"), a("lucide", "lucide", "Lucid"), a("insomniaque", "insomniaque", "Sleepless"), a("fixe", "fixe", "Staring")],
   hunger: [a("affamé", "affamée", "Starving"), a("vorace", "vorace", "Voracious"), a("sanglant", "sanglante", "Bloody"), a("rongé", "rongée", "Gnawed")],
+  forge: [a("mécanique", "mécanique", "Mechanical"), a("huilé", "huilée", "Oiled"), a("articulé", "articulée", "Jointed"), a("riveté", "rivetée", "Riveted")],
   neutral: [a("simple", "simple", "Plain"), a("vieux", "vieille", "Old"), a("fidèle", "fidèle", "Faithful"), a("nu", "nue", "Bare")],
 }
 
@@ -37,6 +38,7 @@ export const ASPECT_GEN: Record<Aspect | "neutral", Loc[]> = {
   echo: [{ fr: "de l'Écho", en: "of Echoes" }, { fr: "du Ressac", en: "of the Undertow" }, { fr: "des Reflets", en: "of Reflections" }],
   eye: [{ fr: "de l'Œil", en: "of the Eye" }, { fr: "des Veilleurs", en: "of the Watchers" }, { fr: "du Regard", en: "of the Gaze" }],
   hunger: [{ fr: "de la Faim", en: "of Hunger" }, { fr: "du Festin", en: "of the Feast" }, { fr: "des Dents", en: "of Teeth" }],
+  forge: [{ fr: "des Rouages", en: "of Cogs" }, { fr: "de la Forge", en: "of the Forge" }, { fr: "des Automates", en: "of Automata" }],
   neutral: [{ fr: "du Voyageur", en: "of the Traveler" }, { fr: "d'Antan", en: "of Old" }],
 }
 
@@ -49,6 +51,7 @@ export const ASPECT_LABEL: Record<Aspect | "neutral", Loc> = {
   echo: { fr: "Écho", en: "Echo" },
   eye: { fr: "Œil", en: "Eye" },
   hunger: { fr: "Faim", en: "Hunger" },
+  forge: { fr: "Forge", en: "Forge" },
   neutral: { fr: "Neutre", en: "Neutral" },
 }
 
@@ -86,6 +89,7 @@ const HERO_VERBS: Record<Aspect, [string, string][]> = {
   echo: [["Chante", "Singer"], ["Sonne", "Ringer"]],
   eye: [["Guette", "Watcher"], ["Perce", "Piercer"]],
   hunger: [["Mange", "Eater"], ["Boit", "Drinker"]],
+  forge: [["Forge", "Smith"], ["Monte", "Builder"]],
 }
 
 const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
@@ -97,6 +101,7 @@ const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
   echo: [["Échos", "Echo"], ["Cloches", "Bell"]],
   eye: [["Voiles", "Veil"], ["Ombres", "Shadow"]],
   hunger: [["Âmes", "Soul"], ["Chairs", "Flesh"]],
+  forge: [["Rouages", "Cog"], ["Automates", "Golem"]],
 }
 
 export function heroName(rng: Rng, aspects: Aspect[]): Loc {

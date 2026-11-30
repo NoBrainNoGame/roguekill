@@ -24,6 +24,7 @@ const FX_TAGS: Record<string, Loc> = {
   swap: L("Échange", "Swap"),
   empower: L("Puissance", "Power"),
   selfdmg: L("Sacrifice", "Sacrifice"),
+  summon: L("Invocation", "Summon"),
 }
 
 const TARGET_TAGS: Record<string, Loc> = {

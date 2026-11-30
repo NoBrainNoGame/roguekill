@@ -32,7 +32,8 @@ import { loseCombat, winCombat } from "../game/run"
 import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, targetLabel, TERRAIN, TRAIT } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { creatureTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
+import { automatonTexture, creatureTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
+import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip } from "../ui/hud"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, toast, txt } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
@@ -169,7 +170,7 @@ export class CombatScene extends Scene {
     const c = new Container()
     const sp = speciesOf(this.cs, u)
     const boss = sp?.tier === "boss"
-    const tex = u.side === "hero" ? creatureTexture(this.run.heroSprite, 12, 1, "hero") : creatureTexture(sp!.sprite, boss ? 16 : sp!.tier === "minion" ? 10 : 12, sp!.body, boss ? "boss" : "enemy")
+    const tex = u.side === "hero" ? creatureTexture(this.run.heroSprite, 12, 1, "hero") : u.side === "ally" ? automatonTexture(u.auto ?? "turret") : creatureTexture(sp!.sprite, boss ? 16 : sp!.tier === "minion" ? 10 : 12, sp!.body, boss ? "boss" : "enemy")
     const shield = new Graphics()
     c.addChild(shield)
     if (u.side === "hero") {
@@ -235,8 +236,9 @@ export class CombatScene extends Scene {
     } else v.blockTxt.visible = false
     v.hp.position.set(hpX, 17)
     v.hpBox.clear()
-    v.hpBox.rect(hpX - w / 2, 11, w, 12).fill({ color: u.side === "hero" ? palette.accentDim : INK })
-    v.hpBox.rect(hpX - w / 2, 11, w, 12).stroke({ color: u.side === "hero" ? palette.accent : PAPER, width: 1 })
+    const mine = u.side !== "enemy"
+    v.hpBox.rect(hpX - w / 2, 11, w, 12).fill({ color: mine ? palette.accentDim : INK })
+    v.hpBox.rect(hpX - w / 2, 11, w, 12).stroke({ color: mine ? palette.accent : PAPER, width: 1 })
     for (const ch of v.extras.removeChildren()) ch.destroy()
     let x = -20
     const add = (g: string, n: number, color: "paper" | "accent" = "paper") => {
@@ -269,7 +271,7 @@ export class CombatScene extends Scene {
   private syncUnits(): void {
     const cs = this.cs
     const alive = new Set<string>()
-    for (const u of [cs.hero, ...cs.enemies]) {
+    for (const u of [cs.hero, ...cs.enemies, ...(cs.allies ?? [])]) {
       if (u.hp <= 0 && u.side === "enemy") continue
       alive.add(u.id)
       let v = this.views.get(u.id)
@@ -380,6 +382,22 @@ export class CombatScene extends Scene {
     for (const ch of this.intents.removeChildren()) ch.destroy({ children: true })
     const cs = this.cs
     for (const b of this.dangerBadges) this.intents.addChild(b)
+    for (const a of cs.allies ?? []) {
+      const v = this.views.get(a.id)
+      if (!v) continue
+      const c = new Container()
+      const g = new Graphics()
+      const ic = sprite(glyphTexture(AUTO[a.auto ?? "turret"].glyph, "accent"), 1, 0, 0.5)
+      ic.position.set(2, 0)
+      const p = (a.power ?? 0) + computeMods(this.run).automatonPower
+      const tt = txt(a.auto === "decoy" ? "!" : String(p), { size: 12, ay: 0.5, color: PAPER })
+      tt.position.set(ic.width + 4, -1)
+      const wdt = ic.width + tt.width + 7
+      g.rect(0, -6, wdt, 12).fill({ color: palette.accentDim, alpha: 0.9 })
+      c.addChild(g, ic, tt)
+      c.position.set(v.c.x - wdt / 2, v.c.y - 30)
+      this.intents.addChild(c)
+    }
     cs.enemies.forEach((u, idx) => {
       const v = this.views.get(u.id)
       if (!v) return
@@ -1154,7 +1172,7 @@ export class CombatScene extends Scene {
       case "spawn":
         return new Sequence([
           new Lambda(() => {
-            const u = this.cs.enemies.find((x) => x.id === e.id)
+            const u = this.cs.enemies.find((x) => x.id === e.id) ?? this.cs.allies?.find((x) => x.id === e.id)
             if (!u || this.views.has(e.id)) return
             const v = this.makeView(u)
             v.c.alpha = 0
@@ -1245,6 +1263,11 @@ export class CombatScene extends Scene {
     const lang = getLang()
     const u = unitAt(cs, h)
     const cell = cellAt(cs, h)
+    if (u && u.side === "ally" && u.auto) {
+      const p = (u.power ?? 0) + computeMods(this.run).automatonPower
+      inspect(AUTO[u.auto].name[lang], [`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}`, { text: autoDesc(u.auto, p, lang), color: palette.accent }, { text: KEYWORDS.automaton[lang], color: 0xa9a59b, size: 15 }], { icon: automatonTexture(u.auto), iconScale: 3 })
+      return
+    }
     if (u && u.side === "hero") {
       const lines = [`${t("hp")} ${u.hp}/${u.maxHp}`]
       if (u.block) lines.push(KEYWORDS.block[lang] + ` (${u.block})`)

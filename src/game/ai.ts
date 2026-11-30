@@ -129,9 +129,15 @@ function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex,
   }
 }
 
-function heroField(cs: CombatState, flying: boolean): Map<string, number> {
-  const field = new Map<string, number>([[key(cs.hero.pos), 0]])
-  const queue: Hex[] = [cs.hero.pos]
+export function pickTarget(cs: CombatState, u: Unit): Unit {
+  const decoys = (cs.allies ?? []).filter((a) => a.auto === "decoy" && a.hp > 0)
+  if (decoys.length) return decoys.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]
+  return cs.hero
+}
+
+function heroField(cs: CombatState, flying: boolean, from: Hex): Map<string, number> {
+  const field = new Map<string, number>([[key(from), 0]])
+  const queue: Hex[] = [from]
   while (queue.length) {
     const h = queue.shift()!
     const d = field.get(key(h))!
@@ -149,14 +155,15 @@ function heroField(cs: CombatState, flying: boolean): Map<string, number> {
 
 export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
   const sp = speciesOf(cs, u)!
-  const hero = cs.hero.pos
+  const target = pickTarget(cs, u)
+  const hero = target.pos
   const primary = sp.behaviors[0]
   const reach = reachable(cs, u, sp.move)
   const danger = dangerMap(cs)
   let best: Hex[] = [u.pos]
   let bestScore = -Infinity
   const flying = hasTrait(cs, u, "flying")
-  const field = heroField(cs, flying)
+  const field = heroField(cs, flying, hero)
   const canAttackNow = sp.behaviors.some((b) => canAttackFrom(cs, sp, b, u.pos, hero, u))
   for (const path of reach.values()) {
     const c = path[path.length - 1]
@@ -189,7 +196,11 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
     }
   }
   const dest = best[best.length - 1]
-  const intents: Intent[] = sp.behaviors.map((b) => buildIntent(cs, u, sp, b, dest, hero, !!u.phase2))
+  const intents: Intent[] = sp.behaviors.map((b) => {
+    const it = buildIntent(cs, u, sp, b, dest, hero, !!u.phase2)
+    if (it.k === "curse") it.target = target.id
+    return it
+  })
   const filtered = intents.filter((i) => i.k !== "idle")
   const facing = dest && !eq(dest, hero) ? dirTo(dest, hero) : u.facing
   return { path: best, intents: filtered.length ? filtered : [{ k: "idle" }], facing }

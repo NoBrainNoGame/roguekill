@@ -10,7 +10,7 @@ export interface MetaState {
   history: { seed: number; act: number; won: boolean; hero: Loc; date: number }[]
 }
 
-export const BASE_ASPECTS: Aspect[] = ["void", "ember", "crystal", "rift", "entropy"]
+export const BASE_ASPECTS: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge"]
 
 export interface Unlock {
   id: string

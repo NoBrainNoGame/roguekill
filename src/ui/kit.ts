@@ -4,6 +4,7 @@ import { getLang, t } from "../engine/i18n"
 import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
+import { autoDesc } from "../game/automata"
 import { ASPECT_DESC, cardKeywords, cardText, cardTitle, KEYWORDS, targetLabel } from "../game/text"
 import type { Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
@@ -220,6 +221,7 @@ export function inspectCard(card: Card, mods?: Mods): void {
     { text: ASPECT_DESC[card.aspect][lang], color: palette.accent, size: 15 },
   ]
   for (const k of cardKeywords(card)) if (KEYWORDS[k]) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
+  for (const e of card.effects) if (e.k === "summon") lines.push({ text: autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang), color: PAPER, size: 15 })
   inspect(cardTitle(card, lang), lines, { icon: cardIconTexture(card.icon, card.aspect), iconScale: 3 })
 }
 

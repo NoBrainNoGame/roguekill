@@ -1,6 +1,7 @@
 import { Rng } from "../engine/rng"
 import { pickTutorTag } from "../game/tags"
-import type { Aspect, Card, CardKind, Effect, Rarity, Targeting } from "../game/types"
+import { AUTO } from "../game/automata"
+import type { Aspect, AutoKind, Card, CardKind, Effect, Rarity, Targeting } from "../game/types"
 
 type ScalKey =
   | "dmg"
@@ -16,6 +17,8 @@ type ScalKey =
   | "fracturedmg"
   | "empower"
   | "tutor"
+  | "summon"
+  | "repair"
 
 interface Scal {
   s: ScalKey
@@ -23,6 +26,7 @@ interface Scal {
   min?: number
   max?: number
   hits?: [number, number]
+  auto?: AutoKind
 }
 
 type FxSpec = Scal | { fixed: Effect }
@@ -86,11 +90,15 @@ const UNIT_COST: Record<ScalKey, number> = {
   fracturedmg: 2.5,
   empower: 1.1,
   tutor: 4,
+  summon: 1,
+  repair: 0.8,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
   const m = UNIT_EFFECTS.has(e.k) ? targetMult(t) : 1
   switch (e.k) {
+    case "activate":
+      return 5
     case "stun":
       return 5 * m
     case "crystal":
@@ -128,6 +136,7 @@ function fixedCost(e: Effect, t: Targeting): number {
 }
 
 const S = (s: ScalKey, w: number, min?: number, max?: number, hits?: [number, number]): Scal => ({ s, w, min, max, hits })
+const SUM = (auto: AutoKind, w = 1, min = 1, max?: number): Scal => ({ s: "summon", w, min, max, auto })
 const F = (e: Effect): FxSpec => ({ fixed: e })
 
 export const TEMPLATES: Tpl[] = [
@@ -169,6 +178,15 @@ export const TEMPLATES: Tpl[] = [
   { id: "quick", aspect: "echo", kind: "attack", costs: [0], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1)] },
   { id: "echoline", aspect: "echo", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "line", range: r.int(3, 4), needsEnemy: true }), fx: () => [S("dmg", 0.6), S("chain", 0.4, 1, 3)] },
 
+  { id: "turret", aspect: "forge", kind: "skill", costs: [1, 2], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("turret")] },
+  { id: "grapple", aspect: "forge", kind: "skill", costs: [1], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("grapple", 1, 2, 3)] },
+  { id: "repulsor", aspect: "forge", kind: "skill", costs: [1], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("repulsor")] },
+  { id: "aegis", aspect: "forge", kind: "skill", costs: [1, 2], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("aegis")] },
+  { id: "mender", aspect: "forge", kind: "skill", costs: [2], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("mender")], minRarity: "rare" },
+  { id: "drone", aspect: "forge", kind: "skill", costs: [0, 1], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("drone")] },
+  { id: "decoy", aspect: "forge", kind: "skill", costs: [0, 1], target: (r) => ({ kind: "cell", range: r.int(2, 3), needsEmpty: true }), fx: () => [SUM("decoy", 1, 4)] },
+  { id: "overclock", aspect: "forge", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [F({ k: "activate" }), S("block", 1, 0)] },
+  { id: "repair", aspect: "forge", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: () => [S("repair", 1, 2)] },
   { id: "seek", aspect: "neutral", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: () => [S("tutor", 1, 1, 1)] },
   { id: "scout", aspect: "eye", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("tutor", 1, 1, 2)] },
   { id: "recall", aspect: "echo", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("tutor", 0.55, 1, 1), S("block", 0.45)] },
@@ -200,13 +218,14 @@ function scalMin(s: Scal): number {
 function buildEffects(rng: Rng, specs: FxSpec[], target: Targeting, budget: number): Effect[] {
   let remaining = budget - inherentCost(target)
   for (const sp of specs) if ("fixed" in sp) remaining -= fixedCost(sp.fixed, target)
+  for (const sp of specs) if (!("fixed" in sp) && sp.s === "summon" && sp.auto) remaining -= AUTO[sp.auto].base
   const scals = specs.filter((s): s is Scal => !("fixed" in s))
   const totalW = scals.reduce((s, x) => s + x.w, 0) || 1
   const values = new Map<Scal, { n: number; hits?: number }>()
   for (const sc of scals) {
     const share = Math.max(0, (remaining * sc.w) / totalW)
     const isUnit = UNIT_EFFECTS.has(sc.s)
-    let per = UNIT_COST[sc.s] * (isUnit ? targetMult(target) : 1)
+    let per = sc.s === "summon" && sc.auto ? AUTO[sc.auto].per : UNIT_COST[sc.s] * (isUnit ? targetMult(target) : 1)
     let hits: number | undefined
     if (sc.hits) {
       hits = rng.int(sc.hits[0], sc.hits[1])
@@ -227,6 +246,7 @@ function buildEffects(rng: Rng, specs: FxSpec[], target: Targeting, budget: numb
     if (v.n <= 0) continue
     if (sp.s === "dmg") out.push(v.hits ? { k: "dmg", n: v.n, hits: v.hits } : { k: "dmg", n: v.n })
     else if (sp.s === "tutor") out.push({ k: "tutor", n: v.n, tag: "kind:attack" })
+    else if (sp.s === "summon") out.push({ k: "summon", auto: sp.auto!, n: v.n })
     else out.push({ k: sp.s, n: v.n } as Effect)
   }
   return out
@@ -269,7 +289,7 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   }
 }
 
-const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor"])
+const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair"])
 
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))

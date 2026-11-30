@@ -1,5 +1,6 @@
 import { ASPECT_LABEL } from "../gen/lexicon"
 import { tagLabel } from "./tags"
+import { autoName, autoStat } from "./automata"
 import type { Mods } from "./mods"
 import type { Behavior, Card, Effect, Intent, Lang, Loc, Mutation, Relic, StatKey, StatMod, Targeting, Terrain, Trait } from "./types"
 
@@ -51,6 +52,8 @@ const FX: Dict = {
   swap: L("Échange de place", "Swap places"),
   fracturedmg: L("Inflige {n}× sa Fracture", "Deal {n}× its Fracture"),
   empower: L("+{n} Puissance", "+{n} Power"),
+  activate: L("Tes automates agissent", "Your automatons act"),
+  repair: L("Répare tes automates de {n}", "Repair your automatons by {n}"),
   exhaust: L("Épuisable", "Exhaust"),
 }
 
@@ -66,6 +69,8 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
       return tr(FX.burn, lang, { n: e.n + (mods?.burnBonus ?? 0) })
     case "tutor":
       return tr(L("Pioche {n} {t}", "Draw {n} {t}"), lang, { n: e.n, t: tagLabel(e.tag, lang) })
+    case "summon":
+      return tr(L("Invoque {a} ({s})", "Summon {a} ({s})"), lang, { a: autoName(e.auto, lang), s: autoStat(e.auto, e.n + (mods?.automatonPower ?? 0), lang) })
     default:
       return tr(FX[e.k], lang, "n" in e ? { n: e.n } : {})
   }
@@ -96,6 +101,9 @@ export const KEYWORDS: Record<string, Loc> = {
   blockdmg: L("Inflige des dégâts égaux à ton Armure actuelle.", "Deals damage equal to your current Block."),
   swap: L("Échange : tu prends la place de la cible et inversement.", "Swap: you and the target exchange places."),
   fracturedmg: L("Dégâts multipliés par la Fracture de la cible.", "Damage multiplied by the target's Fracture."),
+  activate: L("Surcharge : tes automates agissent immédiatement, en plus de leur action de fin de tour.", "Overclock: your automatons act right now, on top of their end-of-turn action."),
+  repair: L("Réparation : rend des PV à tous tes automates.", "Repair: restores HP to all your automatons."),
+  automaton: L("Automate : allié qui agit seul à la fin de ton tour. Maximum 4 : le plus ancien disparaît. Il bloque les cases, peut être repoussé, tomber dans le vide ou être détruit. Il ne subit pas tes attaques, mais tes poussées le déplacent.", "Automaton: an ally that acts on its own at the end of your turn. Max 4: the oldest vanishes. It blocks cells, can be pushed, fall into the void or be destroyed. Your attacks don't hurt it, but your pushes move it."),
   tutor: L("Pioche ciblée : cherche dans ta pioche, puis dans ta défausse, une carte qui a ce mot-clé. S'il n'y en a aucune, pioche une carte normale.", "Targeted draw: searches your draw pile, then your discard, for a card with that keyword. If there is none, draws a normal card."),
   empower: L("Puissance X : ta prochaine carte qui inflige des dégâts ou donne de l'Armure gagne +X (sur chaque coup). Se cumule, dure jusqu'à utilisation.", "Power X: your next card that deals damage or grants Block gets +X (on every hit). Stacks, lasts until used."),
   self: L("Soi : s'applique à toi.", "Self: applies to you."),
@@ -113,6 +121,7 @@ export const KEYWORDS: Record<string, Loc> = {
 export function cardKeywords(card: Card): string[] {
   const out = new Set<string>([card.target.kind])
   for (const e of card.effects) if (KEYWORDS[e.k]) out.add(e.k)
+  for (const e of card.effects) if (e.k === "summon") out.add("automaton")
   if (card.effects.some((e) => e.k === "push" || e.k === "pull" || e.k === "dmg")) out.add("push")
   if (!card.effects.some((e) => e.k === "push")) out.delete("push")
   if (card.exhaust && card.tpl !== "consumable") out.add("exhaust")
@@ -128,6 +137,7 @@ export const ASPECT_DESC: Record<string, Loc> = {
   echo: L("Écho : enchaîner les cartes. Cartes bon marché, et Chaîne : +X dégâts et Armure par carte déjà jouée ce tour. Récompense les longs tours.", "Echo: chain your cards. Cheap cards, and Chain: +X damage and Block per card already played this turn. Rewards long turns."),
   eye: L("Œil : contrôle et information. Pioche, Énergie, Étourdissement et Démasque des ennemis Voilés.", "Eye: control and information. Draw, Energy, Stun and Unmask Veiled enemies."),
   hunger: L("Faim : payer pour frapper fort. Cartes puissantes qui coûtent des PV ou de la Corruption, vol de vie et soins en tuant. Certaines reliques transforment la Corruption en force.", "Hunger: pay to hit hard. Powerful cards that cost HP or Corruption, lifesteal and healing on kills. Some relics turn Corruption into strength."),
+  forge: L("Forge : invoquer des automates qui agissent seuls à la fin de ton tour. Tourelles, grappins, répulseurs, boucliers, soigneurs, drones et leurres qui détournent les coups. Ils occupent le terrain et peuvent être repoussés ou détruits.", "Forge: summon automatons that act on their own at the end of your turn. Turrets, grapples, repulsors, shields, menders, drones and decoys that draw fire. They hold ground and can be pushed or destroyed."),
   neutral: L("Neutre : cartes de base, sans aspect. Elles ne déclenchent pas les reliques liées à un aspect.", "Neutral: basic cards with no aspect. They do not trigger aspect relics."),
 }
 
@@ -152,6 +162,7 @@ const STAT: Record<StatKey | "maxHp" | "corruption", Loc> = {
   maxHp: L("{s}{n} PV max", "{s}{n} max HP"),
   backstabBonus: L("{s}{n} dégâts quand tu frappes un ennemi de dos", "{s}{n} damage when you hit an enemy from behind"),
   lowHpAttack: L("{s}{n} dégâts sur chaque coup tant que tes PV sont sous la moitié", "{s}{n} damage per hit while below half HP"),
+  automatonPower: L("{s}{n} à l'effet de tes automates", "{s}{n} to your automatons' effect"),
   corruptionAttack: L("{s}{n} dégât sur chaque coup par tranche de 10 Corruption", "{s}{n} damage per hit for every 10 Corruption"),
   corruption: L("+{n} Corruption", "+{n} Corruption"),
 }
@@ -190,6 +201,8 @@ const TRIG: Record<string, Loc> = {
   terrainMadeEvery: L("Toutes les {e} modifications du terrain", "Every {e} terrain changes"),
   voidFall: L("Un ennemi tombe dans le vide", "An enemy falls into the void"),
   illusion: L("Tu dissipes une illusion", "You dispel an illusion"),
+  summoned: L("Tu invoques un automate", "You summon an automaton"),
+  summonedEvery: L("Tous les {e} automates invoqués", "Every {e} automatons summoned"),
 }
 
 const RFX: Record<string, Loc> = {
@@ -219,6 +232,7 @@ const SCALE_UNIT: Record<string, Loc> = {
   missingHp10: L("10 PV manquants", "10 missing HP"),
   gold25: L("25 éclats possédés", "25 shards owned"),
   enemies: L("ennemi en vie", "living enemy"),
+  allies: L("automate en jeu", "automaton in play"),
 }
 
 const COND: Record<string, Loc> = {
@@ -235,6 +249,10 @@ export function relicText(r: Relic, lang: Lang): string {
   if (r.cond) trig += `, ${tr(COND[r.cond], lang)}`
   const n = "n" in r.effect ? r.effect.n : 0
   let eff: string
+  if (r.effect.k === "summonAuto") {
+    const e = r.effect
+    return `${trig}${lang === "fr" ? " : " : ": "}${lang === "fr" ? "invoque" : "summon"} ${autoName(e.auto, lang)} (${autoStat(e.auto, e.n, lang)}).`
+  }
   if (r.scale) {
     const unit = tr(SCALE_UNIT[r.scale], lang)
     if (n < 1) eff = tr(RFX[r.effect.k], lang, { n: 1 }) + (lang === "fr" ? ` par tranche de ${Math.round(1 / n)} ${unit}` : ` per ${Math.round(1 / n)} ${unit}`)

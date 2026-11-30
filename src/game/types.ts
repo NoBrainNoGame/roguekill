@@ -6,7 +6,10 @@ export interface Loc {
   en: string
 }
 
-export const ALL_ASPECTS = ["void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger"] as const
+export const ALL_ASPECTS = ["void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge"] as const
+
+export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy"] as const
+export type AutoKind = (typeof AUTO_KINDS)[number]
 export type Aspect = (typeof ALL_ASPECTS)[number]
 
 export type TargetKind =
@@ -53,6 +56,9 @@ export type Effect =
   | { k: "fracturedmg"; n: number }
   | { k: "empower"; n: number }
   | { k: "tutor"; n: number; tag: string }
+  | { k: "summon"; auto: AutoKind; n: number }
+  | { k: "activate" }
+  | { k: "repair"; n: number }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"
@@ -91,6 +97,7 @@ export type StatKey =
   | "backstabBonus"
   | "lowHpAttack"
   | "corruptionAttack"
+  | "automatonPower"
 
 export type Trigger =
   | "combatStart"
@@ -114,8 +121,9 @@ export type Trigger =
   | "terrainMade"
   | "voidFall"
   | "illusion"
+  | "summoned"
 
-export type Scale = "energyLeft" | "movesLeft" | "handLeft" | "blockLeft" | "corruption10" | "missingHp10" | "gold25" | "enemies"
+export type Scale = "energyLeft" | "movesLeft" | "handLeft" | "blockLeft" | "corruption10" | "missingHp10" | "gold25" | "enemies" | "allies"
 export type RelicCond = "fullHp" | "lowHp"
 
 export type RelicEffect =
@@ -134,6 +142,7 @@ export type RelicEffect =
   | { k: "nextDraw"; n: number }
   | { k: "gold"; n: number }
   | { k: "fractureRandom"; n: number }
+  | { k: "summonAuto"; auto: AutoKind; n: number }
   | { k: "stat"; stat: StatKey; n: number }
 
 export interface Relic {
@@ -203,14 +212,16 @@ export type Intent =
   | { k: "shoot"; dir: number; dmg: number; range: number }
   | { k: "lob"; cell: Hex; dmg: number; radius: number }
   | { k: "charge"; dir: number; dmg: number; range: number }
-  | { k: "curse"; dmg: number; status?: "burn" | "fracture"; n?: number }
+  | { k: "curse"; dmg: number; status?: "burn" | "fracture"; n?: number; target?: string }
   | { k: "summon" }
   | { k: "guard"; n: number }
   | { k: "idle" }
 
 export interface Unit {
   id: string
-  side: "hero" | "enemy"
+  side: "hero" | "enemy" | "ally"
+  auto?: AutoKind
+  power?: number
   species?: string
   pos: Hex
   hp: number
@@ -242,6 +253,7 @@ export interface CombatState {
   cells: Record<string, Cell>
   hero: Unit
   enemies: Unit[]
+  allies?: Unit[]
   species: Record<string, Species>
   draw: Card[]
   hand: Card[]

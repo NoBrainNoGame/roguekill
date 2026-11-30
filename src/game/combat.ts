@@ -5,8 +5,9 @@ import { generateArena, WALKABLE } from "../gen/terrain"
 import { planEnemy } from "./ai"
 import { BALANCE, rageBonus } from "./balance"
 import { cardHasTag } from "./tags"
+import { MAX_ALLIES, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
-import type { Card, CombatState, Effect, Intent, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit } from "./types"
+import type { AutoKind, Card, CombatState, Effect, Intent, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit } from "./types"
 
 export type GameEvent =
   | { t: "move"; id: string; path: Hex[] }
@@ -74,7 +75,7 @@ export const hasTrait = (cs: CombatState, u: Unit, t: string): boolean => !!spec
 
 export function unitAt(cs: CombatState, h: Hex): Unit | undefined {
   if (eq(cs.hero.pos, h) && cs.hero.hp > 0) return cs.hero
-  return cs.enemies.find((e) => eq(e.pos, h))
+  return cs.enemies.find((e) => eq(e.pos, h)) ?? cs.allies?.find((a) => eq(a.pos, h))
 }
 
 export function cellAt(cs: CombatState, h: Hex) {
@@ -278,6 +279,8 @@ function scaleValue(c: Ctx, sc: Scale, qty: Qty): number {
       return Math.floor(c.run.gold / 25)
     case "enemies":
       return c.cs.enemies.filter((e) => !e.illusion).length
+    case "allies":
+      return (c.cs.allies ?? []).length
     default:
       return 0
   }
@@ -374,6 +377,11 @@ function applyRelic(c: Ctx, r: Relic, n: number, source?: Unit): void {
       c.cs.bonusDraw = (c.cs.bonusDraw ?? 0) + n
       c.ev.push({ t: "text", at: hero.pos, text: { fr: `+${n} pioche (prochain tour)`, en: `+${n} draw (next turn)` } })
       break
+    case "summonAuto": {
+      const free = neighbors(hero.pos).filter((h) => canStand(c.cs, h))
+      if (free.length) spawnAlly(c, e.auto, n, c.rng.pick(free))
+      break
+    }
     case "gold":
       c.run.gold += n
       c.ev.push({ t: "text", at: hero.pos, text: { fr: `+${n} éclats`, en: `+${n} shards` } })
@@ -478,6 +486,12 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     c.cs.phase = "lost"
     return
   }
+  if (u.side === "ally") {
+    const ai = c.cs.allies?.indexOf(u) ?? -1
+    if (ai >= 0) c.cs.allies!.splice(ai, 1)
+    c.ev.push({ t: "death", id: u.id })
+    return
+  }
   const idx = c.cs.enemies.indexOf(u)
   if (idx < 0) return
   c.cs.enemies.splice(idx, 1)
@@ -509,7 +523,7 @@ function bumpDamage(c: Ctx): number {
   return BUMP_DMG + c.mods.bumpBonus
 }
 
-export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean; byHero?: boolean } = {}): void {
+export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean; byHero?: boolean; stopAt?: Hex } = {}): void {
   if (u.hp <= 0 || n <= 0) return
   if (hasTrait(c.cs, u, "heavy") || speciesOf(c.cs, u)?.tier === "boss" && hasTrait(c.cs, u, "heavy")) {
     c.ev.push({ t: "text", at: u.pos, text: TXT.heavy })
@@ -518,7 +532,7 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
   const flying = hasTrait(c.cs, u, "flying")
   for (let i = 0; i < n; i++) {
     const next = neighbor(u.pos, d)
-    if (opts.pull && eq(next, c.cs.hero.pos)) return
+    if (opts.pull && eq(next, opts.stopAt ?? c.cs.hero.pos)) return
     const cell = cellAt(c.cs, next)
     const other = cell ? unitAt(c.cs, next) : undefined
     if (!cell || cell.t === "rock" || cell.t === "crystal" || other) {
@@ -683,7 +697,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
 
   let dealtTotal = 0
   for (const e of card.effects) {
-    const alive = units.filter((u) => u.hp > 0 && (u === hero || cs.enemies.includes(u)))
+    const alive = units.filter((u) => u.hp > 0 && cs.enemies.includes(u))
+    const movable = units.filter((u) => u.hp > 0 && (cs.enemies.includes(u) || (cs.allies ?? []).includes(u)))
     switch (e.k) {
       case "dmg":
         for (const u of alive) {
@@ -701,7 +716,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "push":
       case "pull": {
-        const sorted = [...alive].sort((a, b) => (e.k === "push" ? dist(b.pos, hero.pos) - dist(a.pos, hero.pos) : dist(a.pos, hero.pos) - dist(b.pos, hero.pos)))
+        const sorted = [...movable].sort((a, b) => (e.k === "push" ? dist(b.pos, hero.pos) - dist(a.pos, hero.pos) : dist(a.pos, hero.pos) - dist(b.pos, hero.pos)))
         let pushed = false
         for (const u of sorted) {
           if (u.hp <= 0) continue
@@ -741,6 +756,18 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "tutor":
         tutorCards(c, e.n, e.tag)
+        break
+      case "summon":
+        if (tgt && canStand(cs, tgt)) {
+          spawnAlly(c, e.auto, e.n, tgt)
+          triggerRelics(c, "summoned")
+        }
+        break
+      case "activate":
+        alliesAct(c)
+        break
+      case "repair":
+        for (const a of [...(cs.allies ?? [])]) heal(c, a, e.n)
         break
       case "energy":
         cs.energy += e.n
@@ -869,7 +896,7 @@ export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
       return { cells: hit ? [hit] : [], path, dmg: it.dmg }
     }
     case "curse":
-      return { cells: [cs.hero.pos], path: [], dmg: it.dmg, tracking: true }
+      return { cells: [curseTarget(cs, it).pos], path: [], dmg: it.dmg, tracking: true }
     default:
       return { cells: [], path: [], dmg: 0 }
   }
@@ -961,9 +988,10 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
     }
     case "curse": {
       if (cs.hero.hp <= 0) break
-      c.ev.push({ t: "curse", id: u.id, to: cs.hero.id })
-      if (it.dmg > 0) damage(c, cs.hero, it.dmg, { kind: "normal", unit: u })
-      if (it.status && it.n && !u.illusion) addStatus(c, cs.hero, it.status, it.n)
+      const tgt = curseTarget(cs, it)
+      c.ev.push({ t: "curse", id: u.id, to: tgt.id })
+      if (it.dmg > 0) damage(c, tgt, it.dmg, { kind: "normal", unit: u })
+      if (it.status && it.n && !u.illusion && tgt.hp > 0) addStatus(c, tgt, it.status, it.n)
       break
     }
     case "summon": {
@@ -1041,6 +1069,11 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   cs.hand = []
   tickStatuses(c, hero)
   if (cs.phase !== "player") return done(c)
+  if (cs.allies?.length) {
+    for (const a of [...cs.allies]) tickStatuses(c, a)
+    alliesAct(c)
+    if (cs.phase !== "player") return done(c)
+  }
   c.ev.push({ t: "phase", side: "enemy" })
 
   for (const u of [...cs.enemies]) {
@@ -1197,6 +1230,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
     cells: arena.cells,
     hero,
     enemies: [],
+    allies: [],
     species,
     draw: deck,
     hand: [],
@@ -1255,4 +1289,114 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   takeSnapshot(c)
   done(c)
   return cs
+}
+
+export function curseTarget(cs: CombatState, it: Extract<Intent, { k: "curse" }>): Unit {
+  if (it.target && it.target !== "hero") {
+    const a = cs.allies?.find((x) => x.id === it.target && x.hp > 0)
+    if (a) return a
+  }
+  return cs.hero
+}
+
+function spawnAlly(c: Ctx, auto: AutoKind, n: number, pos: Hex): void {
+  const cs = c.cs
+  cs.allies ??= []
+  while (cs.allies.length >= MAX_ALLIES) {
+    const old = cs.allies[0]
+    kill(c, old, { kind: "self" })
+  }
+  cs.uid += 1
+  const hp = AUTO[auto].hp(n)
+  const a: Unit = { id: `a${cs.uid}`, side: "ally", auto, power: n, pos, hp, maxHp: hp, block: 0, burn: 0, fracture: 0, stun: 0, facing: 2, intents: [] }
+  cs.allies.push(a)
+  c.ev.push({ t: "spawn", id: a.id })
+}
+
+function nearestEnemy(cs: CombatState, from: Hex, filter: (e: Unit) => boolean = () => true): Unit | undefined {
+  return cs.enemies
+    .filter((e) => e.hp > 0 && filter(e))
+    .sort((a, b) => dist(a.pos, from) - dist(b.pos, from) || a.hp - b.hp)[0]
+}
+
+function alliesAct(c: Ctx): void {
+  const cs = c.cs
+  for (const a of [...(cs.allies ?? [])]) {
+    if (a.hp <= 0 || !cs.allies!.includes(a) || cs.phase !== "player") continue
+    const p = (a.power ?? 0) + c.mods.automatonPower
+    switch (a.auto) {
+      case "turret": {
+        const e = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) <= 4 && lineOfSight(cs, a.pos, x.pos))
+        if (!e) break
+        c.ev.push({ t: "projectile", from: a.pos, to: e.pos, enemy: false })
+        damage(c, e, p, { kind: "normal", from: a.pos, unit: a })
+        break
+      }
+      case "grapple": {
+        let best: { e: Unit; d: number } | null = null
+        for (let d = 0; d < 6; d++) {
+          let h = a.pos
+          for (let i = 0; i < 5; i++) {
+            h = neighbor(h, d)
+            const cell = cellAt(cs, h)
+            if (!cell || isBlockingTerrain(cell.t)) break
+            const v = unitAt(cs, h)
+            if (v) {
+              if (cs.enemies.includes(v) && (!best || i < dist(best.e.pos, a.pos))) best = { e: v, d }
+              break
+            }
+          }
+        }
+        if (!best) break
+        c.ev.push({ t: "projectile", from: a.pos, to: best.e.pos, enemy: false })
+        pushUnit(c, best.e, mod6(best.d + 3), p, { pull: true, stopAt: a.pos })
+        break
+      }
+      case "repulsor": {
+        const adj = cs.enemies.filter((e) => dist(e.pos, a.pos) === 1)
+        if (!adj.length) break
+        c.ev.push({ t: "blast", cells: neighbors(a.pos) })
+        for (const e of adj) {
+          const d = dirTo(a.pos, e.pos)
+          damage(c, e, p, { kind: "normal", from: a.pos, unit: a })
+          if (e.hp > 0) pushUnit(c, e, d, 1)
+        }
+        break
+      }
+      case "aegis": {
+        if (dist(cs.hero.pos, a.pos) <= 2) gainBlock(c, cs.hero, p)
+        for (const o of cs.allies ?? []) if (dist(o.pos, a.pos) <= 2) gainBlock(c, o, p)
+        break
+      }
+      case "mender":
+        if (dist(cs.hero.pos, a.pos) <= 2) heal(c, cs.hero, p)
+        break
+      case "drone": {
+        const target = nearestEnemy(cs, a.pos)
+        if (!target) break
+        let pos = a.pos
+        const path: Hex[] = [pos]
+        for (let i = 0; i < 2 && dist(pos, target.pos) > 1; i++) {
+          const next = neighbors(pos)
+            .filter((h) => canStand(cs, h))
+            .sort((x, y) => dist(x, target.pos) - dist(y, target.pos))[0]
+          if (!next || dist(next, target.pos) >= dist(pos, target.pos)) break
+          pos = next
+          path.push(pos)
+        }
+        if (path.length > 1) {
+          a.pos = pos
+          c.ev.push({ t: "move", id: a.id, path })
+        }
+        const adj = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) === 1)
+        if (adj) {
+          c.ev.push({ t: "attack", id: a.id, dir: dirTo(a.pos, adj.pos) })
+          damage(c, adj, p, { kind: "normal", from: a.pos, unit: a })
+        }
+        break
+      }
+      case "decoy":
+        break
+    }
+  }
 }
