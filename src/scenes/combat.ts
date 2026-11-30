@@ -562,6 +562,7 @@ export class CombatScene extends Scene {
       const sel = this.selectedCons?.uid === k.uid
       const s = sprite(potionTexture(k.icon), 2, 0, 0)
       s.position.set(x, 34)
+      if (cs.phase === "player" && !validTargets(cs, k.card).length) s.alpha = 0.4
       if (sel) {
         const g = new Graphics()
         g.rect(x - 2, 32, s.width + 4, s.height + 4).stroke({ color: palette.accent, width: 2 })
@@ -768,7 +769,7 @@ export class CombatScene extends Scene {
     cs.hand.forEach((card, i) => {
       const cost = cardCost(cs, this.run, card)
       const sel = this.selected?.uid === card.uid
-      const cv = cardView(card, { cost, mods, playable: cost <= cs.energy, tall: this.tall })
+      const cv = cardView(card, { cost, mods, playable: cost <= cs.energy && validTargets(cs, card).length > 0, tall: this.tall })
       cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
       this.shownCards.set(card.uid, { card, x: x0 + i * spacing, y: this.handY })
       this.cardViews.set(card.uid, cv)
@@ -1186,8 +1187,9 @@ export class CombatScene extends Scene {
     }
     const from = this.shownCards.get(card.uid)
     const ev = cons ? useConsumable(cs, this.run, cons.uid, target) : playCard(cs, this.run, card, target)
-    if (!ev.length && !cons) {
+    if (!ev.length) {
       audio.play("error")
+      toast(t("noTarget"), this.barY - 30)
       return
     }
     if (from && !cons) {
@@ -1706,6 +1708,7 @@ export class CombatScene extends Scene {
       case "relic":
         return new Sequence([new Lambda(() => this.relicFx(e.uid, e.n)), new Wait(140)])
       case "draw":
+      case "played":
         return null
       case "phase":
         return new Sequence([

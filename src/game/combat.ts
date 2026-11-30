@@ -34,6 +34,7 @@ export type GameEvent =
   | { t: "draw"; n: number }
   | { t: "phase"; side: "enemy" | "player" }
   | { t: "corrupt"; n: number }
+  | { t: "played"; uid: string }
 
 export type DmgKind = "normal" | "burn" | "bump" | "self" | "fall"
 
@@ -131,7 +132,29 @@ function trace(cs: CombatState, from: Hex, d: number, range: number, stopAtUnits
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 const hasUnitEffect = (card: Card) => card.effects.some((e) => ["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute"].includes(e.k))
 
+const ENEMY_FX = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
+const COST_FX = new Set(["selfdmg", "corrupt"])
+
+export function needsEnemyInArea(card: Card): boolean {
+  const k = card.target.kind
+  if (k === "self" || k === "blink" || k === "dash") return false
+  return card.effects.some((e) => ENEMY_FX.has(e.k)) && card.effects.every((e) => ENEMY_FX.has(e.k) || COST_FX.has(e.k))
+}
+
 export function validTargets(cs: CombatState, card: Card): Hex[] {
+  const raw = rawTargets(cs, card)
+  if (!needsEnemyInArea(card)) return raw
+  const movesUnits = card.effects.some((e) => e.k === "push" || e.k === "pull")
+  const useful = (h: Hex) => isEnemyAt(cs, h) || (movesUnits && (cs.allies ?? []).some((a) => eq(a.pos, h)))
+  const memo = new Map<string, boolean>()
+  return raw.filter((h) => {
+    const k = key(h)
+    if (!memo.has(k)) memo.set(k, affectedCells(cs, card, card.target.kind === "nova" ? null : h).some(useful))
+    return memo.get(k)!
+  })
+}
+
+function rawTargets(cs: CombatState, card: Card): Hex[] {
   const t = card.target
   const hero = cs.hero.pos
   const range = t.range ?? 1
@@ -666,8 +689,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   if (cost > cs.energy) return []
   const valid = validTargets(cs, card)
   const tgt = card.target.kind === "self" || card.target.kind === "nova" ? null : target
+  if (!valid.length) return []
   if (tgt && !valid.some((h) => eq(h, tgt))) return []
   if (!tgt && card.target.kind !== "self" && card.target.kind !== "nova") return []
+  c.ev.push({ t: "played", uid: card.uid })
   cs.energy -= cost
   if (!fromConsumable) {
     const idx = cs.hand.findIndex((h) => h.uid === card.uid)
@@ -1041,9 +1066,7 @@ export function useConsumable(cs: CombatState, run: RunState, uid: string, targe
   if (idx < 0) return []
   const cons = run.consumables[idx]
   const ev = playCard(cs, run, cons.card, target, true)
-  if (ev.length || cons.card.target.kind === "self" || cons.card.target.kind === "nova") {
-    run.consumables.splice(idx, 1)
-  }
+  if (ev.length) run.consumables.splice(idx, 1)
   return ev
 }
 

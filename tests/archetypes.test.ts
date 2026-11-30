@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
-import { endTurn, playCard } from "../src/game/combat"
+import { endTurn, playCard, useConsumable, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
@@ -179,5 +179,37 @@ describe("spectral exhaust", () => {
     expect(cs.hand.filter((h) => h.ghost)).toHaveLength(1)
     const ev = endTurn(cs, run)
     expect(ev.filter((e) => e.t === "relic")).toHaveLength(1)
+  })
+})
+
+describe("area cards need an enemy", () => {
+  it("enemy-only area cards cannot be played on empty areas, mixed cards still can", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("e1", 4, 1)]
+    const nova = card([{ k: "dmg", n: 3 }, { k: "push", n: 1 }], { kind: "nova" })
+    expect(validTargets(cs, nova)).toHaveLength(0)
+    expect(playCard(cs, run, nova, null)).toHaveLength(0)
+    expect(cs.energy).toBe(9)
+    const zone = card([{ k: "burn", n: 3 }], { kind: "cell", range: 5, radius: 1 })
+    const ok = validTargets(cs, zone)
+    expect(ok.length).toBeGreaterThan(0)
+    expect(ok.every((h) => Math.max(Math.abs(h.q - 4), Math.abs(h.r - 1), Math.abs(h.q + h.r - 5)) <= 1)).toBe(true)
+    const firewall = card([{ k: "ember" }, { k: "burn", n: 2 }], { kind: "arc" })
+    expect(validTargets(cs, firewall).length).toBeGreaterThan(0)
+  })
+
+  it("potions are only consumed when they actually fire", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("e1", 5, 1)]
+    run.consumables = [
+      { uid: "p1", name: { fr: "", en: "" }, icon: 1, card: { ...card([{ k: "dmg", n: 5 }], { kind: "nova" }), tpl: "consumable" } },
+      { uid: "p2", name: { fr: "", en: "" }, icon: 2, card: { ...card([{ k: "energy", n: 1 }], { kind: "self" }, "skill"), tpl: "consumable" } },
+    ] as never
+    expect(useConsumable(cs, run, "p1", null)).toHaveLength(0)
+    expect(useConsumable(cs, run, "p2", null).length).toBeGreaterThan(0)
+    expect(run.consumables.map((k) => k.uid)).toEqual(["p1"])
+    expect(cs.energy).toBe(10)
   })
 })

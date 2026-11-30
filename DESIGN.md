@@ -76,6 +76,8 @@ Chaque carte est assemblée depuis un gabarit d'aspect (forme de ciblage + effet
 
 Ciblages : soi, adjacent, ligne (projectile), portée (avec ligne de vue), arc (3 cases), rayon (perce), nova (tout autour), case (zone), saut (téléportation), charge.
 
+Une carte ou potion dont tous les effets visent des ennemis (dégâts, statuts, poussée…) ne peut être jouée que sur une zone qui contient au moins un ennemi (ou un automate pour les poussées) ; sinon elle est grisée. Les cartes mixtes (terrain, Armure, pioche…) restent jouables partout. Une potion n'est consommée que si elle a vraiment été utilisée.
+
 Lisibilité des synergies : une carte qui alimente une relique porte un losange (et le nombre de reliques) ; la sélectionner encadre ces reliques ; l'appui long les liste avec leur progression. Les reliques « toutes les N fois » affichent leur compteur (en couleur quand la prochaine les déclenche). Quand une relique se déclenche, elle grossit, émet un anneau et un libellé de son effet, et envoie une traînée vers le héros si elle le cible ; plusieurs déclenchements d'une même action affichent « SYNERGIE ×N ». Les cartes Spectrales comptent comme épuisées (jouées ou disparues en fin de tour).
 
 Chaque aspect a une mécanique qui laisse une trace (terrain, statut qui se propage, copies, ennemis retournés, puissance qui grandit) et des reliques qui s'y branchent (Contagion, Désintégration, Faille traversée, carte Spectrale jouée, Emprise, Festin).
