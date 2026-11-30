@@ -157,8 +157,17 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const lines = cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
   const tfr = targetFooter(card.target).range
   const kw0 = targetKeyword(card, getLang())
-  const rangeLine = tfr !== null && tfr !== "1" ? (getLang() === "fr" ? `Portée ${tfr}` : `Range ${tfr}`) : null
-  const kw = [rangeLine, kw0].filter((x): x is string => !!x)
+  const fr = getLang() === "fr"
+  const kw: string[] = []
+  if (card.target.kind === "self") kw.push(fr ? "Cible : moi" : "Target: me")
+  else if (tfr !== null && tfr !== "1") {
+    if (!kw0) kw.push(fr ? `Portée ${tfr}` : `Range ${tfr}`)
+    else {
+      const long = tfr.length > 1
+      const short = long ? kw0.slice(0, 3) + "." : kw0
+      kw.push(`${fr ? "Po." : "Rng"} ${tfr} · ${short}`)
+    }
+  } else if (kw0) kw.push(kw0)
   const title = cardArchetype(card, getLang()).toUpperCase()
   let size = o.big ? 22 : o.tall ? 15 : 14
   let desc = linesBlock(lines, size, w - 6, playable, kw, title, mv)
