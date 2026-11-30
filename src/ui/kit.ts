@@ -147,18 +147,18 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const top = o.big ? 100 : 41
   const m = o.big ? 10 : 6
   const fcol = playable ? palette.accent : SHADOW
-  const reach = targetIcons(card.target, o.big ? 20 : 14, o.big ? 3 : 2, fcol, playable, "reach")
   const area = targetIcons(card.target, o.big ? 18 : 12, o.big ? 3 : 2, fcol, playable, "area")
   const half = w / 2 - m
-  if (reach.width > half) reach.scale.set(half / reach.width)
   if (area.width > half) area.scale.set(half / area.width)
-  reach.position.set(m, h - m + (o.big ? 3 : 2))
   area.position.set(Math.round(w - m - area.width), h - m + (o.big ? 1 : 0))
-  c.addChild(reach, area)
+  c.addChild(area)
   const mv = mainValue(card, o.mods)
   const room = h - top - (o.big ? 30 : 16)
   const lines = cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
-  const kw = targetKeyword(card, getLang())
+  const tfr = targetFooter(card.target).range
+  const kw0 = targetKeyword(card, getLang())
+  const rangeLine = tfr !== null && tfr !== "1" ? (getLang() === "fr" ? `Portée ${tfr}` : `Range ${tfr}`) : null
+  const kw = [rangeLine, kw0].filter((x): x is string => !!x)
   const title = cardArchetype(card, getLang()).toUpperCase()
   let size = o.big ? 22 : o.tall ? 15 : 14
   let desc = linesBlock(lines, size, w - 6, playable, kw, title, mv)
@@ -173,7 +173,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   return c
 }
 
-function linesBlock(lines: string[], size: number, maxW: number, playable: boolean, keyword: string | null = null, title: string | null = null, value: string | null = null): Container {
+function linesBlock(lines: string[], size: number, maxW: number, playable: boolean, keyword: string[] = [], title: string | null = null, value: string | null = null): Container {
   const block = new Container()
   const lh = Math.round(size * 0.92)
   let y = 0
@@ -190,7 +190,7 @@ function linesBlock(lines: string[], size: number, maxW: number, playable: boole
     if (row.width > maxW) row.scale.set(maxW / row.width)
     parts.push({ c: row, gap: 0 })
   }
-  if (keyword) parts.push({ c: fitLine(keyword, size, maxW, playable ? palette.accent : 0x8a877f, playable), gap: 0 })
+  for (const k of keyword) parts.push({ c: fitLine(k, size, maxW, playable ? palette.accent : 0x8a877f, playable), gap: 0 })
   for (const l of lines) parts.push({ c: fitLine(l, size, maxW, playable ? PAPER : 0x8a877f, playable), gap: 0 })
   if (!parts.length) return block
   const bw = Math.max(...parts.map((p) => p.c.width))
