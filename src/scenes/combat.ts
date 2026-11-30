@@ -412,20 +412,6 @@ export class CombatScene extends Scene {
     } else if (cs.phase === "player") {
       for (const h of freeMoveTargets(cs)) put(h, "move")
     }
-    for (const [k, d] of danger) {
-      const [q, r] = k.split(",").map(Number)
-      const p = this.px({ q, r })
-      const onHero = eq(cs.hero.pos, { q, r })
-      const g = new Graphics()
-      const net = onHero && cs.hero.block > 0 ? `${d.dmg}→${Math.max(0, d.dmg - cs.hero.block)}` : String(d.dmg)
-      const label = txt(net, { size: onHero ? 16 : 13, ax: 0.5, ay: 0.5, color: INK })
-      const bw = label.width + 6
-      g.rect(-bw / 2, -7, bw, 14).fill({ color: onHero ? palette.accent : PAPER })
-      const cont = new Container()
-      cont.addChild(g, label)
-      cont.position.set(p.x + 15, p.y + 1)
-      this.dangerBadges.push(cont)
-    }
   }
 
   private drawIntents(): void {
@@ -457,16 +443,16 @@ export class CombatScene extends Scene {
       let x = 0
       const g = new Graphics()
       c.addChild(g)
-      const addIcon = (name: string, n?: number) => {
-        const s = sprite(glyphTexture(name, "accent"), 1, 0, 0.5)
+      const addIcon = (name: string, n?: number, color: "accent" | "paper" = "accent") => {
+        const s = sprite(glyphTexture(name, color), 1, 0, 0.5)
         s.position.set(x + 2, 0)
         c.addChild(s)
         x += s.width + 3
         if (n !== undefined) {
-          const tt = txt(String(n), { size: 12, ay: 0.5, color: PAPER })
+          const tt = txt(String(n), { size: 13, ay: 0.5, color: PAPER })
           tt.position.set(x, -1)
           c.addChild(tt)
-          x += tt.width + 2
+          x += tt.width + 3
         }
       }
       if (u.stun > 0) addIcon("stun")
@@ -474,8 +460,10 @@ export class CombatScene extends Scene {
       else
         for (const it of its) {
           const name = it.k === "strike" ? "strike" : it.k === "shoot" ? "shoot" : it.k === "lob" ? "lob" : it.k === "charge" ? "charge" : it.k === "curse" ? "curse" : it.k === "summon" ? "summon" : it.k === "guard" ? "guard" : "idle"
-          const n = "dmg" in it ? it.dmg : it.k === "guard" ? it.n : undefined
-          addIcon(name, n)
+          addIcon(name)
+          if ("dmg" in it) addIcon("dmg", it.dmg, "paper")
+          else if (it.k === "guard") addIcon("block", it.n, "paper")
+          if (it.k === "curse" && it.status && it.n) addIcon(it.status, it.n, "paper")
         }
       const ord = txt(String(idx + 1), { size: 11, ay: 0.5, color: 0x8a877f })
       ord.position.set(x + 1, -1)
