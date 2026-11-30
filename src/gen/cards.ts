@@ -13,6 +13,7 @@ type ScalKey =
   | "chain"
   | "energy"
   | "fracturedmg"
+  | "empower"
 
 interface Scal {
   s: ScalKey
@@ -81,6 +82,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   chain: 2.2,
   energy: 5,
   fracturedmg: 2.5,
+  empower: 1.1,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -164,6 +166,10 @@ export const TEMPLATES: Tpl[] = [
   { id: "quick", aspect: "echo", kind: "attack", costs: [0], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1)] },
   { id: "echoline", aspect: "echo", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "line", range: r.int(3, 4), needsEnemy: true }), fx: () => [S("dmg", 0.6), S("chain", 0.4, 1, 3)] },
 
+  { id: "focus", aspect: "echo", kind: "skill", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("empower", 1, 2)] },
+  { id: "brace", aspect: "crystal", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("block", 0.6), S("empower", 0.4, 1)] },
+  { id: "rage", aspect: "hunger", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: (r) => [F({ k: "selfdmg", n: r.int(2, 3) }), S("empower", 1, 2)] },
+  { id: "windup", aspect: "neutral", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("empower", 0.6, 2), S("draw", 0.4, 1, 1)] },
   { id: "glimpse", aspect: "eye", kind: "skill", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("draw", 1, 1, 3)] },
   { id: "stare", aspect: "eye", kind: "skill", costs: [1, 2], target: (r) => ({ kind: "ranged", range: r.int(3, 5), needsEnemy: true }), fx: () => [F({ k: "stun" }), F({ k: "reveal" }), S("dmg", 1, 0)] },
   { id: "insight", aspect: "eye", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [F({ k: "energy", n: 1 }), S("draw", 1, 1, 2)], minRarity: "rare" },
@@ -251,7 +257,7 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   }
 }
 
-const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg"])
+const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower"])
 
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))

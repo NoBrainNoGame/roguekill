@@ -1,5 +1,5 @@
 import { Rng } from "../engine/rng"
-import type { Aspect, Card, Consumable, Mutation, Rarity, Relic, RelicEffect, StatMod, Trigger } from "../game/types"
+import type { Aspect, Card, Consumable, Mutation, Rarity, Relic, RelicCond, RelicEffect, Scale, StatMod, Trigger } from "../game/types"
 import { ASPECT_ADJ, ASPECT_GEN, CONSUMABLE_NOUNS, MUTATION_NOUNS, RELIC_NOUNS, nounPhrase } from "./lexicon"
 
 interface RelicTpl {
@@ -9,6 +9,8 @@ interface RelicTpl {
   trigger: Trigger | "passive"
   every?: [number, number]
   perAspect?: boolean
+  scale?: Scale
+  cond?: RelicCond
   effect: (rng: Rng) => RelicEffect
 }
 
@@ -59,6 +61,68 @@ export const RELIC_TPLS: RelicTpl[] = [
   R("collision", "rare", "bump", () => ({ k: "energy", n: 1 }), { every: [3, 3] }),
   R("discord", "rare", "kill", (r) => ({ k: "dmgRandom", n: r.int(3, 5) })),
   R("discord", "common", "damaged", (r) => ({ k: "block", n: r.int(2, 3) })),
+  R("discord", "rare", "damaged", (r) => ({ k: "empower", n: r.int(2, 3) })),
+
+  R("core", "common", "turnEnd", () => ({ k: "block", n: 3 }), { scale: "energyLeft" }),
+  R("core", "rare", "turnEnd", () => ({ k: "heal", n: 1 }), { scale: "energyLeft" }),
+  R("core", "common", "turnEnd", () => ({ k: "empower", n: 2 }), { scale: "energyLeft" }),
+  R("core", "rare", "turnEnd", () => ({ k: "storeEnergy", n: 1 }), { scale: "energyLeft" }),
+  R("core", "rare", "turnEnd", () => ({ k: "nextDraw", n: 1 }), { scale: "energyLeft" }),
+  R("core", "rare", "turnEnd", () => ({ k: "dmgRandom", n: 3 }), { scale: "energyLeft" }),
+  R("core", "common", "turnEnd", () => ({ k: "block", n: 4 }), { scale: "movesLeft" }),
+  R("core", "rare", "turnEnd", () => ({ k: "empower", n: 3 }), { scale: "movesLeft" }),
+  R("core", "common", "turnEnd", () => ({ k: "block", n: 2 }), { scale: "handLeft" }),
+  R("core", "rare", "turnEnd", () => ({ k: "dmgRandom", n: 2 }), { scale: "handLeft" }),
+  R("core", "rare", "turnStart", () => ({ k: "block", n: 0.5 }), { scale: "blockLeft" }),
+  R("core", "rare", "turnStart", () => ({ k: "empower", n: 0.5 }), { scale: "blockLeft" }),
+  R("core", "common", "damaged", (r) => ({ k: "empower", n: r.int(1, 2) })),
+  R("core", "rare", "kill", (r) => ({ k: "empower", n: r.int(2, 3) })),
+  R("core", "common", "kill", (r) => ({ k: "gold", n: r.int(2, 4) })),
+  R("core", "rare", "reshuffle", () => ({ k: "energy", n: 1 })),
+  R("core", "common", "reshuffle", (r) => ({ k: "block", n: r.int(4, 6) })),
+  R("core", "rare", "reshuffle", (r) => ({ k: "empower", n: r.int(3, 4) })),
+  R("core", "common", "exhaust", (r) => ({ k: "block", n: r.int(3, 4) })),
+  R("core", "rare", "exhaust", (r) => ({ k: "dmgRandom", n: r.int(3, 5) })),
+  R("core", "rare", "exhaust", () => ({ k: "draw", n: 1 })),
+  R("core", "common", "zeroCost", (r) => ({ k: "block", n: r.int(2, 3) })),
+  R("core", "rare", "zeroCost", () => ({ k: "empower", n: 2 })),
+  R("core", "rare", "healed", (r) => ({ k: "dmgRandom", n: r.int(2, 3) })),
+  R("core", "common", "healed", (r) => ({ k: "block", n: r.int(2, 3) })),
+  R("core", "rare", "consumable", () => ({ k: "energy", n: 1 })),
+  R("core", "common", "consumable", (r) => ({ k: "heal", n: r.int(4, 6) })),
+  R("core", "rare", "consumable", () => ({ k: "draw", n: 2 })),
+  R("core", "rare", "turnStart", () => ({ k: "energy", n: 1 }), { cond: "fullHp" }),
+  R("core", "common", "turnStart", (r) => ({ k: "block", n: r.int(5, 7) }), { cond: "lowHp" }),
+  R("core", "rare", "turnStart", () => ({ k: "empower", n: 1 }), { scale: "missingHp10" }),
+  R("core", "common", "turnStart", () => ({ k: "block", n: 1 }), { scale: "enemies" }),
+  R("core", "common", "combatStart", () => ({ k: "block", n: 1 }), { scale: "gold25" }),
+  R("core", "rare", "passive", () => ({ k: "stat", stat: "lowHpAttack", n: 2 })),
+  R("core", "rare", "passive", () => ({ k: "stat", stat: "backstabBonus", n: 3 })),
+
+  R("void", "common", "voidFall", (r) => ({ k: "heal", n: r.int(3, 4) }), { aspect: "void" }),
+  R("void", "rare", "voidFall", () => ({ k: "energy", n: 1 }), { aspect: "void" }),
+  R("void", "rare", "push", () => ({ k: "empower", n: 1 }), { aspect: "void" }),
+  R("void", "rare", "terrainMade", () => ({ k: "energy", n: 1 }), { aspect: "void", every: [2, 2] }),
+  R("ember", "common", "burnTick", () => ({ k: "block", n: 1 }), { aspect: "ember" }),
+  R("ember", "rare", "burnTick", () => ({ k: "heal", n: 1 }), { aspect: "ember" }),
+  R("ember", "rare", "terrainMade", (r) => ({ k: "burnRandom", n: r.int(2, 3) }), { aspect: "ember" }),
+  R("crystal", "common", "crystalBreak", (r) => ({ k: "dmgRandom", n: r.int(3, 4) }), { aspect: "crystal" }),
+  R("crystal", "rare", "crystalBreak", () => ({ k: "empower", n: 2 }), { aspect: "crystal" }),
+  R("crystal", "common", "terrainMade", () => ({ k: "draw", n: 1 }), { aspect: "crystal" }),
+  R("crystal", "rare", "turnStart", () => ({ k: "block", n: 0.5 }), { aspect: "crystal", scale: "blockLeft" }),
+  R("rift", "common", "move", () => ({ k: "empower", n: 1 }), { aspect: "rift" }),
+  R("entropy", "rare", "turnEnd", () => ({ k: "fractureRandom", n: 1 }), { aspect: "entropy", scale: "energyLeft" }),
+  R("entropy", "common", "exhaust", (r) => ({ k: "fractureAll", n: r.int(1, 1) }), { aspect: "entropy" }),
+  R("echo", "common", "zeroCost", () => ({ k: "draw", n: 1 }), { aspect: "echo", every: [2, 2] }),
+  R("echo", "rare", "cardsPlayed", (r) => ({ k: "empower", n: r.int(3, 4) }), { aspect: "echo", every: [3, 3] }),
+  R("eye", "common", "stunned", () => ({ k: "draw", n: 1 }), { aspect: "eye" }),
+  R("eye", "rare", "stunned", (r) => ({ k: "empower", n: r.int(3, 4) }), { aspect: "eye" }),
+  R("eye", "common", "illusion", () => ({ k: "draw", n: 2 }), { aspect: "eye" }),
+  R("eye", "rare", "turnEnd", () => ({ k: "nextDraw", n: 1 }), { aspect: "eye", scale: "handLeft" }),
+  R("hunger", "rare", "passive", () => ({ k: "stat", stat: "corruptionAttack", n: 1 }), { aspect: "hunger" }),
+  R("hunger", "common", "turnStart", () => ({ k: "block", n: 2 }), { aspect: "hunger", scale: "corruption10" }),
+  R("hunger", "rare", "healed", () => ({ k: "empower", n: 2 }), { aspect: "hunger" }),
+  R("collision", "rare", "bump", () => ({ k: "empower", n: 2 })),
 ]
 
 export function generateRelic(
@@ -82,6 +146,8 @@ export function generateRelic(
     trigger: tpl.trigger,
     aspect,
     every,
+    scale: tpl.scale,
+    cond: tpl.cond,
     effect: tpl.effect(rng),
     rarity: tpl.rarity,
     icon: Math.floor(rng.next() * 2 ** 31),

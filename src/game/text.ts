@@ -49,6 +49,7 @@ const FX: Dict = {
   reveal: L("Révèle", "Reveal"),
   swap: L("Échange de place", "Swap places"),
   fracturedmg: L("Inflige {n}× sa Fracture", "Deal {n}× its Fracture"),
+  empower: L("+{n} Puissance", "+{n} Power"),
   exhaust: L("Épuisable", "Exhaust"),
 }
 
@@ -91,6 +92,7 @@ export const KEYWORDS: Record<string, Loc> = {
   blockdmg: L("Inflige des dégâts égaux à ton Armure actuelle.", "Deals damage equal to your current Block."),
   swap: L("Échange : tu prends la place de la cible et inversement.", "Swap: you and the target exchange places."),
   fracturedmg: L("Dégâts multipliés par la Fracture de la cible.", "Damage multiplied by the target's Fracture."),
+  empower: L("Puissance X : ta prochaine carte qui inflige des dégâts ou donne de l'Armure gagne +X (sur chaque coup). Se cumule, dure jusqu'à utilisation.", "Power X: your next card that deals damage or grants Block gets +X (on every hit). Stacks, lasts until used."),
   self: L("Soi : s'applique à toi.", "Self: applies to you."),
   adjacent: L("Adjacent : une case à côté de toi.", "Adjacent: a cell next to you."),
   line: L("Ligne : projectile en ligne droite, touche la première chose.", "Line: straight projectile, hits the first thing."),
@@ -130,10 +132,10 @@ const STAT: Record<StatKey | "maxHp" | "corruption", Loc> = {
   maxEnergy: L("{s}{n} Énergie par tour", "{s}{n} Energy per turn"),
   handSize: L("{s}{n} carte(s) piochée(s) par tour", "{s}{n} card(s) drawn per turn"),
   freeMoves: L("{s}{n} déplacement gratuit par tour", "{s}{n} free move per turn"),
-  attackBonus: L("{s}{n} dégâts aux attaques", "{s}{n} damage on attacks"),
-  blockBonus: L("{s}{n} Armure à chaque gain d'Armure", "{s}{n} Block whenever you gain Block"),
+  attackBonus: L("{s}{n} dégâts sur chaque coup de tes cartes", "{s}{n} damage on each hit of your cards"),
+  blockBonus: L("{s}{n} Armure sur chaque carte qui donne de l'Armure", "{s}{n} Block on every card that grants Block"),
   bumpBonus: L("{s}{n} dégâts de collision", "{s}{n} collision damage"),
-  burnBonus: L("{s}{n} Brûlure appliquée", "{s}{n} Burn applied"),
+  burnBonus: L("{s}{n} Brûlure appliquée par tes cartes", "{s}{n} Burn applied by your cards"),
   startBlock: L("Commence chaque combat avec {n} Armure", "Start each combat with {n} Block"),
   combatStartSelfDmg: L("Perds {n} PV au début de chaque combat", "Lose {n} HP at the start of each combat"),
   firstCardTax: L("La 1re carte de chaque tour coûte +{n}", "The 1st card each turn costs +{n}"),
@@ -143,6 +145,9 @@ const STAT: Record<StatKey | "maxHp" | "corruption", Loc> = {
   healBonus: L("{s}{n} soin au repos", "{s}{n} healing when resting"),
   corruptionPerCombat: L("+{n} Corruption à chaque combat", "+{n} Corruption each combat"),
   maxHp: L("{s}{n} PV max", "{s}{n} max HP"),
+  backstabBonus: L("{s}{n} dégâts quand tu frappes un ennemi de dos", "{s}{n} damage when you hit an enemy from behind"),
+  lowHpAttack: L("{s}{n} dégâts sur chaque coup tant que tes PV sont sous la moitié", "{s}{n} damage per hit while below half HP"),
+  corruptionAttack: L("{s}{n} dégât sur chaque coup par tranche de 10 Corruption", "{s}{n} damage per hit for every 10 Corruption"),
   corruption: L("+{n} Corruption", "+{n} Corruption"),
 }
 
@@ -166,6 +171,20 @@ const TRIG: Record<string, Loc> = {
   bump: L("Tu provoques une collision", "You cause a collision"),
   bumpEvery: L("Toutes les {e} collisions", "Every {e} collisions"),
   cardsPlayed: L("Chaque {e}e carte d'un tour", "Every {e}th card in a turn"),
+  turnEnd: L("Fin de tour", "End of turn"),
+  reshuffle: L("Ta pioche est remélangée", "Your draw pile is reshuffled"),
+  exhaust: L("Tu épuises une carte", "You exhaust a card"),
+  zeroCost: L("Tu joues une carte à 0", "You play a 0-cost card"),
+  zeroCostEvery: L("Toutes les {e} cartes à 0", "Every {e} 0-cost cards"),
+  healed: L("Tu es soigné", "You are healed"),
+  consumable: L("Tu utilises un consommable", "You use a consumable"),
+  stunned: L("Tu étourdis un ennemi", "You stun an enemy"),
+  burnTick: L("Un ennemi subit sa Brûlure", "An enemy takes Burn damage"),
+  crystalBreak: L("Un Cristal se brise", "A Crystal shatters"),
+  terrainMade: L("Tu modifies le terrain", "You reshape the terrain"),
+  terrainMadeEvery: L("Toutes les {e} modifications du terrain", "Every {e} terrain changes"),
+  voidFall: L("Un ennemi tombe dans le vide", "An enemy falls into the void"),
+  illusion: L("Tu dissipes une illusion", "You dispel an illusion"),
 }
 
 const RFX: Record<string, Loc> = {
@@ -179,15 +198,44 @@ const RFX: Record<string, Loc> = {
   fractureAll: L("Fracture {n} à tous les ennemis", "Fracture {n} to all enemies"),
   heal: L("soigne {n}", "heal {n}"),
   thorns: L("l'attaquant subit {n}", "the attacker takes {n}"),
+  empower: L("+{n} Puissance", "+{n} Power"),
+  storeEnergy: L("+{n} Énergie au prochain tour", "+{n} Energy next turn"),
+  nextDraw: L("pioche {n} de plus au prochain tour", "draw {n} more next turn"),
+  gold: L("+{n} éclats", "+{n} shards"),
+  fractureRandom: L("Fracture {n} à un ennemi au hasard", "Fracture {n} to a random enemy"),
+}
+
+const SCALE_UNIT: Record<string, Loc> = {
+  energyLeft: L("Énergie inutilisée", "unused Energy"),
+  movesLeft: L("déplacement gratuit inutilisé", "unused free move"),
+  handLeft: L("carte restée en main", "card left in hand"),
+  blockLeft: L("Armure restante", "remaining Block"),
+  corruption10: L("10 de Corruption", "10 Corruption"),
+  missingHp10: L("10 PV manquants", "10 missing HP"),
+  gold25: L("25 éclats possédés", "25 shards owned"),
+  enemies: L("ennemi en vie", "living enemy"),
+}
+
+const COND: Record<string, Loc> = {
+  fullHp: L("si tes PV sont au max", "if your HP is full"),
+  lowHp: L("si tes PV sont sous la moitié", "if you are below half HP"),
 }
 
 export function relicText(r: Relic, lang: Lang): string {
   if (r.effect.k === "stat") return statText({ stat: r.effect.stat, n: r.effect.n }, lang) + "."
   const every = r.every && r.every > 1
   const key = r.trigger + (every && r.trigger !== "cardsPlayed" ? "Every" : "")
-  const trig = tr(TRIG[key] ?? TRIG[r.trigger], lang, { e: r.every ?? 1, a: r.aspect ? aspectName(r.aspect, lang) : "" })
-  const eff = tr(RFX[r.effect.k], lang, { n: "n" in r.effect ? r.effect.n : 0 })
-  return `${trig} : ${eff}.`.replace(" : ", lang === "fr" ? " : " : ": ")
+  let trig = tr(TRIG[key] ?? TRIG[r.trigger], lang, { e: r.every ?? 1, a: r.aspect ? aspectName(r.aspect, lang) : "" })
+  if (every && !TRIG[key] && r.trigger !== "cardsPlayed") trig += lang === "fr" ? ` (toutes les ${r.every} fois)` : ` (every ${r.every} times)`
+  if (r.cond) trig += `, ${tr(COND[r.cond], lang)}`
+  const n = "n" in r.effect ? r.effect.n : 0
+  let eff: string
+  if (r.scale) {
+    const unit = tr(SCALE_UNIT[r.scale], lang)
+    if (n < 1) eff = tr(RFX[r.effect.k], lang, { n: 1 }) + (lang === "fr" ? ` par tranche de ${Math.round(1 / n)} ${unit}` : ` per ${Math.round(1 / n)} ${unit}`)
+    else eff = tr(RFX[r.effect.k], lang, { n }) + (lang === "fr" ? ` par ${unit}` : ` per ${unit}`)
+  } else eff = tr(RFX[r.effect.k], lang, { n })
+  return `${trig}${lang === "fr" ? " : " : ": "}${eff}.`
 }
 
 export function mutationText(m: Mutation, lang: Lang): string[] {

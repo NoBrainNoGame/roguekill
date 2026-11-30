@@ -20,6 +20,9 @@ const ZERO: Mods = {
   goldBonus: 0,
   healBonus: 0,
   corruptionPerCombat: 0,
+  backstabBonus: 0,
+  lowHpAttack: 0,
+  corruptionAttack: 0,
 }
 
 export function computeMods(run: RunState): Mods {

@@ -4,7 +4,7 @@ import { eliteOf, threatOf } from "../gen/enemies"
 import { generateArena, WALKABLE } from "../gen/terrain"
 import { planEnemy } from "./ai"
 import { addCorruption, computeMods, type Mods } from "./mods"
-import type { Card, CombatState, Effect, Intent, Loc, Relic, RunState, Species, Terrain, Trigger, Unit } from "./types"
+import type { Card, CombatState, Effect, Intent, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit } from "./types"
 
 export type GameEvent =
   | { t: "move"; id: string; path: Hex[] }
@@ -55,10 +55,11 @@ export interface Ctx {
   mods: Mods
   ev: GameEvent[]
   rng: Rng
+  depth: number
 }
 
 function ctxOf(cs: CombatState, run: RunState, ev: GameEvent[] = []): Ctx {
-  return { cs, run, mods: computeMods(run), ev, rng: new Rng(cs.rng) }
+  return { cs, run, mods: computeMods(run), ev, rng: new Rng(cs.rng), depth: 0 }
 }
 
 function done(c: Ctx): GameEvent[] {
@@ -261,10 +262,47 @@ export function rangeCells(cs: CombatState, card: Card): Hex[] {
     })
 }
 
-function triggerRelics(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit } = {}): void {
+type Qty = Partial<Record<Scale, number>>
+
+function scaleValue(c: Ctx, sc: Scale, qty: Qty): number {
+  if (qty[sc] !== undefined) return qty[sc]!
+  const hero = c.cs.hero
+  switch (sc) {
+    case "corruption10":
+      return Math.floor(c.run.corruption / 10)
+    case "missingHp10":
+      return Math.floor((hero.maxHp - hero.hp) / 10)
+    case "gold25":
+      return Math.floor(c.run.gold / 25)
+    case "enemies":
+      return c.cs.enemies.filter((e) => !e.illusion).length
+    default:
+      return 0
+  }
+}
+
+function condOk(c: Ctx, r: Relic): boolean {
+  const h = c.cs.hero
+  if (r.cond === "fullHp") return h.hp >= h.maxHp
+  if (r.cond === "lowHp") return h.hp <= h.maxHp / 2
+  return true
+}
+
+function triggerRelics(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty } = {}): void {
+  if (c.depth > 6 || c.cs.phase === "lost") return
+  c.depth += 1
+  try {
+    triggerRelicsInner(c, trig, info)
+  } finally {
+    c.depth -= 1
+  }
+}
+
+function triggerRelicsInner(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty }): void {
   for (const r of c.run.relics) {
     if (r.trigger !== trig) continue
     if (trig === "aspectPlayed" && r.aspect !== info.aspect) continue
+    if (!condOk(c, r)) continue
     if (r.every) {
       if (trig === "turnStart") {
         if (c.cs.turn % r.every !== 0) continue
@@ -276,50 +314,91 @@ function triggerRelics(c: Ctx, trig: Trigger, info: { aspect?: string; source?: 
         if (n % r.every !== 0) continue
       }
     }
-    applyRelic(c, r, info.source)
+    const n = "n" in r.effect ? (r.scale ? Math.floor(r.effect.n * scaleValue(c, r.scale, info.qty ?? {})) : r.effect.n) : 0
+    if (r.effect.k !== "stat" && n <= 0) continue
+    applyRelic(c, r, n, info.source)
+    if (c.cs.phase === "lost") return
   }
 }
 
-function applyRelic(c: Ctx, r: Relic, source?: Unit): void {
+function applyRelic(c: Ctx, r: Relic, n: number, source?: Unit): void {
   const e = r.effect
   const hero = c.cs.hero
   c.ev.push({ t: "relic", uid: r.uid })
   switch (e.k) {
     case "block":
-      gainBlock(c, hero, e.n)
+      gainBlock(c, hero, n)
       break
     case "draw":
-      drawCards(c, e.n)
+      drawCards(c, n)
       break
     case "energy":
-      c.cs.energy += e.n
+      c.cs.energy += n
       break
     case "heal":
-      heal(c, hero, e.n)
+      heal(c, hero, n)
       break
     case "dmgAdjacent":
-      for (const u of [...c.cs.enemies]) if (dist(u.pos, hero.pos) === 1) damage(c, u, e.n, { kind: "normal" })
+      for (const u of [...c.cs.enemies]) if (dist(u.pos, hero.pos) === 1) damage(c, u, n, { kind: "normal" })
       break
     case "dmgRandom": {
       if (!c.cs.enemies.length) break
-      damage(c, c.rng.pick(c.cs.enemies), e.n, { kind: "normal" })
+      damage(c, c.rng.pick(c.cs.enemies), n, { kind: "normal" })
       break
     }
     case "burnRandom":
-      if (c.cs.enemies.length) addStatus(c, c.rng.pick(c.cs.enemies), "burn", e.n)
+      if (c.cs.enemies.length) addStatus(c, c.rng.pick(c.cs.enemies), "burn", n)
       break
     case "burnAll":
-      for (const u of c.cs.enemies) addStatus(c, u, "burn", e.n)
+      for (const u of c.cs.enemies) addStatus(c, u, "burn", n)
       break
     case "fractureAll":
-      for (const u of c.cs.enemies) addStatus(c, u, "fracture", e.n)
+      for (const u of c.cs.enemies) addStatus(c, u, "fracture", n)
+      break
+    case "fractureRandom":
+      if (c.cs.enemies.length) addStatus(c, c.rng.pick(c.cs.enemies), "fracture", n)
       break
     case "thorns":
-      if (source && source.hp > 0 && source !== hero) damage(c, source, e.n, { kind: "normal" })
+      if (source && source.hp > 0 && source !== hero) damage(c, source, n, { kind: "normal" })
+      break
+    case "empower":
+      gainPower(c, n)
+      break
+    case "storeEnergy":
+      c.cs.storedEnergy = (c.cs.storedEnergy ?? 0) + n
+      c.ev.push({ t: "text", at: hero.pos, text: { fr: `+${n} Énergie (prochain tour)`, en: `+${n} Energy (next turn)` } })
+      break
+    case "nextDraw":
+      c.cs.bonusDraw = (c.cs.bonusDraw ?? 0) + n
+      c.ev.push({ t: "text", at: hero.pos, text: { fr: `+${n} pioche (prochain tour)`, en: `+${n} draw (next turn)` } })
+      break
+    case "gold":
+      c.run.gold += n
+      c.ev.push({ t: "text", at: hero.pos, text: { fr: `+${n} éclats`, en: `+${n} shards` } })
       break
     case "stat":
       break
   }
+}
+
+function gainPower(c: Ctx, n: number): void {
+  if (n <= 0) return
+  c.cs.empower = (c.cs.empower ?? 0) + n
+  c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: `+${n} Puissance`, en: `+${n} Power` } })
+}
+
+export function attackBonusNow(cs: CombatState, run: RunState, mods: Mods = computeMods(run)): number {
+  let b = mods.attackBonus
+  if (mods.lowHpAttack && cs.hero.hp <= cs.hero.maxHp / 2) b += mods.lowHpAttack
+  if (mods.corruptionAttack) b += mods.corruptionAttack * Math.floor(run.corruption / 10)
+  return b
+}
+
+export function isBehind(target: Unit, from: Hex): boolean {
+  if (eq(from, target.pos)) return false
+  const a = dirTo(target.pos, from)
+  const diff = Math.min(mod6(a - target.facing), mod6(target.facing - a))
+  return diff >= 2
 }
 
 function gainBlock(c: Ctx, u: Unit, n: number): void {
@@ -333,6 +412,7 @@ function heal(c: Ctx, u: Unit, n: number): void {
   if (amount <= 0) return
   u.hp += amount
   c.ev.push({ t: "heal", id: u.id, amount })
+  if (u === c.cs.hero) triggerRelics(c, "healed")
 }
 
 function addStatus(c: Ctx, u: Unit, s: "burn" | "fracture" | "stun", n: number): void {
@@ -359,6 +439,10 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   if (target.hp <= 0 || amount <= 0) return 0
   let n = amount
   if (src.kind === "normal" || src.kind === "bump") n += target.fracture
+  if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && c.mods.backstabBonus && isBehind(target, src.from ?? c.cs.hero.pos)) {
+    n += c.mods.backstabBonus
+    c.ev.push({ t: "text", at: target.pos, text: { fr: "Dans le dos !", en: "Backstab!" } })
+  }
   if (src.kind === "normal" && shieldApplies(c.cs, target, src.from ?? src.unit?.pos)) {
     n = Math.floor(n / 2)
     c.ev.push({ t: "text", at: target.pos, text: TXT.blocked })
@@ -398,9 +482,13 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
   c.ev.push({ t: "death", id: u.id, illusion: u.illusion })
   if (u.illusion) {
     c.ev.push({ t: "text", at: u.pos, text: TXT.illusion })
+    triggerRelics(c, "illusion")
   } else {
     c.run.stats.kills += 1
-    if (src.kind === "fall") c.run.stats.voidKills += 1
+    if (src.kind === "fall") {
+      c.run.stats.voidKills += 1
+      triggerRelics(c, "voidFall")
+    }
     if (src.kind === "bump") c.run.stats.bumpKills += 1
     if (src.unit && src.unit.side === "enemy") c.run.stats.friendlyKills += 1
     triggerRelics(c, "kill")
@@ -436,6 +524,7 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
       if (cell?.t === "crystal") {
         cell.t = "floor"
         c.ev.push({ t: "terrain", at: next, terrain: "floor" })
+        triggerRelics(c, "crystalBreak")
       }
       if (opts.byHero) triggerRelics(c, "bump")
       damage(c, u, bumpDamage(c), { kind: "bump" })
@@ -482,6 +571,8 @@ function drawCards(c: Ctx, n: number): void {
       if (!c.cs.discard.length) break
       c.cs.draw = c.rng.shuffle(c.cs.discard)
       c.cs.discard = []
+      triggerRelics(c, "reshuffle")
+      if (c.cs.hand.length >= 10 || !c.cs.draw.length) break
     }
     c.cs.hand.push(c.cs.draw.pop()!)
     drawn++
@@ -511,6 +602,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   const chainBonus = cs.cardsThisTurn
   const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
   const bonus = chain ? chain.n * chainBonus : 0
+  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg")
+  const power = usesPower ? (cs.empower ?? 0) : 0
+  if (power) cs.empower = 0
+  const atk = attackBonusNow(cs, run, c.mods)
 
   if (card.target.kind === "blink" && tgt) {
     const from = hero.pos
@@ -567,15 +662,15 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) {
           for (let i = 0; i < (e.hits ?? 1); i++) {
             if (u.hp <= 0) break
-            dealtTotal += damage(c, u, e.n + c.mods.attackBonus + bonus, { kind: "normal", from: attackFrom, unit: hero })
+            dealtTotal += damage(c, u, e.n + atk + bonus + power, { kind: "normal", from: attackFrom, unit: hero })
           }
         }
         break
       case "fracturedmg":
-        for (const u of alive) dealtTotal += damage(c, u, e.n * u.fracture, { kind: "normal", from: attackFrom, unit: hero })
+        for (const u of alive) dealtTotal += damage(c, u, e.n * u.fracture + power, { kind: "normal", from: attackFrom, unit: hero })
         break
       case "blockdmg":
-        for (const u of alive) dealtTotal += damage(c, u, hero.block, { kind: "normal", from: attackFrom, unit: hero })
+        for (const u of alive) dealtTotal += damage(c, u, hero.block + power, { kind: "normal", from: attackFrom, unit: hero })
         break
       case "push":
       case "pull": {
@@ -591,7 +686,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       }
       case "block":
-        gainBlock(c, hero, e.n + c.mods.blockBonus + bonus)
+        gainBlock(c, hero, e.n + c.mods.blockBonus + bonus + power)
         break
       case "burn":
         for (const u of alive) addStatus(c, u, "burn", e.n + c.mods.burnBonus)
@@ -600,7 +695,13 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) addStatus(c, u, "fracture", e.n)
         break
       case "stun":
-        for (const u of alive) addStatus(c, u, "stun", 1)
+        for (const u of alive) {
+          addStatus(c, u, "stun", 1)
+          triggerRelics(c, "stunned")
+        }
+        break
+      case "empower":
+        gainPower(c, e.n)
         break
       case "reveal":
         for (const u of alive) {
@@ -629,7 +730,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "crystal":
       case "voidify":
-      case "ember":
+      case "ember": {
+        let changed = 0
         for (const h of cells) {
           const cell = cellAt(cs, h)
           if (!cell || unitAt(cs, h)) continue
@@ -637,8 +739,11 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           const t: Terrain = e.k === "crystal" ? "crystal" : e.k === "voidify" ? "void" : "ember"
           cell.t = t
           c.ev.push({ t: "terrain", at: h, terrain: t })
+          changed++
         }
+        if (changed) triggerRelics(c, "terrainMade")
         break
+      }
       case "swap": {
         const u = alive[0]
         if (!u) break
@@ -663,14 +768,18 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   }
 
   if (!fromConsumable) {
-    if (card.exhaust) cs.exhausted.push(card)
-    else cs.discard.push(card)
+    if (card.exhaust) {
+      cs.exhausted.push(card)
+      triggerRelics(c, "exhaust")
+    } else cs.discard.push(card)
+    if (cost === 0) triggerRelics(c, "zeroCost")
     cs.cardsThisTurn += 1
     run.stats.maxCardsInTurn = Math.max(run.stats.maxCardsInTurn, cs.cardsThisTurn)
     if (card.aspect !== "neutral") triggerRelics(c, "aspectPlayed", { aspect: card.aspect })
     triggerRelics(c, "cardsPlayed")
   } else {
     run.stats.consumablesUsed += 1
+    triggerRelics(c, "consumable")
   }
   if (cs.enemies.length === 0 && cs.phase === "player") cs.phase = "won"
   return done(c)
@@ -849,6 +958,7 @@ function breakCrystal(c: Ctx, h: Hex): void {
   if (cell?.t !== "crystal") return
   cell.t = "floor"
   c.ev.push({ t: "terrain", at: h, terrain: "floor" })
+  triggerRelics(c, "crystalBreak")
 }
 
 export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState): Unit {
@@ -881,6 +991,7 @@ function tickStatuses(c: Ctx, u: Unit): void {
     const n = u.burn
     u.burn -= 1
     damage(c, u, n, { kind: "burn" })
+    if (u.side === "enemy") triggerRelics(c, "burnTick")
   }
   if (u.fracture > 0) u.fracture -= 1
 }
@@ -889,6 +1000,8 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   if (cs.phase !== "player") return []
   const c = ctxOf(cs, run)
   const hero = cs.hero
+  triggerRelics(c, "turnEnd", { qty: { energyLeft: cs.energy, movesLeft: cs.freeMoves, handLeft: cs.hand.length } })
+  if (cs.phase !== "player") return done(c)
   cs.discard.push(...cs.hand)
   cs.hand = []
   tickStatuses(c, hero)
@@ -952,13 +1065,16 @@ function startPlayerTurn(c: Ctx): void {
   cs.turn += 1
   c.run.stats.turns += 1
   cs.cardsThisTurn = 0
-  cs.energy = ENERGY_BASE + c.mods.maxEnergy
+  cs.energy = ENERGY_BASE + c.mods.maxEnergy + (cs.storedEnergy ?? 0)
+  cs.storedEnergy = 0
   cs.freeMoves = 1 + c.mods.freeMoves
+  const blockLeft = cs.hero.block
   cs.hero.block = 0
   c.ev.push({ t: "phase", side: "player" })
-  const handSize = Math.max(2, HAND_BASE + c.mods.handSize + (cellAt(cs, cs.hero.pos)?.t === "sanctum" ? 1 : 0))
+  const handSize = Math.max(2, HAND_BASE + c.mods.handSize + (cellAt(cs, cs.hero.pos)?.t === "sanctum" ? 1 : 0) + (cs.bonusDraw ?? 0))
+  cs.bonusDraw = 0
   drawCards(c, handSize)
-  triggerRelics(c, "turnStart")
+  triggerRelics(c, "turnStart", { qty: { blockLeft } })
   takeSnapshot(c)
 }
 
@@ -1095,6 +1211,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   if (mods.combatStartSelfDmg) damage(c, hero, mods.combatStartSelfDmg, { kind: "self" })
   triggerRelics(c, "combatStart")
   const startBlock = hero.block
+  hero.block = 0
   startPlayerTurn(c)
   hero.block += startBlock
   takeSnapshot(c)

@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest"
+import { key } from "../src/engine/hex"
+import { Rng } from "../src/engine/rng"
+import { endTurn, playCard, validTargets, cardCost, affectedCells } from "../src/game/combat"
+import { newMeta } from "../src/game/meta"
+import { chooseHero, enterDoor, newRun } from "../src/game/run"
+import type { Card, Cell, Relic, RunState, Species, Unit } from "../src/game/types"
+import { RELIC_TPLS } from "../src/gen/items"
+import { relicText } from "../src/game/text"
+
+function setup(relics: Partial<Relic>[]): RunState {
+  const run = newRun(4242, newMeta())
+  chooseHero(run, run.heroChoices![0])
+  run.relics = relics.map((r, i) => ({ uid: "r" + i, name: { fr: "r", en: "r" }, rarity: "common", icon: 1, family: "core", trigger: "passive", effect: { k: "block", n: 0 }, ...r }) as Relic)
+  enterDoor(run, 0)
+  const cs = run.combat!
+  const cells: Record<string, Cell> = {}
+  for (let q = -1; q <= 6; q++) for (let r = 0; r <= 2; r++) cells[key({ q, r })] = { q, r, t: "floor", deco: 0 }
+  cs.cells = cells
+  cs.hero.pos = { q: 0, r: 1 }
+  cs.hero.hp = 40
+  cs.hero.maxHp = 40
+  cs.hero.block = 0
+  const sp: Species = { id: "t", name: { fr: "T", en: "T" }, behaviors: ["brute"], traits: [], hp: 50, dmg: 0, range: 1, move: 0, tier: "normal", sprite: 1, body: 0 }
+  cs.species = { t: sp }
+  cs.enemies = [enemy("e1", 1, 1)]
+  cs.hand = []
+  return run
+}
+
+function enemy(id: string, q: number, r: number): Unit {
+  return { id, side: "enemy", species: "t", pos: { q, r }, hp: 50, maxHp: 50, block: 0, burn: 0, fracture: 0, stun: 0, facing: 3, intents: [{ k: "idle" }] }
+}
+
+const card = (effects: Card["effects"], cost = 0): Card => ({ uid: "x" + Math.random(), tpl: "t", aspect: "neutral", cost, rarity: "common", kind: "attack", target: { kind: "adjacent", needsEnemy: true }, effects, icon: 1 })
+
+describe("conversion relics", () => {
+  it("unused energy becomes block at end of turn", () => {
+    const run = setup([{ trigger: "turnEnd", scale: "energyLeft", effect: { k: "block", n: 3 } }])
+    run.combat!.energy = 2
+    const ev = endTurn(run.combat!, run)
+    expect(ev.some((e) => e.t === "block" && e.amount === 6)).toBe(true)
+  })
+
+  it("unused energy is stored for next turn", () => {
+    const run = setup([{ trigger: "turnEnd", scale: "energyLeft", effect: { k: "storeEnergy", n: 1 } }])
+    run.combat!.energy = 2
+    endTurn(run.combat!, run)
+    expect(run.combat!.energy).toBe(5)
+  })
+
+  it("power boosts the next damaging card only", () => {
+    const run = setup([{ trigger: "turnEnd", scale: "energyLeft", effect: { k: "empower", n: 2 } }])
+    const cs = run.combat!
+    cs.energy = 3
+    endTurn(cs, run)
+    expect(cs.empower).toBe(6)
+    playCard(cs, run, card([{ k: "draw", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.empower).toBe(6)
+    playCard(cs, run, card([{ k: "dmg", n: 4 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(40)
+    expect(cs.empower).toBe(0)
+  })
+
+  it("half of the remaining block is kept at turn start", () => {
+    const run = setup([{ trigger: "turnStart", scale: "blockLeft", effect: { k: "block", n: 0.5 } }])
+    run.combat!.hero.block = 9
+    endTurn(run.combat!, run)
+    expect(run.combat!.hero.block).toBe(4)
+  })
+
+  it("backstab adds damage only from behind", () => {
+    const run = setup([{ trigger: "passive", effect: { k: "stat", stat: "backstabBonus", n: 3 } }])
+    const cs = run.combat!
+    cs.enemies[0].facing = 3
+    playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(45)
+    cs.enemies[0].facing = 0
+    playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(37)
+  })
+
+  it("every relic template has a readable description", () => {
+    for (let i = 0; i < RELIC_TPLS.length; i++) {
+      const t = RELIC_TPLS[i]
+      const rel = { uid: "x", name: { fr: "", en: "" }, trigger: t.trigger, aspect: t.aspect ?? "void", every: t.every?.[0], scale: t.scale, cond: t.cond, effect: t.effect(new Rng(i)), rarity: t.rarity, icon: 1, family: t.family } as Relic
+      for (const lang of ["fr", "en"] as const) {
+        const txt = relicText(rel, lang)
+        expect(txt, JSON.stringify(rel)).not.toMatch(/undefined|NaN|\{|\}/)
+      }
+    }
+  })
+
+  it("survives full combats while holding every relic at once", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const run = newRun(seed * 101, newMeta())
+      chooseHero(run, run.heroChoices![0])
+      run.relics = RELIC_TPLS.map((t, i) => ({ uid: "a" + i, name: { fr: "", en: "" }, trigger: t.trigger, aspect: t.aspect ?? run.aspects[0], every: t.every?.[0], scale: t.scale, cond: t.cond, effect: t.effect(new Rng(i)), rarity: t.rarity, icon: 1, family: t.family }) as Relic)
+      enterDoor(run, 0)
+      const cs = run.combat!
+      for (let turn = 0; turn < 30 && cs.phase === "player"; turn++) {
+        for (const c of [...cs.hand]) {
+          if (cs.phase !== "player") break
+          if (cardCost(cs, run, c) > cs.energy) continue
+          const self = c.target.kind === "self" || c.target.kind === "nova"
+          const t = self ? null : validTargets(cs, c).find((h) => affectedCells(cs, c, h).length) ?? validTargets(cs, c)[0]
+          if (!self && !t) continue
+          playCard(cs, run, c, t ?? null)
+        }
+        if (cs.phase === "player") endTurn(cs, run)
+        expect(cs.hand.length).toBeLessThanOrEqual(10)
+        expect(Number.isFinite(cs.energy)).toBe(true)
+      }
+    }
+  })
+})

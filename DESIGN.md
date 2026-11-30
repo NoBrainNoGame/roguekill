@@ -79,6 +79,19 @@ Ciblages : soi, adjacent, ligne (projectile), portée (avec ligne de vue), arc (
 
 Armure, Brûlure (dégâts en fin de tour, -1), Fracture (+1 dégât par cumul sur chaque coup, -1 par tour), Étourdi (saute sa prochaine action).
 
+## Ressources et synergies
+
+Tout ce que le joueur n'utilise pas, ou qui se produit sur le plateau, peut alimenter une relique.
+
+- **Puissance** : bonus ajouté à la prochaine carte qui inflige des dégâts ou donne de l'Armure (sur chaque coup). Se cumule.
+- **Énergie stockée** / **pioche bonus** : reportées au tour suivant.
+- **Conversions de fin de tour** : Énergie, déplacements gratuits et cartes restées en main → Armure, soin, Puissance, Énergie future, pioche future, dégâts, Fracture.
+- **Armure restante** en début de tour : conservée en partie ou convertie en Puissance.
+- **Déclencheurs** : début/fin de combat et de tour, carte d'un aspect, N-ième carte du tour, carte à 0, carte épuisée, remélange de la pioche, déplacement, poussée, collision, terrain modifié, cristal brisé, chute dans le vide, tick de Brûlure, étourdissement, illusion dissipée, mort d'un ennemi, dégâts subis, soin reçu, consommable utilisé.
+- **Effets proportionnels** à : Énergie/déplacements/cartes inutilisés, Armure restante, Corruption, PV manquants, éclats possédés, ennemis en vie. **Conditions** : PV au max, PV sous la moitié.
+- **Bonus permanents** : frappe de dos (l'orientation des ennemis devient visible), rage à PV bas, force tirée de la Corruption.
+- **Cartes de Puissance** (Écho, Cristal, Faim, neutre) pour construire autour.
+
 ## Ennemis
 
 Chaque run génère un bestiaire par acte (espèces récurrentes, donc apprenables). Une espèce = comportement + traits + stats + sprite + nom.

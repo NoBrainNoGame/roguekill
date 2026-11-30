@@ -9,6 +9,7 @@ import { G, W, persist } from "../engine/services"
 import {
   type GameEvent,
   affectedCells,
+  attackBonusNow,
   cardCost,
   cellAt,
   dangerMap,
@@ -221,10 +222,18 @@ export class CombatScene extends Scene {
     if (u.burn > 0) add("burn", u.burn, "accent")
     if (u.fracture > 0) add("fracture", u.fracture)
     if (u.stun > 0) add("stun", u.stun)
+    if (u.side === "hero") {
+      if (this.cs.empower) add("power", this.cs.empower, "accent")
+      if (this.cs.storedEnergy) add("energy", this.cs.storedEnergy)
+      if (this.cs.bonusDraw) add("deck", this.cs.bonusDraw)
+    }
     v.shield.clear()
+    const ang = [0, -60, -120, 180, 120, 60][u.facing] * (Math.PI / 180)
     if (u.side === "enemy" && hasTrait(this.cs, u, "shielded")) {
-      const ang = [0, -60, -120, 180, 120, 60][u.facing] * (Math.PI / 180)
       v.shield.arc(0, -2, 17, ang - 1.1, ang + 1.1).stroke({ color: palette.accent, width: 3 })
+    } else if (u.side === "enemy" && computeMods(this.run).backstabBonus) {
+      v.shield.arc(0, -2, 17, ang - 0.5, ang + 0.5).stroke({ color: PAPER, width: 2 })
+      v.shield.arc(0, -2, 17, ang + Math.PI - 1.4, ang + Math.PI + 1.4).stroke({ color: palette.accent, width: 1 })
     }
   }
 
@@ -259,6 +268,12 @@ export class CombatScene extends Scene {
     this.drawHud()
     this.drawBar()
     this.drawHand()
+  }
+
+  private viewMods(): ReturnType<typeof computeMods> {
+    const m = computeMods(this.run)
+    const p = this.cs.empower ?? 0
+    return { ...m, attackBonus: attackBonusNow(this.cs, this.run, m) + p, blockBonus: m.blockBonus + p }
   }
 
   private activeCard(): Card | null {
@@ -407,7 +422,7 @@ export class CombatScene extends Scene {
   private drawInfo(card: Card): void {
     const cs = this.cs
     const lang = getLang()
-    const mods = computeMods(this.run)
+    const mods = this.viewMods()
     const affordable = this.canAfford(card)
     const valid = affordable ? validTargets(cs, card) : []
     const hint = !affordable ? t("noEnergy") : !valid.length ? t("noTarget") : card.target.kind === "self" || card.target.kind === "nova" ? t("tapConfirm") : this.preview ? t("tapConfirmTarget") : t("tapTarget")
@@ -439,7 +454,7 @@ export class CombatScene extends Scene {
     if (card && this.infoH >= 56) this.drawInfo(card)
     else if (card) {
       const lang = getLang()
-      const mods = computeMods(this.run)
+      const mods = this.viewMods()
       const panel = box(W - 108, 44, { border: palette.accent })
       panel.position.set(8, 0)
       this.bar.addChild(panel)
@@ -524,7 +539,7 @@ export class CombatScene extends Scene {
     const spacing = n <= 5 ? CARD_W + 6 : (W - 16 - CARD_W) / (n - 1)
     const total = spacing * (n - 1) + CARD_W
     const x0 = (W - total) / 2
-    const mods = computeMods(this.run)
+    const mods = this.viewMods()
     cs.hand.forEach((card, i) => {
       const cost = cardCost(cs, this.run, card)
       const sel = this.selected?.uid === card.uid
@@ -1205,6 +1220,10 @@ export class CombatScene extends Scene {
       if (u.block) lines.push(KEYWORDS.block[lang] + ` (${u.block})`)
       if (u.burn) lines.push(KEYWORDS.burn[lang] + ` (${u.burn})`)
       if (u.fracture) lines.push(KEYWORDS.fracture[lang] + ` (${u.fracture})`)
+      if (cs.empower) lines.push(KEYWORDS.empower[lang] + ` (${cs.empower})`)
+      if (cs.storedEnergy) lines.push(lang === "fr" ? `+${cs.storedEnergy} Énergie au prochain tour.` : `+${cs.storedEnergy} Energy next turn.`)
+      if (cs.bonusDraw) lines.push(lang === "fr" ? `Pioche ${cs.bonusDraw} de plus au prochain tour.` : `Draw ${cs.bonusDraw} more next turn.`)
+      if (computeMods(this.run).backstabBonus) lines.push(lang === "fr" ? "Le petit arc blanc d'un ennemi montre où il regarde : frappe-le de l'autre côté." : "An enemy's small white arc shows where it faces: hit it from the other side.")
       lines.push(t("freeMove"))
       inspect(loc(this.run.heroName), lines, { icon: creatureTexture(this.run.heroSprite, 12, 1, "hero") })
       return

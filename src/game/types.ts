@@ -51,6 +51,7 @@ export type Effect =
   | { k: "reveal" }
   | { k: "swap" }
   | { k: "fracturedmg"; n: number }
+  | { k: "empower"; n: number }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"
@@ -86,6 +87,9 @@ export type StatKey =
   | "goldBonus"
   | "healBonus"
   | "corruptionPerCombat"
+  | "backstabBonus"
+  | "lowHpAttack"
+  | "corruptionAttack"
 
 export type Trigger =
   | "combatStart"
@@ -97,6 +101,21 @@ export type Trigger =
   | "move"
   | "bump"
   | "cardsPlayed"
+  | "turnEnd"
+  | "reshuffle"
+  | "exhaust"
+  | "zeroCost"
+  | "healed"
+  | "consumable"
+  | "stunned"
+  | "burnTick"
+  | "crystalBreak"
+  | "terrainMade"
+  | "voidFall"
+  | "illusion"
+
+export type Scale = "energyLeft" | "movesLeft" | "handLeft" | "blockLeft" | "corruption10" | "missingHp10" | "gold25" | "enemies"
+export type RelicCond = "fullHp" | "lowHp"
 
 export type RelicEffect =
   | { k: "block"; n: number }
@@ -109,6 +128,11 @@ export type RelicEffect =
   | { k: "fractureAll"; n: number }
   | { k: "heal"; n: number }
   | { k: "thorns"; n: number }
+  | { k: "empower"; n: number }
+  | { k: "storeEnergy"; n: number }
+  | { k: "nextDraw"; n: number }
+  | { k: "gold"; n: number }
+  | { k: "fractureRandom"; n: number }
   | { k: "stat"; stat: StatKey; n: number }
 
 export interface Relic {
@@ -117,6 +141,8 @@ export interface Relic {
   trigger: Trigger | "passive"
   aspect?: Aspect
   every?: number
+  scale?: Scale
+  cond?: RelicCond
   effect: RelicEffect
   rarity: Rarity
   icon: number
@@ -231,6 +257,9 @@ export interface CombatState {
   relicCounters: Record<string, number>
   uid: number
   damageTaken: number
+  empower?: number
+  storedEnergy?: number
+  bonusDraw?: number
 }
 
 export type DoorType = "combat" | "elite" | "rest" | "shop" | "event" | "treasure" | "rift" | "boss"

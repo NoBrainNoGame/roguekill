@@ -437,6 +437,7 @@ const GLYPHS: Record<string, string[]> = {
   eye: [".###.", "#.#.#", ".###."],
   corruption: ["#.#.#", ".#.#.", "#.#.#", ".#.#.", "#.#.#"],
   play: ["#...", "##..", "###.", "##..", "#..."],
+  power: ["..#..", ".###.", "#.#.#", "..#..", "..#.."],
 }
 
 export function glyphTexture(name: string, color: "paper" | "accent" | "ink" = "paper"): Texture {
