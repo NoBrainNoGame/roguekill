@@ -4,12 +4,12 @@ import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { computeMods } from "../game/mods"
 import { STEPS_PER_ACT } from "../game/run"
-import { ASPECT_DESC, aspectName, cardText, mutationText, relicText } from "../game/text"
+import { aspectName, cardText, mutationText, relicText } from "../game/text"
 import { ALL_ASPECTS, type Card, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { glyphTexture, heroTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { inspectRelic, overlayBase } from "./hud"
-import { box, button, cardView, CARD_H, CARD_W, hpBar, inspect, inspectCard, sprite, txt } from "./kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_W, hpBar, inspect, inspectCard, sprite, txt } from "./kit"
 
 export type VesselTab = "vessel" | "deck" | "relics"
 
@@ -111,12 +111,16 @@ function vesselTab(run: RunState, c: Container): number {
   let y = Math.max(s.height + 12, ry + 6)
 
   y = section(c, y, t("aspects"))
+  let ax = 12
   for (const a of run.aspects) {
     const n = run.deck.filter((x) => x.aspect === a).length
-    y = para(c, y, `${aspectName(a, lang)} (${n})`, { color: palette.accent, size: 17 })
-    const d = ASPECT_DESC[a][lang].replace(/^[^:]+:\s*/, "")
-    y = para(c, y, d.charAt(0).toUpperCase() + d.slice(1), { color: GREY, size: 15 })
+    const chip = aspectChip(a, `${aspectName(a, lang)} · ${n}`, 17)
+    chip.position.set(ax, y)
+    c.addChild(chip)
+    ax += chip.width + 8
   }
+  y += 26
+  y = para(c, y, t("aspectHint2"), { color: GREY, size: 14 })
 
   const passive = run.relics[0]
   if (passive) {

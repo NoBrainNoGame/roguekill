@@ -5,8 +5,8 @@ import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { autoDesc } from "../game/automata"
-import { ASPECT_DESC, cardKeywords, cardText, cardTitle, KEYWORDS, targetLabel } from "../game/text"
-import type { Card } from "../game/types"
+import { ASPECT_DESC, aspectName, cardKeywords, cardText, cardTitle, KEYWORDS, targetLabel } from "../game/text"
+import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { cardIconTexture, glyphTexture } from "../gfx/sprites"
 
@@ -156,29 +156,61 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   return c
 }
 
-let inspectorOpen: Container | null = null
+let inspectorStack: Container[] = []
 
 export function closeInspector(): void {
-  if (inspectorOpen) {
-    inspectorOpen.destroy({ children: true })
-    inspectorOpen = null
-  }
+  for (const l of inspectorStack) if (!l.destroyed) l.destroy({ children: true })
+  inspectorStack = []
+}
+
+function closeLayer(layer: Container): void {
+  if (!layer.destroyed) layer.destroy({ children: true })
+  inspectorStack = inspectorStack.filter((l) => l !== layer)
+}
+
+export interface InspectChip {
+  label: string
+  act: () => void
 }
 
 export interface InspectLine {
   text: string
   color?: number
   size?: number
+  chips?: InspectChip[]
 }
 
-export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; at?: "top" | "bottom" } = {}): void {
-  closeInspector()
+export function chipView(label: string, size = 16): Container {
+  const c = new Container()
+  const tt = txt(label, { size, color: palette.accent })
+  const g = new Graphics()
+  g.rect(0, 0, tt.width + 10, tt.height + 2).fill({ color: palette.accentDim })
+  g.rect(0, 0, tt.width + 10, tt.height + 2).stroke({ color: palette.accent, width: 1 })
+  tt.position.set(5, 1)
+  c.addChild(g, tt)
+  return c
+}
+
+export function aspectChip(aspect: Aspect | "neutral", label?: string, size = 16): Container {
+  const c = chipView(label ?? aspectName(aspect, getLang()), size)
+  press(c, { tap: () => inspectAspect(aspect), long: () => inspectAspect(aspect), allowWhenLocked: true })
+  return c
+}
+
+export function inspectAspect(aspect: Aspect | "neutral"): void {
+  const lang = getLang()
+  const d = ASPECT_DESC[aspect][lang].replace(/^[^:]+:\s*/, "")
+  inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1)], { stack: true, icon: cardIconTexture(7, aspect), iconScale: 2 })
+}
+
+export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; at?: "top" | "bottom"; stack?: boolean } = {}): void {
+  if (!o.stack) closeInspector()
   audio.play("ui")
   const layer = new Container()
   const catcher = new Graphics()
   catcher.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.55 })
   layer.addChild(catcher)
-  press(catcher, { tap: () => closeInspector(), allowWhenLocked: true })
+  press(catcher, { tap: () => closeLayer(layer), allowWhenLocked: true })
   const panel = new Container()
   const pad = 10
   const inner = new Container()
@@ -195,10 +227,32 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
   y = Math.max(tt.height + 4, o.icon ? (inner.children[0] as Sprite).height + 4 : 0)
   for (const l of lines) {
     const line = typeof l === "string" ? { text: l } : l
-    const t2 = txt(line.text, { size: line.size ?? 17, color: line.color ?? PAPER, wrap: W - 2 * pad - 24, lineHeight: 16 })
-    t2.position.set(0, y)
-    inner.addChild(t2)
-    y += t2.height + 4
+    let x = 0
+    let rowH = 0
+    if (line.text) {
+      const t2 = txt(line.text, { size: line.size ?? 17, color: line.color ?? PAPER, wrap: W - 2 * pad - 24, lineHeight: 16 })
+      t2.position.set(0, y)
+      inner.addChild(t2)
+      if (!line.chips) {
+        y += t2.height + 4
+        continue
+      }
+      x = t2.width + 6
+      rowH = t2.height
+    }
+    for (const ch of line.chips ?? []) {
+      const cv = chipView(ch.label, line.size ?? 16)
+      if (x + cv.width > W - 2 * pad - 24 && x > 0) {
+        x = 0
+        y += Math.max(rowH, cv.height) + 4
+      }
+      cv.position.set(x, y)
+      press(cv, { tap: ch.act, long: ch.act, allowWhenLocked: true })
+      inner.addChild(cv)
+      x += cv.width + 6
+      rowH = Math.max(rowH, cv.height)
+    }
+    y += rowH + 4
   }
   const bw = W - 16
   const bh = y + pad * 2
@@ -208,9 +262,9 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
   panel.addChild(inner)
   panel.position.set(8, o.at === "bottom" ? G.H - bh - 10 : 10)
   layer.addChild(panel)
-  press(panel, { tap: () => closeInspector(), allowWhenLocked: true })
+  press(panel, { tap: () => closeLayer(layer), allowWhenLocked: true })
   G.overlay.addChild(layer)
-  inspectorOpen = layer
+  inspectorStack.push(layer)
 }
 
 export function inspectCard(card: Card, mods?: Mods): void {
@@ -218,7 +272,7 @@ export function inspectCard(card: Card, mods?: Mods): void {
   const lines: InspectLine[] = [
     { text: `${t("cost", { n: card.cost })} · ${targetLabel(card.target, lang)} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
     { text: cardText(card, lang, mods), size: 19 },
-    { text: ASPECT_DESC[card.aspect][lang], color: palette.accent, size: 15 },
+    { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: [{ label: aspectName(card.aspect, lang), act: () => inspectAspect(card.aspect) }] },
   ]
   for (const k of cardKeywords(card)) if (KEYWORDS[k]) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
   for (const e of card.effects) if (e.k === "summon") lines.push({ text: autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang), color: PAPER, size: 15 })

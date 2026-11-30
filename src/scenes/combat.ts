@@ -35,7 +35,7 @@ import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { automatonTexture, creatureTexture, heroTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip } from "../ui/hud"
-import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, toast, txt } from "../ui/kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, toast, txt } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
 import { applyRunAccent } from "./menus"
 
@@ -554,8 +554,8 @@ export class CombatScene extends Scene {
     const panel = box(W - 16, this.infoH, { border: palette.accent })
     panel.position.set(8, this.infoY)
     this.info.addChild(panel)
-    const name = txt(aspectName(card.aspect, lang) + (card.upgraded ? " +" : ""), { size: 18, color: palette.accent })
-    name.position.set(16, this.infoY + 4)
+    const name = aspectChip(card.aspect, aspectName(card.aspect, lang) + (card.upgraded ? " +" : ""), 16)
+    name.position.set(14, this.infoY + 4)
     this.info.addChild(name)
     const tl = txt(targetLabel(card.target, lang), { size: 16, color: 0xa9a59b, ax: 1 })
     tl.position.set(W - 16, this.infoY + 5)

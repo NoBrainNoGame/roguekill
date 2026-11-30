@@ -14,7 +14,7 @@ import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
 import { creatureTexture, heroTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
-import { box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
 
 export function applyRunAccent(): void {
@@ -189,7 +189,20 @@ export class HeroSelectScene extends Scene {
     y += 26 + gap
 
     const statLine = (h: HeroDef) => `${t("hp")} ${h.maxHp} · ${h.aspects.map((a) => aspectName(a, lang)).join(" / ")}`
-    slot(W / 2, y, 1000, (c) => c.addChild(txt(statLine(pick()), { size: 18, ax: 0.5, color: 0x77746c })), (c) => c.addChild(txt(statLine(hero), { size: 18, ax: 0.5 })))
+    slot(W / 2, y, 1000, (c) => c.addChild(txt(statLine(pick()), { size: 18, ax: 0.5, color: 0x77746c })), (c) => {
+      const row = new Container()
+      const hpT = txt(`${t("hp")} ${hero.maxHp}`, { size: 18, ay: 0 })
+      row.addChild(hpT)
+      let x = hpT.width + 8
+      for (const a of hero.aspects) {
+        const chip = aspectChip(a, undefined, 17)
+        chip.position.set(x, 0)
+        row.addChild(chip)
+        x += chip.width + 6
+      }
+      row.x = -x / 2
+      c.addChild(row)
+    })
     y += 26 + gap
 
     const passiveRow = (h: HeroDef, dim: boolean) => {
