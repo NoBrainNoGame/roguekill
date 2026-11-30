@@ -15,8 +15,23 @@ export const BALANCE = {
   heroHp: [38, 48] as [number, number],
   restHeal: 0.25,
   bossHeal: 0.2,
+  hpPerRelic: 0.06,
+  relicsPerTrait: 3,
+  maxRelicTraits: 2,
 }
 
 export function rageBonus(turn: number): number {
   return Math.max(0, turn - (BALANCE.rageStartTurn - 2))
+}
+
+export function relicCount(relics: unknown[]): number {
+  return Math.max(0, relics.length - 1)
+}
+
+export function threatHpMult(relics: unknown[]): number {
+  return 1 + BALANCE.hpPerRelic * relicCount(relics)
+}
+
+export function threatTraits(relics: unknown[]): number {
+  return Math.min(BALANCE.maxRelicTraits, Math.floor(relicCount(relics) / BALANCE.relicsPerTrait))
 }

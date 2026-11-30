@@ -96,11 +96,12 @@ Armure, Brûlure (dégâts en fin de tour, -1), Fracture (+1 dégât par cumul s
 
 ## Difficulté
 
-Réglages centralisés dans `src/game/balance.ts`. Mesurée avec un bot qui joue gloutonnement et esquive les cases menacées (`npm test`) : environ 19 % des runs battent le premier boss, ~2 % atteignent l'acte 3, aucune victoire. Un humain qui exploite poussées et synergies fait nettement mieux.
+Réglages centralisés dans `src/game/balance.ts`. Mesurée avec un bot qui joue gloutonnement et esquive les cases menacées (`npm test`) : environ 25-30 % des runs battent le premier boss, ~2 % atteignent l'acte 3, aucune victoire. Un humain qui exploite poussées et synergies fait nettement mieux.
 
 - Brutes à **frappe large** (3 cases en arc) : on ne l'esquive pas en se décalant, il faut reculer.
 - **Rage du vide** : à partir du tour 6, toutes les intentions ennemies gagnent +1 dégât par tour.
 - PV du héros 38-48, repos 25 %, soin après boss 20 %.
+- **Menace** : chaque relique au-delà de la relique de départ donne +6 % PV à tous les ennemis, et toutes les 3 reliques, élites et boss gagnent un trait supplémentaire (max +2). Plus on farme les élites, plus la suite se durcit : le joueur règle lui-même sa difficulté. Affichée sur l'écran des portes et dans l'onglet Vaisseau.
 
 ## Ressources et synergies
 

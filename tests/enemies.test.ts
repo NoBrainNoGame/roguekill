@@ -96,3 +96,22 @@ describe("new enemy archetypes", () => {
     expect(new Set(b.species.map((s) => s.behaviors[0])).size).toBe(b.species.length)
   })
 })
+
+import { buildEncounter, createCombat } from "../src/game/combat"
+import type { Relic } from "../src/game/types"
+
+describe("relic threat", () => {
+  it("more relics means tougher enemies and extra elite traits", () => {
+    const base = newRun(77, newMeta())
+    chooseHero(base, base.heroChoices![0])
+    const rel = (i: number) => ({ uid: "r" + i, name: { fr: "", en: "" }, trigger: "kill", effect: { k: "heal", n: 1 }, rarity: "common", icon: 1, family: "core" }) as Relic
+    const a = createCombat(base, "normal", 123)
+    const rich = JSON.parse(JSON.stringify(base)) as RunState
+    for (let i = 0; i < 6; i++) rich.relics.push(rel(i))
+    const b = createCombat(rich, "normal", 123)
+    expect(b.enemies[0].maxHp).toBe(Math.round(a.enemies[0].maxHp * 1.36))
+    const eliteA = buildEncounter(base, "elite", new Rng(5))[0]
+    const eliteB = buildEncounter(rich, "elite", new Rng(5))[0]
+    expect(eliteB.traits.length).toBeGreaterThan(eliteA.traits.length)
+  })
+})

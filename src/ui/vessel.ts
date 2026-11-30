@@ -9,6 +9,7 @@ import { ALL_ASPECTS, type Card, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { glyphTexture, heroTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { inspectRelic, overlayBase } from "./hud"
+import { threatLabel } from "../scenes/map"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, hpBar, inspect, inspectCard, sprite, txt } from "./kit"
 
 export type VesselTab = "vessel" | "deck" | "relics"
@@ -108,6 +109,7 @@ function vesselTab(run: RunState, c: Container): number {
   stat("gold", t("gold", { n: run.gold }))
   if (run.corruption) stat("corruption", `${t("corruption")} ${run.corruption}`, palette.accent)
   stat("door", `${t("act", { n: run.act })} · ${run.step >= STEPS_PER_ACT ? "boss" : t("step", { n: run.step + 1, m: STEPS_PER_ACT })}`)
+
   let y = Math.max(s.height + 12, ry + 6)
 
   y = section(c, y, t("aspects"))
@@ -151,6 +153,8 @@ function vesselTab(run: RunState, c: Container): number {
     `${t("statBestTurn")} : ${st.maxCardsInTurn} · ${t("statFlawless")} : ${st.flawless}`,
     t("seed", { n: run.seed }),
   ]
+  const thr = threatLabel(run)
+  if (thr) y = para(c, y, thr, { color: palette.accent, size: 16 })
   for (const l of lines) y = para(c, y, l, { color: GREY, size: 16 })
   return y + 10
 }

@@ -1,4 +1,4 @@
-import { BALANCE } from "../game/balance"
+import { BALANCE, relicCount, threatHpMult, threatTraits } from "../game/balance"
 import type { Roulette } from "../engine/roulette"
 import { Fakes } from "./fakes"
 import { showVessel } from "../ui/vessel"
@@ -161,7 +161,16 @@ export class DoorsScene extends MapScene {
     const head = txt(`${t("act", { n: run.act })} — ${t("chooseDoor")}`, { size: 22, ax: 0.5, color: palette.accent })
     head.position.set(W / 2, y)
     this.root.addChild(head)
-    y += 34
+    y += 30
+    const tl = threatLabel(run)
+    if (tl) {
+      const th = txt(tl, { size: 16, ax: 0.5, color: 0xa9a59b, align: "center", wrap: W - 20 })
+      th.position.set(W / 2, y)
+      press(th, { tap: () => inspect(t("relics"), [t("threatHint")]), long: () => inspect(t("relics"), [t("threatHint")]) })
+      this.root.addChild(th)
+      y += th.height + 4
+    }
+    y += 4
     const doors = run.doors
     const n = doors.length
     const dw = n === 1 ? 140 : n === 2 ? 140 : 104
@@ -665,4 +674,12 @@ export class PickScene extends Scene {
       },
     )
   }
+}
+
+export function threatLabel(run: NonNullable<typeof G.run>): string | null {
+  const n = relicCount(run.relics)
+  if (!n) return null
+  const p = Math.round((threatHpMult(run.relics) - 1) * 100)
+  const tr = threatTraits(run.relics)
+  return t("threat", { p, t: tr ? t("threatTraits", { n: tr, s: tr > 1 ? "s" : "" }) : "" })
 }

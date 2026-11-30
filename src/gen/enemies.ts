@@ -119,6 +119,20 @@ export function generateBestiary(rng: Rng, act: number): Bestiary {
   return { species, minion, boss }
 }
 
+export function withExtraTraits(rng: Rng, s: Species, count: number): Species {
+  if (count <= 0) return s
+  const extra = pickTraits(rng, BASES[s.behaviors[0]].traits.filter((t) => !s.traits.includes(t) && !(t === "flying" && s.traits.includes("heavy")) && !(t === "heavy" && s.traits.includes("flying"))), count)
+  if (!extra.length) return s
+  const traits = [...s.traits, ...extra]
+  return {
+    ...s,
+    id: `${s.id}x${count}`,
+    traits,
+    name: s.tier === "boss" ? s.name : enemyName(s.behaviors, traits, s.tier),
+    move: s.move + (extra.includes("swift") ? 1 : 0),
+  }
+}
+
 export function eliteOf(rng: Rng, s: Species, act: number): Species {
   const extra = pickTraits(rng, BASES[s.behaviors[0]].traits.filter((t) => !s.traits.includes(t)), 1)
   const traits = [...s.traits, ...extra]

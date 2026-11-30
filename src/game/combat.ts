@@ -1,9 +1,9 @@
 import { type Hex, axisDir, dirTo, dist, eq, key, line, mod6, neighbor, neighbors, spiral } from "../engine/hex"
 import { Rng } from "../engine/rng"
-import { eliteOf, threatOf } from "../gen/enemies"
+import { eliteOf, threatOf, withExtraTraits } from "../gen/enemies"
 import { generateArena, WALKABLE } from "../gen/terrain"
 import { planEnemy } from "./ai"
-import { BALANCE, rageBonus } from "./balance"
+import { BALANCE, rageBonus, threatHpMult, threatTraits } from "./balance"
 import { cardHasTag } from "./tags"
 import { MAX_ALLIES, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
@@ -1119,7 +1119,7 @@ function breakCrystal(c: Ctx, h: Hex): void {
 export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState): Unit {
   cs.uid += 1
   const mods = computeMods(run)
-  const hp = sp.hp + (sp.tier === "minion" ? 0 : mods.enemyHpBonus)
+  const hp = Math.round((sp.hp + (sp.tier === "minion" ? 0 : mods.enemyHpBonus)) * threatHpMult(run.relics))
   const u: Unit = {
     id: `e${cs.uid}`,
     side: "enemy",
@@ -1277,6 +1277,11 @@ export function resetTurn(run: RunState): boolean {
 }
 
 export function buildEncounter(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
+  const extra = threatTraits(run.relics)
+  return buildEncounterBase(run, kind, rng).map((s) => (s.tier === "elite" || s.tier === "boss" ? withExtraTraits(rng, s, extra) : s))
+}
+
+function buildEncounterBase(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
   const best = run.bestiary[run.act - 1]
   if (kind === "boss") {
     const out = [best.boss]
