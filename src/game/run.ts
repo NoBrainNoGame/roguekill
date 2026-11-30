@@ -186,10 +186,12 @@ export function loseCombat(run: RunState): void {
   run.screen = "gameover"
 }
 
-export function takeGold(run: RunState): void {
-  if (!run.reward) return
-  run.gold += run.reward.gold
-  run.reward.gold = 0
+export function takeGold(run: RunState): boolean {
+  const r = run.reward
+  if (!r || r.goldTaken || r.gold <= 0) return false
+  run.gold += r.gold
+  r.goldTaken = true
+  return true
 }
 
 export function takeRewardCard(run: RunState, uid: string): void {
@@ -232,9 +234,6 @@ export function takeRewardConsumable(run: RunState): boolean {
 }
 
 export function advance(run: RunState): void {
-  if (run.reward) {
-    run.gold += run.reward.gold
-  }
   delete run.reward
   delete run.shop
   delete run.event

@@ -107,6 +107,7 @@ function playRun(seed: number): { act: number; step: number; turns: number; won:
       case "reward":
       case "treasure": {
         const r = run.reward!
+        runModule.takeGold(run)
         if (r.cards[0]) takeRewardCard(run, r.cards[0].uid)
         if (r.relics[0]) takeRewardRelic(run, r.relics[0].uid)
         if (!run.pick) advance(run)

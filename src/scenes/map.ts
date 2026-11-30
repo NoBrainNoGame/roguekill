@@ -14,6 +14,7 @@ import {
   MIN_DECK,
   resolveEvent,
   restHeal,
+  takeGold,
   takeRewardCard,
   takeRewardConsumable,
   takeRewardRelic,
@@ -24,7 +25,7 @@ import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { doorTexture, glyphTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { abandonRun, relicStrip, showDeck, showMenu } from "../ui/hud"
-import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, sprite, txt } from "../ui/kit"
+import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
 
 abstract class MapScene extends Scene {
@@ -251,9 +252,14 @@ function renderRewardItems(scene: Scene, y0: number): number {
       if (taken) s.alpha = 0.3
       c.addChild(s)
     }
-    const l = txt(label, { size: 19, color: taken ? SHADOW : PAPER, wrap: W - 110 })
+    const l = txt(label, { size: 19, color: taken ? SHADOW : PAPER, wrap: W - 130 })
     l.position.set(50, 6)
     c.addChild(l)
+    if (taken) {
+      const tk = txt(t("taken"), { size: 16, ax: 1, color: palette.accent })
+      tk.position.set(W - 52, 6)
+      c.addChild(tk)
+    }
     const s2 = txt(sub, { size: 14, color: taken ? SHADOW : 0xa9a59b, wrap: W - 110, lineHeight: 13 })
     s2.position.set(50, 26)
     c.addChild(s2)
@@ -262,7 +268,17 @@ function renderRewardItems(scene: Scene, y0: number): number {
     scene.root.addChild(c)
     y += 56
   }
-  if (r.gold > 0) row(glyphTexture("gold"), t("gold", { n: r.gold }), "", false, () => {})
+  if (r.gold > 0) {
+    const taken = !!r.goldTaken
+    row(glyphTexture("gold"), t("gold", { n: r.gold }), taken ? "" : t("tapToTake"), taken, () => {
+      if (!takeGold(run)) return
+      audio.play("reward")
+      buzz(20)
+      persist()
+      scene.rebuild()
+      toast(`+${r.gold}`, 70)
+    })
+  }
   for (const rel of r.relics) {
     const taken = !!r.relicTaken
     row(relicTexture(rel.icon), rel.name[getLang()], relicText(rel, getLang()), taken, () => {

@@ -282,6 +282,7 @@ export interface RewardState {
   cards: Card[]
   relics: Relic[]
   gold: number
+  goldTaken?: boolean
   relicTaken?: boolean
   cardTaken?: boolean
   consumable?: Consumable | null
