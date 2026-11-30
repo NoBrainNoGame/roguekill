@@ -180,16 +180,15 @@ function linesBlock(lines: string[], size: number, maxW: number, playable: boole
   const parts: { c: Container; gap: number }[] = []
   if (title) {
     const row = new Container()
-    const tt = txt(title, { size: Math.max(9, Math.round(size * 0.78)), color: playable ? palette.accent : SHADOW })
+    const tt = txt(title, { size, color: playable ? palette.accent : SHADOW })
     row.addChild(tt)
     if (value) {
       const vt = txt(value, { size, color: playable ? PAPER : 0x8a877f })
-      tt.y = Math.round(vt.height - tt.height) - 1
       vt.x = tt.width + Math.round(size * 0.3)
       row.addChild(vt)
     }
     if (row.width > maxW) row.scale.set(maxW / row.width)
-    parts.push({ c: row, gap: Math.round(lh * 0.35) })
+    parts.push({ c: row, gap: 0 })
   }
   if (keyword) parts.push({ c: fitLine(keyword, size, maxW, playable ? palette.accent : 0x8a877f, playable), gap: 0 })
   for (const l of lines) parts.push({ c: fitLine(l, size, maxW, playable ? PAPER : 0x8a877f, playable), gap: 0 })
@@ -198,7 +197,7 @@ function linesBlock(lines: string[], size: number, maxW: number, playable: boole
   for (const p of parts) {
     p.c.position.set(Math.round((bw - p.c.width) / 2), y)
     block.addChild(p.c)
-    y += Math.max(lh, Math.round(p.c.height)) + p.gap
+    y += lh + p.gap
   }
   return block
 }
