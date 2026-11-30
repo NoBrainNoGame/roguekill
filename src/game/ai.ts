@@ -123,7 +123,7 @@ function preferredDist(b: Behavior, sp: Species): number {
 }
 
 function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex, hero: Hex, phase2: boolean): Intent {
-  const dmg = sp.dmg + (phase2 ? 2 : 0) + rageBonus(cs.turn + 1, cs.depth) + (sp.traits.includes("berserk") && u.hp <= u.maxHp / 2 ? 3 : 0)
+  const dmg = sp.dmg + (phase2 ? 2 : 0) + (u.fury ?? 0) + rageBonus(cs.turn + 1, cs.depth) + (sp.traits.includes("berserk") && u.hp <= u.maxHp / 2 ? 3 : 0)
   const can = canAttackFrom(cs, sp, b, c, hero, u)
   switch (b) {
     case "brute":

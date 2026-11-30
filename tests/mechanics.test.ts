@@ -165,6 +165,27 @@ describe("new effects", () => {
   })
 })
 
+describe("bosses", () => {
+  it("are tenacious after a stun, never fall into the void and grow a carapace", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.species.t.tier = "boss"
+    playCard(cs, run, card([{ k: "stun" }], { kind: "ranged", range: 3, needsEnemy: true }), { q: 1, r: 1 })
+    expect(cs.enemies[0].stun).toBe(1)
+    cs.hand = []
+    endTurn(cs, run)
+    expect(cs.enemies[0].block).toBeGreaterThan(0)
+    playCard(cs, run, card([{ k: "stun" }], { kind: "ranged", range: 3, needsEnemy: true }), cs.enemies[0].pos)
+    expect(cs.enemies[0].stun).toBe(0)
+    const e = cs.enemies[0]
+    e.pos = { q: 1, r: 1 }
+    cs.cells[key({ q: 2, r: 1 })].t = "void"
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies).toContain(e)
+    expect(e.pos).toEqual({ q: 1, r: 1 })
+  })
+})
+
 describe("charge", () => {
   it("can charge an adjacent enemy: hits and pushes without moving", () => {
     const run = setup()

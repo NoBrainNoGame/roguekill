@@ -1911,6 +1911,11 @@ export class CombatScene extends Scene {
       for (const b of sp.behaviors) lines.push({ text: BEHAVIOR[b][lang], size: 15, color: 0xa9a59b })
       for (const tr of sp.traits) lines.push({ text: `${TRAIT[tr].name[lang]} : ${TRAIT[tr].desc[lang]}`, size: 15 })
       if (sp.traits.includes("mirage")) lines.push({ text: t("illusionHint"), size: 14, color: 0xa9a59b })
+      if (sp.tier === "boss") {
+        lines.push({ text: KEYWORDS.bossKit[lang].replace("{c}", String(BALANCE.bossCarapace[this.run.act] ?? 0)), size: 15 })
+        if (u.stunGuard) lines.push({ text: lang === "fr" ? `Tenace : immunisé à l'étourdissement (${u.stunGuard} tours).` : `Tenacious: immune to stun (${u.stunGuard} turns).`, size: 15, color: palette.accent })
+        if (u.fury) lines.push({ text: lang === "fr" ? `Furie : attaques +${u.fury}.` : `Fury: attacks +${u.fury}.`, size: 15, color: palette.accent })
+      }
       inspect(sp.name[lang], lines, { icon: creatureTexture(sp.sprite, sp.tier === "boss" ? 16 : sp.tier === "minion" ? 10 : 12, sp.body, sp.tier === "boss" ? "boss" : "enemy") })
       return
     }

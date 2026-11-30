@@ -286,6 +286,8 @@ export interface Unit {
   revealed?: boolean
   summonCd?: number
   phase2?: boolean
+  stunGuard?: number
+  fury?: number
   charm?: number
 }
 

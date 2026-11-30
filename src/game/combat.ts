@@ -531,6 +531,14 @@ function addStatus(c: Ctx, u: Unit, s: "burn" | "fracture" | "stun", n: number):
     c.ev.push({ t: "text", at: u.pos, text: { fr: "Immunisé au feu", en: "Fireproof" } })
     return
   }
+  if (s === "stun" && u.side === "enemy" && speciesOf(c.cs, u)?.tier === "boss") {
+    if ((u.stunGuard ?? 0) > 0) {
+      c.ev.push({ t: "text", at: u.pos, text: TXT.immune })
+      clog(c, "info", (l) => (l === "fr" ? `${unitName(c.cs, u, l)} est Tenace : immunisé à l'étourdissement.` : `${unitName(c.cs, u, l)} is Tenacious: immune to stun.`))
+      return
+    }
+    u.stunGuard = BALANCE.bossStunGuard
+  }
   if (s === "stun") u.stun = Math.max(u.stun, n)
   else u[s] += n
   c.ev.push({ t: "status", id: u.id, status: s, n })
@@ -693,6 +701,12 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
       damage(c, u, bump, { kind: "bump" })
       if (other) damage(c, other, bump, { kind: "bump" })
       if (cell?.t === "crystal") breakCrystal(c, next)
+      return
+    }
+    if (cell.t === "void" && !flying && u.side === "enemy" && speciesOf(c.cs, u)?.tier === "boss") {
+      c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
+      c.ev.push({ t: "text", at: u.pos, text: { fr: "Se rattrape au bord", en: "Clings to the edge" } })
+      damage(c, u, bumpDamage(c) * 2, { kind: "bump" })
       return
     }
     if (cell.t === "void" && !flying) {
@@ -1604,9 +1618,22 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
       c.ev.push({ t: "text", at: u.pos, text: TXT.phase2 })
       clog(c, "bad", (l) => (l === "fr" ? `${unitName(cs, u, l)} entre en phase 2 : ses attaques gagnent +2.` : `${unitName(cs, u, l)} enters phase 2: its attacks gain +2.`))
       u.summonCd = 0
+      for (let i = 0; i < BALANCE.bossPhase2Minions; i++) executeIntent(c, u, { k: "summon" })
+    }
+    if (sp.tier === "boss") {
+      if ((u.stunGuard ?? 0) > 0) u.stunGuard! -= 1
+      if (cs.enemies.length === 1) {
+        u.fury = (u.fury ?? 0) + 1
+        clog(c, "bad", (l) => (l === "fr" ? `${unitName(cs, u, l)} est seul et enrage : attaques +${u.fury}.` : `${unitName(cs, u, l)} is alone and rages: attacks +${u.fury}.`))
+      }
     }
   }
   for (const u of [...cs.enemies]) planAndMove(c, u)
+  for (const u of cs.enemies) {
+    if (speciesOf(cs, u)?.tier !== "boss") continue
+    const n = BALANCE.bossCarapace[c.run.act] ?? 0
+    if (n > 0) gainBlock(c, u, n)
+  }
   c.enemyTurn = false
   startPlayerTurn(c)
   return done(c)
