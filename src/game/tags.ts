@@ -36,29 +36,38 @@ const FX_TAGS: Record<string, Loc> = {
   summon: L("Invocation", "Summon"),
 }
 
-const TARGET_TAGS: Record<string, Loc> = {
-  self: L("Soi", "Self"),
-  adjacent: L("Adjacent", "Adjacent"),
-  line: L("Ligne", "Line"),
-  ranged: L("Portée", "Range"),
-  arc: L("Arc", "Arc"),
-  beam: L("Rayon", "Beam"),
-  nova: L("Nova", "Nova"),
-  cell: L("Zone", "Area"),
-  blink: L("Saut", "Blink"),
-  dash: L("Charge", "Charge"),
+export const ARCHETYPE: Record<string, Loc> = {
+  jump: L("Saut", "Jump"),
+  charge: L("Charge", "Charge"),
+  attack: L("Attaque", "Attack"),
+  defense: L("Défense", "Defense"),
+  heal: L("Soin", "Heal"),
+  status: L("Statut", "Status"),
+  control: L("Contrôle", "Control"),
+  summon: L("Invocation", "Summon"),
+  terrain: L("Terrain", "Terrain"),
+  tactic: L("Tactique", "Tactic"),
 }
 
-const KIND_TAGS: Record<string, Loc> = {
-  attack: L("Attaque", "Attack"),
-  skill: L("Technique", "Skill"),
-  move: L("Mouvement", "Movement"),
+const ARCH_GROUP: Record<string, string> = {
+  summon: "summon", activate: "summon", repair: "summon",
+  crystal: "terrain", voidify: "terrain", ember: "terrain", portal: "terrain",
+  dmg: "attack", blockdmg: "attack", fracturedmg: "attack", combust: "attack", execute: "attack", impact: "attack", shatter: "attack",
+  block: "defense",
+  heal: "heal", lifesteal: "heal",
+  burn: "status", fracture: "status", stun: "status", charm: "status", reveal: "status", stoke: "status",
+  push: "control", pull: "control", swap: "control",
+}
+
+export function archetypeKey(card: Card): string {
+  if (card.target.kind === "blink") return "jump"
+  if (card.target.kind === "dash" && card.effects[0]?.k !== "dmg") return "charge"
+  return ARCH_GROUP[card.effects[0]?.k ?? ""] ?? "tactic"
 }
 
 export const ALL_TAGS: string[] = [
-  ...Object.keys(KIND_TAGS).map((k) => `kind:${k}`),
+  ...Object.keys(ARCHETYPE).map((k) => `arc:${k}`),
   ...Object.keys(FX_TAGS).map((k) => `fx:${k}`),
-  ...Object.keys(TARGET_TAGS).map((k) => `tg:${k}`),
   ...Object.keys(ASPECT_LABEL)
     .filter((a) => a !== "neutral")
     .map((a) => `asp:${a}`),
@@ -69,6 +78,8 @@ export const ALL_TAGS: string[] = [
 export function cardHasTag(card: Card, tag: string): boolean {
   const [type, val] = tag.split(":")
   switch (type) {
+    case "arc":
+      return archetypeKey(card) === val
     case "kind":
       return card.kind === val
     case "fx":
@@ -89,16 +100,16 @@ export function cardHasTag(card: Card, tag: string): boolean {
 export function tagLabel(tag: string, lang: Lang): string {
   const [type, val] = tag.split(":")
   switch (type) {
+    case "arc":
+      return ARCHETYPE[val]?.[lang] ?? val
     case "kind":
-      return KIND_TAGS[val]?.[lang] ?? val
+      return ARCHETYPE[val]?.[lang] ?? val
     case "fx":
       return FX_TAGS[val]?.[lang] ?? val
-    case "tg":
-      return TARGET_TAGS[val]?.[lang] ?? val
     case "asp":
-      return lang === "fr" ? `carte ${ASPECT_LABEL[val as Aspect]?.fr ?? val}` : `${ASPECT_LABEL[val as Aspect]?.en ?? val} card`
+      return ASPECT_LABEL[val as Aspect]?.[lang] ?? val
     case "cost0":
-      return lang === "fr" ? "carte à 0" : "0-cost card"
+      return lang === "fr" ? "coût 0" : "0 cost"
     case "exhaust":
       return lang === "fr" ? "Épuisable" : "Exhaust"
     default:
@@ -113,13 +124,13 @@ export function pickTutorTag(rng: Rng, deck: Card[] | undefined, aspect: Aspect 
   if (pool.length) {
     const counts = ALL_TAGS.map((tag) => [tag, pool.filter((c) => cardHasTag(c, tag)).length] as const)
     const max = Math.max(...counts.map(([, n]) => n))
-    const good = counts.filter(([tag, n]) => n >= 2 && n < pool.length && !(tag === "tg:self" && n > 4))
+    const good = counts.filter(([tag, n]) => n >= 2 && n < pool.length)
     const usable = good.length ? good : counts.filter(([, n]) => n >= 1 && n <= max)
     if (usable.length) {
       return rng.weighted(usable.map(([tag, n]) => [tag, (tag === `asp:${aspect}` ? 3 : 1) * (1 + Math.min(n, 4))] as const))
     }
   }
-  const broad = ["kind:attack", "fx:block", "tg:adjacent", "kind:move"]
+  const broad = ["arc:attack", "arc:defense", "fx:block"]
   if (aspect !== "neutral") broad.push(`asp:${aspect}`, `asp:${aspect}`)
   return rng.pick(broad)
 }

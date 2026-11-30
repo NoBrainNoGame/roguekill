@@ -1,5 +1,5 @@
 import { ASPECT_LABEL } from "../gen/lexicon"
-import { tagLabel } from "./tags"
+import { ARCHETYPE, archetypeKey, tagLabel } from "./tags"
 import { autoName, autoStat } from "./automata"
 import type { Mods } from "./mods"
 import type { Behavior, Card, Effect, Intent, Lang, Loc, Mutation, Relic, StatKey, StatMod, Targeting, Terrain, Trait } from "./types"
@@ -23,18 +23,6 @@ const TARGET: Dict = {
   dash: L("Ligne libre · {r}", "Clear line · {r}"),
 }
 
-const ARCHETYPE: Dict = {
-  jump: L("Saut", "Jump"),
-  charge: L("Charge", "Charge"),
-  attack: L("Attaque", "Attack"),
-  defense: L("Défense", "Defense"),
-  heal: L("Soin", "Heal"),
-  status: L("Statut", "Status"),
-  control: L("Contrôle", "Control"),
-  summon: L("Invocation", "Summon"),
-  terrain: L("Terrain", "Terrain"),
-  tactic: L("Tactique", "Tactic"),
-}
 
 export function targetingText(t: Targeting, lang: Lang): string {
   const fr = lang === "fr"
@@ -86,19 +74,7 @@ export function mainValue(card: Card, mods?: Mods): string | null {
 }
 
 export function cardArchetype(card: Card, lang: Lang): string {
-  if (card.target.kind === "blink") return ARCHETYPE.jump[lang]
-  if (card.target.kind === "dash" && card.effects[0]?.k !== "dmg") return ARCHETYPE.charge[lang]
-  const k = card.effects[0]?.k
-  const group: Record<string, string> = {
-    summon: "summon", activate: "summon", repair: "summon",
-    crystal: "terrain", voidify: "terrain", ember: "terrain", portal: "terrain",
-    dmg: "attack", blockdmg: "attack", fracturedmg: "attack", combust: "attack", execute: "attack", impact: "attack", shatter: "attack",
-    block: "defense",
-    heal: "heal", lifesteal: "heal",
-    burn: "status", fracture: "status", stun: "status", charm: "status", reveal: "status", stoke: "status",
-    push: "control", pull: "control", swap: "control",
-  }
-  return ARCHETYPE[group[k ?? ""] ?? "tactic"][lang]
+  return ARCHETYPE[archetypeKey(card)][lang]
 }
 
 export function targetFooter(t: Targeting): { lead: string | null; range: string | null; aoe: string | null } {
@@ -175,7 +151,7 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
     case "burn":
       return tr(FX.burn, lang, { n: e.n + (mods?.burnBonus ?? 0) })
     case "tutor":
-      return tr(L("Pioche {n} {t}", "Draw {n} {t}"), lang, { n: e.n, t: tagLabel(e.tag, lang) })
+      return tr(e.n > 1 ? L("Pioche {n} cartes {t}", "Draw {n} {t} cards") : L("Pioche {n} carte {t}", "Draw {n} {t} card"), lang, { n: e.n, t: tagLabel(e.tag, lang) })
     case "summon":
       return tr(L("Invoque {a} ({s})", "Summon {a} ({s})"), lang, { a: autoName(e.auto, lang), s: autoStat(e.auto, e.n + (mods?.automatonPower ?? 0), lang) })
     default:
@@ -264,8 +240,8 @@ const ICON_WORDS: Record<Lang, [RegExp, string][]> = {
 }
 
 const FILLER: Record<Lang, Set<string>> = {
-  fr: new Set(["un", "une", "le", "la", "les", "de", "du", "des", "tous", "toutes", "sur", "à", "aux", "ton", "tes", "sa", "son", "ses", "toi", "crée"]),
-  en: new Set(["a", "an", "the", "of", "on", "to", "your", "its", "every", "all", "you", "create", "in"]),
+  fr: new Set(["un", "une", "le", "la", "les", "de", "du", "des", "tous", "toutes", "sur", "à", "aux", "ton", "tes", "sa", "son", "ses", "toi", "crée", "carte", "cartes"]),
+  en: new Set(["a", "an", "the", "of", "on", "to", "your", "its", "every", "all", "you", "create", "in", "card", "cards"]),
 }
 
 export type LineToken = { t: string } | { icon: string }
@@ -330,7 +306,7 @@ export const KEYWORDS: Record<string, Loc> = {
   activate: L("Surcharge : tes automates agissent immédiatement, en plus de leur action de fin de tour.", "Overclock: your automatons act right now, on top of their end-of-turn action."),
   repair: L("Réparation : rend des PV à tous tes automates.", "Repair: restores HP to all your automatons."),
   automaton: L("Automate : allié qui agit seul à la fin de ton tour. Maximum 4 : le plus ancien disparaît. Il bloque les cases, peut être repoussé, tomber dans le vide ou être détruit. Il ne subit pas tes attaques, mais tes poussées le déplacent.", "Automaton: an ally that acts on its own at the end of your turn. Max 4: the oldest vanishes. It blocks cells, can be pushed, fall into the void or be destroyed. Your attacks don't hurt it, but your pushes move it."),
-  tutor: L("Pioche ciblée : cherche dans ta pioche, puis dans ta défausse, une carte qui a ce mot-clé. S'il n'y en a aucune, pioche une carte normale.", "Targeted draw: searches your draw pile, then your discard, for a card with that keyword. If there is none, draws a normal card."),
+  tutor: L("Pioche ciblée : cherche dans ta pioche, puis dans ta défausse, une carte de ce type (titre, effet ou lignée). S'il n'y en a aucune, pioche une carte normale.", "Targeted draw: searches your draw pile, then your discard, for a card of that type (title, effect or lineage). If there is none, draws a normal card."),
   empower: L("Puissance X : ta prochaine carte qui inflige des dégâts ou donne de l'Armure gagne +X (sur chaque coup). Se cumule, dure jusqu'à utilisation.", "Power X: your next card that deals damage or grants Block gets +X (on every hit). Stacks, lasts until used."),
   self: L("Soi : s'applique à toi.", "Self: applies to you."),
   adjacent: L("Adjacent : une case à côté de toi.", "Adjacent: a cell next to you."),

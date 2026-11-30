@@ -385,7 +385,7 @@ function buildEffects(rng: Rng, specs: FxSpec[], target: Targeting, budget: numb
     const v = values.get(sp)!
     if (v.n <= 0) continue
     if (sp.s === "dmg") out.push(v.hits ? { k: "dmg", n: v.n, hits: v.hits } : { k: "dmg", n: v.n })
-    else if (sp.s === "tutor") out.push({ k: "tutor", n: v.n, tag: "kind:attack" })
+    else if (sp.s === "tutor") out.push({ k: "tutor", n: v.n, tag: "arc:attack" })
     else if (sp.s === "summon") out.push({ k: "summon", auto: sp.auto!, n: v.n })
     else out.push({ k: sp.s, n: v.n } as Effect)
   }
