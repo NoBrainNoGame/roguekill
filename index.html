@@ -16,12 +16,66 @@
       #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
       #safe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
       #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #e9e5d9; font: 20px monospace; letter-spacing: 4px; }
+      #idle { position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(7, 7, 11, 0.82); touch-action: auto; }
+      #idle.on { display: flex; }
+      #idle .box { width: 100%; max-width: 320px; box-sizing: border-box; padding: 22px 18px 18px; background: #07070b; border: 2px solid #e9e5d9; box-shadow: 4px 4px 0 var(--acc, #ff4fa0); color: #e9e5d9; font: 22px VT323, monospace; text-align: center; }
+      #idle h2 { margin: 0 0 18px; font: 700 18px Silkscreen, monospace; letter-spacing: 1px; color: var(--acc, #ff4fa0); }
+      #idle button { display: block; width: 100%; margin-top: 10px; padding: 12px 8px; font: 22px VT323, monospace; color: #07070b; background: var(--acc, #ff4fa0); border: 2px solid #e9e5d9; cursor: pointer; }
+      #idle button.ghost { background: transparent; color: #a9a59b; border-color: #a9a59b; }
     </style>
   </head>
   <body>
     <div id="boot">ROGUEKILL</div>
     <div id="safe"></div>
     <div id="app"></div>
+    <div id="idle" role="dialog" aria-modal="true" aria-labelledby="idle-title">
+      <div class="box">
+        <h2 id="idle-title"></h2>
+        <button id="idle-reload" type="button"></button>
+        <button id="idle-ok" class="ghost" type="button"></button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var IDLE_MS = 120000
+        var last = Date.now()
+        var el = document.getElementById("idle")
+        var lang = "fr"
+        try {
+          var st = JSON.parse(localStorage.getItem("roguekill.settings.v1") || "null")
+          lang = st && st.lang ? st.lang : (navigator.language || "fr").slice(0, 2) === "fr" ? "fr" : "en"
+        } catch (e) {}
+        var T = lang === "fr"
+          ? { title: "Un problème avec le jeu ?", reload: "Actualiser le jeu", ok: "Tout va bien" }
+          : { title: "Is something wrong with the game?", reload: "Reload the game", ok: "Everything is fine" }
+        document.getElementById("idle-title").textContent = T.title
+        document.getElementById("idle-reload").textContent = T.reload
+        document.getElementById("idle-ok").textContent = T.ok
+        function poke() { if (!el.classList.contains("on")) last = Date.now() }
+        ["pointerdown", "touchstart", "keydown", "wheel"].forEach(function (n) { window.addEventListener(n, poke, { capture: true, passive: true }) })
+        document.addEventListener("visibilitychange", function () { if (!document.hidden) poke() })
+        setInterval(function () {
+          if (!document.hidden && !el.classList.contains("on") && Date.now() - last > IDLE_MS) el.classList.add("on")
+        }, 5000)
+        document.getElementById("idle-ok").addEventListener("click", function () {
+          el.classList.remove("on")
+          last = Date.now()
+        })
+        document.getElementById("idle-reload").addEventListener("click", function () {
+          var b = this
+          b.disabled = true
+          var jobs = []
+          if (navigator.onLine) {
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister() })) }))
+            if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k) })) }))
+          }
+          var go = function () { location.reload() }
+          Promise.all(jobs).then(go, go)
+          setTimeout(go, 3000)
+        })
+        window.__rkIdle = { show: function () { el.classList.add("on") }, ms: function (v) { IDLE_MS = v } }
+      })()
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

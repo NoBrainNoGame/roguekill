@@ -147,3 +147,4 @@ Débloqués par des exploits, jamais par du grind : nouveaux aspects, nouvelles 
 - `src/gen` : tous les générateurs (purs, déterministes).
 - `src/game` : logique pure (combat, run, méta), testée avec Vitest.
 - `src/scenes` + `src/ui` : vues booyah/Pixi.
+- Garde-fou d'inactivité (script inline dans `index.html`, indépendant du bundle) : après 2 min sans aucune entrée, une fenêtre « Un problème avec le jeu ? » propose d'actualiser (désinscrit le service worker et vide ses caches si en ligne, puis recharge). La sauvegarde automatique est conservée.

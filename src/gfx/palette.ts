@@ -28,6 +28,7 @@ export function setAccentHue(h: number): void {
   palette.hue = h
   palette.accent = hsl(h, 0.95, 0.62)
   palette.accentDim = hsl(h, 0.6, 0.2)
+  if (typeof document !== "undefined") document.documentElement.style.setProperty("--acc", "#" + palette.accent.toString(16).padStart(6, "0"))
   for (const l of listeners) l()
 }
 
