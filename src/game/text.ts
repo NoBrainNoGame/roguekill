@@ -45,7 +45,7 @@ export function targetingText(t: Targeting, lang: Lang): string {
     case "beam":
       return fr ? `${po} · Rayon : traverse toutes les unités en ligne droite, arrêté par les rochers.` : `${po} · Beam: pierces every unit in a straight line, stopped by rocks.`
     case "cell":
-      return (fr ? `${po} · Indirect : vise une case, sans ligne de vue, et ignore l'orientation des ennemis.` : `${po} · Indirect: targets a cell, no line of sight needed, and ignores enemy facing.`) + (t.radius ? (fr ? " Touche aussi les 6 cases autour." : " Also hits the 6 surrounding cells.") : "")
+      return (fr ? `${po} · Indirect : vise une case, sans ligne de vue, et ignore l'orientation des ennemis.` : `${po} · Indirect: targets a cell, no line of sight needed, and ignores enemy facing.`) + (t.radius ? (fr ? " Touche aussi les 6 cases autour. Peut viser ta propre case, mais ses dégâts te blessent si tu es dans la zone." : " Also hits the 6 surrounding cells. Can target your own cell, but its damage hurts you if you are in the area.") : "")
     case "blink":
       return fr ? `${po} : saut vers une case libre.` : `${po}: jump to a free cell.`
     case "dash":

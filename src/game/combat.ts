@@ -211,7 +211,7 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
       return all.filter((h) => dist(h, hero) <= range && dist(h, hero) >= 1 && (!t.needsEnemy || isTargetAt(cs, card, h)) && lineOfSight(cs, hero, h))
     case "cell":
       return all.filter((h) => {
-        if (dist(h, hero) > range || dist(h, hero) < 1) return false
+        if (dist(h, hero) > range || (dist(h, hero) < 1 && !(t.radius && !t.needsEmpty))) return false
         if (t.needsEmpty) return cellAt(cs, h).t === "floor" && !unitAt(cs, h)
         return true
       })
@@ -851,6 +851,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   if (card.target.kind === "nova") c.ev.push({ t: "blast", cells })
 
   let dealtTotal = 0
+  const selfBlast = card.target.kind === "cell" && !!card.target.radius && cells.some((h) => eq(h, hero.pos))
   const ghosts: Card[] = []
   for (const e of card.effects) {
     const alive = units.filter((u) => u.hp > 0 && cs.enemies.includes(u))
@@ -864,6 +865,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           }
         }
         for (const h of cells) if (isCrystalAt(cs, h) && !unitAt(cs, h)) damageCrystal(c, h, (e.n + atk + bonus + power) * (e.hits ?? 1))
+        if (selfBlast) for (let i = 0; i < (e.hits ?? 1) && hero.hp > 0; i++) damage(c, hero, e.n + atk + bonus + power, { kind: "normal", indirect: true, label: { fr: "Ta propre explosion", en: "Your own blast" } })
         break
       case "fracturedmg":
         for (const u of alive) dealtTotal += damage(c, u, e.n * u.fracture + power, { kind: "normal", from: attackFrom, unit: hero, indirect })

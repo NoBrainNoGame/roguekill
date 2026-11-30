@@ -85,6 +85,15 @@ describe("mechanics", () => {
     expect(cs.enemies[0].hp).toBe(10)
   })
 
+  it("area attacks can target the hero's cell and hurt the hero", () => {
+    const run = setup()
+    const cs = run.combat!
+    const blast = card([{ k: "dmg", n: 5 }], { kind: "cell", range: 3, radius: 1 })
+    playCard(cs, run, blast, { q: 0, r: 1 })
+    expect(cs.enemies[0].hp).toBe(15)
+    expect(cs.hero.hp).toBe(35)
+  })
+
   it("heavy enemies cannot be pushed", () => {
     const run = setup()
     const cs = run.combat!
