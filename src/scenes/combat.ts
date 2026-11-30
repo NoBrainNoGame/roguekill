@@ -53,6 +53,8 @@ interface UnitView {
   blockTxt: Text
   aura: Graphics
   extras: Container
+  bottom: Container
+  hud: Container
   shield: Graphics
   pos: Hex
   hpVal: number
@@ -65,6 +67,7 @@ export class CombatScene extends Scene {
   private tiles!: Container
   private overlays!: Container
   private units!: Container
+  private stats!: Container
   private intents!: Container
   private fx!: Container
   private hud!: Container
@@ -120,9 +123,10 @@ export class CombatScene extends Scene {
     this.tiles = new Container()
     this.overlays = new Container()
     this.units = new Container()
+    this.stats = new Container()
     this.intents = new Container()
     this.fx = new Container()
-    this.board.addChild(this.tiles, this.overlays, this.units, this.intents, this.fx)
+    this.board.addChild(this.tiles, this.overlays, this.units, this.stats, this.intents, this.fx)
     this.bar = new Container()
     this.hand = new Container()
     this.info = new Container()
@@ -240,21 +244,25 @@ export class CombatScene extends Scene {
     }
     c.addChild(body)
     c.addChild(aura)
+    const hud = new Container()
+    this.stats.addChild(hud)
+    const bottom = new Container()
+    hud.addChild(bottom)
     const hpBox = new Graphics()
-    c.addChild(hpBox)
+    bottom.addChild(hpBox)
     const hp = txt("", { size: 14, ax: 0.5, ay: 0.5, color: PAPER })
-    hp.position.set(0, 17)
-    c.addChild(hp)
+    hp.position.set(0, 11)
+    bottom.addChild(hp)
     const blockBox = new Graphics()
-    c.addChild(blockBox)
+    bottom.addChild(blockBox)
     const blockTxt = txt("", { size: 14, ax: 0.5, ay: 0.5, color: INK })
-    c.addChild(blockTxt)
+    bottom.addChild(blockTxt)
     const extras = new Container()
-    c.addChild(extras)
+    hud.addChild(extras)
     const p = this.px(u.pos)
     c.position.set(p.x, p.y)
     this.units.addChild(c)
-    const v: UnitView = { c, body, hp, hpBox, blockBox, blockTxt, aura, extras, shield, pos: { ...u.pos }, hpVal: u.hp }
+    const v: UnitView = { c, body, hp, hpBox, blockBox, blockTxt, aura, extras, bottom, hud, shield, pos: { ...u.pos }, hpVal: u.hp }
     this.views.set(u.id, v)
     this.updateView(u, v)
     return v
@@ -273,8 +281,8 @@ export class CombatScene extends Scene {
       const total = bw + 2 + w
       const bx = -total / 2
       hpX = bx + bw + 2 + w / 2
-      v.blockBox.rect(bx, 11, bw, 12).fill({ color: PAPER })
-      v.blockTxt.position.set(bx + bw / 2, 17)
+      v.blockBox.rect(bx, 4, bw, 12).fill({ color: PAPER })
+      v.blockTxt.position.set(bx + bw / 2, 10)
       v.blockTxt.visible = true
       const pts: number[] = []
       for (let i = 0; i < 6; i++) {
@@ -284,29 +292,34 @@ export class CombatScene extends Scene {
       v.aura.poly(pts, true).stroke({ color: INK, width: 4 })
       v.aura.poly(pts, true).stroke({ color: PAPER, width: 2 })
     } else v.blockTxt.visible = false
-    v.hp.position.set(hpX, 17)
+    v.hp.position.set(hpX, 10)
     v.hpBox.clear()
     const mine = u.side !== "enemy"
-    v.hpBox.rect(hpX - w / 2, 11, w, 12).fill({ color: mine ? palette.accentDim : INK })
-    v.hpBox.rect(hpX - w / 2, 11, w, 12).stroke({ color: mine ? palette.accent : PAPER, width: 1 })
-    for (const ch of v.extras.removeChildren()) ch.destroy()
-    let x = -20
-    const add = (g: string, n: number, color: "paper" | "accent" = "paper") => {
-      const s = sprite(glyphTexture(g, color), 1, 0, 0.5)
-      s.position.set(x, -18)
-      v.extras.addChild(s)
-      const tt = txt(String(n), { size: 12, ay: 0.5, color: color === "accent" ? palette.accent : PAPER })
-      tt.position.set(x + s.width + 1, -19)
-      v.extras.addChild(tt)
-      x += s.width + tt.width + 3
+    v.hpBox.rect(hpX - w / 2, 4, w, 12).fill({ color: mine ? palette.accentDim : INK })
+    v.hpBox.rect(hpX - w / 2, 4, w, 12).stroke({ color: mine ? palette.accent : PAPER, width: 1 })
+    const bottomW = u.block > 0 ? v.blockTxt.width + 6 + 2 + w : w
+    v.bottom.scale.set(bottomW > BAND_W ? BAND_W / bottomW : 1)
+    v.bottom.y = (1 - v.bottom.scale.y) * 10
+    for (const ch of v.extras.removeChildren()) ch.destroy({ children: true })
+    const mid: [string, number, boolean][] = []
+    if (u.burn > 0) mid.push(["burn", u.burn, true])
+    if (u.fracture > 0) mid.push(["fracture", u.fracture, false])
+    if (u.stun > 0 && u.side !== "enemy") mid.push(["stun", u.stun, false])
+    if (mid.length) {
+      const band = statBand(mid)
+      band.y = -2
+      v.extras.addChild(band)
     }
-    if (u.burn > 0) add("burn", u.burn, "accent")
-    if (u.fracture > 0) add("fracture", u.fracture)
-    if (u.stun > 0) add("stun", u.stun)
     if (u.side === "hero") {
-      if (this.cs.empower) add("power", this.cs.empower, "accent")
-      if (this.cs.storedEnergy) add("energy", this.cs.storedEnergy)
-      if (this.cs.bonusDraw) add("deck", this.cs.bonusDraw)
+      const top: [string, number, boolean][] = []
+      if (this.cs.empower) top.push(["power", this.cs.empower, true])
+      if (this.cs.storedEnergy) top.push(["energy", this.cs.storedEnergy, false])
+      if (this.cs.bonusDraw) top.push(["deck", this.cs.bonusDraw, false])
+      if (top.length) {
+        const band = statBand(top)
+        band.y = -14
+        v.extras.addChild(band)
+      }
     }
     v.shield.clear()
     const ang = [0, -60, -120, 180, 120, 60][u.facing] * (Math.PI / 180)
@@ -328,6 +341,7 @@ export class CombatScene extends Scene {
       if (!v) v = this.makeView(u)
       const p = this.px(u.pos)
       v.c.position.set(p.x, p.y)
+      v.hud.position.set(p.x, p.y)
       v.c.alpha = 1
       v.c.scale.set(1)
       v.c.rotation = 0
@@ -337,6 +351,7 @@ export class CombatScene extends Scene {
     for (const [id, v] of this.views) {
       if (!alive.has(id)) {
         v.c.destroy({ children: true })
+        v.hud.destroy({ children: true })
         this.views.delete(id)
       }
     }
@@ -349,6 +364,16 @@ export class CombatScene extends Scene {
     this.drawHud()
     this.drawBar()
     this.drawHand()
+  }
+
+  protected _onTick(): void {
+    super._onTick()
+    for (const v of this.views.values()) {
+      if (v.c.destroyed || v.hud.destroyed) continue
+      v.hud.position.set(v.c.x, v.c.y)
+      v.hud.alpha = v.c.alpha
+      v.hud.visible = v.c.visible
+    }
   }
 
   private viewMods(): ReturnType<typeof computeMods> {
@@ -429,9 +454,10 @@ export class CombatScene extends Scene {
       const tt = txt(a.auto === "decoy" ? "!" : String(p), { size: 12, ay: 0.5, color: PAPER })
       tt.position.set(ic.width + 4, -1)
       const wdt = ic.width + tt.width + 7
+      if (wdt > BAND_W) c.scale.set(BAND_W / wdt)
       g.rect(0, -6, wdt, 12).fill({ color: palette.accentDim, alpha: 0.9 })
       c.addChild(g, ic, tt)
-      c.position.set(v.c.x - wdt / 2, v.c.y - 30)
+      c.position.set(v.c.x - (wdt * c.scale.x) / 2, v.c.y - 14)
       this.intents.addChild(c)
     }
     cs.enemies.forEach((u, idx) => {
@@ -471,7 +497,8 @@ export class CombatScene extends Scene {
       x += ord.width + 3
       g.rect(0, -6, x, 12).fill({ color: INK, alpha: 0.85 })
       g.rect(0, -6, x, 12).stroke({ color: SHADOW, width: 1 })
-      c.position.set(v.c.x - x / 2, v.c.y - 30)
+      if (x > BAND_W) c.scale.set(BAND_W / x)
+      c.position.set(v.c.x - (x * c.scale.x) / 2, v.c.y - 14)
       this.intents.addChild(c)
     })
   }
@@ -1346,4 +1373,36 @@ export class CombatScene extends Scene {
 
 function cardTextShort(card: Card, mods: ReturnType<typeof computeMods>): string {
   return cardText(card, getLang(), mods)
+}
+
+const BAND_W = 42
+
+function statBand(items: [string, number, boolean][]): Container {
+  const band = new Container()
+  let x = 0
+  for (const [g, n, accent] of items) {
+    const chip = statChip(g, n, accent)
+    chip.x = x
+    band.addChild(chip)
+    x += chip.width + 1
+  }
+  const w = x - 1
+  const k = w > BAND_W ? BAND_W / w : 1
+  band.scale.set(k)
+  band.x = -(w * k) / 2
+  return band
+}
+
+function statChip(glyphName: string, n: number, accent: boolean): Container {
+  const c = new Container()
+  const g = new Graphics()
+  const ic = sprite(glyphTexture(glyphName, accent ? "accent" : "paper"), 1, 0, 0.5)
+  ic.position.set(2, 0)
+  const tt = txt(String(n), { size: 13, ay: 0.5, color: PAPER })
+  tt.position.set(ic.width + 3, -1)
+  const w = ic.width + tt.width + 5
+  g.rect(0, -6, w, 12).fill({ color: INK, alpha: 0.9 })
+  g.rect(0, -6, w, 12).stroke({ color: accent ? palette.accent : PAPER, width: 1 })
+  c.addChild(g, ic, tt)
+  return c
 }
