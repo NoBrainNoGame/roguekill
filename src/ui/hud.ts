@@ -7,14 +7,17 @@ import { G, W, persist } from "../engine/services"
 import { recordRun } from "../game/meta"
 import { computeMods } from "../game/mods"
 import { STEPS_PER_ACT } from "../game/run"
-import { mutationText, relicText, statText } from "../game/text"
+import { ASPECT_DESC, mutationText, relicText, statText } from "../game/text"
 import type { Card, RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, hpBar, inspect, inspectCard, sprite, txt } from "./kit"
 
 export function inspectRelic(r: RunState["relics"][number]): void {
-  inspect(r.name[getLang()], [relicText(r, getLang()), { text: t(r.rarity), color: 0xa9a59b, size: 15 }], { icon: relicTexture(r.icon), iconScale: 3 })
+  const lang = getLang()
+  const lines: { text: string; color?: number; size?: number }[] = [{ text: relicText(r, lang) }, { text: t(r.rarity), color: 0xa9a59b, size: 15 }]
+  if (r.aspect) lines.push({ text: ASPECT_DESC[r.aspect][lang], color: palette.accent, size: 15 })
+  inspect(r.name[lang], lines, { icon: relicTexture(r.icon), iconScale: 3 })
 }
 
 export function relicStrip(run: RunState, maxW: number, onRelic?: () => void): Container {

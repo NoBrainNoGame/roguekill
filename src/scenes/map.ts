@@ -27,7 +27,7 @@ import type { Card, Consumable, PickPurpose, Relic } from "../game/types"
 import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { doorTexture, glyphTexture, potionTexture, relicTexture } from "../gfx/sprites"
-import { abandonRun, relicStrip, showDeck, showMenu } from "../ui/hud"
+import { abandonRun, inspectRelic, relicStrip, showDeck, showMenu } from "../ui/hud"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
 
@@ -349,7 +349,7 @@ function renderRewardItems(scene: Scene, y0: number): number {
 }
 
 function inspectRelic2(r: Relic) {
-  inspect(r.name[getLang()], [relicText(r, getLang())], { icon: relicTexture(r.icon), iconScale: 3 })
+  inspectRelic(r)
 }
 
 export class RestScene extends MapScene {

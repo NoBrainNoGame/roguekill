@@ -15,6 +15,7 @@ const UI = {
   hp: { fr: "PV", en: "HP" },
   deck: { fr: "Deck", en: "Deck" },
   aspects: { fr: "Aspects", en: "Aspects" },
+  aspectHint: { fr: "Appui long sur une carte pour lire son aspect.", en: "Long-press a card to read its aspect." },
   passive: { fr: "Passif", en: "Passive" },
   start: { fr: "Partir", en: "Depart" },
   chooseDoor: { fr: "Choisis une porte", en: "Choose a door" },

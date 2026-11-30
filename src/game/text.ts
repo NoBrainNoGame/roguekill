@@ -120,15 +120,15 @@ export function cardKeywords(card: Card): string[] {
 }
 
 export const ASPECT_DESC: Record<string, Loc> = {
-  void: L("Vide : pousser, attirer, gouffres.", "Void: push, pull, chasms."),
-  ember: L("Braise : brûlure et zones.", "Ember: burn and areas."),
-  crystal: L("Cristal : armure, cristaux, armure offensive.", "Crystal: block, crystals, offensive block."),
-  rift: L("Faille : téléportation, échange, charge.", "Rift: teleport, swap, charge."),
-  entropy: L("Entropie : fracture, frappes multiples.", "Entropy: fracture, multi-hits."),
-  echo: L("Écho : chaînes et cartes rapides.", "Echo: chains and quick cards."),
-  eye: L("Œil : pioche, énergie, étourdissement.", "Eye: draw, energy, stun."),
-  hunger: L("Faim : payer en PV, vol de vie, corruption.", "Hunger: pay with HP, lifesteal, corruption."),
-  neutral: L("Neutre.", "Neutral."),
+  void: L("Vide : déplacer les ennemis. Repousser et attirer pour les jeter dans les gouffres, les écraser contre les obstacles ou les placer dans les tirs de leurs alliés. Peut créer des gouffres.", "Void: move enemies around. Push and pull them into chasms, slam them into obstacles or into their allies' shots. Can create chasms."),
+  ember: L("Braise : dégâts sur la durée. Applique la Brûlure, frappe des zones et embrase le sol. Fort contre les groupes et les ennemis qui restent en place.", "Ember: damage over time. Applies Burn, hits areas and sets the ground ablaze. Strong against groups and enemies that stay put."),
+  crystal: L("Cristal : défense qui devient attaque. Beaucoup d'Armure, des dégâts égaux à ton Armure, et des cristaux pour bloquer les tirs ou écraser les ennemis poussés.", "Crystal: defense that turns into offense. Lots of Block, damage equal to your Block, and crystals to stop shots or crush pushed enemies."),
+  rift: L("Faille : mobilité. Téléportation, échange de place avec un ennemi et charges. Sert à esquiver les attaques et à frapper de dos.", "Rift: mobility. Teleports, swapping places with an enemy and charges. Used to dodge attacks and strike from behind."),
+  entropy: L("Entropie : affaiblir puis briser. Applique la Fracture (+X dégâts subis par coup), frappe plusieurs fois et inflige des dégâts multipliés par la Fracture.", "Entropy: weaken, then shatter. Applies Fracture (+X damage taken per hit), hits several times and deals damage multiplied by Fracture."),
+  echo: L("Écho : enchaîner les cartes. Cartes bon marché, et Chaîne : +X dégâts et Armure par carte déjà jouée ce tour. Récompense les longs tours.", "Echo: chain your cards. Cheap cards, and Chain: +X damage and Block per card already played this turn. Rewards long turns."),
+  eye: L("Œil : contrôle et information. Pioche, Énergie, Étourdissement et Démasque des ennemis Voilés.", "Eye: control and information. Draw, Energy, Stun and Unmask Veiled enemies."),
+  hunger: L("Faim : payer pour frapper fort. Cartes puissantes qui coûtent des PV ou de la Corruption, vol de vie et soins en tuant. Certaines reliques transforment la Corruption en force.", "Hunger: pay to hit hard. Powerful cards that cost HP or Corruption, lifesteal and healing on kills. Some relics turn Corruption into strength."),
+  neutral: L("Neutre : cartes de base, sans aspect. Elles ne déclenchent pas les reliques liées à un aspect.", "Neutral: basic cards with no aspect. They do not trigger aspect relics."),
 }
 
 export const aspectName = (a: string, lang: Lang) => ASPECT_LABEL[a as keyof typeof ASPECT_LABEL][lang]

@@ -7,7 +7,7 @@ import { Rng, seedFrom } from "../engine/rng"
 import { G, W, persist } from "../engine/services"
 import { recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/meta"
 import { accentHue, chooseHero, newRun, rerollHero } from "../game/run"
-import { ASPECT_DESC, aspectName, cardText, relicText } from "../game/text"
+import { aspectName, cardText, relicText } from "../game/text"
 import { computeMods } from "../game/mods"
 import type { Card, HeroDef } from "../game/types"
 import { generateHero } from "../gen/heroes"
@@ -107,7 +107,7 @@ export class TitleScene extends Scene {
       const ok = G.meta.unlocked.includes(u.id)
       return { text: `${ok ? "◆" : "◇"} ${u.name[lang]} — ${ok ? t("unlocked") : u.cond[lang]}`, color: ok ? palette.accent : PAPER, size: 16 }
     })
-    const asp = unlockedAspects(G.meta.unlocked).map((a) => ASPECT_DESC[a][lang]).join(" ")
+    const asp = `${t("aspects")} : ${unlockedAspects(G.meta.unlocked).map((a) => aspectName(a, lang)).join(", ")}. ${t("aspectHint")}`
     inspect(t("codex"), [...lines, { text: asp, color: 0xa9a59b, size: 15 }, { text: t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), color: 0xa9a59b, size: 15 }])
   }
 }

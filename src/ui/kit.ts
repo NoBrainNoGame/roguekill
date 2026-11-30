@@ -4,7 +4,7 @@ import { getLang, t } from "../engine/i18n"
 import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
-import { cardKeywords, cardText, cardTitle, KEYWORDS, targetLabel } from "../game/text"
+import { ASPECT_DESC, cardKeywords, cardText, cardTitle, KEYWORDS, targetLabel } from "../game/text"
 import type { Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { cardIconTexture, glyphTexture } from "../gfx/sprites"
@@ -217,6 +217,7 @@ export function inspectCard(card: Card, mods?: Mods): void {
   const lines: InspectLine[] = [
     { text: `${t("cost", { n: card.cost })} · ${targetLabel(card.target, lang)} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
     { text: cardText(card, lang, mods), size: 19 },
+    { text: ASPECT_DESC[card.aspect][lang], color: palette.accent, size: 15 },
   ]
   for (const k of cardKeywords(card)) if (KEYWORDS[k]) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
   inspect(cardTitle(card, lang), lines, { icon: cardIconTexture(card.icon, card.aspect), iconScale: 3 })
