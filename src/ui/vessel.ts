@@ -1,0 +1,242 @@
+import { Container, Graphics, Rectangle } from "pixi.js"
+import { getLang, loc, t } from "../engine/i18n"
+import { press } from "../engine/pixi"
+import { G, W } from "../engine/services"
+import { computeMods } from "../game/mods"
+import { STEPS_PER_ACT } from "../game/run"
+import { ASPECT_DESC, aspectName, cardText, mutationText, relicText } from "../game/text"
+import { ALL_ASPECTS, type Card, type RunState } from "../game/types"
+import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
+import { creatureTexture, glyphTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { inspectRelic, overlayBase } from "./hud"
+import { box, button, cardView, CARD_H, CARD_W, hpBar, inspect, inspectCard, sprite, txt } from "./kit"
+
+export type VesselTab = "vessel" | "deck" | "relics"
+
+const GREY = 0xa9a59b
+
+export function showVessel(tab: VesselTab = "vessel"): void {
+  const run = G.run
+  if (!run) return
+  const { layer, close } = overlayBase()
+  const tabs: [VesselTab, string][] = [
+    ["vessel", t("vessel")],
+    ["deck", `${t("deck")} ${run.deck.length}`],
+    ["relics", `${t("relics")} ${run.relics.length + run.mutations.length}`],
+  ]
+  const tw = (W - 16 - 8) / 3
+  tabs.forEach(([id, label], i) => {
+    const b = button(label, tw, 36, () => {
+      if (id === tab) return
+      close()
+      showVessel(id)
+    }, { accent: id === tab, size: 17 })
+    b.position.set(8 + i * (tw + 4), 8)
+    layer.addChild(b)
+  })
+  const top = 52
+  const bottom = G.H - 58
+  const viewH = bottom - top
+  const content = new Container()
+  const mask = new Graphics()
+  mask.rect(0, top, W, viewH).fill({ color: 0xffffff })
+  layer.addChild(mask)
+  const view = new Container()
+  view.position.set(0, top)
+  view.mask = mask
+  view.addChild(content)
+  layer.addChild(view)
+  let h = 0
+  if (tab === "vessel") h = vesselTab(run, content)
+  else if (tab === "deck") h = deckTab(run, content)
+  else h = relicsTab(run, content)
+  content.hitArea = new Rectangle(0, 0, W, Math.max(viewH, h))
+  let scrollY = 0
+  const scrollBy = (dy: number) => {
+    scrollY = Math.max(Math.min(0, viewH - h - 10), Math.min(0, scrollY + dy))
+    content.y = scrollY
+  }
+  press(content, { dragStart: () => {}, dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale) })
+  const closeB = button(t("close"), 180, 42, close)
+  closeB.position.set(W / 2 - 90, G.H - 50)
+  layer.addChild(closeB)
+}
+
+function section(c: Container, y: number, title: string): number {
+  const tt = txt(title, { size: 18, color: palette.accent })
+  tt.position.set(12, y)
+  const line = new Graphics()
+  line.rect(12, y + 22, W - 24, 1).fill({ color: SHADOW })
+  c.addChild(tt, line)
+  return y + 30
+}
+
+function para(c: Container, y: number, text: string, o: { color?: number; size?: number; x?: number } = {}): number {
+  const x = o.x ?? 12
+  const tt = txt(text, { size: o.size ?? 16, color: o.color ?? PAPER, wrap: W - x - 12, lineHeight: Math.round((o.size ?? 16) * 0.9) })
+  tt.position.set(x, y)
+  c.addChild(tt)
+  return y + tt.height + 4
+}
+
+function vesselTab(run: RunState, c: Container): number {
+  const lang = getLang()
+  const hp = run.combat?.hero.hp ?? run.hp
+  const s = sprite(creatureTexture(run.heroSprite, 12, 1, "hero"), 5, 0, 0)
+  s.position.set(12, 4)
+  c.addChild(s)
+  const nx = 12 + s.width + 12
+  const name = txt(loc(run.heroName), { size: 21, color: palette.accent, wrap: W - nx - 12, lineHeight: 19 })
+  name.position.set(nx, 6)
+  c.addChild(name)
+  let ry = 6 + name.height + 4
+  const bar = hpBar(hp, run.maxHp, 90, 8)
+  bar.position.set(nx, ry + 5)
+  c.addChild(bar)
+  const hpT = txt(`${t("hp")} ${Math.max(0, hp)}/${run.maxHp}`, { size: 17 })
+  hpT.position.set(nx + 98, ry)
+  c.addChild(hpT)
+  ry += 22
+  const stat = (glyphName: string, label: string, color: number = PAPER) => {
+    const g = sprite(glyphTexture(glyphName, color === PAPER ? "paper" : "accent"), 2, 0, 0.5)
+    g.position.set(nx, ry + 9)
+    const tt = txt(label, { size: 17, color })
+    tt.position.set(nx + 18, ry)
+    c.addChild(g, tt)
+    ry += 22
+  }
+  stat("gold", t("gold", { n: run.gold }))
+  if (run.corruption) stat("corruption", `${t("corruption")} ${run.corruption}`, palette.accent)
+  stat("door", `${t("act", { n: run.act })} · ${run.step >= STEPS_PER_ACT ? "boss" : t("step", { n: run.step + 1, m: STEPS_PER_ACT })}`)
+  let y = Math.max(s.height + 12, ry + 6)
+
+  y = section(c, y, t("aspects"))
+  for (const a of run.aspects) {
+    const n = run.deck.filter((x) => x.aspect === a).length
+    y = para(c, y, `${aspectName(a, lang)} (${n})`, { color: palette.accent, size: 17 })
+    const d = ASPECT_DESC[a][lang].replace(/^[^:]+:\s*/, "")
+    y = para(c, y, d.charAt(0).toUpperCase() + d.slice(1), { color: GREY, size: 15 })
+  }
+
+  const passive = run.relics[0]
+  if (passive) {
+    y = section(c, y, t("passive"))
+    const row = relicRow(passive.icon, passive.name[lang], relicText(passive, lang), false)
+    row.position.set(12, y)
+    press(row, { tap: () => inspectRelic(passive), long: () => inspectRelic(passive) })
+    c.addChild(row)
+    y += row.height + 8
+  }
+
+  y = section(c, y, `${t("consumables")} ${run.consumables.length}/3`)
+  if (!run.consumables.length) y = para(c, y, t("noConsumable"), { color: GREY })
+  for (const k of run.consumables) {
+    const row = relicRow(k.icon, k.name[lang], cardText(k.card, lang), true)
+    row.position.set(12, y)
+    press(row, { tap: () => inspect(k.name[lang], [cardText(k.card, lang)], { icon: potionTexture(k.icon) }) })
+    c.addChild(row)
+    y += row.height + 6
+  }
+
+  y = section(c, y, t("runStats"))
+  const st = run.stats
+  const lines = [
+    t("kills", { n: st.kills }),
+    `${t("statVoid")} : ${st.voidKills} · ${t("statBump")} : ${st.bumpKills} · ${t("statFriendly")} : ${st.friendlyKills}`,
+    `${t("statTurns")} : ${st.turns} · ${t("statDamage")} : ${st.damageTaken}`,
+    `${t("statBestTurn")} : ${st.maxCardsInTurn} · ${t("statFlawless")} : ${st.flawless}`,
+    t("seed", { n: run.seed }),
+  ]
+  for (const l of lines) y = para(c, y, l, { color: GREY, size: 16 })
+  return y + 10
+}
+
+function relicRow(icon: number, name: string, text: string, potion: boolean): Container {
+  const row = new Container()
+  const w = W - 24
+  const desc = txt(text, { size: 15, color: GREY, wrap: w - 52, lineHeight: 14 })
+  const hgt = Math.max(46, 26 + desc.height + 4)
+  row.addChild(box(w, hgt, { border: SHADOW }))
+  const ic = sprite(potion ? potionTexture(icon) : relicTexture(icon), 2.5, 0.5, 0.5)
+  ic.position.set(24, hgt / 2)
+  row.addChild(ic)
+  const nt = txt(name, { size: 18, wrap: w - 52 })
+  nt.position.set(46, 4)
+  desc.position.set(46, 24)
+  row.addChild(nt, desc)
+  return row
+}
+
+function groupCards(cards: Card[]): { card: Card; count: number }[] {
+  const out: { card: Card; count: number }[] = []
+  for (const c of cards) {
+    const k = JSON.stringify([c.effects, c.target, c.cost, c.upgraded])
+    const g = out.find((x) => JSON.stringify([x.card.effects, x.card.target, x.card.cost, x.card.upgraded]) === k)
+    if (g) g.count++
+    else out.push({ card: c, count: 1 })
+  }
+  return out.sort((a, b) => a.card.cost - b.card.cost)
+}
+
+function deckTab(run: RunState, c: Container): number {
+  const lang = getLang()
+  const mods = computeMods(run)
+  const order = [...run.aspects, ...ALL_ASPECTS.filter((a) => !run.aspects.includes(a)), "neutral" as const]
+  let y = 4
+  const cols = 4
+  const gap = (W - cols * CARD_W) / (cols + 1)
+  y = para(c, y, `${run.deck.length}/15 · ${t("deckHint")}`, { color: GREY, size: 15 })
+  for (const a of order) {
+    const cards = run.deck.filter((x) => x.aspect === a)
+    if (!cards.length) continue
+    y = section(c, y + 4, `${aspectName(a, lang)} (${cards.length})`)
+    groupCards(cards).forEach((g, i) => {
+      const cv = cardView(g.card, { mods })
+      cv.position.set(gap + (i % cols) * (CARD_W + gap), y + Math.floor(i / cols) * (CARD_H + 10))
+      if (g.count > 1) {
+        const b = new Graphics()
+        b.rect(CARD_W - 26, CARD_H - 12, 28, 16).fill({ color: palette.accent })
+        const bt = txt(`×${g.count}`, { size: 15, ax: 0.5, ay: 0.5, color: INK })
+        bt.position.set(CARD_W - 12, CARD_H - 4)
+        cv.addChild(b, bt)
+      }
+      press(cv, { tap: () => inspectCard(g.card, mods), long: () => inspectCard(g.card, mods) })
+      c.addChild(cv)
+    })
+    const n = groupCards(cards).length
+    y += Math.ceil(n / cols) * (CARD_H + 10)
+  }
+  return y + 10
+}
+
+function relicsTab(run: RunState, c: Container): number {
+  const lang = getLang()
+  let y = 4
+  y = section(c, y, `${t("relics")} (${run.relics.length})`)
+  run.relics.forEach((r, i) => {
+    const row = relicRow(r.icon, `${r.name[lang]}${i === 0 ? ` · ${t("passive")}` : ""}`, relicText(r, lang), false)
+    row.position.set(12, y)
+    press(row, { tap: () => inspectRelic(r), long: () => inspectRelic(r) })
+    c.addChild(row)
+    y += row.height + 6
+  })
+  y = section(c, y + 6, `${t("mutations")} (${run.mutations.length})`)
+  if (!run.mutations.length) y = para(c, y, t("noMutation"), { color: GREY })
+  for (const m of run.mutations) {
+    const row = new Container()
+    const w = W - 24
+    const desc = txt(mutationText(m, lang).join(" · "), { size: 15, color: GREY, wrap: w - 52, lineHeight: 14 })
+    const hgt = Math.max(46, 28 + desc.height)
+    row.addChild(box(w, hgt, { border: SHADOW }))
+    const ic = sprite(mutationTexture(m.icon), 2.5, 0.5, 0.5)
+    ic.position.set(24, hgt / 2)
+    const nt = txt(m.name[lang], { size: 18, color: palette.accent })
+    nt.position.set(46, 4)
+    desc.position.set(46, 24)
+    row.addChild(ic, nt, desc)
+    row.position.set(12, y)
+    c.addChild(row)
+    y += hgt + 6
+  }
+  return y + 10
+}

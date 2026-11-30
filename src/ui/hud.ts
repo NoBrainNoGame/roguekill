@@ -7,10 +7,11 @@ import { G, W, persist } from "../engine/services"
 import { recordRun } from "../game/meta"
 import { computeMods } from "../game/mods"
 import { STEPS_PER_ACT } from "../game/run"
-import { ASPECT_DESC, mutationText, relicText, statText } from "../game/text"
+import { ASPECT_DESC, mutationText, relicText } from "../game/text"
 import type { Card, RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { showVessel } from "./vessel"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, hpBar, inspect, inspectCard, sprite, txt } from "./kit"
 
 export function inspectRelic(r: RunState["relics"][number]): void {
@@ -59,6 +60,10 @@ export function topBar(run: RunState, onMenu: () => void, hp = run.hp, maxHp = r
   const bar = hpBar(hp, maxHp, 54, 8)
   bar.position.set(28, 12)
   c.addChild(bar)
+  const hpZone = new Container()
+  hpZone.hitArea = new Rectangle(0, 0, 150, 30)
+  press(hpZone, { tap: () => (audio.play("ui"), showVessel()) })
+  c.addChild(hpZone)
   const hpT = txt(`${Math.max(0, hp)}/${maxHp}`, { size: 18 })
   hpT.position.set(87, 5)
   c.addChild(hpT)
@@ -104,7 +109,7 @@ export function topBar(run: RunState, onMenu: () => void, hp = run.hp, maxHp = r
   return c
 }
 
-function overlayBase(): { layer: Container; close: () => void } {
+export function overlayBase(): { layer: Container; close: () => void } {
   closeInspector()
   const layer = new Container()
   const bg = new Graphics()
@@ -185,17 +190,11 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     y += 50
   }
   add(t("resume"), close, true)
-  if (run && run.deck.length) add(t("viewDeck"), () => showDeck(run.deck, `${t("deck")} (${run.deck.length}/15)`))
-  if (run && (run.relics.length || run.mutations.length)) {
-    add(`${t("relics")} · ${t("mutations")}`, () => {
-      const lang = getLang()
-      const lines = [...run.relics.map((r) => `• ${r.name[lang]} — ${relicText(r, lang)}`), ...run.mutations.map((m) => `• ${m.name[lang]} — ${mutationText(m, lang).join(" / ")}`)]
-      const mods = computeMods(run)
-      void mods
-      void statText
-      inspect(`${t("relics")} · ${t("mutations")}`, lines.map((l) => ({ text: l, size: 15 })))
+  if (run && run.deck.length)
+    add(t("vessel"), () => {
+      close()
+      showVessel()
     })
-  }
   add(t("language"), () => {
     G.settings.lang = getLang() === "fr" ? "en" : "fr"
     setLang(G.settings.lang)

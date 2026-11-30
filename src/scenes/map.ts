@@ -1,6 +1,7 @@
 import { BALANCE } from "../game/balance"
 import type { Roulette } from "../engine/roulette"
 import { Fakes } from "./fakes"
+import { showVessel } from "../ui/vessel"
 import { Container, Graphics } from "pixi.js"
 import { audio } from "../engine/audio"
 import { buzz } from "../engine/haptics"
@@ -214,7 +215,7 @@ export class DoorsScene extends MapScene {
       this.root.addChild(c)
       roll?.wrap(c, 500 + i * 450, () => doorView({ type: fakes.door(), veiled: false, seed: fakes.number(0, 99) }))
     })
-    const deckB = button(`${t("deck")} (${run.deck.length})`, 150, 40, () => showDeck(run.deck, `${t("deck")} (${run.deck.length}/15)`))
+    const deckB = button(t("vessel"), 150, 40, () => showVessel())
     deckB.position.set(W / 2 - 75, G.H - 56)
     this.root.addChild(deckB)
   }
