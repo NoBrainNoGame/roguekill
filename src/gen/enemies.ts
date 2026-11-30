@@ -46,8 +46,12 @@ const BODY_OF: Partial<Record<Behavior, number[]>> = {
   healer: [5, 1],
 }
 
-function pickTraits(rng: Rng, pool: Trait[], count: number): Trait[] {
+const ALL_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying", "pyrophore", "mirage", "explosive", "regen", "thorns", "berserk", "veiled", "splitting"]
+
+function pickTraits(rng: Rng, preferred: Trait[], count: number): Trait[] {
   const out: Trait[] = []
+  const base = rng.chance(0.6) ? preferred : [...preferred, ...ALL_TRAITS.filter((t) => !preferred.includes(t) && t !== "mirage")]
+  const pool = [...new Set(base)]
   const avail = traitFilter ? pool.filter(traitFilter) : [...pool]
   while (out.length < count && avail.length) {
     const t = avail.splice(Math.floor(rng.next() * avail.length), 1)[0]
@@ -119,7 +123,12 @@ function generateBestiaryInner(rng: Rng, act: number, unlocked?: string[]): Best
     const b = rng.pick(fresh.length ? fresh : pool)
     used.add(b)
     const traitCount = act === 1 ? (rng.chance(0.35) ? 1 : 0) : act === 2 ? (rng.chance(0.75) ? 1 : 0) : rng.int(1, 2)
-    return makeSpecies(rng, `a${act}s${i}`, act, [b], "normal", traitCount)
+    const others = [...melee, ...ranged, ...artillery, ...support].filter((x) => x !== b && !pool.includes(x))
+    const dual = others.length && rng.chance(act === 1 ? 0.15 : act === 2 ? 0.3 : 0.45)
+    const behaviors: Behavior[] = dual ? [b, rng.pick(others)] : [b]
+    const sp = makeSpecies(rng, `a${act}s${i}`, act, behaviors, "normal", traitCount)
+    if (dual) sp.dmg = Math.max(1, Math.round(sp.dmg * 0.7))
+    return sp
   })
   const minion = makeSpecies(rng, `a${act}m`, act, ["brute"], "minion", rng.chance(0.4) ? 1 : 0)
   minion.traits = minion.traits.filter((t) => t === "explosive" || t === "flying" || t === "swift")
@@ -176,5 +185,5 @@ export function threatOf(s: Species): number {
   const b = s.behaviors[0]
   const table: Record<Behavior, number> = { brute: 1, archer: 1.2, mortar: 1.1, charger: 1.1, hexer: 1, summoner: 1.3, guardian: 0.9, kamikaze: 0.7, harpooner: 1.1, shover: 1, leech: 1.1, blinker: 0.9, pyro: 1, healer: 0.7 }
   const base = table[b] ?? 1
-  return base + s.traits.length * 0.25
+  return base + s.traits.length * 0.25 + (s.tier === "normal" && s.behaviors.length > 1 ? 0.35 : 0)
 }
