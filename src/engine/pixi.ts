@@ -218,6 +218,7 @@ export abstract class Scene extends Composite {
     this.root = new Container()
     G.scenes.addChild(this.root)
     this._builtH = G.H
+    G.scene = this
     this.build()
   }
 

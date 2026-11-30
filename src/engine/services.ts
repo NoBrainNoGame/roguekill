@@ -19,6 +19,7 @@ export const G = {
   lock: 0,
   glitchBoost: 0,
   dbg: {} as Record<string, number>,
+  scene: null as unknown,
 }
 
 export function persist(): void {

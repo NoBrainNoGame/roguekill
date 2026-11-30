@@ -125,6 +125,8 @@ Tout ce que le joueur n'utilise pas, ou qui se produit sur le plateau, peut alim
 
 ## Ennemis
 
+- **Gardiens (boss)** : Carapace (Armure à chaque fin de tour ennemi, 4/6/8 selon l'acte), Tenace (après un étourdissement, immunisé 3 tours), se rattrape au bord du vide (collision ×2 au lieu de tomber), phase 2 sous 50 % PV (+2 attaques, 2 renforts), Furie quand il est seul (+1 attaque par tour, cumulatif).
+
 Chaque run génère un bestiaire par acte (espèces récurrentes, donc apprenables). Une espèce = comportement + traits + stats + sprite + nom.
 
 Comportements (14) : Cogneur (frappe large), Tireur (ligne), Bombardier (zone différée), Chargeur (fonce et pousse), Envoûteur (malédiction qui suit le héros), Pondeuse (invoque), Gardien (protège), Kamikaze (explose en mourant), Harponneur (attire vers lui), Bousculeur (repousse de 2), Sangsue (vol de vie), Clignoteur (se téléporte au contact), Incendiaire (zone de feu + brasiers), Guérisseur (soigne ses alliés). Chaque acte tire 6 espèces dans des familles variées (mêlée, distance, artillerie, soutien), sans doublon.
@@ -134,6 +136,10 @@ Traits : Blindé, Voilé (intention cachée tant que le héros n'est pas adjacen
 Boss : un par acte, deux actions par tour, change de phase à 50 % PV.
 
 ## Run
+
+- **Événements à pari** : Joueur de dés, Coffre suintant, Forge instable, Oracle, Nid palpitant, Pèlerin blessé ; chaque choix affiche ses chances.
+- **Noms et sprites dérivés des effets** (`src/gen/naming.ts`, `src/gfx/effectIcons.ts`) : icône de carte = silhouette de l'effet principal + marques des effets secondaires + texture de la lignée ; relique = cadre du déclencheur + symbole de l'effet ; fiole selon l'effet ; le héros mélange les traits de toutes ses lignées.
+- **Deck** : 20 cartes maximum ; annuler un remplacement laisse la carte de récompense disponible (ou rembourse l'achat).
 
 - Un héros généré (nom, sprite, PV, 2 aspects, passif, consommable, deck de départ), révélé élément par élément façon roulette, avec relance illimitée.
 - 3 actes × 6 étapes + boss. À chaque étape, 2-3 portes (certaines voilées) : Combat, Élite, Repos, Bazar, Événement, Trésor.
@@ -156,7 +162,8 @@ Le jeu commence volontairement simple et s'enrichit en jouant (`src/game/unlocks
 - **Cristaux** : 6 PV ; en éclatant ils libèrent une puissance égale à leurs PV avant le choc. Trois sortes : dégâts (aux ennemis adjacents), soin (la moitié, pour toi), armure (autant d'Armure).
 - **Assemblage procédural à chaque run** : il n'existe plus de modèles de cartes fixes (sauf Frappe, Garde, Pas). Un catalogue de 45 effets individuels (effets principaux avec leurs ciblages possibles, effets secondaires) est assemblé au lancement de chaque run en modèles inédits, pour le neutre et chaque lignée éveillée (`composeTemplates`, `src/gen/cards.ts`). Les reliques combinent un déclencheur débloqué et un effet compatible, valorisés selon la fréquence du déclencheur (`composeRelic`). Les espèces ennemies peuvent combiner deux comportements et tirent leurs traits parmi tous les traits débloqués. On ne débloque que des effets individuels (`fx:*`, déclencheurs `relic:*`, comportements, traits, terrains).
 - **Révélations (effets)** : points gagnés à chaque run (+1 salle, +2 élite, +3 gardien, +6 victoire, +2 par Profondeur en cas de victoire). 21 paliers dans l'ordre : paquets de cartes et de déclencheurs de reliques, puis ennemis avancés avec leurs traits, puis terrains Brasier, Faille, Sanctuaire.
-- **Trophées de victoire** : chaque victoire révèle un trophée de 3 effets introuvables autrement (Rejouer, Géode, reliques d'illusion ; Exécution, Surcharge, remélange ; Gouffre, Clairvoyance, reliques de conversion).
+- **Trophées de victoire** (6) : chaque victoire révèle le prochain trophée dont les lignées sont éveillées, avec des effets introuvables autrement : Écho + Cristal (Rejouer, reliques d'illusion), Faim + Forge (Exécution, Surcharge, remélange), Vide + Œil (Gouffre, reliques d'échelle), Entropie + Faille (Décomposition : Fracture à tous), Forge (Calibrage : +puissance aux automates), Braise + Cristal (Fournaise : double la Brûlure).
+- **Effets neutres à révéler** : Affaiblit X (réduit l'attaque annoncée), Épines X (riposte jusqu'au prochain tour), Pille X (éclats par ennemi touché).
 - **Profondeurs** : chaque victoire ouvre la profondeur suivante (8 max), choisie sur l'écran du héros, effets cumulés : élites ×2, repos 15 %, ennemis +10 % PV, +1 trait pour élites et gardiens, le Cœur du Vide (gardien à 3 comportements) à l'acte 3, mutation néfaste au départ, Rage dès le tour 4, attaques ennemies +1.
 - **Panthéon** : chaque héros vainqueur y est gravé (aspects, profondeur, seed, deck final, reliques). Le bouton Héritage lance une run avec ses aspects et son passif.
 - **Exploits** : déblocages par haut fait (familles de reliques, portes Faille, événements, héros à trois aspects).
