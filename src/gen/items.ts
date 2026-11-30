@@ -148,18 +148,130 @@ export const RELIC_TPLS: RelicTpl[] = [
   R("forge", "rare", "turnEnd", () => ({ k: "empower", n: 1 }), { aspect: "forge", scale: "allies" }),
 ]
 
+interface TrigInfo {
+  mult: number
+  aspect?: Aspect
+  family?: string
+  every?: [number, number]
+  only?: RelicEffect["k"][]
+}
+
+const TRIGGERS: Partial<Record<Trigger, TrigInfo>> = {
+  combatStart: { mult: 3 },
+  turnStart: { mult: 1, every: [1, 3] },
+  kill: { mult: 1.2 },
+  damaged: { mult: 1 },
+  move: { mult: 0.8 },
+  turnEnd: { mult: 1 },
+  healed: { mult: 1 },
+  aspectPlayed: { mult: 0.7 },
+  push: { mult: 0.7, aspect: "void" },
+  bump: { mult: 0.9, aspect: "void" },
+  cardsPlayed: { mult: 1.3, every: [3, 4] },
+  burnTick: { mult: 0.4, aspect: "ember" },
+  exhaust: { mult: 1.1 },
+  zeroCost: { mult: 0.8 },
+  reshuffle: { mult: 2 },
+  consumable: { mult: 2.5 },
+  stunned: { mult: 1.2, aspect: "eye" },
+  crystalBreak: { mult: 1, aspect: "crystal" },
+  terrainMade: { mult: 1 },
+  voidFall: { mult: 1.8, aspect: "void" },
+  illusion: { mult: 2 },
+  summoned: { mult: 1.1, aspect: "forge" },
+  contagion: { mult: 1.2, aspect: "ember" },
+  disintegrate: { mult: 1.3, aspect: "entropy" },
+  riftUsed: { mult: 0.9, aspect: "rift" },
+  ghostPlayed: { mult: 0.7, aspect: "echo" },
+  charmed: { mult: 1.4, aspect: "eye" },
+}
+
+interface PayInfo {
+  unit: number
+  aspect?: Aspect
+  triggers?: Trigger[]
+  max?: number
+}
+
+const PAYLOADS: Partial<Record<RelicEffect["k"], PayInfo>> = {
+  block: { unit: 1 },
+  draw: { unit: 3, max: 2 },
+  energy: { unit: 5, max: 1 },
+  dmgAdjacent: { unit: 1.2 },
+  dmgRandom: { unit: 1 },
+  burnRandom: { unit: 1, aspect: "ember" },
+  burnAll: { unit: 2.5, aspect: "ember", max: 3 },
+  fractureRandom: { unit: 1.2, aspect: "entropy" },
+  fractureAll: { unit: 3, aspect: "entropy", max: 2 },
+  heal: { unit: 1.5 },
+  thorns: { unit: 1, triggers: ["damaged"] },
+  empower: { unit: 1 },
+  storeEnergy: { unit: 4, triggers: ["turnEnd"], max: 1 },
+  nextDraw: { unit: 3, triggers: ["turnEnd"], max: 1 },
+  moves: { unit: 2.5, max: 2 },
+  feast: { unit: 6, aspect: "hunger", max: 1 },
+  gold: { unit: 0.25 },
+  summonAuto: { unit: 3, aspect: "forge", max: 3 },
+}
+
+const AUTOS_BASE = ["turret", "drone", "decoy"] as const
+
+function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: Aspect[]; families: string[]; unlocked?: string[] }): Relic | null {
+  const has = (a?: Aspect) => !a || opts.aspects.includes(a)
+  const trigs = (Object.keys(TRIGGERS) as Trigger[]).filter((t) => {
+    const ti = TRIGGERS[t]!
+    if (opts.unlocked && !triggerUnlocked(opts.unlocked, t)) return false
+    if (t === "aspectPlayed" && !opts.aspects.length) return false
+    return has(ti.aspect)
+  })
+  if (!trigs.length) return null
+  const trigger = rng.pick(trigs)
+  const ti = TRIGGERS[trigger]!
+  const pays = (Object.keys(PAYLOADS) as RelicEffect["k"][]).filter((k) => {
+    const pi = PAYLOADS[k]!
+    if (pi.triggers && !pi.triggers.includes(trigger)) return false
+    return has(pi.aspect)
+  })
+  if (!pays.length) return null
+  const k = rng.pick(pays)
+  const pi = PAYLOADS[k]!
+  const rarity: Rarity = opts.rarity ?? (rng.chance(0.3) ? "rare" : "common")
+  const budget = (rarity === "common" ? 3 : rarity === "rare" ? 5 : 7.5) * ti.mult
+  let every = ti.every ? rng.int(ti.every[0], ti.every[1]) : undefined
+  let value = budget * (every ?? 1)
+  let n = Math.round(value / pi.unit + rng.float(-0.3, 0.3))
+  if (n < 1) {
+    const need = Math.min(4, Math.ceil(pi.unit / Math.max(0.1, budget)))
+    every = Math.max(every ?? 1, need)
+    value = budget * every
+    n = Math.max(1, Math.round(value / pi.unit))
+  }
+  if (pi.max) n = Math.min(pi.max, n)
+  if (every === 1) every = undefined
+  const aspect = trigger === "aspectPlayed" ? rng.pick(opts.aspects) : ti.aspect ?? pi.aspect
+  const effect: RelicEffect = k === "summonAuto" ? { k: "summonAuto", auto: rng.pick([...AUTOS_BASE]), n } : ({ k, n } as RelicEffect)
+  const noun = rng.pick(RELIC_NOUNS)
+  const name = nounPhrase(rng, noun, aspect ?? rng.pick([...opts.aspects, "neutral" as const]))
+  return { uid: opts.uid, name, trigger, aspect, every, effect, rarity, icon: Math.floor(rng.next() * 2 ** 31), family: ti.aspect ?? "core" }
+}
+
 export function generateRelic(
   rng: Rng,
   opts: { uid: string; rarity?: Rarity; aspects: Aspect[]; families: string[]; exclude?: Relic[]; unlocked?: string[] },
 ): Relic {
+  if (!rng.chance(0.25)) {
+    const composed = composeRelic(rng, opts)
+    if (composed) return composed
+  }
   const pool = RELIC_TPLS.filter((t) => {
+    if (t.trigger !== "passive" && !t.scale && !t.cond) return false
     if (opts.unlocked && (!triggerUnlocked(opts.unlocked, t.trigger) || (t.scale && !opts.unlocked.includes("relic:scale")))) return false
     const famOk = t.family === "core" || t.family === "aspect" || opts.families.includes(t.family) || (t.aspect && opts.aspects.includes(t.aspect))
     const aspOk = !t.aspect || opts.aspects.includes(t.aspect)
     const rarOk = !opts.rarity || t.rarity === opts.rarity
     return famOk && aspOk && rarOk
   })
-  const tpl = rng.pick(pool.length ? pool : RELIC_TPLS.filter((t) => t.family === "core"))
+  const tpl = rng.pick(pool.length ? pool : RELIC_TPLS.filter((t) => t.family === "core" && t.trigger === "passive"))
   const aspect = tpl.perAspect ? rng.pick(opts.aspects) : tpl.aspect
   const every = tpl.every ? rng.int(tpl.every[0], tpl.every[1]) : undefined
   const noun = rng.pick(RELIC_NOUNS)

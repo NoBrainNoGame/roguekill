@@ -179,3 +179,18 @@ describe("targeted draw", () => {
     expect(seen).toBe(400)
   })
 })
+
+describe("composed relics", () => {
+  it("are varied, valued at least 1 and always read cleanly", async () => {
+    const { generateRelic } = await import("../src/gen/items")
+    const { relicText } = await import("../src/game/text")
+    const seen = new Set<string>()
+    for (let i = 0; i < 400; i++) {
+      const r = generateRelic(new Rng(i), { uid: "r", aspects: ["ember", "forge"], families: [] })
+      for (const l of ["fr", "en"] as const) expect(relicText(r, l)).not.toMatch(/undefined|\{|NaN/)
+      if ("n" in r.effect) expect(r.effect.n).toBeGreaterThan(0)
+      seen.add(`${r.trigger}:${r.effect.k}`)
+    }
+    expect(seen.size).toBeGreaterThan(60)
+  })
+})
