@@ -167,7 +167,7 @@ describe("targeted draw", () => {
     chooseHero(run, run.heroChoices![0])
     let seen = 0
     for (let i = 0; i < 400; i++) {
-      const c = generateCard(new Rng(i), { uid: "t", tpl: ["seek", "scout", "recall", "scavenge", "hunt", "survey"][i % 6], deck: run.deck })
+      const c = generateCard(new Rng(i), { uid: "t", tpl: "tut", deck: run.deck, tpls: [{ id: "tut", aspect: "neutral", kind: "skill", costs: [0, 1], target: { kind: "self" }, fx: [{ s: "tutor", w: 1, min: 1, max: 2 }] }] })
       const t = c.effects.find((e) => e.k === "tutor")
       expect(t).toBeTruthy()
       if (t && t.k === "tutor") {

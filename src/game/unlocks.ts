@@ -2,17 +2,17 @@ import type { Aspect, Behavior, Loc, RunState, Terrain, Trait, Trigger } from ".
 
 const L = (fr: string, en: string): Loc => ({ fr, en })
 
-export const ADV_CARDS = new Set([
-  "sprint", "seek", "windup",
-  "abyss",
-  "firewall", "immolate", "combust", "stoke",
-  "bastion", "resonance", "geode", "survey", "brace",
-  "gate", "rupture", "flicker", "phase", "scavenge",
-  "shatter", "wither", "rot",
-  "echoline", "resound", "afterimage", "mirror", "recall", "focus",
-  "grapple", "repulsor", "aegis", "mender", "overclock", "repair",
-  "thrall", "insight", "scout",
-  "maw", "gorge", "hunt", "rage",
+export const ADV_FX = new Set([
+  "move", "tutor", "empower",
+  "voidify",
+  "ember", "combust", "stoke",
+  "shatter",
+  "portal", "impact",
+  "fracturedmg",
+  "echo", "replay",
+  "summon:grapple", "summon:repulsor", "summon:aegis", "summon:mender", "activate", "repair",
+  "charm",
+  "feast", "execute", "corrupt",
 ])
 
 export const ADV_TRIGGERS = new Set<Trigger>(["bump", "reshuffle", "zeroCost", "consumable", "stunned", "crystalBreak", "terrainMade", "voidFall", "illusion", "summoned", "contagion", "disintegrate", "riftUsed", "ghostPlayed", "charmed"])
@@ -31,17 +31,17 @@ export interface Pack {
 }
 
 export const PACKS: Pack[] = [
-  { id: "p-ember2", name: L("Braise : le feu qui se propage", "Ember: fire that spreads"), aspects: ["ember"], items: ["card:firewall", "card:combust", "card:stoke", "card:immolate", "relic:contagion"] },
-  { id: "p-crystal2", name: L("Cristal : la détonation", "Crystal: detonation"), aspects: ["crystal"], items: ["card:resonance", "card:bastion", "card:survey", "card:brace", "relic:crystalBreak"] },
-  { id: "p-forge2", name: L("Forge : nouveaux automates", "Forge: new automatons"), aspects: ["forge"], items: ["card:grapple", "card:repulsor", "card:aegis", "relic:summoned"] },
-  { id: "p-rift2", name: L("Faille : les portails", "Rift: portals"), aspects: ["rift"], items: ["card:gate", "card:rupture", "card:flicker", "card:scavenge", "card:phase", "relic:riftUsed"] },
-  { id: "p-entropy2", name: L("Entropie : réactions en chaîne", "Entropy: chain reactions"), aspects: ["entropy"], items: ["card:shatter", "card:wither", "card:rot", "relic:disintegrate"] },
+  { id: "p-ember2", name: L("Braise : le feu qui se propage", "Ember: fire that spreads"), aspects: ["ember"], items: ["fx:ember", "fx:combust", "fx:stoke", "relic:contagion"] },
+  { id: "p-crystal2", name: L("Cristal : la détonation", "Crystal: detonation"), aspects: ["crystal"], items: ["fx:shatter", "relic:crystalBreak"] },
+  { id: "p-forge2", name: L("Forge : nouveaux automates", "Forge: new automatons"), aspects: ["forge"], items: ["fx:summon:grapple", "fx:summon:repulsor", "fx:summon:aegis", "relic:summoned"] },
+  { id: "p-rift2", name: L("Faille : les portails", "Rift: portals"), aspects: ["rift"], items: ["fx:portal", "fx:impact", "relic:riftUsed"] },
+  { id: "p-entropy2", name: L("Entropie : réactions en chaîne", "Entropy: chain reactions"), aspects: ["entropy"], items: ["fx:fracturedmg", "relic:disintegrate"] },
   { id: "p-void2", name: L("Vide : les gouffres", "Void: chasms"), aspects: ["void"], items: ["relic:voidFall", "relic:bump"] },
-  { id: "p-echo2", name: L("Écho : les Répliques", "Echo: Replicas"), aspects: ["echo"], items: ["card:echoline", "card:resound", "card:afterimage", "card:recall", "card:focus", "relic:ghostPlayed", "relic:zeroCost"] },
-  { id: "p-eye2", name: L("Œil : l'Emprise", "Eye: Thrall"), aspects: ["eye"], items: ["card:thrall", "card:scout", "relic:charmed", "relic:stunned"] },
-  { id: "p-hunger2", name: L("Faim : le Festin", "Hunger: the Feast"), aspects: ["hunger"], items: ["card:maw", "card:hunt", "card:rage"] },
-  { id: "p-forge3", name: L("Forge : la maintenance", "Forge: maintenance"), aspects: ["forge"], items: ["card:mender", "card:repair"] },
-  { id: "p-tools", name: L("Outils du vagabond", "Wanderer's tools"), items: ["card:sprint", "card:seek", "card:windup", "relic:consumable"] },
+  { id: "p-echo2", name: L("Écho : les Répliques", "Echo: Replicas"), aspects: ["echo"], items: ["fx:echo", "relic:ghostPlayed", "relic:zeroCost"] },
+  { id: "p-eye2", name: L("Œil : l'Emprise", "Eye: Thrall"), aspects: ["eye"], items: ["fx:charm", "relic:charmed", "relic:stunned"] },
+  { id: "p-hunger2", name: L("Faim : le Festin", "Hunger: the Feast"), aspects: ["hunger"], items: ["fx:feast", "fx:corrupt"] },
+  { id: "p-forge3", name: L("Forge : la maintenance", "Forge: maintenance"), aspects: ["forge"], items: ["fx:summon:mender", "fx:repair"] },
+  { id: "p-tools", name: L("Outils du vagabond", "Wanderer's tools"), items: ["fx:move", "fx:tutor", "fx:empower", "relic:consumable"] },
   { id: "p-convert", name: L("Reliques de conversion", "Conversion relics"), items: ["relic:terrainMade"] },
   { id: "p-pyro", name: L("Les Brasiers et les pyromanes", "Pyres and pyromaniacs"), items: ["terrain:ember", "enemy:pyro", "trait:pyrophore"] },
   { id: "p-blink", name: L("Les Failles et les rôdeurs", "Rifts and stalkers"), items: ["terrain:rift", "enemy:blinker", "trait:mirage"] },
@@ -81,9 +81,9 @@ export function applyKills(meta: { unlocked: string[]; kills: number }): Aspect[
 }
 
 export const VICTORY_PACKS: Pack[] = [
-  { id: "v-1", name: L("Trophée : l'écho du triomphe", "Trophy: echo of triumph"), aspects: ["echo", "crystal"], items: ["card:mirror", "card:geode", "relic:illusion"] },
-  { id: "v-2", name: L("Trophée : le goût du sang", "Trophy: taste of blood"), aspects: ["hunger", "forge"], items: ["card:gorge", "card:overclock", "relic:reshuffle"] },
-  { id: "v-3", name: L("Trophée : maîtrise du vide", "Trophy: mastery of the void"), aspects: ["void", "eye"], items: ["card:abyss", "card:insight", "relic:scale"] },
+  { id: "v-1", name: L("Trophée : l'écho du triomphe", "Trophy: echo of triumph"), aspects: ["echo", "crystal"], items: ["fx:replay", "relic:illusion"] },
+  { id: "v-2", name: L("Trophée : le goût du sang", "Trophy: taste of blood"), aspects: ["hunger", "forge"], items: ["fx:execute", "fx:activate", "relic:reshuffle"] },
+  { id: "v-3", name: L("Trophée : maîtrise du vide", "Trophy: mastery of the void"), aspects: ["void", "eye"], items: ["fx:voidify", "relic:scale"] },
 ]
 
 export function applyVictory(meta: { unlocked: string[] }): Pack | null {
@@ -96,7 +96,7 @@ export function applyVictory(meta: { unlocked: string[] }): Pack | null {
 export const allPacks = () => [...PACKS, ...VICTORY_PACKS]
 
 export const has = (unlocked: string[], id: string) => unlocked.includes(id)
-export const cardTplUnlocked = (unlocked: string[], tpl: string) => !ADV_CARDS.has(tpl) || unlocked.includes(`card:${tpl}`)
+export const fxUnlocked = (unlocked: string[], id: string, aspect: Aspect | "neutral") => (aspect === "neutral" || aspectUnlockedIn(unlocked, aspect)) && (!ADV_FX.has(id) || unlocked.includes(`fx:${id}`))
 export const triggerUnlocked = (unlocked: string[], tr: Trigger | "passive") => tr === "passive" || !ADV_TRIGGERS.has(tr as Trigger) || unlocked.includes(`relic:${tr}`)
 export const behaviorUnlocked = (unlocked: string[], b: Behavior) => BASE_BEHAVIORS.includes(b) || unlocked.includes(`enemy:${b}`)
 export const traitUnlocked = (unlocked: string[], t: Trait) => BASE_TRAITS.includes(t) || unlocked.includes(`trait:${t}`)
@@ -105,6 +105,10 @@ export const aspectUnlockedIn = (unlocked: string[], a: Aspect) => BASE_ASPECT_L
 
 export function packDone(unlocked: string[], p: Pack): boolean {
   return unlocked.includes(p.id) || p.items.every((i) => unlocked.includes(i))
+}
+
+export function syncPacks(meta: { unlocked: string[] }): void {
+  for (const p of [...PACKS, ...VICTORY_PACKS]) if (meta.unlocked.includes(p.id)) for (const i of p.items) if (!meta.unlocked.includes(i)) meta.unlocked.push(i)
 }
 
 export const packAvailable = (unlocked: string[], p: Pack) => (p.aspects ?? []).every((a) => aspectUnlockedIn(unlocked, a))

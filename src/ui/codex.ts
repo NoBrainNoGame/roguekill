@@ -1,10 +1,9 @@
 import { Container, Graphics, Rectangle } from "pixi.js"
-import { Rng } from "../engine/rng"
 import { getLang, t } from "../engine/i18n"
 import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { UNLOCKS } from "../game/meta"
-import { aspectName, ASPECT_DESC, ASPECT_PERK, BEHAVIOR, cardLines, KEYWORDS, TERRAIN, TRAIT, TRIG } from "../game/text"
+import { aspectName, ASPECT_DESC, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, TERRAIN, TRAIT, TRIG } from "../game/text"
 import { ALL_ASPECTS, type Behavior, type Lang, type Legacy, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
 import {
   ADV_BEHAVIORS,
@@ -16,7 +15,7 @@ import {
   BASE_TERRAINS,
   BASE_TRAITS,
   behaviorUnlocked,
-  cardTplUnlocked,
+  fxUnlocked,
   nextAspectByKills,
   nextPack,
   type Pack,
@@ -28,7 +27,7 @@ import {
   traitUnlocked,
   triggerUnlocked,
 } from "../game/unlocks"
-import { generateCard, TEMPLATES } from "../gen/cards"
+import { FX_BY_ID, FX_DEFS } from "../gen/cards"
 import { PAPER, SHADOW, palette } from "../gfx/palette"
 import { glyphTexture, heroTexture } from "../gfx/sprites"
 import { overlayBase, showDeck } from "./hud"
@@ -39,14 +38,15 @@ export type CodexTab = "progress" | "content" | "glossary" | "feats" | "pantheon
 const GREY = 0xa9a59b
 const DIM = 0x55534d
 
-export function itemLabel(id: string, lang: Lang): string {
-  const [kind, v] = id.split(":")
+export function itemLabel(id0: string, lang: Lang): string {
+  const [kind, v] = id0.split(":")
   switch (kind) {
     case "aspect":
       return `${lang === "fr" ? "Lignée" : "Lineage"} ${aspectName(v, lang)}`
-    case "card": {
-      const c = generateCard(new Rng(7), { tpl: v, uid: "x", rarity: "common" })
-      return `${lang === "fr" ? "Carte" : "Card"} « ${cardLines(c, lang).join(" · ")} » (${aspectName(c.aspect, lang)})`
+    case "fx": {
+      const id = id0.slice(3)
+      const d = FX_BY_ID[id]
+      return `${lang === "fr" ? "Effet" : "Effect"} ${FX_NAME[id]?.[lang] ?? id}${d && d.aspect !== "neutral" ? ` (${aspectName(d.aspect, lang)})` : ""}`
     }
     case "relic":
       if (v === "scale") return lang === "fr" ? "Reliques de conversion (par Énergie, carte ou Armure restante…)" : "Conversion relics (per leftover Energy, card or Block…)"
@@ -58,7 +58,7 @@ export function itemLabel(id: string, lang: Lang): string {
     case "terrain":
       return `${lang === "fr" ? "Terrain" : "Terrain"} ${TERRAIN[v as Terrain].name[lang]} — ${TERRAIN[v as Terrain].desc[lang]}`
   }
-  return id
+  return id0
 }
 
 export function scrollPanel(layer: Container, top: number, bottom: number, render: (c: Container) => number, startAtEnd = false): void {
@@ -216,15 +216,14 @@ function contentTab(c: Container): number {
     ax += chip.width + 8
   }
   y += 32
-  const tpls = TEMPLATES.filter((tp) => tp.aspect === "neutral" || aspectUnlockedIn(u, tp.aspect))
-  const cardOk = TEMPLATES.filter((tp) => cardTplUnlocked(u, tp.id) && (tp.aspect === "neutral" || aspectUnlockedIn(u, tp.aspect)))
-  y = section(c, y, t("cxCards"), [cardOk.length, TEMPLATES.length])
-  for (const tp of TEMPLATES) {
-    const ok = cardTplUnlocked(u, tp.id) && (tp.aspect === "neutral" || aspectUnlockedIn(u, tp.aspect))
-    const card = generateCard(new Rng(7), { tpl: tp.id, uid: "x", rarity: "common" })
-    y = entry(c, y, ok, `${aspectName(card.aspect, lang)} — ${cardLines(card, lang).join(" · ")}`, "")
+  const fxOk = FX_DEFS.filter((d) => fxUnlocked(u, d.id, d.aspect))
+  y = section(c, y, t("cxCards"), [fxOk.length, FX_DEFS.length])
+  y = para(c, y, t("cxCardsHint"), { color: GREY, size: 14 })
+  for (const d of FX_DEFS) {
+    const ok = fxUnlocked(u, d.id, d.aspect)
+    const kw = KEYWORDS[d.id.startsWith("summon:") ? "automaton" : d.id]?.[lang]
+    y = entry(c, y, ok, `${FX_NAME[d.id]?.[lang] ?? d.id} — ${aspectName(d.aspect, lang)}`, kw ? kw.replace(/^[^:]+:\s*/, "") : "")
   }
-  void tpls
   const triggers = Object.keys(TRIG).filter((k) => !k.endsWith("Every")) as Trigger[]
   const trigOk = triggers.filter((tr) => triggerUnlocked(u, tr))
   y = section(c, y + 4, t("cxRelics"), [trigOk.length, triggers.length])

@@ -1,7 +1,6 @@
 import { Rng } from "../engine/rng"
 import { pickTutorTag } from "../game/tags"
 import { AUTO } from "../game/automata"
-import { cardTplUnlocked } from "../game/unlocks"
 import type { Aspect, AutoKind, Card, CardKind, Effect, Rarity, Targeting } from "../game/types"
 
 type ScalKey =
@@ -165,85 +164,189 @@ const F = (e: Effect): FxSpec => ({ fixed: e })
 export const TEMPLATES: Tpl[] = [
   { id: "strike", aspect: "neutral", kind: "attack", costs: [1], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1)] },
   { id: "guard", aspect: "neutral", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("block", 1)] },
-  { id: "sprint", aspect: "neutral", kind: "move", costs: [0, 1], target: () => ({ kind: "self" }), fx: (r) => [S("move", 0.6, 1, 2), r.chance(0.5) ? S("block", 0.4, 0) : S("draw", 0.4, 0, 1)] },
   { id: "step", aspect: "neutral", kind: "move", costs: [0, 1], target: (r) => ({ kind: "blink", range: r.int(2, 3) }), fx: (r) => (r.chance(0.5) ? [S("block", 1)] : [S("draw", 1, 1, 1)]) },
-
-  { id: "repulse", aspect: "void", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: (r) => [S("dmg", 0.55), F({ k: "push", n: r.int(1, 3) })] },
-  { id: "shockwave", aspect: "void", kind: "attack", costs: [1, 2], target: () => ({ kind: "nova" }), fx: () => [S("dmg", 0.4, 1), F({ k: "push", n: 1 })] },
-  { id: "gravity", aspect: "void", kind: "skill", costs: [1, 2], target: (r) => ({ kind: "ranged", range: r.int(3, 5), needsEnemy: true }), fx: (r) => [F({ k: "pull", n: r.int(1, 3) }), S("dmg", 1, 0)] },
-  { id: "abyss", aspect: "void", kind: "skill", costs: [2, 3], target: (r) => ({ kind: "cell", range: r.int(2, 3), needsEmpty: true }), fx: () => [F({ k: "voidify" })], exhaust: 1, minRarity: "rare" },
-  { id: "lance", aspect: "void", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "line", range: r.int(3, 5), needsEnemy: true }), fx: (r) => [S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] },
-
-  { id: "ignite", aspect: "ember", kind: "skill", costs: [1], target: (r) => ({ kind: "ranged", range: r.int(3, 4), needsEnemy: true }), fx: () => [S("burn", 1)] },
-  { id: "flare", aspect: "ember", kind: "attack", costs: [1, 2], target: () => ({ kind: "arc" }), fx: () => [S("dmg", 0.5), S("burn", 0.5)] },
-  { id: "pyre", aspect: "ember", kind: "skill", costs: [2], target: (r) => ({ kind: "cell", range: r.int(3, 4), radius: 1 }), fx: () => [S("burn", 1)] },
-  { id: "firewall", aspect: "ember", kind: "skill", costs: [1, 2], target: () => ({ kind: "arc" }), fx: () => [F({ k: "ember" }), S("burn", 1)] },
-  { id: "combust", aspect: "ember", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "ranged", range: r.int(2, 4), needsEnemy: true }), fx: () => [S("combust", 1, 1, 2)] },
-  { id: "stoke", aspect: "ember", kind: "skill", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("stoke", 0.7, 1), S("block", 0.3, 0)] },
-  { id: "immolate", aspect: "ember", kind: "attack", costs: [2, 3], target: () => ({ kind: "nova" }), fx: () => [S("burn", 0.7), S("dmg", 0.3)] },
-
-  { id: "carapace", aspect: "crystal", kind: "skill", costs: [1, 2], target: () => ({ kind: "self" }), fx: () => [S("block", 1)] },
-  { id: "shard", aspect: "crystal", kind: "skill", costs: [0, 1], target: (r) => (r.chance(0.5) ? { kind: "cell", range: r.int(2, 3), needsEmpty: true } : { kind: "arc" }), fx: () => [F({ k: "crystal" }), S("block", 1, 0)] },
-  { id: "refract", aspect: "crystal", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "ranged", range: r.int(2, 4), needsEnemy: true }), fx: () => [S("block", 1), F({ k: "blockdmg" })] },
-  { id: "prism", aspect: "crystal", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "beam", range: r.int(3, 5) }), fx: () => [S("dmg", 1)] },
-  { id: "resonance", aspect: "crystal", kind: "attack", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("shatter", 0.6, 1), S("block", 0.4, 0)] },
-  { id: "geode", aspect: "crystal", kind: "skill", costs: [1, 2], target: () => ({ kind: "nova" }), fx: () => [F({ k: "crystal" }), S("block", 1, 0)], exhaust: 1, minRarity: "rare" },
-  { id: "bastion", aspect: "crystal", kind: "skill", costs: [2], target: () => ({ kind: "self" }), fx: () => [S("block", 0.75), F({ k: "draw", n: 1 })] },
-
-  { id: "blink", aspect: "rift", kind: "move", costs: [0, 1], target: (r) => ({ kind: "blink", range: r.int(3, 5) }), fx: (r) => [r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 2)] },
-  { id: "swap", aspect: "rift", kind: "move", costs: [1], target: (r) => ({ kind: "ranged", range: r.int(3, 5), needsEnemy: true }), fx: () => [F({ k: "swap" }), S("dmg", 1, 0)] },
-  { id: "dash", aspect: "rift", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "dash", range: r.int(2, 4) }), fx: () => [S("dmg", 0.7), F({ k: "push", n: 1 })] },
-  { id: "gate", aspect: "rift", kind: "skill", costs: [1], target: (r) => ({ kind: "cell", range: r.int(3, 5), needsEmpty: true }), fx: (r) => [F({ k: "portal" }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)] },
-  { id: "rupture", aspect: "rift", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "blink", range: r.int(2, 4) }), fx: () => [S("impact", 1)] },
-  { id: "flicker", aspect: "rift", kind: "move", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("move", 0.7, 1, 3), S("empower", 0.3, 0)] },
-  { id: "phase", aspect: "rift", kind: "move", costs: [1], target: () => ({ kind: "blink", range: 2 }), fx: () => [F({ k: "energy", n: 1 }), S("block", 1, 0)], minRarity: "rare" },
-
-  { id: "crack", aspect: "entropy", kind: "attack", costs: [1], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 0.5), S("fracture", 0.5, 1)] },
-  { id: "decay", aspect: "entropy", kind: "skill", costs: [1], target: (r) => ({ kind: "ranged", range: r.int(3, 4), needsEnemy: true }), fx: () => [S("fracture", 1, 1)] },
-  { id: "shatter", aspect: "entropy", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("fracturedmg", 1, 1, 4)], minRarity: "rare" },
-  { id: "rot", aspect: "entropy", kind: "skill", costs: [1, 2], target: (r) => ({ kind: "cell", range: r.int(3, 4), radius: 1 }), fx: () => [S("fracture", 1, 1)] },
-  { id: "flurry", aspect: "entropy", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1, 1, undefined, [2, 4])] },
-  { id: "wither", aspect: "entropy", kind: "skill", costs: [1, 2], target: () => ({ kind: "nova" }), fx: () => [S("fracture", 1, 1)] },
-
-  { id: "chain", aspect: "echo", kind: "attack", costs: [1], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 0.6), S("chain", 0.4, 1, 3)] },
-  { id: "reverb", aspect: "echo", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("block", 0.6), S("chain", 0.4, 1, 3)] },
-  { id: "resound", aspect: "echo", kind: "attack", costs: [1], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1), F({ k: "echo" })] },
-  { id: "afterimage", aspect: "echo", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("block", 1, 2), F({ k: "echo" })] },
-  { id: "mirror", aspect: "echo", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [F({ k: "replay" }), S("chain", 1, 0, 2)], minRarity: "rare" },
-  { id: "quick", aspect: "echo", kind: "attack", costs: [0], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1)] },
-  { id: "echoline", aspect: "echo", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "line", range: r.int(3, 4), needsEnemy: true }), fx: () => [S("dmg", 0.6), S("chain", 0.4, 1, 3)] },
-
-  { id: "turret", aspect: "forge", kind: "skill", costs: [1, 2], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("turret")] },
-  { id: "grapple", aspect: "forge", kind: "skill", costs: [1], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("grapple", 1, 2, 3)] },
-  { id: "repulsor", aspect: "forge", kind: "skill", costs: [1], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("repulsor")] },
-  { id: "aegis", aspect: "forge", kind: "skill", costs: [1, 2], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("aegis")] },
-  { id: "mender", aspect: "forge", kind: "skill", costs: [2], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("mender")], minRarity: "rare" },
-  { id: "drone", aspect: "forge", kind: "skill", costs: [0, 1], target: () => ({ kind: "cell", range: 2, needsEmpty: true }), fx: () => [SUM("drone")] },
-  { id: "decoy", aspect: "forge", kind: "skill", costs: [0, 1], target: (r) => ({ kind: "cell", range: r.int(2, 3), needsEmpty: true }), fx: () => [SUM("decoy", 1, 4)] },
-  { id: "overclock", aspect: "forge", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [F({ k: "activate" }), S("block", 1, 0)] },
-  { id: "repair", aspect: "forge", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: () => [S("repair", 1, 2)] },
-  { id: "seek", aspect: "neutral", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: () => [S("tutor", 1, 1, 1)] },
-  { id: "scout", aspect: "eye", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("tutor", 1, 1, 2)] },
-  { id: "recall", aspect: "echo", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("tutor", 0.55, 1, 1), S("block", 0.45)] },
-  { id: "scavenge", aspect: "rift", kind: "move", costs: [1], target: () => ({ kind: "blink", range: 2 }), fx: () => [S("tutor", 1, 1, 1)] },
-  { id: "hunt", aspect: "hunger", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: (r) => [F({ k: "selfdmg", n: r.int(2, 3) }), S("tutor", 1, 1, 2)] },
-  { id: "survey", aspect: "crystal", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("block", 0.5), S("tutor", 0.5, 1, 1)] },
-  { id: "focus", aspect: "echo", kind: "skill", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("empower", 1, 2)] },
-  { id: "brace", aspect: "crystal", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("block", 0.6), S("empower", 0.4, 1)] },
-  { id: "rage", aspect: "hunger", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: (r) => [F({ k: "selfdmg", n: r.int(2, 3) }), S("empower", 1, 2)] },
-  { id: "windup", aspect: "neutral", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("empower", 0.6, 2), S("draw", 0.4, 1, 1)] },
-  { id: "glimpse", aspect: "eye", kind: "skill", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("draw", 1, 1, 3)] },
-  { id: "stare", aspect: "eye", kind: "skill", costs: [1, 2], target: (r) => ({ kind: "ranged", range: r.int(3, 5), needsEnemy: true }), fx: () => [F({ k: "stun" }), F({ k: "reveal" }), S("dmg", 1, 0)] },
-  { id: "thrall", aspect: "eye", kind: "skill", costs: [1, 2], target: (r) => ({ kind: "ranged", range: r.int(3, 5), needsEnemy: true }), fx: () => [F({ k: "charm", n: 1 }), S("draw", 1, 0, 1)] },
-  { id: "insight", aspect: "eye", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [F({ k: "energy", n: 1 }), S("draw", 1, 1, 2)], minRarity: "rare" },
-  { id: "gaze", aspect: "eye", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "beam", range: r.int(4, 6) }), fx: () => [F({ k: "reveal" }), S("dmg", 1)] },
-
-  { id: "bloodlet", aspect: "hunger", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: (r) => [F({ k: "selfdmg", n: r.int(2, 4) }), r.chance(0.5) ? S("energy", 1, 1, 2) : S("draw", 1, 1, 3)] },
-  { id: "devour", aspect: "hunger", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1), F({ k: "lifesteal" })] },
-  { id: "maw", aspect: "hunger", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: (r) => [F({ k: "corrupt", n: r.int(1, 2) }), S("dmg", 1), F({ k: "feast" })] },
-  { id: "gorge", aspect: "hunger", kind: "attack", costs: [1, 2], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 0.45), S("execute", 0.55, 3), F({ k: "feast" })] },
-  { id: "feast", aspect: "hunger", kind: "attack", costs: [1], target: (r) => ({ kind: "ranged", range: r.int(2, 4), needsEnemy: true }), fx: (r) => [F({ k: "selfdmg", n: r.int(1, 3) }), S("dmg", 1)] },
 ]
+
+type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal"
+
+export interface TargetSpec {
+  kind: Targeting["kind"]
+  range?: [number, number]
+  radius?: number
+  needsEnemy?: boolean
+  needsEmpty?: boolean
+}
+
+const TK_SPEC: Record<TK, TargetSpec> = {
+  self: { kind: "self" },
+  adjacent: { kind: "adjacent", needsEnemy: true },
+  line: { kind: "line", range: [3, 5], needsEnemy: true },
+  ranged: { kind: "ranged", range: [2, 5], needsEnemy: true },
+  arc: { kind: "arc" },
+  nova: { kind: "nova" },
+  beam: { kind: "beam", range: [3, 5] },
+  area: { kind: "cell", range: [3, 4], radius: 1 },
+  dash: { kind: "dash", range: [2, 4] },
+  blink: { kind: "blink", range: [2, 4] },
+  empty: { kind: "cell", range: [2, 3], needsEmpty: true },
+  portal: { kind: "cell", range: [3, 5], needsEmpty: true },
+}
+const UNIT_TK = new Set<TK>(["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash"])
+
+interface FxDef {
+  id: string
+  aspect: Aspect | "neutral"
+  kind: CardKind
+  main?: { targets: TK[]; specs: (r: Rng) => FxSpec[]; costs?: number[]; minRarity?: Rarity; exhaust?: number }
+  rider?: { needs: "unit" | "any" | "dmg"; spec: (r: Rng) => FxSpec }
+}
+
+const UNIT_ALL: TK[] = ["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash"]
+
+export const FX_DEFS: FxDef[] = [
+  { id: "dmg", aspect: "neutral", kind: "attack", main: { targets: UNIT_ALL, specs: () => [S("dmg", 1)] }, rider: { needs: "unit", spec: () => S("dmg", 0.4) } },
+  { id: "block", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("block", 1)] }, rider: { needs: "any", spec: () => S("block", 0.4) } },
+  { id: "draw", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("draw", 1, 1, 3)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("draw", 0.35, 1, 1) } },
+  { id: "move", aspect: "neutral", kind: "move", main: { targets: ["self"], specs: () => [S("move", 1, 1, 2)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("move", 0.3, 1, 1) } },
+  { id: "tutor", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("tutor", 1, 1, 2)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("tutor", 0.4, 1, 1) } },
+  { id: "empower", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("empower", 1, 2)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("empower", 0.4, 1) } },
+  { id: "push", aspect: "void", kind: "attack", main: { targets: ["adjacent", "line", "nova", "arc"], specs: (r) => [S("dmg", 0.55), F({ k: "push", n: r.int(1, 3) })] }, rider: { needs: "unit", spec: (r) => F({ k: "push", n: r.int(1, 2) }) } },
+  { id: "pull", aspect: "void", kind: "skill", main: { targets: ["ranged", "line"], specs: (r) => [F({ k: "pull", n: r.int(1, 3) }), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => F({ k: "pull", n: 1 }) } },
+  { id: "voidify", aspect: "void", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "voidify" })], costs: [2, 3], minRarity: "rare", exhaust: 1 } },
+  { id: "burn", aspect: "ember", kind: "skill", main: { targets: ["ranged", "arc", "area", "nova", "adjacent"], specs: () => [S("burn", 1)] }, rider: { needs: "unit", spec: () => S("burn", 0.4) } },
+  { id: "ember", aspect: "ember", kind: "skill", main: { targets: ["arc", "area"], specs: () => [F({ k: "ember" }), S("burn", 1, 0)] } },
+  { id: "combust", aspect: "ember", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("combust", 1, 1, 2)] } },
+  { id: "stoke", aspect: "ember", kind: "skill", main: { targets: ["self"], specs: () => [S("stoke", 0.7, 1), S("block", 0.3, 0)], costs: [0, 1] } },
+  { id: "crystal", aspect: "crystal", kind: "skill", main: { targets: ["empty", "empty", "arc", "nova"], specs: () => [F({ k: "crystal" }), S("block", 1, 0)], costs: [0, 1] } },
+  { id: "blockdmg", aspect: "crystal", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("block", 1), F({ k: "blockdmg" })] } },
+  { id: "shatter", aspect: "crystal", kind: "attack", main: { targets: ["self"], specs: () => [S("shatter", 0.6, 1), S("block", 0.4, 0)], costs: [0, 1] } },
+  { id: "blink", aspect: "rift", kind: "move", main: { targets: ["blink"], specs: (r) => [r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 2)], costs: [0, 1] } },
+  { id: "swap", aspect: "rift", kind: "move", main: { targets: ["ranged"], specs: () => [F({ k: "swap" }), S("dmg", 1, 0)] } },
+  { id: "dash", aspect: "rift", kind: "attack", main: { targets: ["dash"], specs: () => [S("dmg", 0.7), F({ k: "push", n: 1 })] } },
+  { id: "portal", aspect: "rift", kind: "skill", main: { targets: ["portal"], specs: (r) => [F({ k: "portal" }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)] } },
+  { id: "impact", aspect: "rift", kind: "attack", main: { targets: ["blink"], specs: () => [S("impact", 1)] } },
+  { id: "fracture", aspect: "entropy", kind: "skill", main: { targets: ["ranged", "nova", "area", "adjacent"], specs: () => [S("fracture", 1, 1)] }, rider: { needs: "unit", spec: () => S("fracture", 0.5, 1) } },
+  { id: "multihit", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("dmg", 1, 1, undefined, [2, 4])] } },
+  { id: "fracturedmg", aspect: "entropy", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("fracturedmg", 1, 1, 4)], minRarity: "rare" } },
+  { id: "chain", aspect: "echo", kind: "skill", rider: { needs: "any", spec: () => S("chain", 0.4, 1, 3) } },
+  { id: "echo", aspect: "echo", kind: "skill", rider: { needs: "any", spec: () => F({ k: "echo" }) } },
+  { id: "replay", aspect: "echo", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "replay" }), S("chain", 1, 0, 2)], minRarity: "rare" } },
+  ...(["turret", "drone", "decoy", "grapple", "repulsor", "aegis", "mender"] as AutoKind[]).map(
+    (a): FxDef => ({ id: `summon:${a}`, aspect: "forge", kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, a === "grapple" ? 2 : a === "decoy" ? 4 : 1, a === "grapple" ? 3 : undefined)], costs: a === "drone" || a === "decoy" ? [0, 1] : a === "mender" ? [2] : [1, 2] } }),
+  ),
+  { id: "activate", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "activate" }), S("block", 1, 0)] } },
+  { id: "repair", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("repair", 1, 2)], costs: [0] } },
+  { id: "stun", aspect: "eye", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "stun" }), S("dmg", 1, 0)], costs: [1, 2] } },
+  { id: "reveal", aspect: "eye", kind: "skill", rider: { needs: "unit", spec: () => F({ k: "reveal" }) } },
+  { id: "energy", aspect: "eye", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "energy", n: 1 }), S("draw", 1, 1, 2)], costs: [1] }, rider: { needs: "any", spec: () => F({ k: "energy", n: 1 }) } },
+  { id: "charm", aspect: "eye", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "charm", n: 1 }), S("draw", 1, 0, 1)], costs: [1, 2] } },
+  { id: "lifesteal", aspect: "hunger", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "lifesteal" }) } },
+  { id: "selfdmg", aspect: "hunger", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "selfdmg", n: r.int(2, 4) }) } },
+  { id: "corrupt", aspect: "hunger", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "corrupt", n: r.int(1, 2) }) } },
+  { id: "feast", aspect: "hunger", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "feast" }) } },
+  { id: "execute", aspect: "hunger", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("dmg", 0.45), S("execute", 0.55, 3)] } },
+]
+
+export const FX_BY_ID = Object.fromEntries(FX_DEFS.map((d) => [d.id, d]))
+
+export interface TplDesc {
+  id: string
+  aspect: Aspect | "neutral"
+  kind: CardKind
+  costs: number[]
+  target: TargetSpec
+  fx: FxSpec[]
+  exhaust?: number
+  minRarity?: Rarity
+}
+
+function descToTpl(d: TplDesc): Tpl {
+  return {
+    id: d.id,
+    aspect: d.aspect,
+    kind: d.kind,
+    costs: d.costs,
+    exhaust: d.exhaust,
+    minRarity: d.minRarity,
+    target: (r) => {
+      const t: Targeting = { kind: d.target.kind }
+      if (d.target.range) t.range = r.int(d.target.range[0], d.target.range[1])
+      if (d.target.radius) t.radius = d.target.radius
+      if (d.target.needsEnemy) t.needsEnemy = true
+      if (d.target.needsEmpty) t.needsEmpty = true
+      return t
+    },
+    fx: () => d.fx.map((x) => JSON.parse(JSON.stringify(x))),
+  }
+}
+
+const specHasDmg = (specs: FxSpec[]) => specs.some((x) => ("fixed" in x ? x.fixed.k === "dmg" : x.s === "dmg" || x.s === "execute"))
+
+function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => boolean, id: string): TplDesc | null {
+  const own = FX_DEFS.filter((d) => d.aspect === aspect && fxOk(d))
+  const neutral = FX_DEFS.filter((d) => d.aspect === "neutral" && fxOk(d))
+  const ownMains = own.filter((d) => d.main)
+  const ownRiders = own.filter((d) => d.rider)
+  const mains = aspect === "neutral" ? neutral.filter((d) => d.main) : [...ownMains, ...ownMains, ...(ownRiders.length ? neutral.filter((d) => d.main) : [])]
+  if (!mains.length) return null
+  const main = rng.pick(mains)
+  const tk = rng.pick(main.main!.targets)
+  const target = TK_SPEC[tk]
+  const specs = main.main!.specs(rng)
+  const unit = UNIT_TK.has(tk)
+  const keyOf = (x: FxSpec) => ("fixed" in x ? x.fixed.k : x.s)
+  const has = new Set(specs.map(keyOf))
+  const riderOk = (d: FxDef) => d.rider && d.id !== main.id && !has.has(keyOf(d.rider.spec(new Rng(1)))) && (d.rider.needs === "any" || (d.rider.needs === "unit" && unit) || (d.rider.needs === "dmg" && unit && specHasDmg(specs)))
+  const needOwn = aspect !== "neutral" && main.aspect === "neutral"
+  const pool = [...own, ...neutral].filter(riderOk)
+  const ownPool = own.filter(riderOk)
+  if (needOwn && !ownPool.length) return null
+  const riders: FxDef[] = []
+  if (needOwn) riders.push(rng.pick(ownPool))
+  const extra = specs.length >= 2 ? 0.25 : 0.55
+  if (rng.chance(extra)) {
+    const more = pool.filter((d) => !riders.includes(d) && !riders.some((r) => keyOf(r.rider!.spec(new Rng(1))) === keyOf(d.rider!.spec(new Rng(1)))))
+    if (more.length) riders.push(rng.pick(more))
+  }
+  for (const r of riders) {
+    const sp = r.rider!.spec(rng)
+    if (!has.has(keyOf(sp))) {
+      specs.push(sp)
+      has.add(keyOf(sp))
+    }
+  }
+  if (!specs.length) specs.push(S("block", 1))
+  let kind: CardKind = main.kind
+  if (specHasDmg(specs) && kind === "skill") kind = "attack"
+  const costs = main.main!.costs ?? (riders.length ? [1, 2] : [1, 1, 2])
+  const exhaust = main.main!.exhaust ?? (tk === "nova" && main.id === "crystal" ? 1 : undefined)
+  const minRarity = main.main!.minRarity ?? (tk === "nova" && main.id === "crystal" ? "rare" : undefined)
+  return { id, aspect, kind, costs, target, fx: specs, exhaust, minRarity }
+}
+
+export function composeTemplates(rng: Rng, aspects: (Aspect | "neutral")[], fxOk: (d: FxDef) => boolean): TplDesc[] {
+  const out: TplDesc[] = []
+  for (const a of aspects) {
+    const want = a === "neutral" ? 5 : 8
+    const seen = new Set<string>()
+    let guard = 0
+    let n = 0
+    while (n < want && guard++ < want * 8) {
+      const d = composeOne(rng, a, fxOk, `${a}-${n}-${Math.floor(rng.next() * 1e6)}`)
+      if (!d) break
+      const sig = JSON.stringify([d.target.kind, d.target.radius, d.fx.map((x) => ("fixed" in x ? x.fixed.k : x.s + (x.hits ? "x" : "") + (x.auto ?? "")))])
+      if (seen.has(sig)) continue
+      seen.add(sig)
+      out.push(d)
+      n++
+    }
+  }
+  return out
+}
+
+export function fxIdsOfCard(card: Card): string[] {
+  return card.effects.map((e) => (e.k === "summon" ? `summon:${e.auto}` : e.k === "dmg" && e.hits ? "multihit" : e.k))
+}
 
 const TPL_BY_ID = Object.fromEntries(TEMPLATES.map((t) => [t.id, t]))
 const RARITY_ORDER: Rarity[] = ["common", "rare", "epic"]
@@ -296,16 +399,24 @@ export interface CardGenOptions {
   cost?: number
   uid: string
   deck?: Card[]
-  unlocked?: string[]
+  tpls?: TplDesc[]
 }
 
+const ALL_ASPECT_KEYS: (Aspect | "neutral")[] = ["neutral", "void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge"]
+
 export function generateCard(rng: Rng, opts: CardGenOptions): Card {
-  let pool = TEMPLATES
-  if (opts.tpl) pool = [TPL_BY_ID[opts.tpl]]
-  else if (opts.aspect) pool = TEMPLATES.filter((t) => t.aspect === opts.aspect)
-  if (!opts.tpl && opts.unlocked) {
-    const ok = pool.filter((t) => cardTplUnlocked(opts.unlocked!, t.id))
-    if (ok.length) pool = ok
+  let pool: Tpl[]
+  if (opts.tpl && TPL_BY_ID[opts.tpl]) pool = [TPL_BY_ID[opts.tpl]]
+  else {
+    let descs = opts.tpls ?? []
+    if (opts.tpl) descs = descs.filter((d) => d.id === opts.tpl)
+    else if (opts.aspect) descs = descs.filter((d) => d.aspect === opts.aspect)
+    if (!descs.length) {
+      const asp = opts.aspect ?? rng.pick(ALL_ASPECT_KEYS)
+      descs = composeTemplates(rng.fork("adhoc"), [asp], () => true)
+      if (!descs.length) descs = composeTemplates(rng.fork("adhoc2"), ["neutral"], () => true)
+    }
+    pool = descs.map(descToTpl)
   }
   let rarity = opts.rarity ?? "common"
   const eligible = pool.filter((t) => RARITY_ORDER.indexOf(rarity) >= RARITY_ORDER.indexOf(t.minRarity ?? "common"))

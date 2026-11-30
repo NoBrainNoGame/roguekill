@@ -1,17 +1,18 @@
 import { Rng, seedFrom } from "../engine/rng"
-import { generateCard, pickAspectForReward, rollRarity, upgradeCard } from "../gen/cards"
+import { composeTemplates, generateCard, pickAspectForReward, rollRarity, type TplDesc, upgradeCard } from "../gen/cards"
 import { generateBestiary } from "../gen/enemies"
 import { generateEvent } from "../gen/events"
 import { generateHero } from "../gen/heroes"
 import { generateConsumable, generateMutation, generateRelic } from "../gen/items"
 import { BALANCE } from "./balance"
 import { cardSupported, relicSupported } from "./synergy"
+import { fxUnlocked } from "./unlocks"
 import { createCombat } from "./combat"
 import { cardDiff, aspectName } from "./text"
 import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
 import { type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
-import type { Card, Door, Legacy, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
+import type { Aspect, Card, Door, Legacy, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
 
 export const STEPS_PER_ACT = 6
 export const MAX_DECK = 15
@@ -51,15 +52,26 @@ export function newRun(seed: number, meta: MetaState, daily = false, legacy?: Le
     startedAt: Date.now(),
   }
   if (legacy) run.legacy = legacy
+  run.cardTpls = runTemplates(run)
   run.heroRoll = 0
   run.heroChoices = [rollHero(run)]
   return run
 }
 
+export function runTemplates(run: RunState): TplDesc[] {
+  const aspects: (Aspect | "neutral")[] = ["neutral", ...unlockedAspects(run.unlocked)]
+  return composeTemplates(new Rng(seedFrom(run.seed, "cardtpls")), aspects, (d) => fxUnlocked(run.unlocked, d.id, d.aspect))
+}
+
+export function cardTpls(run: RunState): TplDesc[] {
+  run.cardTpls ??= runTemplates(run)
+  return run.cardTpls
+}
+
 export function rollHero(run: RunState): HeroDef {
   const aspects = unlockedAspects(run.unlocked)
   const families = unlockedFamilies(run.unlocked)
-  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.unlocked.includes("hero:triple"), run.unlocked, run.legacy)
+  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.unlocked.includes("hero:triple"), cardTpls(run), run.legacy, run.unlocked)
 }
 
 export function rerollHero(run: RunState): HeroDef {
@@ -182,7 +194,7 @@ export function rewardCards(run: RunState, rng: Rng, count: number, elite = fals
   while (out.length < count && guard++ < 30) {
     const aspect = pickAspectForReward(rng, run.aspects, run.archetypes, aspects)
     const rarity = forced ?? rollRarity(rng, run.act, elite)
-    const c = generateCard(rng, { aspect, rarity, uid: nextUid(run, "c"), deck: run.deck, unlocked: run.unlocked })
+    const c = generateCard(rng, { aspect, rarity, uid: nextUid(run, "c"), deck: run.deck, tpls: cardTpls(run) })
     if (out.some((o) => o.tpl === c.tpl)) continue
     if (!cardSupported(c, run.deck)) continue
     out.push(c)

@@ -17,7 +17,7 @@ export class Fakes {
   card(): Card {
     if (this.cards.length < 8) {
       const aspects = [...unlockedAspects(this.run.unlocked), "neutral" as const]
-      const c = generateCard(new Rng(rnd()), { uid: "fake", aspect: pick(aspects), rarity: pick(["common", "common", "rare", "epic"] as const) })
+      const c = generateCard(new Rng(rnd()), { uid: "fake", aspect: pick(aspects), rarity: pick(["common", "common", "rare", "epic"] as const), tpls: this.run.cardTpls })
       this.cards.push(c)
       return c
     }

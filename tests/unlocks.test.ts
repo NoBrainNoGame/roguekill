@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { Rng } from "../src/engine/rng"
+import { fxIdsOfCard } from "../src/gen/cards"
 import { migrateMeta, newMeta, recordRun } from "../src/game/meta"
 import { chooseHero, newRun, rewardCards } from "../src/game/run"
-import { ADV_BEHAVIORS, ADV_CARDS, applyInsight, applyKills, aspectKillThreshold, nextPack, PACKS, revealCost } from "../src/game/unlocks"
+import { ADV_BEHAVIORS, ADV_FX, applyInsight, applyKills, aspectKillThreshold, nextPack, PACKS, revealCost } from "../src/game/unlocks"
 
 describe("aspects by kills", () => {
   it("aspects unlock on a gently steepening kill curve", () => {
@@ -21,7 +22,7 @@ describe("progressive unlocks", () => {
     for (let s = 1; s <= 60; s++) {
       const run = newRun(s, newMeta())
       chooseHero(run, run.heroChoices![0])
-      for (const c of [...run.deck, ...rewardCards(run, new Rng(s), 3, true)]) expect(ADV_CARDS.has(c.tpl)).toBe(false)
+      for (const c of [...run.deck, ...rewardCards(run, new Rng(s), 3, true)]) for (const f of fxIdsOfCard(c)) expect(ADV_FX.has(f)).toBe(false)
       for (const b of run.bestiary) for (const sp of b.species) expect(ADV_BEHAVIORS.includes(sp.behaviors[0])).toBe(false)
       expect(run.aspects).toEqual([])
       expect(run.deck.length).toBeGreaterThanOrEqual(8)
@@ -33,7 +34,7 @@ describe("progressive unlocks", () => {
     expect(nextPack(meta.unlocked)!.id).toBe("p-tools")
     const got = applyInsight(meta, revealCost(meta.unlocked))
     expect(got.map((p) => p.id)).toEqual(["p-tools"])
-    expect(meta.unlocked).toContain("card:sprint")
+    expect(meta.unlocked).toContain("fx:move")
     for (const a of ["void", "ember", "crystal", "rift", "entropy", "forge", "echo", "eye", "hunger"]) meta.unlocked.push(`aspect:${a}`)
     applyInsight(meta, 10_000)
     expect(nextPack(meta.unlocked)).toBeNull()
@@ -52,7 +53,7 @@ describe("progressive unlocks", () => {
     migrateMeta(m)
     expect(m.version).toBe(4)
     expect(m.unlocked).toContain("aspect:rift")
-    expect(m.unlocked).toContain("card:combust")
+    expect(m.unlocked).toContain("fx:combust")
   })
 })
 
@@ -96,9 +97,42 @@ describe("aspect-gated revelations", () => {
     const packs = applyInsight(meta, 10_000)
     expect(packs.length).toBeGreaterThan(0)
     for (const p of packs) for (const a of p.aspects ?? []) expect(["void", "ember", "crystal"]).toContain(a)
-    expect(meta.unlocked).not.toContain("card:gate")
+    expect(meta.unlocked).not.toContain("fx:portal")
     meta.unlocked.push("aspect:rift")
     applyInsight(meta, 10_000)
-    expect(meta.unlocked).toContain("card:gate")
+    expect(meta.unlocked).toContain("fx:portal")
+  })
+})
+
+describe("per-run card assembly", () => {
+  it("each run composes its own templates from unlocked effects only", () => {
+    const meta = newMeta()
+    meta.unlocked.push("aspect:void", "aspect:ember", "aspect:crystal")
+    const a = newRun(1, meta)
+    const b = newRun(2, meta)
+    const sig = (r: typeof a) => JSON.stringify(r.cardTpls!.map((d) => [d.aspect, d.target.kind, d.fx]))
+    expect(sig(a)).not.toBe(sig(b))
+    for (const d of a.cardTpls!) {
+      expect(["neutral", "void", "ember", "crystal"]).toContain(d.aspect)
+      for (const x of d.fx) {
+        const k = "fixed" in x ? x.fixed.k : x.s
+        expect(["combust", "stoke", "ember", "shatter", "voidify"]).not.toContain(k)
+      }
+    }
+    chooseHero(a, a.heroChoices![0])
+    for (const c of rewardCards(a, new Rng(9), 3)) expect(a.cardTpls!.map((d) => d.id).concat(["strike", "guard", "step"])).toContain(c.tpl)
+  })
+})
+
+describe("assembled cards", () => {
+  it("never repeat the same effect twice on a card", async () => {
+    const { composeTemplates } = await import("../src/gen/cards")
+    for (let s = 1; s <= 50; s++) {
+      const tpls = composeTemplates(new Rng(s), ["neutral", "void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge"], () => true)
+      for (const d of tpls) {
+        const keys = d.fx.map((x) => ("fixed" in x ? x.fixed.k : x.s))
+        expect(new Set(keys).size).toBe(keys.length)
+      }
+    }
   })
 })

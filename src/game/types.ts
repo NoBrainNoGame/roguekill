@@ -481,5 +481,6 @@ export interface RunState {
   lastCombatLog?: CombatLogEntry[]
   depth?: number
   legacy?: Legacy
+  cardTpls?: import("../gen/cards").TplDesc[]
   insight?: import("./unlocks").InsightBreakdown
 }

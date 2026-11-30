@@ -1,5 +1,5 @@
 import type { Aspect, Loc, RunState } from "./types"
-import { applyInsight, applyKills, applyVictory, BASE_ASPECT_LIST, runInsight } from "./unlocks"
+import { applyInsight, applyKills, applyVictory, BASE_ASPECT_LIST, runInsight, syncPacks } from "./unlocks"
 import { MAX_DEPTH } from "./depth"
 
 export interface MetaState {
@@ -113,6 +113,7 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
 }
 
 export function migrateMeta(meta: MetaState): void {
+  syncPacks(meta)
   const v = meta.version ?? 1
   if (v >= 4) return
   if (meta.runs > 0) for (const a of ["void", "ember", "crystal", "rift", "entropy", "forge"]) if (!meta.unlocked.includes(`aspect:${a}`)) meta.unlocked.push(`aspect:${a}`)

@@ -139,7 +139,7 @@ export class HeroSelectScene extends Scene {
     const rng = new Rng(Math.floor(Math.random() * 2 ** 31))
     let fakeUid = 0
     this.fakes = Array.from({ length: 6 }, () =>
-      generateHero(rng.fork(fakeUid), unlockedAspects(run.unlocked), unlockedFamilies(run.unlocked), () => `f${fakeUid++}`, run.unlocked.includes("hero:triple")),
+      generateHero(rng.fork(fakeUid), unlockedAspects(run.unlocked), unlockedFamilies(run.unlocked), () => `f${fakeUid++}`, run.unlocked.includes("hero:triple"), run.cardTpls),
     )
     const pick = () => this.fakes[Math.floor(Math.random() * this.fakes.length)]
     this.slots = []
