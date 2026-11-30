@@ -1,7 +1,8 @@
 import { Rng } from "../engine/rng"
 import { triggerUnlocked } from "../game/unlocks"
 import type { Aspect, Card, Consumable, Mutation, Rarity, Relic, RelicCond, RelicEffect, Scale, StatMod, Trigger } from "../game/types"
-import { ASPECT_ADJ, ASPECT_GEN, CONSUMABLE_NOUNS, MUTATION_NOUNS, RELIC_NOUNS, nounPhrase } from "./lexicon"
+import { ASPECT_ADJ, MUTATION_NOUNS } from "./lexicon"
+import { consumableName, relicName } from "./naming"
 
 interface RelicTpl {
   family: string
@@ -250,8 +251,7 @@ function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: A
   if (every === 1) every = undefined
   const aspect = trigger === "aspectPlayed" ? rng.pick(opts.aspects) : ti.aspect ?? pi.aspect
   const effect: RelicEffect = k === "summonAuto" ? { k: "summonAuto", auto: rng.pick([...AUTOS_BASE]), n } : ({ k, n } as RelicEffect)
-  const noun = rng.pick(RELIC_NOUNS)
-  const name = nounPhrase(rng, noun, aspect ?? rng.pick([...opts.aspects, "neutral" as const]))
+  const name = relicName(rng, { trigger, effect, aspect })
   return { uid: opts.uid, name, trigger, aspect, every, effect, rarity, icon: Math.floor(rng.next() * 2 ** 31), family: ti.aspect ?? "core" }
 }
 
@@ -274,8 +274,8 @@ export function generateRelic(
   const tpl = rng.pick(pool.length ? pool : RELIC_TPLS.filter((t) => t.family === "core" && t.trigger === "passive"))
   const aspect = tpl.perAspect ? rng.pick(opts.aspects) : tpl.aspect
   const every = tpl.every ? rng.int(tpl.every[0], tpl.every[1]) : undefined
-  const noun = rng.pick(RELIC_NOUNS)
-  const name = nounPhrase(rng, noun, aspect ?? rng.pick([...opts.aspects, "neutral" as const]))
+  const effect = tpl.effect(rng)
+  const name = relicName(rng, { trigger: tpl.trigger, effect, aspect })
   return {
     uid: opts.uid,
     name,
@@ -284,7 +284,7 @@ export function generateRelic(
     every,
     scale: tpl.scale,
     cond: tpl.cond,
-    effect: tpl.effect(rng),
+    effect,
     rarity: tpl.rarity,
     icon: Math.floor(rng.next() * 2 ** 31),
     family: tpl.family,
@@ -308,10 +308,7 @@ const CONS_TPLS: ConsTpl[] = [
 export function generateConsumable(rng: Rng, uid: string): Consumable {
   const tpl = rng.pick(CONS_TPLS)
   const base = tpl(rng, uid)
-  const noun = rng.pick(CONSUMABLE_NOUNS)
-  const aspect = rng.pick(["void", "ember", "crystal", "rift", "entropy", "eye", "hunger", "echo"] as const)
-  const gen = rng.pick(ASPECT_GEN[aspect])
-  const name = { fr: `${noun.fr} ${gen.fr}`, en: `${noun.en} ${gen.en}` }
+  const name = consumableName(rng, base)
   const icon = Math.floor(rng.next() * 2 ** 31)
   return {
     uid,
