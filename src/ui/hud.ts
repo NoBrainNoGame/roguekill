@@ -10,7 +10,7 @@ import { STEPS_PER_ACT } from "../game/run"
 import { aspectName, mutationText, relicText } from "../game/text"
 import type { Card, RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { mutationTexture, potionTexture, relicTex } from "../gfx/sprites"
 import { showVessel } from "./vessel"
 import { showCodex } from "./codex"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, hpBar, inspect, inspectAspect, inspectCard, type InspectLine, sprite, txt } from "./kit"
@@ -19,7 +19,7 @@ export function inspectRelic(r: RunState["relics"][number]): void {
   const lang = getLang()
   const lines: InspectLine[] = [{ text: relicText(r, lang) }, { text: t(r.rarity), color: 0xa9a59b, size: 15 }]
   if (r.aspect) lines.push({ text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: [{ label: aspectName(r.aspect, lang), act: () => inspectAspect(r.aspect!) }] })
-  inspect(r.name[lang], lines, { icon: relicTexture(r.icon), iconScale: 3 })
+  inspect(r.name[lang], lines, { icon: relicTex(r), iconScale: 3 })
 }
 
 export function relicStrip(run: RunState, maxW: number, onRelic?: () => void): Container {
@@ -27,7 +27,7 @@ export function relicStrip(run: RunState, maxW: number, onRelic?: () => void): C
   let x = 0
   let y = 0
   for (const r of run.relics) {
-    const s = sprite(relicTexture(r.icon), 2, 0, 0)
+    const s = sprite(relicTex(r), 2, 0, 0)
     s.position.set(x, y)
     press(s, { tap: () => inspectRelic(r), long: () => inspectRelic(r) })
     c.addChild(s)

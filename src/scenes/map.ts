@@ -29,7 +29,7 @@ import { cardDiff, cardText, relicText } from "../game/text"
 import type { Card, Consumable, PickPurpose, Relic } from "../game/types"
 import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { doorTexture, glyphTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { doorTexture, glyphTexture, potionTex, relicTex, relicTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, relicStrip, showDeck, showMenu } from "../ui/hud"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
@@ -47,7 +47,7 @@ abstract class MapScene extends Scene {
     let x = W - 10
     for (const k of [...run.consumables].reverse()) {
       x -= 24
-      const s = sprite(potionTexture(k.icon), 2, 0, 0)
+      const s = sprite(potionTex(k), 2, 0, 0)
       s.position.set(x, 36)
       press(s, { tap: () => inspectConsumable(k), long: () => inspectConsumable(k) })
       this.root.addChild(s)
@@ -80,7 +80,7 @@ function topBar2(run: NonNullable<typeof G.run>, hp: number | undefined, maxHp: 
 }
 
 export function inspectConsumable(k: Consumable): void {
-  inspect(k.name[getLang()], [cardText(k.card, getLang()), { text: t("consumable"), color: 0xa9a59b, size: 15 }], { icon: potionTexture(k.icon) })
+  inspect(k.name[getLang()], [cardText(k.card, getLang()), { text: t("consumable"), color: 0xa9a59b, size: 15 }], { icon: potionTex(k) })
 }
 
 function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabled = false): void {
@@ -119,7 +119,7 @@ function relicTile(rel: Relic, w: number, h: number, state: "open" | "chosen" | 
   const lost = state === "lost" || chosen
   c.addChild(box(w, h, { border: lost ? SHADOW : rarityColor(rel.rarity), thick: rel.rarity === "epic" && !lost ? 3 : 2 }))
   const lang = getLang()
-  const ic = sprite(relicTexture(rel.icon), 3, 0.5, 0.5)
+  const ic = sprite(relicTex(rel), 3, 0.5, 0.5)
   ic.position.set(w / 2, 26)
   if (lost) ic.alpha = 0.3
   c.addChild(ic)
@@ -400,7 +400,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
   }
   for (const rel of r.relics.length >= 2 ? [] : r.relics) {
     const taken = !!r.relicTaken
-    row(relicTexture(rel.icon), rel.name[getLang()], relicText(rel, getLang()), taken, () => {
+    row(relicTex(rel), rel.name[getLang()], relicText(rel, getLang()), taken, () => {
       if (taken) return
       audio.play("reward")
       buzz(25)
@@ -409,13 +409,13 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       scene.rebuild()
     }, () => inspectRelic2(rel), () => {
       const f = fakes.relic()
-      return makeRow(relicTexture(f.icon), f.name[getLang()], relicText(f, getLang()), false)
+      return makeRow(relicTex(f), f.name[getLang()], relicText(f, getLang()), false)
     })
   }
   if (r.consumable) {
     const k = r.consumable
     const taken = !!r.consumableTaken
-    row(potionTexture(k.icon), k.name[getLang()], run.consumables.length >= MAX_CONSUMABLES && !taken ? t("consumablesFull") : cardText(k.card, getLang()), taken, () => {
+    row(potionTex(k), k.name[getLang()], run.consumables.length >= MAX_CONSUMABLES && !taken ? t("consumablesFull") : cardText(k.card, getLang()), taken, () => {
       if (taken) return
       if (takeRewardConsumable(run)) {
         audio.play("reward")
@@ -424,7 +424,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       } else audio.play("error")
     }, () => inspectConsumable(k), () => {
       const f = fakes.consumable()
-      return makeRow(potionTexture(f.icon), f.name[getLang()], cardText(f.card, getLang()), false)
+      return makeRow(potionTex(f), f.name[getLang()], cardText(f.card, getLang()), false)
     })
   }
   if (r.cards.length) {
@@ -548,11 +548,11 @@ export class ShopScene extends MapScene {
       let label = ""
       let sub = ""
       if (it.kind === "relic") {
-        icon = relicTexture(it.relic!.icon)
+        icon = relicTex(it.relic!)
         label = it.relic!.name[getLang()]
         sub = relicText(it.relic!, getLang())
       } else if (it.kind === "consumable") {
-        icon = potionTexture(it.consumable!.icon)
+        icon = potionTex(it.consumable!)
         label = it.consumable!.name[getLang()]
         sub = cardText(it.consumable!.card, getLang())
       } else {
@@ -578,12 +578,12 @@ export class ShopScene extends MapScene {
       if (!it.sold && it.kind === "relic")
         roll?.wrap(c, 450 + slot++ * 300, () => {
           const f = fakes.relic()
-          return makeRow(relicTexture(f.icon), f.name[getLang()], relicText(f, getLang()), false)
+          return makeRow(relicTex(f), f.name[getLang()], relicText(f, getLang()), false)
         })
       if (!it.sold && it.kind === "consumable")
         roll?.wrap(c, 450 + slot++ * 300, () => {
           const f = fakes.consumable()
-          return makeRow(potionTexture(f.icon), f.name[getLang()], cardText(f.card, getLang()), false)
+          return makeRow(potionTex(f), f.name[getLang()], cardText(f.card, getLang()), false)
         })
       y += rowH + 6
     }

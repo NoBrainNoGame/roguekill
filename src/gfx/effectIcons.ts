@@ -1,0 +1,296 @@
+import { Rng } from "../engine/rng"
+
+export type Shape = (x: number, y: number) => boolean
+
+const H = 7
+
+const between = (v: number, a: number, b: number) => v >= a && v <= b
+
+export const SHAPES: Record<string, Shape> = {
+  blade: (x, y) => (between(y, 0, 2) && x < 0.6 + y * 0.35) || (between(y, 3, 9) && x < 1.6) || (y === 10 && x < 4.6) || (between(y, 11, 12) && x < 0.6) || (y === 13 && x < 1.6),
+  multi: (x, y) => [2, 5].some((ox) => between(y, 1, 9) && Math.abs(x - ox) < 0.9) || (y === 10 && x < 6) || (between(y, 11, 12) && Math.abs(x - 3.5) < 0.7),
+  shield: (x, y) => between(y, 2, 12) && x < 5.5 - Math.max(0, y - 7) * 0.95 && !(between(y, 4, 9) && x < 0.6),
+  heart: (x, y) => Math.hypot(x - 2.6, y - 4.6) < 2.7 || (y >= 4.6 && x < 5.4 - (y - 4.6) * 0.85),
+  flame: (x, y) => (Math.hypot(x, y - 9) < 4.2 && !(Math.hypot(x, y - 10) < 1.6)) || (y < 9 && y > 1 && x < (y - 1) * 0.5),
+  crack: (x, y) => x + Math.abs(y - 7) * 0.6 < 4.6 && !(Math.abs(x - Math.abs(((y * 3) % 5) - 2) * 0.5) < 0.6 && between(y, 3, 11)),
+  pushArrows: (x, y) => between(y, 1, 12) && ((y - Math.floor(x)) % 5 === 0 || (y - Math.floor(x)) % 5 === 1) && x < 5,
+  pullArrows: (x, y) => between(y, 1, 12) && ((y + Math.floor(x)) % 5 === 0 || (y + Math.floor(x)) % 5 === 1) && x < 5,
+  star: (x, y) => {
+    const dy = y - 6.5
+    const d = Math.hypot(x, dy)
+    return d < 6.2 && (x < 0.9 || Math.abs(dy) < 0.9 || Math.abs(x - Math.abs(dy)) < 0.8 || d < 2)
+  },
+  book: (x, y) => between(y, 2, 11) && x < 5.5 && (x < 0.6 || y === 2 || y === 11 || x > 4.6 || (y % 2 === 0 && x > 1.4 && x < 4)),
+  wing: (x, y) => x > 0.8 && x < 6.8 && between(y, 1, 12) && y - 1 >= x * 0.9 - 1.5 && y - 1 <= x * 0.9 + 4.5 && !(Math.floor(y - x * 0.9) % 3 === 2 && x > 2.5),
+  gear: (x, y) => {
+    const d = Math.hypot(x, y - 6.5)
+    const ang = Math.atan2(y - 6.5, x)
+    return d > 1.6 && (d < 4.2 || (Math.cos(ang * 8) > 0.3 && d < 5.8))
+  },
+  crystal: (x, y) => x + Math.abs(y - 7) * 0.55 < 4.6 && !(x < 0.6 && between(y, 4, 10)),
+  eye: (x, y) => Math.abs(y - 6.5) < 3.4 - x * 0.55 && !(Math.hypot(x, y - 6.5) < 1.3),
+  bolt: (x, y) => (between(y, 1, 2) && x < 1.6) || (between(y, 3, 12) && x < 3.6 && !(x < 2.4 && between(y, 4, 11))) || (between(y, 6, 9) && x < 1.2 && (y === 6 || y === 8)),
+  spikes: (x, y) => (between(y, 9, 12) && x < 5.6) || [0.5, 3.2, 5.6].some((px) => between(y, 2, 9) && Math.abs(x - px) < (y - 2) * 0.2 + 0.4),
+  coin: (x, y) => {
+    const d = Math.hypot(x, y - 6.5)
+    return (d < 5.3 && d > 3.8) || (x < 0.7 && between(y, 4, 9))
+  },
+  skull: (x, y) => (Math.hypot(x, y - 5) < 4.6 && !(Math.hypot(x - 2, y - 5) < 1.2)) || (between(y, 9, 11) && x < 3 && Math.floor(x) % 2 === 0),
+  ring: (x, y) => {
+    const d = Math.hypot(x, y - 6.5)
+    return d > 2.6 && d < 5.6
+  },
+  portal: (x, y) => {
+    const d = Math.hypot(x * 1.5, y - 6.5)
+    return d > 2.2 && d < 6.4 && !(d > 4 && d < 4.8)
+  },
+  chain: (x, y) => [3, 7, 11].some((cy) => Math.abs(Math.hypot(x, (y - cy) * 1.3) - 2) < 0.8),
+  dash: (x, y) => (between(y, 1, 12) && x < 1) || (between(y, 1, 5) && Math.abs(x - (5 - y)) < 1),
+  burst: (x, y) => {
+    const d = Math.hypot(x, y - 6.5)
+    return d < 2.2 || (d < 6.5 && Math.cos(Math.atan2(y - 6.5, x) * 6) > 0.6)
+  },
+  hand: (x, y) => (between(y, 6, 12) && x < 3.5) || (between(y, 1, 6) && Math.floor(x) % 2 === 0 && x < 3.5),
+}
+
+const EFFECT_SHAPE: Record<string, string> = {
+  dmg: "blade",
+  blockdmg: "shield",
+  fracturedmg: "crack",
+  block: "shield",
+  heal: "heart",
+  lifesteal: "heart",
+  burn: "flame",
+  ember: "flame",
+  combust: "burst",
+  stoke: "flame",
+  inferno: "flame",
+  fracture: "crack",
+  decay: "crack",
+  push: "pushArrows",
+  pull: "pullArrows",
+  swap: "portal",
+  stun: "star",
+  draw: "book",
+  tutor: "book",
+  move: "wing",
+  energy: "bolt",
+  empower: "hand",
+  summon: "gear",
+  activate: "gear",
+  repair: "gear",
+  overclock: "gear",
+  crystal: "crystal",
+  shatter: "burst",
+  charm: "eye",
+  reveal: "eye",
+  weaken: "crack",
+  spikes: "spikes",
+  plunder: "coin",
+  execute: "skull",
+  feast: "skull",
+  voidify: "ring",
+  portal: "portal",
+  impact: "burst",
+  chain: "chain",
+  echo: "chain",
+  replay: "chain",
+  corrupt: "skull",
+  selfdmg: "heart",
+}
+
+const MINI: Record<string, string[]> = {
+  blade: ["..#", ".#.", "#.."],
+  shield: ["###", "###", ".#."],
+  heart: ["#.#", "###", ".#."],
+  flame: [".#.", "###", "###"],
+  crack: ["#..", ".#.", "#.#"],
+  pushArrows: [".#.", "#.#", "..."],
+  pullArrows: ["...", "#.#", ".#."],
+  star: ["#.#", ".#.", "#.#"],
+  book: ["###", "#.#", "###"],
+  wing: ["..#", ".##", "###"],
+  gear: ["#.#", ".#.", "#.#"],
+  crystal: [".#.", "###", ".#."],
+  eye: [".#.", "#.#", ".#."],
+  bolt: [".##", ".#.", "##."],
+  spikes: ["#.#", "###", "..."],
+  coin: [".#.", "#.#", ".#."],
+  skull: ["###", "#.#", ".#."],
+  ring: ["###", "#.#", "###"],
+  portal: ["#.#", "...", "#.#"],
+  chain: ["#.#", "#.#", "#.#"],
+  burst: ["#.#", ".#.", "#.#"],
+  hand: ["#.#", "###", "###"],
+  multi: ["#.#", "#.#", "###"],
+  dash: ["#..", "##.", "#.."],
+}
+
+export function shapeOf(k: string): string {
+  return EFFECT_SHAPE[k] ?? "burst"
+}
+
+export function mainShape(effects: string[], targetKind?: string): string {
+  if (targetKind === "blink" && !effects.some((k) => k === "impact")) return "wing"
+  if (targetKind === "dash") return "dash"
+  if (!effects.length) return "burst"
+  if (effects[0] === "dmg" && effects.filter((k) => k === "dmg").length > 1) return "multi"
+  return shapeOf(effects[0])
+}
+
+export function miniGlyph(shape: string): string[] {
+  return MINI[shape] ?? MINI.burst
+}
+
+export interface IconCell {
+  x: number
+  y: number
+  c: "paper" | "accent" | "shadow" | "dim" | "ink"
+}
+
+const ASPECT_TEXTURE: Record<string, { accent: number; holes?: number; ghost?: boolean; core?: boolean }> = {
+  void: { accent: 0.1, core: true },
+  ember: { accent: 0.35 },
+  crystal: { accent: 0.2 },
+  rift: { accent: 0.15, ghost: true },
+  entropy: { accent: 0.12, holes: 0.12 },
+  echo: { accent: 0.12, ghost: true },
+  eye: { accent: 0.2 },
+  hunger: { accent: 0.25, holes: 0.05 },
+  forge: { accent: 0.15 },
+  neutral: { accent: 0.12 },
+}
+
+export function effectIconCells(seed: number, aspect: string, effects: string[], targetKind?: string, size = 14): IconCell[] {
+  const rng = new Rng(seed)
+  const tex = ASPECT_TEXTURE[aspect] ?? ASPECT_TEXTURE.neutral
+  const shape = SHAPES[mainShape(effects, targetKind)]
+  const half = size / 2
+  const grid = new Map<string, IconCell["c"]>()
+  const put = (x: number, y: number, c: IconCell["c"]) => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return
+    grid.set(`${x},${y}`, c)
+  }
+  const jitter = 0
+  const yOff = rng.int(0, 1) - (size > 12 ? 0 : 1)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < half; x++) {
+      const cx = half - 1 - x + 0.5 + jitter
+      if (!shape(cx, y - yOff)) continue
+      if (tex.holes && rng.chance(tex.holes)) continue
+      const c: IconCell["c"] = rng.chance(tex.accent) ? "accent" : "paper"
+      put(x, y, c)
+      put(size - 1 - x, y, c)
+    }
+  if (tex.core) {
+    put(half - 1, Math.floor(size / 2), "ink")
+    put(half, Math.floor(size / 2), "ink")
+  }
+  if (tex.ghost) {
+    for (const [k, c] of [...grid]) {
+      const [x, y] = k.split(",").map(Number)
+      if (c !== "ink" && !grid.has(`${x + 1},${y + 1}`) && rng.chance(0.5)) put(x + 1, y + 1, "dim")
+    }
+  }
+  const riders = effects.slice(1, 4)
+  const spots: [number, number, boolean][] = [
+    [0, 0, false],
+    [size - 3, 0, true],
+    [0, size - 3, false],
+  ]
+  riders.forEach((k, i) => {
+    const g = miniGlyph(shapeOf(k))
+    const [ox, oy, flip] = spots[i]
+    g.forEach((row, gy) =>
+      [...row].forEach((ch, gx) => {
+        if (ch !== "#") return
+        put(ox + (flip ? 2 - gx : gx), oy + gy, "accent")
+      }),
+    )
+  })
+  return [...grid].map(([k, c]) => {
+    const [x, y] = k.split(",").map(Number)
+    return { x, y, c }
+  })
+}
+
+const TRIGGER_FRAME: Record<string, string> = {
+  combatStart: "sun",
+  turnStart: "ring",
+  turnEnd: "ring",
+  kill: "diamond",
+  damaged: "shieldFrame",
+  healed: "shieldFrame",
+  move: "chevron",
+  push: "chevron",
+  bump: "chevron",
+  riftUsed: "chevron",
+  cardsPlayed: "square",
+  aspectPlayed: "square",
+  ghostPlayed: "square",
+  zeroCost: "square",
+  passive: "gem",
+}
+
+export function relicFrame(trigger: string): Shape {
+  const f = TRIGGER_FRAME[trigger] ?? "ring"
+  const c = 5.5
+  return (x, y) => {
+    const dy = y - c
+    const d = Math.hypot(x, dy)
+    switch (f) {
+      case "sun":
+        return (d > 3.6 && d < 4.8) || (d >= 4.8 && d < 6 && Math.cos(Math.atan2(dy, x) * 8) > 0.6)
+      case "diamond":
+        return x + Math.abs(dy) < 5.8 && x + Math.abs(dy) > 4.2
+      case "shieldFrame":
+        return between(y, 0, 11) && x < 5.6 - Math.max(0, y - 6) * 0.9 && !(x < 4.2 - Math.max(0, y - 6) * 0.9 && between(y, 2, 9))
+      case "chevron":
+        return (Math.abs(x - Math.abs(dy) * 0.4 - 3.6) < 1 && Math.abs(dy) < 5.5) || (Math.abs(dy) > 4.4 && Math.abs(dy) < 5.6 && x < 4)
+      case "square":
+        return (x < 5.6 && Math.abs(dy) < 5.6) && !(x < 4.4 && Math.abs(dy) < 4.4)
+      case "gem":
+        return x * 0.9 + Math.abs(dy) * 0.7 < 5 && !(x * 0.9 + Math.abs(dy) * 0.7 < 3.4)
+      default:
+        return d > 4 && d < 5.6
+    }
+  }
+}
+
+export function relicPayloadShape(k: string, stat?: string): string {
+  if (k === "stat") {
+    const m: Record<string, string> = { maxEnergy: "bolt", handSize: "book", freeMoves: "wing", attackBonus: "blade", blockBonus: "shield", goldBonus: "coin", burnBonus: "flame", startBlock: "shield", backstabBonus: "blade", healBonus: "heart" }
+    return m[stat ?? ""] ?? "star"
+  }
+  const m: Record<string, string> = {
+    block: "shield",
+    draw: "book",
+    nextDraw: "book",
+    energy: "bolt",
+    storeEnergy: "bolt",
+    dmgAdjacent: "burst",
+    dmgRandom: "blade",
+    burnRandom: "flame",
+    burnAll: "flame",
+    fractureRandom: "crack",
+    fractureAll: "crack",
+    heal: "heart",
+    thorns: "spikes",
+    feast: "skull",
+    empower: "hand",
+    moves: "wing",
+    gold: "coin",
+    summonAuto: "gear",
+  }
+  return m[k] ?? "star"
+}
+
+export function potionShape(effects: string[], targetKind?: string): "round" | "tall" | "square" | "bomb" | "vial" {
+  if (effects.includes("burn") || (targetKind === "cell" && effects.includes("dmg"))) return "bomb"
+  if (effects.includes("heal")) return "round"
+  if (effects.includes("energy") || effects.includes("draw")) return "tall"
+  if (effects.includes("block")) return "square"
+  return "vial"
+}
+
+export const ICON_H = H

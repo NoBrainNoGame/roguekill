@@ -17,7 +17,7 @@ import { computeMods } from "../game/mods"
 import type { Aspect, Card, HeroDef, Legacy, Loc } from "../game/types"
 import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
-import { creatureTexture, heroTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { creatureTexture, heroTexture, potionTex, relicTex } from "../gfx/sprites"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
@@ -216,7 +216,7 @@ export class HeroSelectScene extends Scene {
     const passiveRow = (h: HeroDef, dim: boolean) => {
       const row = new Container()
       row.addChild(box(W - 20, passiveH, { border: dim ? SHADOW : PAPER }))
-      const ic = sprite(relicTexture(h.passive.icon), 2.5, 0.5, 0.5)
+      const ic = sprite(relicTex(h.passive), 2.5, 0.5, 0.5)
       ic.position.set(24, passiveH / 2)
       if (dim) ic.alpha = 0.4
       row.addChild(ic)
@@ -235,7 +235,7 @@ export class HeroSelectScene extends Scene {
     const consRow = (h: HeroDef, dim: boolean) => {
       const row = new Container()
       if (h.consumable) {
-        const ic = sprite(potionTexture(h.consumable.icon), 2, 0, 0.5)
+        const ic = sprite(potionTex(h.consumable), 2, 0, 0.5)
         ic.position.set(14, 11)
         if (dim) ic.alpha = 0.4
         row.addChild(ic)

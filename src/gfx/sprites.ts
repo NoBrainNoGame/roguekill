@@ -1,4 +1,5 @@
 import { Texture } from "pixi.js"
+import { effectIconCells, type IconCell, miniGlyph, potionShape, relicFrame, relicPayloadShape } from "./effectIcons"
 import { Rng } from "../engine/rng"
 import type { Terrain } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "./palette"
@@ -205,7 +206,6 @@ export function heroPix(seed: number, aspects: string[]): Pix {
   const legW = rng.int(1, 2)
   const armX = Math.max(1, 7 - torsoW - shoulder - 1)
   const cape = rng.chance(0.45)
-  const [major, minor] = [aspects[0] ?? "void", aspects[1] ?? aspects[0] ?? "void"]
 
   for (let y = headTop; y <= headBot; y++) for (let x = 7 - headW; x <= 7; x++) sym(x, y, C.ACC)
   if (rng.chance(0.5)) sym(7, headTop - 1, C.ACC)
@@ -335,10 +335,9 @@ export function heroPix(seed: number, aspects: string[]): Pix {
         break
     }
   }
-  if (major !== "eye" && !(major === "forge")) eyes()
-  feature(minor, false)
-  feature(major, true)
-  if (rng.chance(0.5) && major !== "forge") {
+  if (!aspects.includes("eye") && !aspects.includes("forge")) eyes()
+  for (const a of [...aspects].reverse()) feature(a, true)
+  if (rng.chance(0.5) && !aspects.includes("forge")) {
     const wx = N - 1 - armX + 1
     for (let y = torsoTop - 2; y <= torsoBot + 2; y++) if (!get(wx, y)) set(wx, y, y === torsoTop - 2 ? C.ACC : C.PAPER)
   }
@@ -425,56 +424,104 @@ function filled(p: Pix): number {
   return n
 }
 
-export function cardIconTexture(seed: number, aspect: string): Texture {
-  return cached(`ci:${seed}:${aspect}`, () => {
-    let p = iconPix(seed, 14, aspect, C.PAPER, 0.18)
-    for (let k = 1; aspect === "neutral" && k < 6 && filled(p) < 30; k++) p = iconPix(seed + k * 7919, 14, aspect, C.PAPER, 0.18)
+const CELL_COL: Record<IconCell["c"], Col> = { paper: C.PAPER, accent: C.ACC, shadow: C.SHADOW, dim: C.DIM, ink: C.INK }
+
+export function cardIconTexture(seed: number, aspect: string, effects: string[] = [], targetKind?: string): Texture {
+  return cached(`ci:${seed}:${aspect}:${effects.join(",")}:${targetKind ?? ""}`, () => {
+    if (!effects.length && !targetKind) {
+      let p = iconPix(seed, 14, aspect, C.PAPER, 0.18)
+      for (let k = 1; aspect === "neutral" && k < 6 && filled(p) < 30; k++) p = iconPix(seed + k * 7919, 14, aspect, C.PAPER, 0.18)
+      return outline(p)
+    }
+    const p = new Pix(14, 14)
+    for (const c of effectIconCells(seed, aspect, effects, targetKind)) p.set(c.x, c.y, CELL_COL[c.c])
     return outline(p)
   })
 }
 
-export function relicTexture(seed: number): Texture {
-  return cached(`ri:${seed}`, () => {
+export function cardIcon(card: { icon: number; aspect: string; effects: { k: string }[]; target: { kind: string } }): Texture {
+  return cardIconTexture(card.icon, card.aspect, card.effects.map((e) => e.k), card.target.kind)
+}
+
+function miniInto(p: Pix, glyph: string[], ox: number, oy: number, c: Col): void {
+  glyph.forEach((row, y) => [...row].forEach((ch, x) => ch === "#" && p.set(ox + x, oy + y, c)))
+}
+
+export function relicTexture(seed: number, trigger?: string, effect?: { k: string; stat?: string }): Texture {
+  return cached(`ri:${seed}:${trigger ?? ""}:${effect?.k ?? ""}:${effect?.stat ?? ""}`, () => {
     const rng = new Rng(seed)
-    const s = 10
-    const shape = rng.int(0, 3)
+    if (!trigger || !effect) {
+      const s = 10
+      const shape = rng.int(0, 3)
+      const p = new Pix(s, s)
+      for (let y = 0; y < s; y++)
+        for (let x = 0; x < s / 2; x++) {
+          const cx = s / 2 - 1 - x + 0.5
+          const cy = y + 0.5 - s / 2
+          const d = Math.hypot(cx, cy)
+          let on = false
+          if (shape === 0) on = d > 2.2 && d < 4.6
+          if (shape === 1) on = cx + Math.abs(cy) < 4.6
+          if (shape === 2) on = Math.abs(cy) < 4.6 && cx < 3.5 - cy * 0.3
+          if (shape === 3) on = d < 4.6 && (Math.abs(cx) < 1.2 || Math.abs(cy) < 1.2 || d < 2.6)
+          if (!on || rng.chance(0.08)) continue
+          const c: Col = d < 1.8 ? C.ACC : rng.chance(0.12) ? C.SHADOW : C.PAPER
+          p.set(x, y, c)
+          p.set(s - 1 - x, y, c)
+        }
+      return outline(p)
+    }
+    const s = 12
+    const frame = relicFrame(trigger)
     const p = new Pix(s, s)
     for (let y = 0; y < s; y++)
       for (let x = 0; x < s / 2; x++) {
-        const cx = s / 2 - 1 - x + 0.5
-        const cy = y + 0.5 - s / 2
-        const d = Math.hypot(cx, cy)
-        let on = false
-        if (shape === 0) on = d > 2.2 && d < 4.6
-        if (shape === 1) on = cx + Math.abs(cy) < 4.6
-        if (shape === 2) on = Math.abs(cy) < 4.6 && cx < 3.5 - cy * 0.3
-        if (shape === 3) on = d < 4.6 && (Math.abs(cx) < 1.2 || Math.abs(cy) < 1.2 || d < 2.6)
-        if (!on || rng.chance(0.08)) continue
-        const c: Col = d < 1.8 ? C.ACC : rng.chance(0.12) ? C.SHADOW : C.PAPER
+        if (!frame(s / 2 - 1 - x + 0.5, y)) continue
+        const c: Col = rng.chance(0.15) ? C.SHADOW : C.PAPER
         p.set(x, y, c)
         p.set(s - 1 - x, y, c)
       }
+    miniInto(p, miniGlyph(relicPayloadShape(effect.k, effect.stat)), 4 + (rng.chance(0.5) ? 0 : 1) - 0, 4, C.ACC)
     return outline(p)
   })
 }
 
-export function potionTexture(seed: number): Texture {
-  return cached(`po:${seed}`, () => {
+export function relicTex(r: { icon: number; trigger: string; effect: { k: string; stat?: string } }): Texture {
+  return relicTexture(r.icon, r.trigger, r.effect as { k: string; stat?: string })
+}
+
+export function potionTexture(seed: number, effects?: string[], targetKind?: string): Texture {
+  return cached(`po:${seed}:${effects?.join(",") ?? ""}:${targetKind ?? ""}`, () => {
     const rng = new Rng(seed)
+    const shape = effects ? potionShape(effects, targetKind) : "vial"
     const p = new Pix(9, 11)
-    const neck = rng.int(1, 2)
+    const neck = shape === "tall" ? 1 : rng.int(1, 2)
     const level = rng.int(4, 7)
     for (let y = 0; y < 11; y++)
       for (let x = 0; x < 9; x++) {
         const cx = Math.abs(x - 4)
         let on = false
-        if (y < 3) on = cx <= neck - 1 || (y === 0 && cx <= neck)
-        else on = Math.hypot(cx, y - 7) < 4.3
+        if (shape === "bomb") {
+          if (y < 3) on = (x === 5 && y === 2) || (x === 6 && y === 1) || (x === 7 && y === 0)
+          else on = Math.hypot(cx, y - 7) < 3.9
+        } else if (y < 3) on = cx <= neck - 1 || (y === 0 && cx <= neck)
+        else if (shape === "tall") on = cx <= 2 && y <= 10
+        else if (shape === "square") on = cx <= 3 && y >= 4
+        else if (shape === "round") on = Math.hypot(cx, y - 7) < 4.3
+        else on = Math.hypot(cx * 1.4, y - 7) < 4.3
         if (!on) continue
-        p.set(x, y, y >= 11 - level && y > 3 ? C.ACC : C.PAPER)
+        let c: Col = y >= 11 - level && y > 3 ? C.ACC : C.PAPER
+        if (shape === "bomb") c = y < 3 ? C.ACC : C.PAPER
+        if (c === C.ACC && rng.chance(0.12)) c = C.PAPER
+        p.set(x, y, c)
       }
+    if (shape === "bomb") p.set(4, 7, C.ACC)
     return outline(p)
   })
+}
+
+export function potionTex(k: { icon: number; card: { effects: { k: string }[]; target: { kind: string } } }): Texture {
+  return potionTexture(k.icon, k.card.effects.map((e) => e.k), k.card.target.kind)
 }
 
 export function mutationTexture(seed: number): Texture {

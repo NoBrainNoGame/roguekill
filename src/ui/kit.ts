@@ -8,7 +8,7 @@ import { autoDesc } from "../game/automata"
 import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { cardIconTexture, glyphTexture } from "../gfx/sprites"
+import { cardIcon, cardIconTexture, glyphTexture } from "../gfx/sprites"
 
 export const FONT = "VT323"
 export const TITLE_FONT = "Silkscreen"
@@ -135,7 +135,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const costT = txt(String(cost), { size: o.big ? 26 : 20, color: INK, ax: 0.5, ay: 0.5 })
   costT.position.set(-3 + cr, -3 + cr)
   c.addChild(costT)
-  const icon = sprite(cardIconTexture(card.icon, card.aspect), o.big ? 5 : 2)
+  const icon = sprite(cardIcon(card), o.big ? 5 : 2)
   icon.position.set(w / 2, o.big ? 58 : 25)
   if (!playable) icon.alpha = 0.5
   c.addChild(icon)
@@ -391,7 +391,7 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
   for (const k of cardKeywords(card)) if (KEYWORDS[k] && !TARGET_KEYS.has(k)) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
   for (const e of card.effects) if (e.k === "summon") lines.push({ text: autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang), color: PAPER, size: 15 })
   lines.push(...extra)
-  inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { icon: cardIconTexture(card.icon, card.aspect), iconScale: 3 })
+  inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { icon: cardIcon(card), iconScale: 3 })
 }
 
 export function toast(s: string, y = G.H / 2): void {

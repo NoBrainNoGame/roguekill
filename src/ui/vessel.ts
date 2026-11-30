@@ -7,7 +7,7 @@ import { MAX_DECK, STEPS_PER_ACT } from "../game/run"
 import { ASPECT_PERK, aspectName, cardText, mutationText, relicText } from "../game/text"
 import { ALL_ASPECTS, type Card, type CombatLogEntry, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { glyphTexture, heroTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { glyphTexture, heroTexture, mutationTexture, potionTex, potionTexture, relicTexture } from "../gfx/sprites"
 import { inspectRelic, overlayBase } from "./hud"
 import { threatLabel } from "../scenes/map"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, hpBar, inspect, inspectCard, sprite, txt } from "./kit"
@@ -145,7 +145,7 @@ function vesselTab(run: RunState, c: Container): number {
   for (const k of run.consumables) {
     const row = relicRow(k.icon, k.name[lang], cardText(k.card, lang), true)
     row.position.set(12, y)
-    press(row, { tap: () => inspect(k.name[lang], [cardText(k.card, lang)], { icon: potionTexture(k.icon) }) })
+    press(row, { tap: () => inspect(k.name[lang], [cardText(k.card, lang)], { icon: potionTex(k) }) })
     c.addChild(row)
     y += row.height + 6
   }

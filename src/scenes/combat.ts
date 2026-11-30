@@ -36,7 +36,7 @@ import { loseCombat, winCombat } from "../game/run"
 import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { automatonTexture, creatureTexture, heroTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
+import { automatonTexture, creatureTexture, glyphTexture, heroTexture, overlayTexture, potionTex, tileTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
@@ -600,7 +600,7 @@ export class CombatScene extends Scene {
     for (const k of [...this.run.consumables].reverse()) {
       x -= 26
       const sel = this.selectedCons?.uid === k.uid
-      const s = sprite(potionTexture(k.icon), 2, 0, 0)
+      const s = sprite(potionTex(k), 2, 0, 0)
       s.position.set(x, 34)
       if (cs.phase === "player" && !validTargets(cs, k.card).length) s.alpha = 0.4
       if (sel) {
