@@ -1,4 +1,5 @@
 import { Rng } from "../engine/rng"
+import { pickTutorTag } from "../game/tags"
 import type { Aspect, Card, CardKind, Effect, Rarity, Targeting } from "../game/types"
 
 type ScalKey =
@@ -14,6 +15,7 @@ type ScalKey =
   | "energy"
   | "fracturedmg"
   | "empower"
+  | "tutor"
 
 interface Scal {
   s: ScalKey
@@ -83,6 +85,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   energy: 5,
   fracturedmg: 2.5,
   empower: 1.1,
+  tutor: 4,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -166,6 +169,12 @@ export const TEMPLATES: Tpl[] = [
   { id: "quick", aspect: "echo", kind: "attack", costs: [0], target: () => ({ kind: "adjacent", needsEnemy: true }), fx: () => [S("dmg", 1)] },
   { id: "echoline", aspect: "echo", kind: "attack", costs: [1, 2], target: (r) => ({ kind: "line", range: r.int(3, 4), needsEnemy: true }), fx: () => [S("dmg", 0.6), S("chain", 0.4, 1, 3)] },
 
+  { id: "seek", aspect: "neutral", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: () => [S("tutor", 1, 1, 1)] },
+  { id: "scout", aspect: "eye", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("tutor", 1, 1, 2)] },
+  { id: "recall", aspect: "echo", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("tutor", 0.55, 1, 1), S("block", 0.45)] },
+  { id: "scavenge", aspect: "rift", kind: "move", costs: [1], target: () => ({ kind: "blink", range: 2 }), fx: () => [S("tutor", 1, 1, 1)] },
+  { id: "hunt", aspect: "hunger", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: (r) => [F({ k: "selfdmg", n: r.int(2, 3) }), S("tutor", 1, 1, 2)] },
+  { id: "survey", aspect: "crystal", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("block", 0.5), S("tutor", 0.5, 1, 1)] },
   { id: "focus", aspect: "echo", kind: "skill", costs: [0, 1], target: () => ({ kind: "self" }), fx: () => [S("empower", 1, 2)] },
   { id: "brace", aspect: "crystal", kind: "skill", costs: [1], target: () => ({ kind: "self" }), fx: () => [S("block", 0.6), S("empower", 0.4, 1)] },
   { id: "rage", aspect: "hunger", kind: "skill", costs: [0], target: () => ({ kind: "self" }), fx: (r) => [F({ k: "selfdmg", n: r.int(2, 3) }), S("empower", 1, 2)] },
@@ -217,6 +226,7 @@ function buildEffects(rng: Rng, specs: FxSpec[], target: Targeting, budget: numb
     const v = values.get(sp)!
     if (v.n <= 0) continue
     if (sp.s === "dmg") out.push(v.hits ? { k: "dmg", n: v.n, hits: v.hits } : { k: "dmg", n: v.n })
+    else if (sp.s === "tutor") out.push({ k: "tutor", n: v.n, tag: "kind:attack" })
     else out.push({ k: sp.s, n: v.n } as Effect)
   }
   return out
@@ -228,6 +238,7 @@ export interface CardGenOptions {
   rarity?: Rarity
   cost?: number
   uid: string
+  deck?: Card[]
 }
 
 export function generateCard(rng: Rng, opts: CardGenOptions): Card {
@@ -243,6 +254,7 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   const exhaust = tpl.exhaust !== undefined ? rng.chance(tpl.exhaust) : rarity === "epic" && rng.chance(0.3)
   const budget = BASE[cost] * RARITY_MULT[rarity] * (exhaust ? 1.45 : 1) * rng.float(0.92, 1.08)
   const effects = buildEffects(rng, tpl.fx(rng), target, budget)
+  for (const e of effects) if (e.k === "tutor") e.tag = pickTutorTag(rng, opts.deck, tpl.aspect)
   return {
     uid: opts.uid,
     tpl: tpl.id,
@@ -257,7 +269,7 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   }
 }
 
-const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower"])
+const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor"])
 
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))
@@ -267,7 +279,7 @@ export function upgradeCard(card: Card): Card {
   c.effects = c.effects.map((e) => {
     if (!SCALABLE.has(e.k) || !("n" in e)) return e
     scaled = true
-    const n = e.k === "draw" || e.k === "chain" || e.k === "fracturedmg" ? e.n + 1 : Math.max(e.n + 1, Math.ceil(e.n * 1.35))
+    const n = e.k === "draw" || e.k === "chain" || e.k === "fracturedmg" || e.k === "tutor" ? e.n + 1 : Math.max(e.n + 1, Math.ceil(e.n * 1.35))
     return { ...e, n } as Effect
   })
   if (!scaled || (c.cost >= 2 && c.effects.length <= 1)) {

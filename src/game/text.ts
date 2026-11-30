@@ -1,4 +1,5 @@
 import { ASPECT_LABEL } from "../gen/lexicon"
+import { tagLabel } from "./tags"
 import type { Mods } from "./mods"
 import type { Behavior, Card, Effect, Intent, Lang, Loc, Mutation, Relic, StatKey, StatMod, Targeting, Terrain, Trait } from "./types"
 
@@ -63,6 +64,8 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
       return tr(FX.block, lang, { n: e.n + (mods?.blockBonus ?? 0) })
     case "burn":
       return tr(FX.burn, lang, { n: e.n + (mods?.burnBonus ?? 0) })
+    case "tutor":
+      return tr(L("Pioche {n} {t}", "Draw {n} {t}"), lang, { n: e.n, t: tagLabel(e.tag, lang) })
     default:
       return tr(FX[e.k], lang, "n" in e ? { n: e.n } : {})
   }
@@ -93,6 +96,7 @@ export const KEYWORDS: Record<string, Loc> = {
   blockdmg: L("Inflige des dégâts égaux à ton Armure actuelle.", "Deals damage equal to your current Block."),
   swap: L("Échange : tu prends la place de la cible et inversement.", "Swap: you and the target exchange places."),
   fracturedmg: L("Dégâts multipliés par la Fracture de la cible.", "Damage multiplied by the target's Fracture."),
+  tutor: L("Pioche ciblée : cherche dans ta pioche, puis dans ta défausse, une carte qui a ce mot-clé. S'il n'y en a aucune, pioche une carte normale.", "Targeted draw: searches your draw pile, then your discard, for a card with that keyword. If there is none, draws a normal card."),
   empower: L("Puissance X : ta prochaine carte qui inflige des dégâts ou donne de l'Armure gagne +X (sur chaque coup). Se cumule, dure jusqu'à utilisation.", "Power X: your next card that deals damage or grants Block gets +X (on every hit). Stacks, lasts until used."),
   self: L("Soi : s'applique à toi.", "Self: applies to you."),
   adjacent: L("Adjacent : une case à côté de toi.", "Adjacent: a cell next to you."),

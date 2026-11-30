@@ -3,6 +3,7 @@ import { Rng } from "../engine/rng"
 import { eliteOf, threatOf } from "../gen/enemies"
 import { generateArena, WALKABLE } from "../gen/terrain"
 import { planEnemy } from "./ai"
+import { cardHasTag } from "./tags"
 import { addCorruption, computeMods, type Mods } from "./mods"
 import type { Card, CombatState, Effect, Intent, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit } from "./types"
 
@@ -580,6 +581,31 @@ function drawCards(c: Ctx, n: number): void {
   if (drawn) c.ev.push({ t: "draw", n: drawn })
 }
 
+function tutorCards(c: Ctx, n: number, tag: string): void {
+  for (let i = 0; i < n; i++) {
+    if (c.cs.hand.length >= 10) return
+    let idx = -1
+    for (let j = c.cs.draw.length - 1; j >= 0; j--) {
+      if (cardHasTag(c.cs.draw[j], tag)) {
+        idx = j
+        break
+      }
+    }
+    if (idx >= 0) {
+      c.cs.hand.push(c.cs.draw.splice(idx, 1)[0])
+      c.ev.push({ t: "draw", n: 1 })
+      continue
+    }
+    const d = c.cs.discard.findIndex((x) => cardHasTag(x, tag))
+    if (d >= 0) {
+      c.cs.hand.push(c.cs.discard.splice(d, 1)[0])
+      c.ev.push({ t: "draw", n: 1 })
+      continue
+    }
+    drawCards(c, 1)
+  }
+}
+
 function heroMoved(c: Ctx): void {
   triggerRelics(c, "move")
 }
@@ -711,6 +737,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "draw":
         drawCards(c, e.n)
+        break
+      case "tutor":
+        tutorCards(c, e.n, e.tag)
         break
       case "energy":
         cs.energy += e.n

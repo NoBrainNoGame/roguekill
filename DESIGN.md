@@ -91,6 +91,7 @@ Tout ce que le joueur n'utilise pas, ou qui se produit sur le plateau, peut alim
 - **Effets proportionnels** à : Énergie/déplacements/cartes inutilisés, Armure restante, Corruption, PV manquants, éclats possédés, ennemis en vie. **Conditions** : PV au max, PV sous la moitié.
 - **Bonus permanents** : frappe de dos (l'orientation des ennemis devient visible), rage à PV bas, force tirée de la Corruption.
 - **Cartes de Puissance** (Écho, Cristal, Faim, neutre) pour construire autour.
+- **Pioche ciblée** « Pioche N [mot-clé] » : cherche dans la pioche puis la défausse une carte portant ce mot-clé (effet, ciblage, aspect, type, « à 0 », Épuisable), sinon pioche normalement. Le mot-clé est choisi d'après le deck au moment où la carte est proposée.
 
 ## Ennemis
 

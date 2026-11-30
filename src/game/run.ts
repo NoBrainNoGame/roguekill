@@ -146,7 +146,7 @@ export function rewardCards(run: RunState, rng: Rng, count: number, elite = fals
   while (out.length < count && guard++ < 30) {
     const aspect = pickAspectForReward(rng, run.aspects, run.archetypes, aspects)
     const rarity = forced ?? rollRarity(rng, run.act, elite)
-    const c = generateCard(rng, { aspect, rarity, uid: nextUid(run, "c") })
+    const c = generateCard(rng, { aspect, rarity, uid: nextUid(run, "c"), deck: run.deck })
     if (out.some((o) => o.tpl === c.tpl)) continue
     out.push(c)
   }

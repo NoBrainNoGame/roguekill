@@ -138,3 +138,44 @@ describe("take all rewards", () => {
     expect(takeAllFree(run)).toBe(0)
   })
 })
+
+import { generateCard } from "../src/gen/cards"
+import { ALL_TAGS, cardHasTag, tagLabel } from "../src/game/tags"
+import { cardText } from "../src/game/text"
+
+describe("targeted draw", () => {
+  const blockCard = (): Card => ({ ...card([{ k: "block", n: 5 }]), target: { kind: "self" }, kind: "skill" })
+  const tutor = (tag: string, n = 1): Card => ({ ...card([{ k: "tutor", n, tag }]), target: { kind: "self" }, kind: "skill" })
+
+  it("pulls a matching card from the draw pile first, then the discard, then draws normally", () => {
+    const run = setup([])
+    const cs = run.combat!
+    const b1 = blockCard()
+    const b2 = blockCard()
+    const other = card([{ k: "dmg", n: 3 }])
+    const filler = card([{ k: "dmg", n: 2 }])
+    cs.draw = [b1, other, filler]
+    cs.discard = [b2]
+    cs.hand = []
+    playCard(cs, run, tutor("fx:block", 3), null)
+    expect(cs.hand.map((c) => c.uid)).toEqual([b1.uid, b2.uid, filler.uid])
+  })
+
+  it("every tag has a label and a generated tutor card always targets something in the deck", () => {
+    for (const tag of ALL_TAGS) for (const lang of ["fr", "en"] as const) expect(tagLabel(tag, lang)).not.toMatch(/undefined|:/)
+    const run = newRun(5, newMeta())
+    chooseHero(run, run.heroChoices![0])
+    let seen = 0
+    for (let i = 0; i < 400; i++) {
+      const c = generateCard(new Rng(i), { uid: "t", tpl: ["seek", "scout", "recall", "scavenge", "hunt", "survey"][i % 6], deck: run.deck })
+      const t = c.effects.find((e) => e.k === "tutor")
+      expect(t).toBeTruthy()
+      if (t && t.k === "tutor") {
+        expect(run.deck.some((d) => cardHasTag(d, t.tag))).toBe(true)
+        expect(cardText(c, "fr")).toMatch(/Pioche \d/)
+        seen++
+      }
+    }
+    expect(seen).toBe(400)
+  })
+})

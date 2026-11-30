@@ -52,6 +52,7 @@ export type Effect =
   | { k: "swap" }
   | { k: "fracturedmg"; n: number }
   | { k: "empower"; n: number }
+  | { k: "tutor"; n: number; tag: string }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"

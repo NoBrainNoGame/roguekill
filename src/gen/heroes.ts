@@ -17,9 +17,9 @@ export function generateHero(rng: Rng, aspects: Aspect[], families: string[], ui
   for (let i = 0; i < 2; i++) deck.push({ ...guard, uid: uid() })
   deck.push(generateCard(rng.fork("step"), { tpl: "step", rarity: "common", uid: uid() }))
   for (const a of pair) {
-    let card = generateCard(rng.fork("sig" + a), { aspect: a, rarity: "common", uid: uid() })
+    let card = generateCard(rng.fork("sig" + a), { aspect: a, rarity: "common", uid: uid(), deck })
     let guardLoop = 0
-    while ((card.cost > 1 || card.exhaust) && guardLoop++ < 8) card = generateCard(rng.fork("sig" + a + guardLoop), { aspect: a, rarity: "common", uid: card.uid })
+    while ((card.cost > 1 || card.exhaust) && guardLoop++ < 8) card = generateCard(rng.fork("sig" + a + guardLoop), { aspect: a, rarity: "common", uid: card.uid, deck })
     deck.push(card)
   }
   return {
