@@ -48,6 +48,9 @@ interface UnitView {
   body: Sprite
   hp: Text
   hpBox: Graphics
+  blockBox: Graphics
+  blockTxt: Text
+  aura: Graphics
   extras: Container
   shield: Graphics
   pos: Hex
@@ -174,6 +177,7 @@ export class CombatScene extends Scene {
       ring.ellipse(0, 12, 14, 5).stroke({ color: palette.accent, width: 2 })
       c.addChild(ring)
     }
+    const aura = new Graphics()
     const body = new Sprite(tex)
     body.anchor.set(0.5, 0.5)
     body.scale.set(2)
@@ -184,17 +188,22 @@ export class CombatScene extends Scene {
       c.addChild(crown)
     }
     c.addChild(body)
+    c.addChild(aura)
     const hpBox = new Graphics()
     c.addChild(hpBox)
     const hp = txt("", { size: 14, ax: 0.5, ay: 0.5, color: PAPER })
     hp.position.set(0, 17)
     c.addChild(hp)
+    const blockBox = new Graphics()
+    c.addChild(blockBox)
+    const blockTxt = txt("", { size: 14, ax: 0.5, ay: 0.5, color: INK })
+    c.addChild(blockTxt)
     const extras = new Container()
     c.addChild(extras)
     const p = this.px(u.pos)
     c.position.set(p.x, p.y)
     this.units.addChild(c)
-    const v: UnitView = { c, body, hp, hpBox, extras, shield, pos: { ...u.pos }, hpVal: u.hp }
+    const v: UnitView = { c, body, hp, hpBox, blockBox, blockTxt, aura, extras, shield, pos: { ...u.pos }, hpVal: u.hp }
     this.views.set(u.id, v)
     this.updateView(u, v)
     return v
@@ -204,9 +213,30 @@ export class CombatScene extends Scene {
     v.hpVal = u.hp
     v.hp.text = String(Math.max(0, u.hp))
     const w = Math.max(16, v.hp.width + 6)
+    v.blockBox.clear()
+    v.aura.clear()
+    let hpX = 0
+    if (u.block > 0) {
+      v.blockTxt.text = `◆${u.block}`
+      const bw = v.blockTxt.width + 6
+      const total = bw + 2 + w
+      const bx = -total / 2
+      hpX = bx + bw + 2 + w / 2
+      v.blockBox.rect(bx, 11, bw, 12).fill({ color: PAPER })
+      v.blockTxt.position.set(bx + bw / 2, 17)
+      v.blockTxt.visible = true
+      const pts: number[] = []
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI / 3) * i - Math.PI / 2
+        pts.push(Math.cos(ang) * 19, Math.sin(ang) * 20 - 2)
+      }
+      v.aura.poly(pts, true).stroke({ color: INK, width: 4 })
+      v.aura.poly(pts, true).stroke({ color: PAPER, width: 2 })
+    } else v.blockTxt.visible = false
+    v.hp.position.set(hpX, 17)
     v.hpBox.clear()
-    v.hpBox.rect(-w / 2, 11, w, 12).fill({ color: u.side === "hero" ? palette.accentDim : INK })
-    v.hpBox.rect(-w / 2, 11, w, 12).stroke({ color: u.side === "hero" ? palette.accent : PAPER, width: 1 })
+    v.hpBox.rect(hpX - w / 2, 11, w, 12).fill({ color: u.side === "hero" ? palette.accentDim : INK })
+    v.hpBox.rect(hpX - w / 2, 11, w, 12).stroke({ color: u.side === "hero" ? palette.accent : PAPER, width: 1 })
     for (const ch of v.extras.removeChildren()) ch.destroy()
     let x = -20
     const add = (g: string, n: number, color: "paper" | "accent" = "paper") => {
@@ -218,7 +248,6 @@ export class CombatScene extends Scene {
       v.extras.addChild(tt)
       x += s.width + tt.width + 3
     }
-    if (u.block > 0) add("block", u.block, "accent")
     if (u.burn > 0) add("burn", u.burn, "accent")
     if (u.fracture > 0) add("fracture", u.fracture)
     if (u.stun > 0) add("stun", u.stun)
@@ -336,7 +365,8 @@ export class CombatScene extends Scene {
       const p = this.px({ q, r })
       const onHero = eq(cs.hero.pos, { q, r })
       const g = new Graphics()
-      const label = txt(String(d.dmg), { size: onHero ? 16 : 13, ax: 0.5, ay: 0.5, color: INK })
+      const net = onHero && cs.hero.block > 0 ? `${d.dmg}→${Math.max(0, d.dmg - cs.hero.block)}` : String(d.dmg)
+      const label = txt(net, { size: onHero ? 16 : 13, ax: 0.5, ay: 0.5, color: INK })
       const bw = label.width + 6
       g.rect(-bw / 2, -7, bw, 14).fill({ color: onHero ? palette.accent : PAPER })
       const cont = new Container()
@@ -394,7 +424,7 @@ export class CombatScene extends Scene {
     for (const ch of this.hud.removeChildren()) ch.destroy({ children: true })
     this.relicSprites.clear()
     const cs = this.cs
-    const bar = topBarWithMenu(this, cs.hero.hp, cs.hero.maxHp)
+    const bar = topBarWithMenu(this, cs.hero.hp, cs.hero.maxHp, cs.hero.block)
     this.hud.addChild(bar)
     const strip = relicStrip(this.run, W - 110)
     strip.position.set(8, 34)

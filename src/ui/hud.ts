@@ -51,29 +51,39 @@ export function relicStrip(run: RunState, maxW: number, onRelic?: () => void): C
   return c
 }
 
-export function topBar(run: RunState, onMenu: () => void, hp = run.hp, maxHp = run.maxHp): Container {
+export function topBar(run: RunState, onMenu: () => void, hp = run.hp, maxHp = run.maxHp, block = 0): Container {
   const c = new Container()
   const heart = glyph("heart", "accent", 2)
   heart.position.set(10, 16)
   c.addChild(heart)
-  const bar = hpBar(hp, maxHp, 70, 8)
+  const bar = hpBar(hp, maxHp, 54, 8)
   bar.position.set(28, 12)
   c.addChild(bar)
   const hpT = txt(`${Math.max(0, hp)}/${maxHp}`, { size: 18 })
-  hpT.position.set(103, 5)
+  hpT.position.set(87, 5)
   c.addChild(hpT)
+  let gx = 160
+  if (block > 0) {
+    const bx = 87 + hpT.width + 6
+    const bt = txt(`◆${block}`, { size: 18, color: INK })
+    const bg = new Graphics()
+    bg.rect(bx, 6, bt.width + 8, 20).fill({ color: PAPER })
+    bt.position.set(bx + 4, 5)
+    c.addChild(bg, bt)
+    gx = Math.max(gx, bx + bt.width + 16)
+  }
   const gold = glyph("gold", "paper", 2)
-  gold.position.set(160, 16)
+  gold.position.set(gx, 16)
   c.addChild(gold)
   const gT = txt(String(run.gold), { size: 18 })
-  gT.position.set(174, 5)
+  gT.position.set(gx + 14, 5)
   c.addChild(gT)
   if (run.corruption > 0) {
     const cg = glyph("corruption", "accent", 2)
-    cg.position.set(208, 16)
+    cg.position.set(gx + 48, 16)
     c.addChild(cg)
     const cT = txt(String(run.corruption), { size: 18, color: palette.accent })
-    cT.position.set(222, 5)
+    cT.position.set(gx + 62, 5)
     c.addChild(cT)
     press(cg, { tap: () => inspect(t("corruption") + " " + run.corruption, [{ text: getLang() === "fr" ? "Tous les 10 points, une mutation néfaste. Le monde se dérègle." : "Every 10 points, a harmful mutation. The world comes undone." }]) })
   }

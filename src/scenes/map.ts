@@ -57,9 +57,9 @@ abstract class MapScene extends Scene {
   }
 }
 
-export function topBarWithMenu(scene: Scene, hp?: number, maxHp?: number): Container {
+export function topBarWithMenu(scene: Scene, hp?: number, maxHp?: number, block = 0): Container {
   const run = G.run!
-  return topBar2(run, hp, maxHp, () =>
+  return topBar2(run, hp, maxHp, block, () =>
     showMenu(
       () => scene.go("title"),
       () => {
@@ -72,8 +72,8 @@ export function topBarWithMenu(scene: Scene, hp?: number, maxHp?: number): Conta
 }
 
 import { topBar } from "../ui/hud"
-function topBar2(run: NonNullable<typeof G.run>, hp: number | undefined, maxHp: number | undefined, onMenu: () => void): Container {
-  return topBar(run, onMenu, hp ?? run.hp, maxHp ?? run.maxHp)
+function topBar2(run: NonNullable<typeof G.run>, hp: number | undefined, maxHp: number | undefined, block: number, onMenu: () => void): Container {
+  return topBar(run, onMenu, hp ?? run.hp, maxHp ?? run.maxHp, block)
 }
 
 export function inspectConsumable(k: Consumable): void {
