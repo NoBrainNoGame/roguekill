@@ -46,7 +46,7 @@ const FX: Dict = {
   lifesteal: L("Vol de vie", "Lifesteal"),
   blockdmg: L("Inflige ton Armure", "Deal your Block"),
   chain: L("Chaîne +{n}", "Chain +{n}"),
-  reveal: L("Révèle", "Reveal"),
+  reveal: L("Démasque", "Unmask"),
   swap: L("Échange de place", "Swap places"),
   fracturedmg: L("Inflige {n}× sa Fracture", "Deal {n}× its Fracture"),
   empower: L("+{n} Puissance", "+{n} Power"),
@@ -86,7 +86,7 @@ export const KEYWORDS: Record<string, Loc> = {
   exhaust: L("Épuisable : retirée du combat après usage.", "Exhaust: removed from the combat after use."),
   lifesteal: L("Vol de vie : soigne la moitié des dégâts infligés.", "Lifesteal: heals half the damage dealt."),
   corrupt: L("Corruption : tous les 10 points, une mutation néfaste.", "Corruption: every 10 points, a harmful mutation."),
-  reveal: L("Révèle : dévoile l'intention d'un ennemi Voilé.", "Reveal: unveils a Veiled enemy's intent."),
+  reveal: L("Démasque : un ennemi Voilé montre ses intentions jusqu'à la fin du combat. Sans effet sur un ennemi non Voilé.", "Unmask: a Veiled enemy shows its intents until the end of combat. No effect on non-Veiled enemies."),
   crystal: L("Cristal : obstacle qui bloque tirs et passages. Se brise au premier choc.", "Crystal: obstacle that blocks shots and movement. Shatters on first impact."),
   voidify: L("Gouffre : toute unité non volante qui y tombe meurt.", "Chasm: any non-flying unit that falls in dies."),
   ember: L("Brasier : finir son tour dessus inflige Brûlure 2.", "Pyre: ending a turn on it inflicts Burn 2."),
@@ -248,7 +248,7 @@ export function mutationText(m: Mutation, lang: Lang): string[] {
 
 export const TRAIT: Record<Trait, { name: Loc; desc: Loc }> = {
   shielded: { name: L("Blindé", "Armored"), desc: L("Les dégâts reçus de face (3 directions avant) sont divisés par 2. Frappe-le de dos.", "Damage taken from the front (3 forward directions) is halved. Hit it from behind.") },
-  veiled: { name: L("Voilé", "Veiled"), desc: L("Son intention est cachée tant que tu n'es pas adjacent ou qu'elle n'est pas révélée.", "Its intent is hidden unless you are adjacent or it is revealed.") },
+  veiled: { name: L("Voilé", "Veiled"), desc: L("Ses intentions sont cachées tant que tu n'es pas adjacent, sauf s'il a été démasqué (pour tout le combat).", "Its intents are hidden unless you are adjacent, or it has been unmasked (for the whole combat).") },
   flying: { name: L("Volant", "Flying"), desc: L("Ignore les gouffres : il ne tombe pas.", "Ignores chasms: it does not fall.") },
   mirage: { name: L("Mirage", "Mirage"), desc: L("L'un des deux exemplaires est une illusion : 1 coup la dissipe, ses attaques ne blessent pas.", "One of the two copies is an illusion: one hit dispels it, its attacks deal no damage.") },
   thorns: { name: L("Épines", "Thorns"), desc: L("Le frapper au corps à corps t'inflige 2 dégâts.", "Hitting it in melee deals 2 damage to you.") },

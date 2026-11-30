@@ -121,7 +121,7 @@ const UI = {
   unlocked: { fr: "Débloqué", en: "Unlocked" },
   stats: { fr: "{r} runs · {w} victoires · meilleur acte {b}", en: "{r} runs · {w} wins · best act {b}" },
   intent: { fr: "Intention", en: "Intent" },
-  hidden: { fr: "Intention voilée : approche-toi ou révèle-la.", en: "Veiled intent: get adjacent or reveal it." },
+  hidden: { fr: "Intention voilée : approche-toi, ou démasque-le pour tout le combat.", en: "Veiled intent: get adjacent, or unmask it for the whole combat." },
   illusionHint: { fr: "Un des exemplaires est une illusion.", en: "One of the copies is an illusion." },
   inspectHint: { fr: "Appui long : inspecter", en: "Long press: inspect" },
   freeMove: { fr: "Déplacement gratuit : touche une case adjacente", en: "Free move: tap an adjacent cell" },
