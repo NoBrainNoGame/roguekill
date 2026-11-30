@@ -145,9 +145,22 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     c.addChild(up)
   }
   const top = o.big ? 102 : 43
-  const tl = txt(targetLabel(card.target, getLang()), { size: o.big ? 18 : 12, ax: 0.5, ay: 1, color: playable ? palette.accent : SHADOW })
-  tl.position.set(w / 2, h - (o.big ? 6 : 3))
-  c.addChild(tl)
+  const [tName, tRange] = targetLabel(card.target, getLang()).split(" · ")
+  const foot = new Container()
+  const fcol = playable ? palette.accent : SHADOW
+  const fsize = o.big ? 18 : 12
+  const nameT = txt(tName, { size: fsize, ay: 1, color: fcol })
+  foot.addChild(nameT)
+  if (tRange) {
+    const ic = sprite(glyphTexture("range", playable ? "accent" : "ink"), o.big ? 2 : 1, 0, 1)
+    ic.position.set(nameT.width + (o.big ? 6 : 3), -Math.round(fsize * 0.28))
+    const rt = txt(tRange, { size: fsize, ay: 1, color: fcol })
+    rt.position.set(ic.x + ic.width + (o.big ? 3 : 2), 0)
+    foot.addChild(ic, rt)
+  }
+  if (foot.width > w - 4) foot.scale.set((w - 4) / foot.width)
+  foot.position.set(Math.round(w / 2 - foot.width / 2), h - (o.big ? 6 : 3))
+  c.addChild(foot)
   const head = txt(cardArchetype(card, getLang()).toUpperCase(), { size: o.big ? 16 : 10, ax: 0.5, ay: 0, color: playable ? palette.accent : SHADOW })
   head.position.set(w / 2, top - (o.big ? 2 : 3))
   c.addChild(head)

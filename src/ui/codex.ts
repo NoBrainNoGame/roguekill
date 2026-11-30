@@ -281,6 +281,7 @@ const ICONS: { icon: string; label: Loc }[] = [
   { icon: "gold", label: { fr: "Éclats (monnaie)", en: "Shards (currency)" } },
   { icon: "deck", label: { fr: "Pioche", en: "Draw" } },
   { icon: "dmg", label: { fr: "Dégâts", en: "Damage" } },
+  { icon: "range", label: { fr: "Portée d'une carte (en bas de la carte, après le ciblage)", en: "Card range (bottom of the card, after the targeting)" } },
   { icon: "spark", label: { fr: "Sur une carte : elle déclenche une de tes reliques", en: "On a card: it triggers one of your relics" } },
   { icon: "eye", label: { fr: "Afficher ou masquer les stats sur le plateau", en: "Show or hide stats on the board" } },
   { icon: "reset", label: { fr: "Recommencer le tour (une fois par combat)", en: "Restart the turn (once per combat)" } },
