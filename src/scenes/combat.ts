@@ -1,10 +1,10 @@
-import { type Chip, Lambda, Sequence, Wait, easeInQuad, linear } from "@ghom/booyah"
+import { type Chip, Sequence, Wait, easeInQuad, linear } from "@ghom/booyah"
 import { Container, type FederatedPointerEvent, Graphics, Rectangle, Sprite, type Text } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
 import { buzz } from "../engine/haptics"
 import { type Hex, axialToOffset, dist, eq, key } from "../engine/hex"
 import { getLang, loc, t } from "../engine/i18n"
-import { Scene, press, toLocal, triggerGlitch, tween } from "../engine/pixi"
+import { Scene, press, toLocal, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { G, W, persist } from "../engine/services"
 import {
   type GameEvent,
@@ -288,6 +288,7 @@ export class CombatScene extends Scene {
   }
 
   private showLive(id: string, v: UnitView): void {
+    if (v.c.destroyed) return
     const u = id === "hero" ? this.cs.hero : [...this.cs.enemies, ...(this.cs.allies ?? [])].find((x) => x.id === id)
     if (u) this.updateView({ ...u, hp: v.hpVal, block: v.blockVal }, v)
     if (id === "hero") this.drawTopBar(Math.max(0, v.hpVal), v.blockVal)
@@ -934,7 +935,7 @@ export class CombatScene extends Scene {
           c.y = y0 + k * 14
           c.alpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1
         }),
-        new Lambda(() => !c.destroyed && c.destroy({ children: true })),
+        safeLambda(() => !c.destroyed && c.destroy({ children: true })),
       ]),
     )
   }
@@ -968,7 +969,7 @@ export class CombatScene extends Scene {
             ring.rect(p.x + Math.cos(a) * rr * 1.2 - 1, p.y + Math.sin(a) * rr * 1.2 - 1, 3, 3).fill({ color: PAPER, alpha: 1 - k })
           }
         }),
-        new Lambda(() => {
+        safeLambda(() => {
           if (!s.destroyed) {
             s.scale.set(base)
             s.position.set(sx, sy)
@@ -997,7 +998,7 @@ export class CombatScene extends Scene {
             trail.rect(x - 1, y - 1, 2, 2).fill({ color: palette.accent, alpha: 0.6 })
             trail.alpha = 1 - k * 0.5
           }, easeInQuad),
-          new Lambda(() => {
+          safeLambda(() => {
             if (!dot.destroyed) dot.destroy()
             if (!trail.destroyed) trail.destroy()
           }),
@@ -1021,7 +1022,7 @@ export class CombatScene extends Scene {
           tween(160, (k) => !c.destroyed && c.scale.set(1.5 - 0.5 * k)),
           new Wait(700),
           tween(300, (k) => !c.destroyed && (c.alpha = 1 - k)),
-          new Lambda(() => !c.destroyed && c.destroy({ children: true })),
+          safeLambda(() => !c.destroyed && c.destroy({ children: true })),
         ]),
       )
     }
@@ -1041,7 +1042,7 @@ export class CombatScene extends Scene {
     this.spawn(
       new Sequence([
         new Wait(order * 75),
-        new Lambda(() => alive() && audio.play("draw")),
+        safeLambda(() => alive() && audio.play("draw")),
         tween(260, (k) => {
           if (!alive()) return
           cv.alpha = Math.min(1, k * 2.5)
@@ -1050,7 +1051,7 @@ export class CombatScene extends Scene {
           cv.position.set(from.x + (to.x - from.x) * k + CARD_W * 0.35 * (1 - k), from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 26 + this.cardH * 0.35 * (1 - k))
           cv.rotation = -0.35 * (1 - k)
         }),
-        new Lambda(() => {
+        safeLambda(() => {
           if (!alive()) return
           cv.position.set(to.x, to.y)
           cv.scale.set(1)
@@ -1072,7 +1073,7 @@ export class CombatScene extends Scene {
     this.spawn(
       new Sequence([
         new Wait(120 + order * 75),
-        new Lambda(() => alive() && audio.play("create")),
+        safeLambda(() => alive() && audio.play("create")),
         tween(340, (k) => {
           if (!alive()) return
           cv.alpha = Math.min(1, k * 2)
@@ -1081,7 +1082,7 @@ export class CombatScene extends Scene {
           cv.position.set(to.x - (CARD_W * (s - 1)) / 2, to.y - (this.cardH * (s - 1)) / 2 + Math.sin(k * 18) * (1 - k) * 3)
           flash.alpha = k < 0.3 ? k / 0.3 * 0.8 : 0.8 * (1 - (k - 0.3) / 0.7)
         }),
-        new Lambda(() => {
+        safeLambda(() => {
           if (!alive()) return
           cv.position.set(to.x, to.y)
           cv.scale.set(1)
@@ -1107,7 +1108,7 @@ export class CombatScene extends Scene {
           cv.position.set(x + (to.x + CARD_W * 0.35 - x) * k, y + (to.y + this.cardH * 0.35 - y) * k - Math.sin(k * Math.PI) * 30)
           cv.rotation = 0.4 * k
         }, easeInQuad),
-        new Lambda(() => !cv.destroyed && cv.destroy({ children: true })),
+        safeLambda(() => !cv.destroyed && cv.destroy({ children: true })),
       ]),
     )
   }
@@ -1156,7 +1157,7 @@ export class CombatScene extends Scene {
             bits.rect(p.x + p.vx * t, p.y + p.vy * t, p.s, p.s).fill({ color, alpha: 1 - t })
           }
         }, linear),
-        new Lambda(() => {
+        safeLambda(() => {
           const m = cv.mask as Graphics | null
           if (m && !m.destroyed) m.destroy()
           if (!cv.destroyed) cv.destroy({ children: true })
@@ -1466,7 +1467,7 @@ export class CombatScene extends Scene {
         tween(160, (k) => !c.destroyed && (c.scale.y = k)),
         new Wait(500),
         tween(200, (k) => !c.destroyed && (c.alpha = 1 - k)),
-        new Lambda(() => !c.destroyed && c.destroy({ children: true })),
+        safeLambda(() => !c.destroyed && c.destroy({ children: true })),
       ]),
     )
   }
@@ -1487,13 +1488,13 @@ export class CombatScene extends Scene {
           c.y = y0 - k * 18
           c.alpha = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1
         }),
-        new Lambda(() => !c.destroyed && c.destroy({ children: true })),
+        safeLambda(() => !c.destroyed && c.destroy({ children: true })),
       ]),
     )
   }
 
   private sfx(name: Sfx): Chip {
-    return new Lambda(() => audio.play(name))
+    return safeLambda(() => audio.play(name))
   }
 
   private eventChip(e: GameEvent): Chip | null {
@@ -1514,7 +1515,7 @@ export class CombatScene extends Scene {
             }, linear),
           )
         }
-        steps.push(new Lambda(() => (v.pos = e.path[e.path.length - 1])))
+        steps.push(safeLambda(() => (v.pos = e.path[e.path.length - 1])))
         return new Sequence(steps)
       }
       case "charge": {
@@ -1527,7 +1528,7 @@ export class CombatScene extends Scene {
         const ghosts: Sprite[] = []
         const n = pts.length - 1
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play("windup")
             v.body.tint = palette.accent
           }),
@@ -1536,7 +1537,7 @@ export class CombatScene extends Scene {
             v.c.x = a.x - Math.cos(ang) * back + (Math.random() - 0.5) * 2 * k
             v.c.y = a.y - Math.sin(ang) * back
           }, linear),
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play("charge")
             buzz(15)
           }),
@@ -1554,7 +1555,7 @@ export class CombatScene extends Scene {
               ghosts.push(gs)
             }
           }, easeInQuad),
-          new Lambda(() => {
+          safeLambda(() => {
             v.body.tint = 0xffffff
             v.pos = e.path[e.path.length - 1]
           }),
@@ -1564,7 +1565,7 @@ export class CombatScene extends Scene {
             v.c.x = b.x + Math.cos(ang) * o
             v.c.y = b.y + Math.sin(ang) * o
           }),
-          new Lambda(() => {
+          safeLambda(() => {
             for (const gs of ghosts) if (!gs.destroyed) gs.destroy()
             v.c.position.set(b.x, b.y)
           }),
@@ -1577,7 +1578,7 @@ export class CombatScene extends Scene {
         return new Sequence([
           this.sfx("glitch"),
           tween(90, (k) => (v.c.scale.x = 1 - k)),
-          new Lambda(() => v.c.position.set(b.x, b.y)),
+          safeLambda(() => v.c.position.set(b.x, b.y)),
           tween(90, (k) => (v.c.scale.x = k)),
         ])
       }
@@ -1600,7 +1601,7 @@ export class CombatScene extends Scene {
         const ang = [0, -60, -120, 180, 120, 60][e.dir] * (Math.PI / 180)
         const base = this.px(e.at)
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play("bump")
             buzz(30)
           }),
@@ -1628,7 +1629,7 @@ export class CombatScene extends Scene {
         if (!v) return null
         const hero = e.id === "hero"
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play(e.kind === "burn" ? "burn" : hero ? "heroHit" : "hit")
             if (hero && e.amount > 0) {
               buzz(e.amount >= 8 ? [40, 30, 60] : 35)
@@ -1646,7 +1647,7 @@ export class CombatScene extends Scene {
             v.body.visible = Math.floor(k * 6) % 2 === 0
             v.body.x = Math.sin(k * 30) * 2 * (1 - k)
           }, linear),
-          new Lambda(() => {
+          safeLambda(() => {
             v.body.visible = true
             v.body.x = 0
           }),
@@ -1655,7 +1656,7 @@ export class CombatScene extends Scene {
       case "heal": {
         const v = this.views.get(e.id)
         if (!v) return null
-        return new Lambda(() => {
+        return safeLambda(() => {
           audio.play("heal")
           v.hpVal += e.amount
           this.showLive(e.id, v)
@@ -1666,7 +1667,7 @@ export class CombatScene extends Scene {
         const v = this.views.get(e.id)
         if (!v) return null
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play("block")
             v.blockVal += e.amount
             this.showLive(e.id, v)
@@ -1679,21 +1680,21 @@ export class CombatScene extends Scene {
         const v = this.views.get(e.id)
         if (!v) return null
         const names = { burn: { fr: "Brûlure", en: "Burn" }, fracture: { fr: "Fracture", en: "Fracture" }, stun: { fr: "Étourdi", en: "Stunned" } }
-        return new Sequence([new Lambda(() => this.floatText({ x: v.c.x, y: v.c.y - 8 }, `${names[e.status][lang]} ${e.status === "stun" ? "" : e.n}`, PAPER, 13)), new Wait(70)])
+        return new Sequence([safeLambda(() => this.floatText({ x: v.c.x, y: v.c.y - 8 }, `${names[e.status][lang]} ${e.status === "stun" ? "" : e.n}`, PAPER, 13)), new Wait(70)])
       }
       case "death": {
         const v = this.views.get(e.id)
         if (!v) return null
         return new Sequence([
           this.sfx("death"),
-          new Lambda(() => {
+          safeLambda(() => {
             if (e.id !== "hero") buzz(15)
           }),
           tween(320, (k) => {
             v.c.alpha = 1 - k
             v.body.scale.set(2 + k * 1.2, 2 * (1 - k))
           }),
-          new Lambda(() => {
+          safeLambda(() => {
             v.c.visible = false
           }),
         ])
@@ -1705,7 +1706,7 @@ export class CombatScene extends Scene {
         let bx = 0
         let by = 0
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             bx = v.c.x
             by = v.c.y
           }),
@@ -1722,12 +1723,12 @@ export class CombatScene extends Scene {
         const g = new Graphics()
         g.rect(-3, -3, 6, 6).fill({ color: e.enemy ? PAPER : palette.accent })
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play("shoot")
             this.fx.addChild(g)
           }),
           tween(Math.max(110, dist(e.from, e.to) * 40), (k) => g.position.set(a.x + (b.x - a.x) * k, a.y - 4 + (b.y - a.y) * k), linear),
-          new Lambda(() => g.destroy()),
+          safeLambda(() => g.destroy()),
         ])
       }
       case "lob": {
@@ -1736,18 +1737,18 @@ export class CombatScene extends Scene {
         const g = new Graphics()
         g.rect(-4, -4, 8, 8).fill({ color: PAPER })
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play("lob")
             this.fx.addChild(g)
           }),
           tween(320, (k) => g.position.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * 60), linear),
-          new Lambda(() => g.destroy()),
+          safeLambda(() => g.destroy()),
         ])
       }
       case "blast": {
         const sprites: Sprite[] = []
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play("blast")
             for (const h of e.cells) {
               if (!cellAt(this.cs, h)) continue
@@ -1761,11 +1762,11 @@ export class CombatScene extends Scene {
             }
           }),
           tween(200, (k) => sprites.forEach((s) => (s.alpha = 1 - k))),
-          new Lambda(() => sprites.forEach((s) => s.destroy())),
+          safeLambda(() => sprites.forEach((s) => s.destroy())),
         ])
       }
       case "terrain":
-        return new Lambda(() => {
+        return safeLambda(() => {
           const s = this.tileSprites.get(key(e.at))
           const c = cellAt(this.cs, e.at)
           if (s) s.texture = tileTexture(e.terrain, c?.deco ?? 0)
@@ -1774,7 +1775,7 @@ export class CombatScene extends Scene {
         })
       case "spawn":
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             const u = this.cs.enemies.find((x) => x.id === e.id) ?? this.cs.allies?.find((x) => x.id === e.id)
             if (!u || this.views.has(e.id)) return
             const v = this.makeView(u)
@@ -1792,7 +1793,7 @@ export class CombatScene extends Scene {
         if (!from || !to) return null
         const g = new Graphics()
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play("curse")
             this.fx.addChild(g)
           }),
@@ -1805,18 +1806,18 @@ export class CombatScene extends Scene {
               if (i / n <= k) g.rect(x - 2, y - 2, 4, 4).fill({ color: palette.accent })
             }
           }, linear),
-          new Lambda(() => g.destroy()),
+          safeLambda(() => g.destroy()),
         ])
       }
       case "reveal": {
         const v = this.views.get(e.id)
         if (!v) return null
-        return new Lambda(() => this.floatText({ x: v.c.x, y: v.c.y }, "!", palette.accent, 22))
+        return safeLambda(() => this.floatText({ x: v.c.x, y: v.c.y }, "!", palette.accent, 22))
       }
       case "text":
-        return new Sequence([new Lambda(() => this.floatText(this.px(e.at), loc(e.text), palette.accent, 15)), new Wait(120)])
+        return new Sequence([safeLambda(() => this.floatText(this.px(e.at), loc(e.text), palette.accent, 15)), new Wait(120)])
       case "relic":
-        return new Sequence([new Lambda(() => this.relicFx(e.uid, e.n)), new Wait(140)])
+        return new Sequence([safeLambda(() => this.relicFx(e.uid, e.n)), new Wait(140)])
       case "draw":
       case "played":
         return null
@@ -1824,14 +1825,14 @@ export class CombatScene extends Scene {
         const p = this.px(e.at)
         const s = this.tileSprites.get(key(e.at))
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play("hit")
             this.floatText(p, `-${e.amount}`, PAPER, 18)
           }),
           tween(160, (k) => {
             if (s && !s.destroyed) s.x = p.x + Math.sin(k * Math.PI * 4) * 3 * (1 - k)
           }),
-          new Lambda(() => {
+          safeLambda(() => {
             if (s && !s.destroyed) s.x = p.x
             this.drawCellStats()
           }),
@@ -1839,7 +1840,7 @@ export class CombatScene extends Scene {
       }
       case "phase":
         return new Sequence([
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play("turn")
             if (e.side === "player") {
               this.syncUnits()
@@ -1853,7 +1854,7 @@ export class CombatScene extends Scene {
           new Wait(e.side === "enemy" ? 380 : 260),
         ])
       case "corrupt":
-        return new Lambda(() => {
+        return safeLambda(() => {
           audio.play("glitch")
           triggerGlitch(0.8, 300)
         })
@@ -1868,7 +1869,7 @@ export class CombatScene extends Scene {
           r.x = Math.round((Math.random() - 0.5) * px * 2 * (1 - k))
           r.y = Math.round((Math.random() - 0.5) * px * 2 * (1 - k))
         }, linear),
-        new Lambda(() => r.position.set(0, 0)),
+        safeLambda(() => r.position.set(0, 0)),
       ]),
     )
   }

@@ -1,4 +1,4 @@
-import { Composite, Signal, Tween, type Chip, easeOutQuad } from "@ghom/booyah"
+import { Composite, Lambda, Signal, Tween, type Chip, easeOutQuad } from "@ghom/booyah"
 import { Application, Container, Filter, type FederatedPointerEvent, GlProgram, Rectangle, TextureStyle } from "pixi.js"
 import { INK } from "../gfx/palette"
 import { G, W, locked, persist, screenFor } from "./services"
@@ -344,4 +344,14 @@ export function kinetic(owner: Container, scrollBy: (dy: number) => void): Pick<
       raf = requestAnimationFrame(step)
     },
   }
+}
+
+export function safeLambda(f: () => unknown): Chip {
+  return new Lambda(() => {
+    try {
+      f()
+    } catch (err) {
+      console.warn("animation step skipped", err)
+    }
+  })
 }

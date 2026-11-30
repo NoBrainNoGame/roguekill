@@ -45,7 +45,18 @@ async function boot(): Promise<void> {
     reveal: () => new RevealScene(),
   }
   const sm = new StateMachine(states, { startingState: "title" })
-  new Runner(sm).start()
+  const runner = new Runner(sm)
+  const proto = runner as unknown as { _onTick: () => void; _isRunning: boolean }
+  const tick = proto._onTick.bind(runner)
+  proto._onTick = () => {
+    try {
+      tick()
+    } catch (err) {
+      console.error("tick failed", err)
+      if (proto._isRunning) requestAnimationFrame(() => proto._onTick())
+    }
+  }
+  runner.start()
   void screenFor
   document.getElementById("boot")?.remove()
   if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib } })

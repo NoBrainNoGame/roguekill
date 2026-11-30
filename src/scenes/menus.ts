@@ -5,8 +5,8 @@ import { DEPTH_MODS, depthLines, MAX_DEPTH } from "../game/depth"
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang, loc, t, tFor } from "../engine/i18n"
-import { Lambda, Sequence, Wait } from "@ghom/booyah"
-import { Scene, press, triggerGlitch, tween } from "../engine/pixi"
+import { Sequence, Wait } from "@ghom/booyah"
+import { Scene, press, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { buzz } from "../engine/haptics"
 import { Rng, seedFrom } from "../engine/rng"
 import { G, W, persist } from "../engine/services"
@@ -559,7 +559,7 @@ export class RevealScene extends Scene {
       this.spawn(
         new Sequence([
           new Wait(300 + i * 220),
-          new Lambda(() => {
+          safeLambda(() => {
             audio.play(i >= appear.length - packs.length - feats.length ? "reward" : "ui")
             if (i >= appear.length - packs.length) triggerGlitch(0.5, 200)
           }),
