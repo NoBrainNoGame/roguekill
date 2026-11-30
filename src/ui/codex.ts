@@ -17,6 +17,7 @@ import {
   BASE_TRAITS,
   behaviorUnlocked,
   cardTplUnlocked,
+  nextAspectByKills,
   nextPack,
   type Pack,
   packDone,
@@ -142,6 +143,15 @@ function progressTab(c: Container): number {
   const meta = G.meta
   const u = meta.unlocked
   let y = 6
+  const aspOk = ALL_ASPECTS.filter((a) => aspectUnlockedIn(u, a)).length
+  y = section(c, y, t("cxAspectsKills"), [aspOk, ALL_ASPECTS.length])
+  const na = nextAspectByKills(u)
+  if (na) {
+    y = para(c, y, t("cxNextAspect", { a: aspectName(na.aspect, lang), n: na.at }), { color: palette.accent, size: 17 })
+    y = bar(c, y, meta.kills, na.at)
+  } else y = para(c, y, t("cxAllAspects"), { color: palette.accent })
+  y = para(c, y, t("cxHowKills"), { color: GREY, size: 14 })
+  y += 8
   const done = PACKS.filter((p) => packDone(u, p)).length
   y = section(c, y, t("codex"), [done, PACKS.length])
   const next = nextPack(u)

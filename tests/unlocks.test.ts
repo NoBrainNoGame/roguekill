@@ -2,7 +2,19 @@ import { describe, expect, it } from "vitest"
 import { Rng } from "../src/engine/rng"
 import { migrateMeta, newMeta, recordRun } from "../src/game/meta"
 import { chooseHero, newRun, rewardCards } from "../src/game/run"
-import { ADV_BEHAVIORS, ADV_CARDS, applyInsight, nextPack, PACKS, revealCost } from "../src/game/unlocks"
+import { ADV_BEHAVIORS, ADV_CARDS, applyInsight, applyKills, aspectKillThreshold, nextPack, PACKS, revealCost } from "../src/game/unlocks"
+
+describe("aspects by kills", () => {
+  it("aspects unlock on a gently steepening kill curve", () => {
+    const steps = [0, 1, 2, 3, 4, 5].map((i) => aspectKillThreshold(i))
+    const gaps = steps.map((v, i) => v - (steps[i - 1] ?? 0))
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeGreaterThanOrEqual(gaps[i - 1])
+    expect(gaps[gaps.length - 1] / gaps[1]).toBeLessThan(2)
+    const meta = newMeta()
+    meta.kills = steps[1]
+    expect(applyKills(meta)).toEqual(["rift", "entropy"])
+  })
+})
 
 describe("progressive unlocks", () => {
   it("a fresh profile only sees base content", () => {
@@ -11,16 +23,16 @@ describe("progressive unlocks", () => {
       chooseHero(run, run.heroChoices![0])
       for (const c of [...run.deck, ...rewardCards(run, new Rng(s), 3, true)]) expect(ADV_CARDS.has(c.tpl)).toBe(false)
       for (const b of run.bestiary) for (const sp of b.species) expect(ADV_BEHAVIORS.includes(sp.behaviors[0])).toBe(false)
-      expect(run.aspects.some((a) => ["echo", "eye", "hunger"].includes(a))).toBe(false)
+      expect(run.aspects.every((a) => ["void", "ember", "crystal"].includes(a))).toBe(true)
     }
   })
 
   it("revelations unlock packs in order and runs earn insight", () => {
     const meta = newMeta()
-    expect(nextPack(meta.unlocked)!.id).toBe("p-echo")
+    expect(nextPack(meta.unlocked)!.id).toBe("p-ember2")
     const got = applyInsight(meta, revealCost(meta.unlocked))
-    expect(got.map((p) => p.id)).toEqual(["p-echo"])
-    expect(meta.unlocked).toContain("aspect:echo")
+    expect(got.map((p) => p.id)).toEqual(["p-ember2"])
+    expect(meta.unlocked).toContain("card:combust")
     applyInsight(meta, 10_000)
     expect(nextPack(meta.unlocked)).toBeNull()
     expect(PACKS.every((p) => meta.unlocked.includes(p.id))).toBe(true)
@@ -30,13 +42,14 @@ describe("progressive unlocks", () => {
     const m2 = newMeta()
     const fresh = recordRun(m2, run, false)
     expect(run.insight!.total).toBe(4)
-    expect(fresh).toContain("p-echo")
+    expect(fresh).toContain("p-ember2")
   })
 
   it("old profiles get revelations for the runs they already played", () => {
     const m = { ...newMeta(), version: 1, runs: 5 }
     migrateMeta(m)
-    expect(m.version).toBe(2)
-    expect(m.unlocked).toContain("aspect:echo")
+    expect(m.version).toBe(3)
+    expect(m.unlocked).toContain("aspect:rift")
+    expect(m.unlocked).toContain("card:combust")
   })
 })

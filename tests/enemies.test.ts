@@ -11,6 +11,7 @@ function setup(): RunState {
   const run = newRun(55, newMeta())
   chooseHero(run, run.heroChoices![0])
   run.relics = []
+  run.aspects = []
   enterDoor(run, 0)
   const cs = run.combat!
   const cells: Record<string, Cell> = {}

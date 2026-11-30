@@ -30,9 +30,6 @@ export interface Pack {
 }
 
 export const PACKS: Pack[] = [
-  { id: "p-echo", name: L("L'aspect Écho", "The Echo aspect"), items: ["aspect:echo"] },
-  { id: "p-eye", name: L("L'aspect Œil", "The Eye aspect"), items: ["aspect:eye"] },
-  { id: "p-hunger", name: L("L'aspect Faim", "The Hunger aspect"), items: ["aspect:hunger"] },
   { id: "p-ember2", name: L("Braise : le feu qui se propage", "Ember: fire that spreads"), items: ["card:firewall", "card:combust", "card:stoke", "relic:contagion"] },
   { id: "p-crystal2", name: L("Cristal : la détonation", "Crystal: detonation"), items: ["card:resonance", "card:geode", "card:bastion", "relic:crystalBreak"] },
   { id: "p-forge2", name: L("Forge : nouveaux automates", "Forge: new automatons"), items: ["card:grapple", "card:repulsor", "card:aegis", "relic:summoned"] },
@@ -56,13 +53,39 @@ export const PACKS: Pack[] = [
   { id: "p-sanctum", name: L("Les sanctuaires", "Sanctums"), items: ["terrain:sanctum"] },
 ]
 
+export const BASE_ASPECT_LIST: Aspect[] = ["void", "ember", "crystal"]
+export const ASPECT_ORDER: Aspect[] = ["rift", "entropy", "forge", "echo", "eye", "hunger"]
+
+export function aspectKillThreshold(i: number): number {
+  return Math.round(20 * Math.pow(i + 1, 1.35))
+}
+
+export function nextAspectByKills(unlocked: string[]): { aspect: Aspect; at: number } | null {
+  for (let i = 0; i < ASPECT_ORDER.length; i++) {
+    if (!unlocked.includes(`aspect:${ASPECT_ORDER[i]}`)) return { aspect: ASPECT_ORDER[i], at: aspectKillThreshold(i) }
+  }
+  return null
+}
+
+export function applyKills(meta: { unlocked: string[]; kills: number }): Aspect[] {
+  const out: Aspect[] = []
+  ASPECT_ORDER.forEach((a, i) => {
+    const id = `aspect:${a}`
+    if (!meta.unlocked.includes(id) && meta.kills >= aspectKillThreshold(i)) {
+      meta.unlocked.push(id)
+      out.push(a)
+    }
+  })
+  return out
+}
+
 export const has = (unlocked: string[], id: string) => unlocked.includes(id)
 export const cardTplUnlocked = (unlocked: string[], tpl: string) => !ADV_CARDS.has(tpl) || unlocked.includes(`card:${tpl}`)
 export const triggerUnlocked = (unlocked: string[], tr: Trigger | "passive") => tr === "passive" || !ADV_TRIGGERS.has(tr as Trigger) || unlocked.includes(`relic:${tr}`)
 export const behaviorUnlocked = (unlocked: string[], b: Behavior) => BASE_BEHAVIORS.includes(b) || unlocked.includes(`enemy:${b}`)
 export const traitUnlocked = (unlocked: string[], t: Trait) => BASE_TRAITS.includes(t) || unlocked.includes(`trait:${t}`)
 export const terrainUnlocked = (unlocked: string[], t: Terrain) => BASE_TERRAINS.includes(t) || unlocked.includes(`terrain:${t}`)
-export const aspectUnlockedIn = (unlocked: string[], a: Aspect) => !["echo", "eye", "hunger"].includes(a) || unlocked.includes(`aspect:${a}`)
+export const aspectUnlockedIn = (unlocked: string[], a: Aspect) => BASE_ASPECT_LIST.includes(a) || unlocked.includes(`aspect:${a}`)
 
 export function packDone(unlocked: string[], p: Pack): boolean {
   return unlocked.includes(p.id) || p.items.every((i) => unlocked.includes(i))

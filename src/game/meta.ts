@@ -1,5 +1,5 @@
 import type { Aspect, Loc, RunState } from "./types"
-import { applyInsight, runInsight } from "./unlocks"
+import { applyInsight, applyKills, BASE_ASPECT_LIST, runInsight } from "./unlocks"
 
 export interface MetaState {
   version: number
@@ -12,7 +12,7 @@ export interface MetaState {
   insight?: number
 }
 
-export const BASE_ASPECTS: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge"]
+export const BASE_ASPECTS: Aspect[] = BASE_ASPECT_LIST
 
 export interface Unlock {
   id: string
@@ -22,24 +22,6 @@ export interface Unlock {
 }
 
 export const UNLOCKS: Unlock[] = [
-  {
-    id: "aspect:echo",
-    name: { fr: "Aspect Écho", en: "Echo aspect" },
-    cond: { fr: "Jouer 5 cartes en un seul tour.", en: "Play 5 cards in a single turn." },
-    check: (r) => r.stats.maxCardsInTurn >= 5,
-  },
-  {
-    id: "aspect:eye",
-    name: { fr: "Aspect Œil", en: "Eye aspect" },
-    cond: { fr: "Gagner un combat sans perdre de PV.", en: "Win a combat without losing HP." },
-    check: (r) => r.stats.flawless >= 1,
-  },
-  {
-    id: "aspect:hunger",
-    name: { fr: "Aspect Faim", en: "Hunger aspect" },
-    cond: { fr: "Atteindre l'acte 2.", en: "Reach act 2." },
-    check: (r) => r.act >= 2,
-  },
   {
     id: "family:collision",
     name: { fr: "Reliques de Collision", en: "Collision relics" },
@@ -73,7 +55,7 @@ export const UNLOCKS: Unlock[] = [
 ]
 
 export function newMeta(): MetaState {
-  return { version: 2, unlocked: [], runs: 0, wins: 0, bestAct: 0, kills: 0, history: [], insight: 0 }
+  return { version: 3, unlocked: [], runs: 0, wins: 0, bestAct: 0, kills: 0, history: [], insight: 0 }
 }
 
 export function unlockedAspects(unlocked: string[]): Aspect[] {
@@ -105,7 +87,7 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
   meta.kills += run.stats.kills
   meta.history.unshift({ seed: run.seed, act: run.act, won, hero: run.heroName, date: Date.now() })
   meta.history = meta.history.slice(0, 20)
-  const fresh = checkUnlocks(meta, run)
+  const fresh = [...checkUnlocks(meta, run), ...applyKills(meta).map((a) => `aspect:${a}`)]
   const gained = runInsight(run, won)
   run.insight = gained
   const packs = applyInsight(meta, gained.total)
@@ -117,5 +99,10 @@ export function migrateMeta(meta: MetaState): void {
     meta.version = 2
     meta.insight = 0
     if (meta.runs > 0) applyInsight(meta, meta.runs * 6 + meta.wins * 10)
+  }
+  if (meta.version < 3) {
+    meta.version = 3
+    if (meta.runs > 0) for (const a of ["rift", "entropy", "forge"]) if (!meta.unlocked.includes(`aspect:${a}`)) meta.unlocked.push(`aspect:${a}`)
+    applyKills(meta)
   }
 }
