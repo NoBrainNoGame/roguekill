@@ -58,7 +58,7 @@ export type CardKind = "attack" | "skill" | "move"
 export interface Card {
   uid: string
   tpl: string
-  name: Loc
+  name?: Loc
   aspect: Aspect | "neutral"
   cost: number
   rarity: Rarity

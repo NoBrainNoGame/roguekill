@@ -52,48 +52,6 @@ export const ASPECT_LABEL: Record<Aspect | "neutral", Loc> = {
   neutral: { fr: "Neutre", en: "Neutral" },
 }
 
-export const TPL_NOUNS: Record<string, Noun[]> = {
-  strike: [n("Frappe", "f", "Strike"), n("Coup", "m", "Blow"), n("Taillade", "f", "Slash")],
-  guard: [n("Garde", "f", "Guard"), n("Parade", "f", "Parry"), n("Rempart", "m", "Bulwark")],
-  step: [n("Pas", "m", "Step"), n("Glissement", "m", "Slip"), n("Saut", "m", "Leap")],
-  repulse: [n("Répulsion", "f", "Repulse"), n("Poussée", "f", "Shove"), n("Rejet", "m", "Rejection")],
-  shockwave: [n("Onde", "f", "Wave"), n("Souffle", "m", "Gust"), n("Pulsation", "f", "Pulse")],
-  gravity: [n("Attraction", "f", "Pull"), n("Gravité", "f", "Gravity"), n("Étreinte", "f", "Embrace")],
-  abyss: [n("Abîme", "m", "Abyss"), n("Gouffre", "m", "Chasm"), n("Trou", "m", "Hole")],
-  lance: [n("Lance", "f", "Lance"), n("Javeline", "f", "Javelin"), n("Pique", "f", "Pike")],
-  ignite: [n("Embrasement", "m", "Ignition"), n("Étincelle", "f", "Spark"), n("Mèche", "f", "Fuse")],
-  flare: [n("Flamboiement", "m", "Flare"), n("Fournaise", "f", "Furnace"), n("Gerbe", "f", "Spray")],
-  pyre: [n("Bûcher", "m", "Pyre"), n("Pluie", "f", "Rain"), n("Averse", "f", "Shower")],
-  firewall: [n("Muraille", "f", "Wall"), n("Haie", "f", "Hedge"), n("Barrière", "f", "Barrier")],
-  immolate: [n("Immolation", "f", "Immolation"), n("Couronne", "f", "Crown"), n("Halo", "m", "Halo")],
-  carapace: [n("Carapace", "f", "Carapace"), n("Coque", "f", "Shell"), n("Égide", "f", "Aegis")],
-  shard: [n("Éclat", "m", "Shard"), n("Monolithe", "m", "Monolith"), n("Stèle", "f", "Stele")],
-  refract: [n("Réfraction", "f", "Refraction"), n("Riposte", "f", "Riposte"), n("Reflet", "m", "Glint")],
-  prism: [n("Rayon", "m", "Ray"), n("Faisceau", "m", "Beam"), n("Trait", "m", "Bolt")],
-  bastion: [n("Bastion", "m", "Bastion"), n("Citadelle", "f", "Citadel"), n("Tour", "f", "Tower")],
-  blink: [n("Clignement", "m", "Blink"), n("Bond", "m", "Bound"), n("Éclipse", "f", "Eclipse")],
-  swap: [n("Permutation", "f", "Swap"), n("Échange", "m", "Exchange"), n("Inversion", "f", "Inversion")],
-  dash: [n("Charge", "f", "Charge"), n("Ruée", "f", "Rush"), n("Percée", "f", "Breach")],
-  phase: [n("Phase", "f", "Phase"), n("Détour", "m", "Detour"), n("Pli", "m", "Fold")],
-  crack: [n("Fêlure", "f", "Crack"), n("Morsure", "f", "Bite"), n("Entaille", "f", "Gash")],
-  decay: [n("Décrépitude", "f", "Decay"), n("Rouille", "f", "Rust"), n("Lèpre", "f", "Blight")],
-  shatter: [n("Fracas", "m", "Shatter"), n("Brisure", "f", "Break"), n("Ruine", "f", "Ruin")],
-  flurry: [n("Rafale", "f", "Flurry"), n("Grêle", "f", "Hail"), n("Volée", "f", "Volley")],
-  wither: [n("Flétrissure", "f", "Wither"), n("Érosion", "f", "Erosion"), n("Miasme", "m", "Miasma")],
-  chain: [n("Enchaînement", "m", "Chain"), n("Cadence", "f", "Cadence"), n("Refrain", "m", "Refrain")],
-  reverb: [n("Réverbération", "f", "Reverb"), n("Répons", "m", "Response"), n("Écho", "m", "Echo")],
-  quick: [n("Battement", "m", "Beat"), n("Ricochet", "m", "Ricochet"), n("Tic", "m", "Tick")],
-  echoline: [n("Ondée", "f", "Ripple"), n("Corde", "f", "String"), n("Vibration", "f", "Vibration")],
-  glimpse: [n("Aperçu", "m", "Glimpse"), n("Vision", "f", "Vision"), n("Présage", "m", "Omen")],
-  stare: [n("Regard", "m", "Stare"), n("Fixation", "f", "Fixation"), n("Pupille", "f", "Pupil")],
-  insight: [n("Clairvoyance", "f", "Insight"), n("Lucidité", "f", "Lucidity"), n("Éveil", "m", "Awakening")],
-  gaze: [n("Œillade", "f", "Glare"), n("Prunelle", "f", "Iris"), n("Lueur", "f", "Gleam")],
-  bloodlet: [n("Saignée", "f", "Bloodletting"), n("Offrande", "f", "Offering"), n("Tribut", "m", "Tribute")],
-  devour: [n("Dévoration", "f", "Devour"), n("Morsure", "f", "Bite"), n("Succion", "f", "Leech")],
-  maw: [n("Gueule", "f", "Maw"), n("Mâchoire", "f", "Jaw"), n("Gosier", "m", "Gullet")],
-  feast: [n("Festin", "m", "Feast"), n("Ripaille", "f", "Banquet"), n("Curée", "f", "Quarry")],
-}
-
 export function nounPhrase(rng: Rng, noun: Noun, aspect: Aspect | "neutral"): Loc {
   if (rng.chance(0.55)) {
     const adj = rng.pick(ASPECT_ADJ[aspect])

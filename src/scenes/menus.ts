@@ -6,7 +6,7 @@ import { seedFrom } from "../engine/rng"
 import { G, W, persist } from "../engine/services"
 import { recordRun, UNLOCKS, unlockedAspects } from "../game/meta"
 import { accentHue, chooseHero, newRun } from "../game/run"
-import { ASPECT_DESC, aspectName, relicText } from "../game/text"
+import { ASPECT_DESC, aspectName, cardText, relicText } from "../game/text"
 import type { HeroDef } from "../game/types"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
 import { creatureTexture, relicTexture } from "../gfx/sprites"
@@ -171,7 +171,7 @@ export class HeroSelectScene extends Scene {
       y += Math.max(22, pt.height + 2)
     }
     if (y < ph - 16) {
-      const dt = txt(h.deck.slice(5).map((c2) => c2.name[lang]).join(" · "), { size: 14, color: 0x8a877f, wrap: w - 84, lineHeight: 13 })
+      const dt = txt(h.deck.slice(6).map((c2) => cardText(c2, lang).replace(/\.$/, "")).join(" · "), { size: 14, color: 0x8a877f, wrap: w - 84, lineHeight: 13 })
       dt.position.set(74, y)
       c.addChild(dt)
     }

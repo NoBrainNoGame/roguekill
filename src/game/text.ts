@@ -16,7 +16,7 @@ const TARGET: Dict = {
   beam: L("Rayon {r}", "Beam {r}"),
   nova: L("Nova", "Nova"),
   cell: L("Zone {r}", "Area {r}"),
-  cellr: L("Zone {r} (rayon 1)", "Area {r} (radius 1)"),
+  cellr: L("Zone {r} r1", "Area {r} r1"),
   blink: L("Saut {r}", "Blink {r}"),
   dash: L("Charge {r}", "Charge {r}"),
 }
@@ -98,7 +98,7 @@ export const KEYWORDS: Record<string, Loc> = {
   arc: L("Arc : les 3 cases devant toi.", "Arc: the 3 cells in front of you."),
   beam: L("Rayon : traverse toutes les unités en ligne droite, arrêté par les rochers.", "Beam: pierces every unit in a straight line, stopped by rocks."),
   nova: L("Nova : les 6 cases autour de toi.", "Nova: the 6 cells around you."),
-  cell: L("Zone : une case à distance, sans ligne de vue.", "Area: a distant cell, no line of sight needed."),
+  cell: L("Zone : une case à distance, sans ligne de vue. « r1 » : touche aussi les 6 cases autour.", "Area: a distant cell, no line of sight needed. \"r1\": also hits the 6 surrounding cells."),
   blink: L("Saut : téléportation vers une case libre.", "Blink: teleport to a free cell."),
   dash: L("Charge : fonce en ligne droite et frappe ce qui te bloque.", "Charge: rush in a straight line and hit whatever stops you."),
 }
@@ -283,4 +283,8 @@ export function cardDiff(a: Card, b: Card, lang: Lang): string[] {
   }
   if (!!a.exhaust !== !!b.exhaust) out.push((b.exhaust ? "+ " : "− ") + tr(FX.exhaust, lang))
   return out
+}
+
+export function cardTitle(card: Card, lang: Lang): string {
+  return `${targetLabel(card.target, lang)} · ${aspectName(card.aspect, lang)}${card.upgraded ? " +" : ""}`
 }

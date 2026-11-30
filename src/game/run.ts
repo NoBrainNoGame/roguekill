@@ -359,7 +359,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         run.deck[i] = up
         const dfr = cardDiff(c, up, "fr").join(" · ")
         const den = cardDiff(c, up, "en").join(" · ")
-        out = { fr: `${c.name.fr} est affûtée. ${dfr}`, en: `${c.name.en} is sharpened. ${den}` }
+        out = { fr: `Une carte est affûtée : ${dfr}`, en: `A card is sharpened: ${den}` }
       } else out = res("Il n'y a rien à affûter.", "There is nothing to sharpen.")
       break
     }

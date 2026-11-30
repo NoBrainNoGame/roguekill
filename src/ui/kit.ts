@@ -4,7 +4,7 @@ import { getLang, t } from "../engine/i18n"
 import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
-import { cardKeywords, cardText, KEYWORDS, targetLabel } from "../game/text"
+import { cardKeywords, cardText, cardTitle, KEYWORDS, targetLabel } from "../game/text"
 import type { Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { cardIconTexture, glyphTexture } from "../gfx/sprites"
@@ -132,24 +132,26 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   icon.position.set(w / 2, o.big ? 58 : 25)
   if (!playable) icon.alpha = 0.5
   c.addChild(icon)
-  const name = txt(card.name[getLang()], { size: o.big ? 22 : 13, ax: 0.5, ay: 0, align: "center", wrap: w - 6, color: playable ? PAPER : 0x8a877f, lineHeight: o.big ? 20 : 11 })
-  name.position.set(w / 2, o.big ? 102 : 43)
-  c.addChild(name)
+  if (card.upgraded) {
+    const up = txt("+", { size: o.big ? 30 : 22, ax: 1, ay: 0, color: palette.accent })
+    up.position.set(w - 3, o.big ? -2 : -4)
+    c.addChild(up)
+  }
+  const top = o.big ? 102 : 43
   const tl = txt(targetLabel(card.target, getLang()), { size: o.big ? 18 : 12, ax: 0.5, ay: 1, color: playable ? palette.accent : SHADOW })
   tl.position.set(w / 2, h - (o.big ? 6 : 3))
   c.addChild(tl)
-  if (o.big) {
-    const desc = txt(cardText(card, getLang(), o.mods), { size: 18, ax: 0.5, ay: 0, align: "center", wrap: w - 14, lineHeight: 17 })
-    desc.position.set(w / 2, 150)
-    c.addChild(desc)
-  } else if (o.tall) {
-    const sep = new Graphics()
-    sep.rect(8, 44 + name.height + 2, w - 16, 1).fill({ color: SHADOW })
-    c.addChild(sep)
-    const desc = txt(cardText(card, getLang(), o.mods), { size: 13, ax: 0.5, ay: 0, align: "center", wrap: w - 6, lineHeight: 11, color: playable ? 0xcfcbbf : 0x77746c })
-    desc.position.set(w / 2, 44 + name.height + 5)
-    c.addChild(desc)
+  const room = h - top - (o.big ? 30 : 15)
+  const text = cardText(card, getLang(), o.mods)
+  let size = o.big ? 22 : o.tall ? 15 : 14
+  let desc = txt(text, { size, ax: 0.5, ay: 0, align: "center", wrap: w - 6, color: playable ? PAPER : 0x8a877f, lineHeight: Math.round(size * 0.85) })
+  while (desc.height > room && size > 10) {
+    desc.destroy()
+    size -= 1
+    desc = txt(text, { size, ax: 0.5, ay: 0, align: "center", wrap: w - 6, color: playable ? PAPER : 0x8a877f, lineHeight: Math.round(size * 0.85) })
   }
+  desc.position.set(w / 2, top + Math.max(0, Math.floor((room - desc.height) / 2)))
+  c.addChild(desc)
   return c
 }
 
@@ -217,7 +219,7 @@ export function inspectCard(card: Card, mods?: Mods): void {
     { text: cardText(card, lang, mods), size: 19 },
   ]
   for (const k of cardKeywords(card)) if (KEYWORDS[k]) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
-  inspect(card.name[lang], lines, { icon: cardIconTexture(card.icon, card.aspect), iconScale: 3 })
+  inspect(cardTitle(card, lang), lines, { icon: cardIconTexture(card.icon, card.aspect), iconScale: 3 })
 }
 
 export function toast(s: string, y = G.H / 2): void {

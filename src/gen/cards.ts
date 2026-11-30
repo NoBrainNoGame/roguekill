@@ -1,6 +1,5 @@
 import { Rng } from "../engine/rng"
 import type { Aspect, Card, CardKind, Effect, Rarity, Targeting } from "../game/types"
-import { TPL_NOUNS, nounPhrase } from "./lexicon"
 
 type ScalKey =
   | "dmg"
@@ -238,12 +237,9 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   const exhaust = tpl.exhaust !== undefined ? rng.chance(tpl.exhaust) : rarity === "epic" && rng.chance(0.3)
   const budget = BASE[cost] * RARITY_MULT[rarity] * (exhaust ? 1.45 : 1) * rng.float(0.92, 1.08)
   const effects = buildEffects(rng, tpl.fx(rng), target, budget)
-  const nouns = TPL_NOUNS[tpl.id] ?? TPL_NOUNS.strike
-  const name = nounPhrase(rng, rng.pick(nouns), tpl.aspect)
   return {
     uid: opts.uid,
     tpl: tpl.id,
-    name,
     aspect: tpl.aspect,
     cost,
     rarity,
@@ -260,7 +256,7 @@ const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "c
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))
   c.upgraded = true
-  c.name = { fr: card.name.fr + "+", en: card.name.en + "+" }
+  delete c.name
   let scaled = false
   c.effects = c.effects.map((e) => {
     if (!SCALABLE.has(e.k) || !("n" in e)) return e

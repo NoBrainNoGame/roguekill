@@ -28,7 +28,7 @@ import {
 } from "../game/combat"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
-import { BEHAVIOR, cardText, intentText, KEYWORDS, targetLabel, TERRAIN, TRAIT } from "../game/text"
+import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, targetLabel, TERRAIN, TRAIT } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { creatureTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
@@ -414,7 +414,7 @@ export class CombatScene extends Scene {
     const panel = box(W - 16, this.infoH, { border: palette.accent })
     panel.position.set(8, this.infoY)
     this.info.addChild(panel)
-    const name = txt(card.name[lang], { size: 18, color: palette.accent })
+    const name = txt(aspectName(card.aspect, lang) + (card.upgraded ? " +" : ""), { size: 18, color: palette.accent })
     name.position.set(16, this.infoY + 4)
     this.info.addChild(name)
     const tl = txt(targetLabel(card.target, lang), { size: 16, color: 0xa9a59b, ax: 1 })
@@ -446,7 +446,7 @@ export class CombatScene extends Scene {
       const affordable = this.canAfford(card)
       const valid = affordable ? validTargets(cs, card) : []
       const hint = !affordable ? t("noEnergy") : !valid.length ? t("noTarget") : card.target.kind === "self" || card.target.kind === "nova" ? t("tapConfirm") : this.preview ? t("tapConfirmTarget") : t("tapTarget")
-      const name = txt(`${card.name[lang]} — ${cardTextShort(card, mods)}`, { size: 16, wrap: W - 126, lineHeight: 15 })
+      const name = txt(`${targetLabel(card.target, lang)} — ${cardTextShort(card, mods)}`, { size: 16, wrap: W - 126, lineHeight: 15 })
       name.position.set(16, 4)
       this.bar.addChild(name)
       const h = txt(hint, { size: 14, color: affordable && valid.length ? palette.accent : 0x9a6a6a })
@@ -482,7 +482,14 @@ export class CombatScene extends Scene {
     press(piles, {
       tap: () => {
         const lang = getLang()
-        const names = (cs: Card[]) => cs.map((c) => c.name[lang]).sort().join(", ") || "—"
+        const names = (list: Card[]) => {
+          const counts = new Map<string, number>()
+          for (const c of list) {
+            const k = cardText(c, lang)
+            counts.set(k, (counts.get(k) ?? 0) + 1)
+          }
+          return [...counts].map(([k, n]) => (n > 1 ? `${n}× ${k}` : k)).sort().join(" / ") || "—"
+        }
         inspect(`${t("draw")} ${cs.draw.length} · ${t("discard")} ${cs.discard.length}`, [
           { text: `${t("draw")} : ${names(cs.draw)}`, size: 15 },
           { text: `${t("discard")} : ${names(cs.discard)}`, size: 15, color: 0xa9a59b },

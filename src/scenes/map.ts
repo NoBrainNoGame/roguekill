@@ -579,7 +579,6 @@ export class PickScene extends Scene {
     applyRunAccent()
     const p = run.pick!
     let title = p.purpose === "upgrade" ? t("pickUpgrade") : p.purpose === "remove" ? t("pickRemove") : p.purpose === "duplicate" ? t("pickDuplicate") : t("pickReplace")
-    if (p.payload) title += ` ← ${loc(p.payload.name)}`
     const cards = p.purpose === "upgrade" ? run.deck.filter((c) => !c.upgraded) : run.deck
     showDeck(
       cards,
