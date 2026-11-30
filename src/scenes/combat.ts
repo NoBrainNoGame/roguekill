@@ -73,6 +73,8 @@ export class CombatScene extends Scene {
   private hud!: Container
   private bar!: Container
   private hand!: Container
+  private cardFx!: Container
+  private shownCards = new Map<string, { card: Card; x: number; y: number }>()
   private views = new Map<string, UnitView>()
   private tileSprites = new Map<string, Sprite>()
   private relicSprites = new Map<string, Sprite>()
@@ -130,7 +132,9 @@ export class CombatScene extends Scene {
     this.bar = new Container()
     this.hand = new Container()
     this.info = new Container()
-    this.root.addChild(this.board, this.hud, this.info, this.bar, this.hand)
+    this.cardFx = new Container()
+    this.shownCards.clear()
+    this.root.addChild(this.board, this.hud, this.info, this.bar, this.hand, this.cardFx)
     this.board.hitArea = new Rectangle(-10, -10, BOARD_W + 20, boardH + 20)
     press(this.board, {
       tap: (e) => this.onBoardTap(this.hexAt(e)),
@@ -688,16 +692,29 @@ export class CombatScene extends Scene {
     for (const ch of this.hand.removeChildren()) ch.destroy({ children: true })
     const cs = this.cs
     const n = cs.hand.length
-    if (!n) return
+    for (const [uid, s] of this.shownCards) if (s.card.ghost && !cs.hand.some((c) => c.uid === uid)) this.animVanish(s.card, s.x, s.y, false)
+    if (!n) {
+      this.shownCards.clear()
+      return
+    }
     const spacing = n <= 5 ? CARD_W + 6 : (W - 16 - CARD_W) / (n - 1)
     const total = spacing * (n - 1) + CARD_W
     const x0 = (W - total) / 2
     const mods = this.viewMods()
+    const prev = this.shownCards
+    this.shownCards = new Map()
+    let fresh = 0
     cs.hand.forEach((card, i) => {
       const cost = cardCost(cs, this.run, card)
       const sel = this.selected?.uid === card.uid
       const cv = cardView(card, { cost, mods, playable: cost <= cs.energy, tall: this.tall })
       cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
+      this.shownCards.set(card.uid, { card, x: x0 + i * spacing, y: this.handY })
+      if (!prev.has(card.uid)) {
+        if (card.ghost) this.animCreate(cv, fresh)
+        else this.animDraw(cv, fresh)
+        fresh++
+      }
       if (sel) {
         const g = new Graphics()
         g.rect(-3, -3, CARD_W + 6, this.cardH + 6).stroke({ color: palette.accent, width: 2 })
@@ -719,6 +736,145 @@ export class CombatScene extends Scene {
         this.hand.setChildIndex(selView, this.hand.children.length - 1)
       }
     }
+  }
+
+  private pileCenter(): { x: number; y: number } {
+    return { x: 76 + 35 - CARD_W / 2, y: this.barY + 22 - this.cardH / 2 }
+  }
+
+  private animDraw(cv: Container, order: number): void {
+    const to = { x: cv.x, y: cv.y }
+    const from = this.pileCenter()
+    cv.alpha = 0
+    cv.scale.set(0.3)
+    cv.position.set(from.x + CARD_W * 0.35, from.y + this.cardH * 0.35)
+    const alive = () => !cv.destroyed
+    this.spawn(
+      new Sequence([
+        new Wait(order * 75),
+        new Lambda(() => alive() && audio.play("draw")),
+        tween(260, (k) => {
+          if (!alive()) return
+          cv.alpha = Math.min(1, k * 2.5)
+          const s = 0.3 + 0.7 * k
+          cv.scale.set(s)
+          cv.position.set(from.x + (to.x - from.x) * k + CARD_W * 0.35 * (1 - k), from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 26 + this.cardH * 0.35 * (1 - k))
+          cv.rotation = -0.35 * (1 - k)
+        }),
+        new Lambda(() => {
+          if (!alive()) return
+          cv.position.set(to.x, to.y)
+          cv.scale.set(1)
+          cv.rotation = 0
+          cv.alpha = 1
+        }),
+      ]),
+    )
+  }
+
+  private animCreate(cv: Container, order: number): void {
+    const to = { x: cv.x, y: cv.y }
+    const flash = new Graphics()
+    flash.rect(-4, -4, CARD_W + 8, this.cardH + 8).fill({ color: palette.accent })
+    flash.alpha = 0
+    cv.addChild(flash)
+    cv.alpha = 0
+    const alive = () => !cv.destroyed
+    this.spawn(
+      new Sequence([
+        new Wait(120 + order * 75),
+        new Lambda(() => alive() && audio.play("create")),
+        tween(340, (k) => {
+          if (!alive()) return
+          cv.alpha = Math.min(1, k * 2)
+          const s = 1.35 - 0.35 * k
+          cv.scale.set(s)
+          cv.position.set(to.x - (CARD_W * (s - 1)) / 2, to.y - (this.cardH * (s - 1)) / 2 + Math.sin(k * 18) * (1 - k) * 3)
+          flash.alpha = k < 0.3 ? k / 0.3 * 0.8 : 0.8 * (1 - (k - 0.3) / 0.7)
+        }),
+        new Lambda(() => {
+          if (!alive()) return
+          cv.position.set(to.x, to.y)
+          cv.scale.set(1)
+          cv.alpha = 1
+          if (!flash.destroyed) flash.destroy()
+        }),
+      ]),
+    )
+  }
+
+  private animDiscard(card: Card, x: number, y: number): void {
+    const cv = cardView(card, { tall: this.tall })
+    cv.position.set(x, y)
+    this.cardFx.addChild(cv)
+    const to = this.pileCenter()
+    this.spawn(
+      new Sequence([
+        tween(220, (k) => {
+          if (cv.destroyed) return
+          const s = 1 - 0.7 * k
+          cv.scale.set(s)
+          cv.alpha = 1 - k * 0.6
+          cv.position.set(x + (to.x + CARD_W * 0.35 - x) * k, y + (to.y + this.cardH * 0.35 - y) * k - Math.sin(k * Math.PI) * 30)
+          cv.rotation = 0.4 * k
+        }, easeInQuad),
+        new Lambda(() => !cv.destroyed && cv.destroy({ children: true })),
+      ]),
+    )
+  }
+
+  private animVanish(card: Card, x: number, y: number, exhaust: boolean): void {
+    const cv = cardView(card, { tall: this.tall })
+    cv.position.set(x, y)
+    this.cardFx.addChild(cv)
+    const bits = new Graphics()
+    this.cardFx.addChild(bits)
+    const h = this.cardH
+    const parts = Array.from({ length: exhaust ? 34 : 20 }, () => ({
+      x: x + Math.random() * CARD_W,
+      y: y + Math.random() * h,
+      vx: (Math.random() - 0.5) * 50,
+      vy: -30 - Math.random() * 70,
+      s: 2 + Math.floor(Math.random() * 3),
+      d: Math.random() * 0.35,
+    }))
+    const color = exhaust ? palette.accent : PAPER
+    if (exhaust) {
+      audio.play("exhaust")
+      triggerGlitch(0.25, 160)
+    } else audio.play("draw")
+    this.spawn(
+      new Sequence([
+        tween(exhaust ? 620 : 380, (k) => {
+          if (cv.destroyed || bits.destroyed) return
+          const cut = Math.max(0, Math.min(1, k * 1.4))
+          cv.alpha = 1 - cut
+          cv.y = y - 10 * k
+          const m = cv.mask as Graphics | null
+          if (exhaust) {
+            const g = m ?? new Graphics()
+            if (!m) {
+              this.cardFx.addChild(g)
+              cv.mask = g
+            }
+            g.clear()
+            g.rect(x - 6, y - 20, CARD_W + 12, (h + 26) * (1 - cut)).fill({ color: 0xffffff })
+          }
+          bits.clear()
+          for (const p of parts) {
+            const t = Math.max(0, (k - p.d) / (1 - p.d))
+            if (t <= 0) continue
+            bits.rect(p.x + p.vx * t, p.y + p.vy * t, p.s, p.s).fill({ color, alpha: 1 - t })
+          }
+        }, linear),
+        new Lambda(() => {
+          const m = cv.mask as Graphics | null
+          if (m && !m.destroyed) m.destroy()
+          if (!cv.destroyed) cv.destroy({ children: true })
+          if (!bits.destroyed) bits.destroy()
+        }),
+      ]),
+    )
   }
 
   private deselect(): void {
@@ -828,10 +984,16 @@ export class CombatScene extends Scene {
       toast(t("noEnergy"))
       return
     }
+    const from = this.shownCards.get(card.uid)
     const ev = cons ? useConsumable(cs, this.run, cons.uid, target) : playCard(cs, this.run, card, target)
     if (!ev.length && !cons) {
       audio.play("error")
       return
+    }
+    if (from && !cons) {
+      this.shownCards.delete(card.uid)
+      if (card.exhaust || card.ghost) this.animVanish(card, from.x, from.y - 14, !card.ghost)
+      else this.animDiscard(card, from.x, from.y - 14)
     }
     audio.play("card")
     buzz(10)
@@ -1325,7 +1487,7 @@ export class CombatScene extends Scene {
           this.spawn(new Sequence([tween(260, (k) => !s.destroyed && (s.y = sy - Math.sin(k * Math.PI) * 6)), new Lambda(() => !s.destroyed && (s.y = sy))]))
         })
       case "draw":
-        return new Lambda(() => audio.play("draw"))
+        return null
       case "phase":
         return new Sequence([
           new Lambda(() => {

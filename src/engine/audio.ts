@@ -24,6 +24,8 @@ export type Sfx =
   | "glitch"
   | "door"
   | "heal"
+  | "create"
+  | "exhaust"
 
 class Synth {
   private ctx: AudioContext | null = null
@@ -189,6 +191,14 @@ class Synth {
       case "door":
         this.tone("sine", 60, 50, 0.5, 0.35)
         this.burst(0.4, 300, 1, 0.15, "lowpass", 0.05)
+        break
+      case "create":
+        for (let i = 0; i < 4; i++) this.tone("sine", 900 + i * 260, 1300 + i * 300, 0.07, 0.07, i * 0.035)
+        this.burst(0.15, 5000, 2, 0.06, "highpass", 0.02)
+        break
+      case "exhaust":
+        this.burst(0.32, 2200, 2.5, 0.22, "bandpass", 0, 300)
+        this.tone("sawtooth", 420, 70, 0.3, 0.12)
         break
       case "heal":
         this.tone("sine", 440, 880, 0.2, 0.15)

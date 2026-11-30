@@ -1301,8 +1301,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   const hero = cs.hero
   triggerRelics(c, "turnEnd", { qty: { energyLeft: cs.energy, movesLeft: cs.freeMoves, handLeft: cs.hand.length } })
   if (cs.phase !== "player") return done(c)
-  cs.discard.push(...cs.hand.filter((h) => !h.ghost))
-  cs.hand = []
+  cs.hand = cs.hand.filter((h) => !h.ghost)
   tickStatuses(c, hero)
   if (cs.phase !== "player") return done(c)
   if (cs.allies?.length) {
@@ -1386,7 +1385,7 @@ function startPlayerTurn(c: Ctx): void {
   c.ev.push({ t: "phase", side: "player" })
   const handSize = Math.max(2, HAND_BASE + c.mods.handSize + (cellAt(cs, cs.hero.pos)?.t === "sanctum" ? 1 : 0) + (cs.bonusDraw ?? 0))
   cs.bonusDraw = 0
-  drawCards(c, handSize)
+  drawCards(c, Math.max(0, handSize - cs.hand.length))
   const rage = rageBonus(cs.turn)
   if (rage > 0 && cs.enemies.length) c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `Rage du vide : ennemis +${rage}`, en: `Void rage: enemies +${rage}` } })
   triggerRelics(c, "turnStart", { qty: { blockLeft } })
