@@ -1,0 +1,250 @@
+import { Container, Graphics, Sprite, Text, type Texture } from "pixi.js"
+import { audio } from "../engine/audio"
+import { getLang, t } from "../engine/i18n"
+import { press } from "../engine/pixi"
+import { G, W } from "../engine/services"
+import type { Mods } from "../game/mods"
+import { cardKeywords, cardText, KEYWORDS, targetLabel } from "../game/text"
+import type { Card } from "../game/types"
+import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
+import { cardIconTexture, glyphTexture } from "../gfx/sprites"
+
+export const FONT = "VT323"
+export const TITLE_FONT = "Silkscreen"
+
+export interface TxtOpts {
+  size?: number
+  color?: number
+  title?: boolean
+  wrap?: number
+  align?: "left" | "center" | "right"
+  ax?: number
+  ay?: number
+  lineHeight?: number
+}
+
+export function txt(s: string, o: TxtOpts = {}): Text {
+  const size = o.size ?? 16
+  const tx = new Text({
+    text: s,
+    style: {
+      fontFamily: o.title ? TITLE_FONT : FONT,
+      fontSize: size,
+      fill: o.color ?? PAPER,
+      wordWrap: !!o.wrap,
+      wordWrapWidth: o.wrap ?? 0,
+      align: o.align ?? "left",
+      lineHeight: o.lineHeight ?? Math.round(size * (o.title ? 1.25 : 0.95)),
+    },
+    resolution: G.textRes,
+  })
+  tx.anchor.set(o.ax ?? 0, o.ay ?? 0)
+  return tx
+}
+
+export function box(w: number, h: number, o: { fill?: number; border?: number; thick?: number; alpha?: number } = {}): Graphics {
+  const g = new Graphics()
+  const b = o.thick ?? 2
+  const border = o.border ?? PAPER
+  g.rect(b, 0, w - 2 * b, h).fill({ color: border })
+  g.rect(0, b, w, h - 2 * b).fill({ color: border })
+  g.rect(b, b, w - 2 * b, h - 2 * b).fill({ color: o.fill ?? INK, alpha: o.alpha ?? 1 })
+  return g
+}
+
+export function sprite(tex: Texture, scale = 2, ax = 0.5, ay = 0.5): Sprite {
+  const s = new Sprite(tex)
+  s.scale.set(scale)
+  s.anchor.set(ax, ay)
+  return s
+}
+
+export function glyph(name: string, color: "paper" | "accent" | "ink" = "paper", scale = 2): Sprite {
+  return sprite(glyphTexture(name, color), scale, 0, 0.5)
+}
+
+export interface ButtonOpts {
+  accent?: boolean
+  disabled?: boolean
+  size?: number
+  sub?: string
+  long?: () => void
+}
+
+export function button(label: string, w: number, h: number, onTap: () => void, o: ButtonOpts = {}): Container {
+  const c = new Container()
+  const color = o.disabled ? SHADOW : o.accent ? palette.accent : PAPER
+  const bg = box(w, h, { border: color, fill: o.accent && !o.disabled ? palette.accentDim : INK })
+  c.addChild(bg)
+  const label1 = txt(label, { size: o.size ?? 20, color: o.disabled ? SHADOW : o.accent ? PAPER : PAPER, ax: 0.5, ay: 0.5, align: "center", wrap: w - 12 })
+  label1.position.set(w / 2, o.sub ? h / 2 - 8 : h / 2)
+  c.addChild(label1)
+  if (o.sub) {
+    const s = txt(o.sub, { size: 14, color: o.disabled ? SHADOW : 0xa9a59b, ax: 0.5, ay: 0.5, align: "center", wrap: w - 12 })
+    s.position.set(w / 2, h / 2 + 10)
+    c.addChild(s)
+  }
+  press(c, {
+    tap: () => {
+      if (o.disabled) {
+        audio.play("error")
+        return
+      }
+      audio.play("ui")
+      onTap()
+    },
+    long: o.long,
+  })
+  return c
+}
+
+export const CARD_W = 64
+export const CARD_H = 92
+
+export function rarityColor(r: Card["rarity"]): number {
+  return r === "common" ? PAPER : palette.accent
+}
+
+export const TALL_H = 124
+
+export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?: boolean; big?: boolean; tall?: boolean } = {}): Container {
+  const c = new Container()
+  const w = o.big ? 150 : CARD_W
+  const h = o.big ? 210 : o.tall ? TALL_H : CARD_H
+  const playable = o.playable ?? true
+  const border = playable ? rarityColor(card.rarity) : SHADOW
+  c.addChild(box(w, h, { border, thick: card.rarity === "epic" ? 3 : 2 }))
+  if (card.rarity === "epic") {
+    const inner = new Graphics()
+    inner.rect(5, 5, w - 10, 1).fill({ color: palette.accent })
+    c.addChild(inner)
+  }
+  const cost = o.cost ?? card.cost
+  const costBg = new Graphics()
+  const cr = o.big ? 12 : 9
+  costBg.rect(0, 0, cr * 2, cr * 2).fill({ color: playable ? palette.accent : SHADOW })
+  costBg.position.set(-3, -3)
+  c.addChild(costBg)
+  const costT = txt(String(cost), { size: o.big ? 26 : 20, color: INK, ax: 0.5, ay: 0.5 })
+  costT.position.set(-3 + cr, -3 + cr)
+  c.addChild(costT)
+  const icon = sprite(cardIconTexture(card.icon, card.aspect), o.big ? 5 : 2)
+  icon.position.set(w / 2, o.big ? 58 : 25)
+  if (!playable) icon.alpha = 0.5
+  c.addChild(icon)
+  const name = txt(card.name[getLang()], { size: o.big ? 22 : 13, ax: 0.5, ay: 0, align: "center", wrap: w - 6, color: playable ? PAPER : 0x8a877f, lineHeight: o.big ? 20 : 11 })
+  name.position.set(w / 2, o.big ? 102 : 43)
+  c.addChild(name)
+  const tl = txt(targetLabel(card.target, getLang()), { size: o.big ? 18 : 12, ax: 0.5, ay: 1, color: playable ? palette.accent : SHADOW })
+  tl.position.set(w / 2, h - (o.big ? 6 : 3))
+  c.addChild(tl)
+  if (o.big) {
+    const desc = txt(cardText(card, getLang(), o.mods), { size: 18, ax: 0.5, ay: 0, align: "center", wrap: w - 14, lineHeight: 17 })
+    desc.position.set(w / 2, 150)
+    c.addChild(desc)
+  } else if (o.tall) {
+    const sep = new Graphics()
+    sep.rect(8, 44 + name.height + 2, w - 16, 1).fill({ color: SHADOW })
+    c.addChild(sep)
+    const desc = txt(cardText(card, getLang(), o.mods), { size: 13, ax: 0.5, ay: 0, align: "center", wrap: w - 6, lineHeight: 11, color: playable ? 0xcfcbbf : 0x77746c })
+    desc.position.set(w / 2, 44 + name.height + 5)
+    c.addChild(desc)
+  }
+  return c
+}
+
+let inspectorOpen: Container | null = null
+
+export function closeInspector(): void {
+  if (inspectorOpen) {
+    inspectorOpen.destroy({ children: true })
+    inspectorOpen = null
+  }
+}
+
+export interface InspectLine {
+  text: string
+  color?: number
+  size?: number
+}
+
+export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; at?: "top" | "bottom" } = {}): void {
+  closeInspector()
+  audio.play("ui")
+  const layer = new Container()
+  const catcher = new Graphics()
+  catcher.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.55 })
+  layer.addChild(catcher)
+  press(catcher, { tap: () => closeInspector(), allowWhenLocked: true })
+  const panel = new Container()
+  const pad = 10
+  const inner = new Container()
+  let y = 0
+  let x0 = 0
+  if (o.icon) {
+    const s = sprite(o.icon, o.iconScale ?? 3, 0, 0)
+    inner.addChild(s)
+    x0 = s.width + 8
+  }
+  const tt = txt(title, { size: 22, color: palette.accent, wrap: W - 2 * pad - 20 - x0 })
+  tt.position.set(x0, 0)
+  inner.addChild(tt)
+  y = Math.max(tt.height + 4, o.icon ? (inner.children[0] as Sprite).height + 4 : 0)
+  for (const l of lines) {
+    const line = typeof l === "string" ? { text: l } : l
+    const t2 = txt(line.text, { size: line.size ?? 17, color: line.color ?? PAPER, wrap: W - 2 * pad - 24, lineHeight: 16 })
+    t2.position.set(0, y)
+    inner.addChild(t2)
+    y += t2.height + 4
+  }
+  const bw = W - 16
+  const bh = y + pad * 2
+  const bg = box(bw, bh, { border: palette.accent })
+  panel.addChild(bg)
+  inner.position.set(pad, pad)
+  panel.addChild(inner)
+  panel.position.set(8, o.at === "bottom" ? G.H - bh - 10 : 10)
+  layer.addChild(panel)
+  press(panel, { tap: () => closeInspector(), allowWhenLocked: true })
+  G.overlay.addChild(layer)
+  inspectorOpen = layer
+}
+
+export function inspectCard(card: Card, mods?: Mods): void {
+  const lang = getLang()
+  const lines: InspectLine[] = [
+    { text: `${t("cost", { n: card.cost })} · ${targetLabel(card.target, lang)} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
+    { text: cardText(card, lang, mods), size: 19 },
+  ]
+  for (const k of cardKeywords(card)) if (KEYWORDS[k]) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
+  inspect(card.name[lang], lines, { icon: cardIconTexture(card.icon, card.aspect), iconScale: 3 })
+}
+
+export function toast(s: string, y = G.H / 2): void {
+  const c = new Container()
+  const tt = txt(s, { size: 20, ax: 0.5, ay: 0.5, align: "center", wrap: W - 60 })
+  const bg = box(Math.min(W - 20, tt.width + 24), tt.height + 14, { border: palette.accent })
+  bg.position.set(-bg.width / 2, -bg.height / 2)
+  c.addChild(bg, tt)
+  c.position.set(W / 2, y)
+  G.overlay.addChild(c)
+  const start = performance.now()
+  const tick = () => {
+    const e = performance.now() - start
+    if (c.destroyed) return G.app.ticker.remove(tick)
+    c.alpha = e < 900 ? 1 : Math.max(0, 1 - (e - 900) / 300)
+    if (e > 1200) {
+      G.app.ticker.remove(tick)
+      c.destroy({ children: true })
+    }
+  }
+  G.app.ticker.add(tick)
+}
+
+export function hpBar(hp: number, max: number, w: number, h = 6): Graphics {
+  const g = new Graphics()
+  g.rect(0, 0, w, h).fill({ color: SHADOW })
+  const f = Math.max(0, Math.min(1, hp / max))
+  g.rect(0, 0, Math.round(w * f), h).fill({ color: palette.accent })
+  return g
+}

@@ -1,0 +1,261 @@
+import { ASPECT_LABEL } from "../gen/lexicon"
+import type { Mods } from "./mods"
+import type { Behavior, Card, Effect, Intent, Lang, Loc, Mutation, Relic, StatKey, StatMod, Targeting, Terrain, Trait } from "./types"
+
+type Dict = Record<string, Loc>
+const L = (fr: string, en: string): Loc => ({ fr, en })
+const fill = (s: string, p: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(p[k] ?? ""))
+export const tr = (l: Loc, lang: Lang, p: Record<string, string | number> = {}) => fill(l[lang], p)
+
+const TARGET: Dict = {
+  self: L("Soi", "Self"),
+  adjacent: L("Adjacent", "Adjacent"),
+  line: L("Ligne {r}", "Line {r}"),
+  ranged: L("Portée {r}", "Range {r}"),
+  arc: L("Arc", "Arc"),
+  beam: L("Rayon {r}", "Beam {r}"),
+  nova: L("Nova", "Nova"),
+  cell: L("Zone {r}", "Area {r}"),
+  cellr: L("Zone {r} (rayon 1)", "Area {r} (radius 1)"),
+  blink: L("Saut {r}", "Blink {r}"),
+  dash: L("Charge {r}", "Charge {r}"),
+}
+
+export function targetLabel(t: Targeting, lang: Lang): string {
+  const k = t.kind === "cell" && t.radius ? "cellr" : t.kind
+  return tr(TARGET[k], lang, { r: t.range ?? 1 })
+}
+
+const FX: Dict = {
+  dmg: L("Inflige {n}", "Deal {n}"),
+  dmghits: L("Inflige {n} ×{h}", "Deal {n} ×{h}"),
+  push: L("Repousse {n}", "Push {n}"),
+  pull: L("Attire {n}", "Pull {n}"),
+  block: L("+{n} Armure", "+{n} Block"),
+  burn: L("Brûlure {n}", "Burn {n}"),
+  fracture: L("Fracture {n}", "Fracture {n}"),
+  stun: L("Étourdit", "Stun"),
+  draw: L("Pioche {n}", "Draw {n}"),
+  energy: L("+{n} Énergie", "+{n} Energy"),
+  crystal: L("Crée un Cristal", "Create a Crystal"),
+  voidify: L("Crée un Gouffre", "Create a Chasm"),
+  ember: L("Embrase le sol", "Set the ground ablaze"),
+  heal: L("Soigne {n}", "Heal {n}"),
+  selfdmg: L("Perds {n} PV", "Lose {n} HP"),
+  corrupt: L("+{n} Corruption", "+{n} Corruption"),
+  lifesteal: L("Vol de vie", "Lifesteal"),
+  blockdmg: L("Inflige ton Armure", "Deal your Block"),
+  chain: L("Chaîne +{n}", "Chain +{n}"),
+  reveal: L("Révèle", "Reveal"),
+  swap: L("Échange de place", "Swap places"),
+  fracturedmg: L("Inflige {n}× sa Fracture", "Deal {n}× its Fracture"),
+  exhaust: L("Épuisable", "Exhaust"),
+}
+
+export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
+  switch (e.k) {
+    case "dmg": {
+      const n = e.n + (mods?.attackBonus ?? 0)
+      return e.hits ? tr(FX.dmghits, lang, { n, h: e.hits }) : tr(FX.dmg, lang, { n })
+    }
+    case "block":
+      return tr(FX.block, lang, { n: e.n + (mods?.blockBonus ?? 0) })
+    case "burn":
+      return tr(FX.burn, lang, { n: e.n + (mods?.burnBonus ?? 0) })
+    default:
+      return tr(FX[e.k], lang, "n" in e ? { n: e.n } : {})
+  }
+}
+
+export function cardText(card: Card, lang: Lang, mods?: Mods): string {
+  const parts = card.effects.map((e) => effectText(e, lang, mods))
+  if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
+  return parts.join(". ") + "."
+}
+
+export const KEYWORDS: Record<string, Loc> = {
+  push: L("Repousse : éloigne la cible de toi. Collision (obstacle, unité, bord) : 2 dégâts. Gouffre : chute mortelle.", "Push: moves the target away from you. Collision (obstacle, unit, edge): 2 damage. Chasm: deadly fall."),
+  pull: L("Attire : rapproche la cible de toi, avec les mêmes collisions.", "Pull: draws the target toward you, with the same collisions."),
+  block: L("Armure : absorbe les dégâts jusqu'à ton prochain tour.", "Block: absorbs damage until your next turn."),
+  burn: L("Brûlure X : X dégâts en fin de tour, puis -1.", "Burn X: X damage at end of turn, then -1."),
+  fracture: L("Fracture X : chaque coup reçu inflige +X. -1 par tour.", "Fracture X: every hit taken deals +X. -1 per turn."),
+  stun: L("Étourdi : saute sa prochaine action.", "Stunned: skips its next action."),
+  chain: L("Chaîne +X : +X dégâts et armure par carte déjà jouée ce tour.", "Chain +X: +X damage and block per card already played this turn."),
+  exhaust: L("Épuisable : retirée du combat après usage.", "Exhaust: removed from the combat after use."),
+  lifesteal: L("Vol de vie : soigne la moitié des dégâts infligés.", "Lifesteal: heals half the damage dealt."),
+  corrupt: L("Corruption : tous les 10 points, une mutation néfaste.", "Corruption: every 10 points, a harmful mutation."),
+  reveal: L("Révèle : dévoile l'intention d'un ennemi Voilé.", "Reveal: unveils a Veiled enemy's intent."),
+  crystal: L("Cristal : obstacle qui bloque tirs et passages. Se brise au premier choc.", "Crystal: obstacle that blocks shots and movement. Shatters on first impact."),
+  voidify: L("Gouffre : toute unité non volante qui y tombe meurt.", "Chasm: any non-flying unit that falls in dies."),
+  ember: L("Brasier : finir son tour dessus inflige Brûlure 2.", "Pyre: ending a turn on it inflicts Burn 2."),
+  blockdmg: L("Inflige des dégâts égaux à ton Armure actuelle.", "Deals damage equal to your current Block."),
+  swap: L("Échange : tu prends la place de la cible et inversement.", "Swap: you and the target exchange places."),
+  fracturedmg: L("Dégâts multipliés par la Fracture de la cible.", "Damage multiplied by the target's Fracture."),
+  self: L("Soi : s'applique à toi.", "Self: applies to you."),
+  adjacent: L("Adjacent : une case à côté de toi.", "Adjacent: a cell next to you."),
+  line: L("Ligne : projectile en ligne droite, touche la première chose.", "Line: straight projectile, hits the first thing."),
+  ranged: L("Portée : cible à distance, ligne de vue requise.", "Range: distant target, line of sight required."),
+  arc: L("Arc : les 3 cases devant toi.", "Arc: the 3 cells in front of you."),
+  beam: L("Rayon : traverse toutes les unités en ligne droite, arrêté par les rochers.", "Beam: pierces every unit in a straight line, stopped by rocks."),
+  nova: L("Nova : les 6 cases autour de toi.", "Nova: the 6 cells around you."),
+  cell: L("Zone : une case à distance, sans ligne de vue.", "Area: a distant cell, no line of sight needed."),
+  blink: L("Saut : téléportation vers une case libre.", "Blink: teleport to a free cell."),
+  dash: L("Charge : fonce en ligne droite et frappe ce qui te bloque.", "Charge: rush in a straight line and hit whatever stops you."),
+}
+
+export function cardKeywords(card: Card): string[] {
+  const out = new Set<string>([card.target.kind])
+  for (const e of card.effects) if (KEYWORDS[e.k]) out.add(e.k)
+  if (card.effects.some((e) => e.k === "push" || e.k === "pull" || e.k === "dmg")) out.add("push")
+  if (!card.effects.some((e) => e.k === "push")) out.delete("push")
+  if (card.exhaust && card.tpl !== "consumable") out.add("exhaust")
+  return [...out]
+}
+
+export const ASPECT_DESC: Record<string, Loc> = {
+  void: L("Vide : pousser, attirer, gouffres.", "Void: push, pull, chasms."),
+  ember: L("Braise : brûlure et zones.", "Ember: burn and areas."),
+  crystal: L("Cristal : armure, cristaux, armure offensive.", "Crystal: block, crystals, offensive block."),
+  rift: L("Faille : téléportation, échange, charge.", "Rift: teleport, swap, charge."),
+  entropy: L("Entropie : fracture, frappes multiples.", "Entropy: fracture, multi-hits."),
+  echo: L("Écho : chaînes et cartes rapides.", "Echo: chains and quick cards."),
+  eye: L("Œil : pioche, énergie, étourdissement.", "Eye: draw, energy, stun."),
+  hunger: L("Faim : payer en PV, vol de vie, corruption.", "Hunger: pay with HP, lifesteal, corruption."),
+  neutral: L("Neutre.", "Neutral."),
+}
+
+export const aspectName = (a: string, lang: Lang) => ASPECT_LABEL[a as keyof typeof ASPECT_LABEL][lang]
+
+const STAT: Record<StatKey | "maxHp" | "corruption", Loc> = {
+  maxEnergy: L("{s}{n} Énergie par tour", "{s}{n} Energy per turn"),
+  handSize: L("{s}{n} carte(s) piochée(s) par tour", "{s}{n} card(s) drawn per turn"),
+  freeMoves: L("{s}{n} déplacement gratuit par tour", "{s}{n} free move per turn"),
+  attackBonus: L("{s}{n} dégâts aux attaques", "{s}{n} damage on attacks"),
+  blockBonus: L("{s}{n} Armure à chaque gain d'Armure", "{s}{n} Block whenever you gain Block"),
+  bumpBonus: L("{s}{n} dégâts de collision", "{s}{n} collision damage"),
+  burnBonus: L("{s}{n} Brûlure appliquée", "{s}{n} Burn applied"),
+  startBlock: L("Commence chaque combat avec {n} Armure", "Start each combat with {n} Block"),
+  combatStartSelfDmg: L("Perds {n} PV au début de chaque combat", "Lose {n} HP at the start of each combat"),
+  firstCardTax: L("La 1re carte de chaque tour coûte +{n}", "The 1st card each turn costs +{n}"),
+  enemyHpBonus: L("Les ennemis ont +{n} PV", "Enemies have +{n} HP"),
+  enemyStartBlock: L("Les ennemis commencent avec {n} Armure", "Enemies start with {n} Block"),
+  goldBonus: L("{s}{n} éclats par combat", "{s}{n} shards per combat"),
+  healBonus: L("{s}{n} soin au repos", "{s}{n} healing when resting"),
+  corruptionPerCombat: L("+{n} Corruption à chaque combat", "+{n} Corruption each combat"),
+  maxHp: L("{s}{n} PV max", "{s}{n} max HP"),
+  corruption: L("+{n} Corruption", "+{n} Corruption"),
+}
+
+export function statText(s: StatMod, lang: Lang): string {
+  return tr(STAT[s.stat], lang, { n: Math.abs(s.n), s: s.n >= 0 ? "+" : "-" })
+}
+
+const TRIG: Record<string, Loc> = {
+  combatStart: L("Début de combat", "Combat start"),
+  turnStart: L("Début de tour", "Turn start"),
+  turnStartEvery: L("Tous les {e} tours", "Every {e} turns"),
+  aspectPlayed: L("Carte {a} jouée", "{a} card played"),
+  aspectPlayedEvery: L("Toutes les {e} cartes {a}", "Every {e} {a} cards"),
+  kill: L("Un ennemi meurt", "An enemy dies"),
+  killEvery: L("Tous les {e} ennemis morts", "Every {e} enemy deaths"),
+  push: L("Tu pousses ou attires", "You push or pull"),
+  pushEvery: L("Toutes les {e} poussées", "Every {e} pushes"),
+  damaged: L("Tu es touché", "You are hit"),
+  move: L("Tu te déplaces", "You move"),
+  moveEvery: L("Tous les {e} déplacements", "Every {e} moves"),
+  bump: L("Tu provoques une collision", "You cause a collision"),
+  bumpEvery: L("Toutes les {e} collisions", "Every {e} collisions"),
+  cardsPlayed: L("Chaque {e}e carte d'un tour", "Every {e}th card in a turn"),
+}
+
+const RFX: Record<string, Loc> = {
+  block: L("+{n} Armure", "+{n} Block"),
+  draw: L("pioche {n}", "draw {n}"),
+  energy: L("+{n} Énergie", "+{n} Energy"),
+  dmgAdjacent: L("{n} dégâts aux ennemis adjacents", "{n} damage to adjacent enemies"),
+  dmgRandom: L("{n} dégâts à un ennemi au hasard", "{n} damage to a random enemy"),
+  burnRandom: L("Brûlure {n} à un ennemi au hasard", "Burn {n} to a random enemy"),
+  burnAll: L("Brûlure {n} à tous les ennemis", "Burn {n} to all enemies"),
+  fractureAll: L("Fracture {n} à tous les ennemis", "Fracture {n} to all enemies"),
+  heal: L("soigne {n}", "heal {n}"),
+  thorns: L("l'attaquant subit {n}", "the attacker takes {n}"),
+}
+
+export function relicText(r: Relic, lang: Lang): string {
+  if (r.effect.k === "stat") return statText({ stat: r.effect.stat, n: r.effect.n }, lang) + "."
+  const every = r.every && r.every > 1
+  const key = r.trigger + (every && r.trigger !== "cardsPlayed" ? "Every" : "")
+  const trig = tr(TRIG[key] ?? TRIG[r.trigger], lang, { e: r.every ?? 1, a: r.aspect ? aspectName(r.aspect, lang) : "" })
+  const eff = tr(RFX[r.effect.k], lang, { n: "n" in r.effect ? r.effect.n : 0 })
+  return `${trig} : ${eff}.`.replace(" : ", lang === "fr" ? " : " : ": ")
+}
+
+export function mutationText(m: Mutation, lang: Lang): string[] {
+  const out: string[] = []
+  if (m.boon) out.push(statText(m.boon, lang))
+  out.push(statText(m.bane, lang))
+  return out
+}
+
+export const TRAIT: Record<Trait, { name: Loc; desc: Loc }> = {
+  shielded: { name: L("Blindé", "Armored"), desc: L("Les dégâts reçus de face (3 directions avant) sont divisés par 2. Frappe-le de dos.", "Damage taken from the front (3 forward directions) is halved. Hit it from behind.") },
+  veiled: { name: L("Voilé", "Veiled"), desc: L("Son intention est cachée tant que tu n'es pas adjacent ou qu'elle n'est pas révélée.", "Its intent is hidden unless you are adjacent or it is revealed.") },
+  flying: { name: L("Volant", "Flying"), desc: L("Ignore les gouffres : il ne tombe pas.", "Ignores chasms: it does not fall.") },
+  mirage: { name: L("Mirage", "Mirage"), desc: L("L'un des deux exemplaires est une illusion : 1 coup la dissipe, ses attaques ne blessent pas.", "One of the two copies is an illusion: one hit dispels it, its attacks deal no damage.") },
+  thorns: { name: L("Épines", "Thorns"), desc: L("Le frapper au corps à corps t'inflige 2 dégâts.", "Hitting it in melee deals 2 damage to you.") },
+  heavy: { name: L("Lourd", "Heavy"), desc: L("Ne peut être ni poussé ni attiré.", "Cannot be pushed or pulled.") },
+  swift: { name: L("Rapide", "Swift"), desc: L("Se déplace d'une case de plus.", "Moves one extra cell.") },
+  explosive: { name: L("Explosif", "Explosive"), desc: L("À sa mort, inflige des dégâts à toutes les unités adjacentes.", "On death, damages every adjacent unit.") },
+  regen: { name: L("Régénération", "Regeneration"), desc: L("Récupère des PV à chaque tour.", "Recovers HP every turn.") },
+}
+
+export const BEHAVIOR: Record<Behavior, Loc> = {
+  brute: L("Brute : frappe une case adjacente.", "Brute: strikes an adjacent cell."),
+  archer: L("Tireur : tir en ligne droite, touche la première unité (même un allié).", "Shooter: straight shot, hits the first unit (even an ally)."),
+  mortar: L("Mortier : bombarde une zone au prochain tour.", "Mortar: shells an area next turn."),
+  charger: L("Chargeur : fonce en ligne droite et repousse ce qu'il percute.", "Charger: rushes in a straight line and pushes what it hits."),
+  hexer: L("Envoûteur : malédiction qui te suit partout, inesquivable.", "Hexer: a curse that follows you anywhere, unavoidable."),
+  summoner: L("Invocateur : fait apparaître des larves.", "Summoner: spawns larvae."),
+  guardian: L("Gardien : donne de l'Armure à ses alliés proches.", "Guardian: gives Block to nearby allies."),
+}
+
+export function intentText(it: Intent, lang: Lang): string {
+  switch (it.k) {
+    case "strike":
+      return tr(L("Frappe : {n} dégâts sur la case marquée.", "Strike: {n} damage on the marked cell."), lang, { n: it.dmg })
+    case "shoot":
+      return tr(L("Tir : {n} dégâts à la première unité sur la ligne.", "Shot: {n} damage to the first unit on the line."), lang, { n: it.dmg })
+    case "lob":
+      return tr(L("Bombe : {n} dégâts sur la zone marquée.", "Bomb: {n} damage on the marked area."), lang, { n: it.dmg })
+    case "charge":
+      return tr(L("Charge : fonce, {n} dégâts et pousse 1.", "Charge: rushes, {n} damage and push 1."), lang, { n: it.dmg })
+    case "curse":
+      return tr(L("Malédiction : {n} dégâts{s}, où que tu sois.", "Curse: {n} damage{s}, wherever you are."), lang, {
+        n: it.dmg,
+        s: it.status ? (lang === "fr" ? ` + ${it.status === "burn" ? "Brûlure" : "Fracture"} ${it.n}` : ` + ${it.status === "burn" ? "Burn" : "Fracture"} ${it.n}`) : "",
+      })
+    case "summon":
+      return tr(L("Invocation d'une larve.", "Summons a larva."), lang)
+    case "guard":
+      return tr(L("Protection : +{n} Armure aux alliés proches.", "Protect: +{n} Block to nearby allies."), lang, { n: it.n })
+    case "idle":
+      return tr(L("Se repositionne.", "Repositions."), lang)
+  }
+}
+
+export const TERRAIN: Record<Terrain, { name: Loc; desc: Loc }> = {
+  floor: { name: L("Sol", "Floor"), desc: L("Rien de spécial. Pour l'instant.", "Nothing special. For now.") },
+  void: { name: L("Gouffre", "Chasm"), desc: L("Une unité non volante qui y est poussée meurt. Toi, tu perds 10 PV et restes au bord.", "A non-flying unit pushed in dies. You lose 10 HP and stay on the edge.") },
+  rock: { name: L("Rocher", "Rock"), desc: L("Bloque les passages et les tirs. Collision : 2 dégâts.", "Blocks movement and shots. Collision: 2 damage.") },
+  crystal: { name: L("Cristal", "Crystal"), desc: L("Bloque les passages et les tirs. Se brise au premier choc.", "Blocks movement and shots. Shatters on first impact.") },
+  rift: { name: L("Faille", "Rift"), desc: L("Y entrer téléporte vers la faille jumelle.", "Entering it teleports to the twin rift.") },
+  ember: { name: L("Brasier", "Pyre"), desc: L("Finir son tour dessus : Brûlure 2.", "Ending a turn on it: Burn 2.") },
+  sanctum: { name: L("Sanctuaire", "Sanctum"), desc: L("Commencer ton tour dessus : pioche 1 carte de plus.", "Starting your turn on it: draw 1 extra card.") },
+}
+
+export const STATUS: Record<string, Loc> = {
+  burn: KEYWORDS.burn,
+  fracture: KEYWORDS.fracture,
+  stun: KEYWORDS.stun,
+  block: KEYWORDS.block,
+}

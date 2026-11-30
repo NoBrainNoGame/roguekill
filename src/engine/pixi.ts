@@ -1,0 +1,240 @@
+import { Composite, Signal, Tween, type Chip, easeOutQuad } from "@ghom/booyah"
+import { Application, Container, Filter, type FederatedPointerEvent, GlProgram, Rectangle, TextureStyle } from "pixi.js"
+import { INK } from "../gfx/palette"
+import { G, W, locked, persist, screenFor } from "./services"
+
+const VERTEX = `in vec2 aPosition;
+out vec2 vTextureCoord;
+uniform vec4 uInputSize;
+uniform vec4 uOutputFrame;
+uniform vec4 uOutputTexture;
+vec4 filterVertexPosition(void){
+  vec2 position = aPosition * uOutputFrame.zw + uOutputFrame.xy;
+  position.x = position.x * (2.0 / uOutputTexture.x) - 1.0;
+  position.y = position.y * (2.0*uOutputTexture.z / uOutputTexture.y) - uOutputTexture.z;
+  return vec4(position, 0.0, 1.0);
+}
+vec2 filterTextureCoord(void){ return aPosition * (uOutputFrame.zw * uInputSize.zw); }
+void main(void){ gl_Position = filterVertexPosition(); vTextureCoord = filterTextureCoord(); }`
+
+const FRAGMENT = `in vec2 vTextureCoord;
+out vec4 finalColor;
+uniform sampler2D uTexture;
+uniform float uTime;
+uniform float uAmount;
+float rand(vec2 co){ return fract(sin(dot(co, vec2(12.9898,78.233))) * 43758.5453); }
+void main(){
+  vec2 uv = vTextureCoord;
+  float band = floor(uv.y * 48.0 + uTime * 9.0);
+  float r = rand(vec2(band, floor(uTime * 24.0)));
+  if (r < uAmount * 0.5) uv.x += (rand(vec2(band, 3.0)) - 0.5) * 0.05 * uAmount;
+  float split = 0.003 * uAmount;
+  vec4 c = texture(uTexture, uv);
+  float rr = texture(uTexture, uv + vec2(split, 0.0)).r;
+  float bb = texture(uTexture, uv - vec2(split, 0.0)).b;
+  finalColor = vec4(rr, c.g, bb, c.a);
+}`
+
+let glitch: Filter | null = null
+let glitchUntil = 0
+let glitchAmount = 0
+
+export async function initApp(): Promise<void> {
+  TextureStyle.defaultOptions.scaleMode = "nearest"
+  const app = new Application()
+  await app.init({
+    background: INK,
+    resizeTo: window,
+    antialias: false,
+    resolution: Math.min(window.devicePixelRatio || 1, 3),
+    autoDensity: true,
+    preference: "webgl",
+    roundPixels: true,
+  })
+  document.getElementById("app")!.appendChild(app.canvas)
+  G.app = app
+  G.world = new Container()
+  G.scenes = new Container()
+  G.overlay = new Container()
+  G.world.addChild(G.scenes, G.overlay)
+  app.stage.addChild(G.world)
+  app.stage.eventMode = "static"
+  applyLayout()
+  try {
+    glitch = new Filter({
+      glProgram: new GlProgram({ vertex: VERTEX, fragment: FRAGMENT, name: "glitch" }),
+      resources: { glitchUniforms: { uTime: { value: 0, type: "f32" }, uAmount: { value: 0, type: "f32" } } },
+    })
+  } catch {
+    glitch = null
+  }
+  app.ticker.add(() => tickGlitch())
+}
+
+export function applyLayout(): void {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const scale = Math.min(vw / W, vh / 600)
+  G.scale = scale
+  G.H = Math.max(600, Math.floor(vh / scale))
+  G.world.scale.set(scale)
+  G.world.x = Math.floor((vw - W * scale) / 2)
+  G.world.y = 0
+  G.textRes = Math.min(4, Math.max(1, (window.devicePixelRatio || 1) * scale))
+  G.app.stage.hitArea = new Rectangle(0, 0, vw, vh)
+}
+
+export function triggerGlitch(amount: number, ms: number): void {
+  if (!glitch) return
+  glitchAmount = Math.max(glitchAmount, amount)
+  glitchUntil = Math.max(glitchUntil, performance.now() + ms)
+}
+
+function tickGlitch(): void {
+  if (!glitch) return
+  const now = performance.now()
+  const corr = G.run?.corruption ?? 0
+  if (corr > 0 && now > glitchUntil && Math.random() < Math.min(0.004, corr * 0.00015 + G.glitchBoost)) {
+    triggerGlitch(Math.min(1, 0.25 + corr / 40), 90 + Math.random() * 200)
+  }
+  const active = now < glitchUntil
+  const u = glitch.resources.glitchUniforms.uniforms
+  if (active) {
+    u.uTime = now / 1000
+    u.uAmount = glitchAmount
+    if (G.world.filters !== null && (G.world.filters as Filter[])?.[0] === glitch) return
+    G.world.filters = [glitch]
+  } else if (G.world.filters) {
+    G.world.filters = null
+    glitchAmount = 0
+  }
+}
+
+export interface PressHandlers {
+  tap?: (e: FederatedPointerEvent) => void
+  long?: (e: FederatedPointerEvent) => void
+  dragStart?: (e: FederatedPointerEvent) => void
+  dragMove?: (e: FederatedPointerEvent) => void
+  dragEnd?: (e: FederatedPointerEvent) => void
+  allowWhenLocked?: boolean
+}
+
+export function press(obj: Container, h: PressHandlers): void {
+  obj.eventMode = "static"
+  obj.cursor = "pointer"
+  obj.on("pointerdown", (e: FederatedPointerEvent) => {
+    if (locked() && !h.allowWhenLocked) return
+    e.stopPropagation()
+    const sx = e.global.x
+    const sy = e.global.y
+    const snap = { global: e.global.clone(), movementX: 0, movementY: 0 } as unknown as FederatedPointerEvent
+    let moved = false
+    let longFired = false
+    let dragging = false
+    let lastY = sy
+    const stage = G.app.stage
+    const timer = window.setTimeout(() => {
+      if (!moved && h.long) {
+        longFired = true
+        h.long(snap)
+      }
+    }, 380)
+    const onMove = (ev: FederatedPointerEvent) => {
+      const d = Math.hypot(ev.global.x - sx, ev.global.y - sy)
+      if (!moved && d > 10 * G.scale) {
+        moved = true
+        clearTimeout(timer)
+        if (h.dragStart && !longFired) {
+          dragging = true
+          h.dragStart(ev)
+        }
+        lastY = ev.global.y
+      }
+      if (dragging) {
+        const dy = ev.global.y - lastY
+        lastY = ev.global.y
+        ;(ev as unknown as { dragDY: number }).dragDY = dy
+        h.dragMove?.(ev)
+      }
+    }
+    const onUp = (ev: FederatedPointerEvent) => {
+      clearTimeout(timer)
+      stage.off("pointermove", onMove)
+      stage.off("pointerup", onUp)
+      stage.off("pointerupoutside", onUp)
+      if (dragging) h.dragEnd?.(ev)
+      else if (!moved && !longFired) h.tap?.(ev)
+    }
+    stage.on("pointermove", onMove)
+    stage.on("pointerup", onUp)
+    stage.on("pointerupoutside", onUp)
+  })
+}
+
+export function toLocal(c: Container, e: FederatedPointerEvent): { x: number; y: number } {
+  const p = c.toLocal(e.global)
+  return { x: p.x, y: p.y }
+}
+
+export function tween(duration: number, onTick: (t: number) => void, ease: (t: number) => number = easeOutQuad): Tween {
+  return new Tween({ from: 0, to: 1, duration, easing: ease, onTick: (v: number) => onTick(v) })
+}
+
+export abstract class Scene extends Composite {
+  root!: Container
+  private _builtH = 0
+  private _resizeTimer = 0
+
+  protected _onActivate(): void {
+    this.root = new Container()
+    G.scenes.addChild(this.root)
+    this._builtH = G.H
+    this.build()
+  }
+
+  protected _onTerminate(): void {
+    clearTimeout(this._resizeTimer)
+    G.lock = 0
+    this.root.destroy({ children: true })
+    for (const c of [...G.overlay.children]) c.destroy({ children: true })
+  }
+
+  protected _onResize(): void {
+    if (!this.root) return
+    clearTimeout(this._resizeTimer)
+    this._resizeTimer = window.setTimeout(() => {
+      applyLayout()
+      if (Math.abs(G.H - this._builtH) > 30 && this.state === "active") this.rebuild()
+    }, 180)
+  }
+
+  abstract build(): void
+
+  rebuild(): void {
+    this._builtH = G.H
+    for (const c of this.root.removeChildren()) c.destroy({ children: true })
+    this.build()
+  }
+
+  go(screen?: string): void {
+    persist()
+    this.terminate(new Signal(screen ?? screenFor(G.run)))
+  }
+
+  play(chip: Chip): Promise<void> {
+    return new Promise((resolve) => {
+      G.lock += 1
+      const c = this._activateChildChip(chip)
+      const finish = () => {
+        G.lock = Math.max(0, G.lock - 1)
+        resolve()
+      }
+      if (c.state === "inactive") finish()
+      else c.once("terminated", finish)
+    })
+  }
+
+  spawn(chip: Chip): void {
+    this._activateChildChip(chip)
+  }
+}

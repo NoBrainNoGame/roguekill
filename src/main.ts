@@ -1,0 +1,54 @@
+import "@fontsource/vt323"
+import "@fontsource/silkscreen"
+import { Runner, StateMachine } from "@ghom/booyah"
+import { registerSW } from "virtual:pwa-register"
+import { audio } from "./engine/audio"
+import { setHaptics } from "./engine/haptics"
+import { detectLang, setLang } from "./engine/i18n"
+import { initApp } from "./engine/pixi"
+import { loadMeta, loadRun, loadSettings, saveRun } from "./engine/save"
+import { G, screenFor } from "./engine/services"
+import { CombatScene } from "./scenes/combat"
+import { DoorsScene, EventScene, PickScene, RestScene, RewardScene, ShopScene } from "./scenes/map"
+import { EndScene, HeroSelectScene, TitleScene } from "./scenes/menus"
+import * as runlib from "./game/run"
+import * as combatlib from "./game/combat"
+
+async function boot(): Promise<void> {
+  await Promise.all([document.fonts.load("16px VT323"), document.fonts.load("16px Silkscreen")]).catch(() => undefined)
+  G.meta = loadMeta()
+  G.settings = loadSettings()
+  setLang(G.settings.lang ?? detectLang())
+  audio.setEnabled(G.settings.sound)
+  setHaptics(G.settings.haptics)
+  const run = loadRun()
+  if (run && run.version === 1 && !run.ended) G.run = run
+  else if (run) saveRun(null)
+  await initApp()
+  const unlock = () => audio.unlock()
+  window.addEventListener("pointerdown", unlock)
+  window.addEventListener("keydown", unlock)
+  document.addEventListener("contextmenu", (e) => e.preventDefault())
+  const states = {
+    title: () => new TitleScene(),
+    heroSelect: () => new HeroSelectScene(),
+    doors: () => new DoorsScene(),
+    combat: () => new CombatScene(),
+    reward: () => new RewardScene(),
+    treasure: () => new RewardScene(),
+    shop: () => new ShopScene(),
+    rest: () => new RestScene(),
+    event: () => new EventScene(),
+    pick: () => new PickScene(),
+    gameover: () => new EndScene(),
+    victory: () => new EndScene(),
+  }
+  const sm = new StateMachine(states, { startingState: "title" })
+  new Runner(sm).start()
+  void screenFor
+  document.getElementById("boot")?.remove()
+  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib } })
+}
+
+registerSW({ immediate: true })
+void boot()

@@ -1,0 +1,519 @@
+import { Container, Graphics } from "pixi.js"
+import { audio } from "../engine/audio"
+import { buzz } from "../engine/haptics"
+import { getLang, loc, t, type UiKey } from "../engine/i18n"
+import { Scene, press, triggerGlitch } from "../engine/pixi"
+import { G, W, persist } from "../engine/services"
+import { computeMods } from "../game/mods"
+import {
+  advance,
+  applyPick,
+  buyShopItem,
+  enterDoor,
+  MAX_CONSUMABLES,
+  MIN_DECK,
+  resolveEvent,
+  restHeal,
+  takeRewardCard,
+  takeRewardConsumable,
+  takeRewardRelic,
+} from "../game/run"
+import { cardText, relicText } from "../game/text"
+import type { Card, Consumable, Relic } from "../game/types"
+import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
+import { doorTexture, glyphTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { abandonRun, relicStrip, showDeck, showMenu } from "../ui/hud"
+import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, sprite, txt } from "../ui/kit"
+import { applyRunAccent } from "./menus"
+
+abstract class MapScene extends Scene {
+  protected header(): number {
+    const run = G.run!
+    applyRunAccent()
+    audio.setDrone(run.act, run.corruption)
+    const bar = this.topBarFor()
+    this.root.addChild(bar)
+    const strip = relicStrip(run, W - 20)
+    strip.position.set(10, 36)
+    this.root.addChild(strip)
+    let x = W - 10
+    for (const k of [...run.consumables].reverse()) {
+      x -= 24
+      const s = sprite(potionTexture(k.icon), 2, 0, 0)
+      s.position.set(x, 36)
+      press(s, { tap: () => inspectConsumable(k), long: () => inspectConsumable(k) })
+      this.root.addChild(s)
+    }
+    return 36 + Math.max(26, strip.height) + 8
+  }
+
+  protected topBarFor(): Container {
+    return topBarWithMenu(this)
+  }
+}
+
+export function topBarWithMenu(scene: Scene, hp?: number, maxHp?: number): Container {
+  const run = G.run!
+  return topBar2(run, hp, maxHp, () =>
+    showMenu(
+      () => scene.go("title"),
+      () => {
+        abandonRun()
+        scene.go()
+      },
+      () => scene.rebuild(),
+    ),
+  )
+}
+
+import { topBar } from "../ui/hud"
+function topBar2(run: NonNullable<typeof G.run>, hp: number | undefined, maxHp: number | undefined, onMenu: () => void): Container {
+  return topBar(run, onMenu, hp ?? run.hp, maxHp ?? run.maxHp)
+}
+
+export function inspectConsumable(k: Consumable): void {
+  inspect(k.name[getLang()], [cardText(k.card, getLang()), { text: t("consumable"), color: 0xa9a59b, size: 15 }], { icon: potionTexture(k.icon) })
+}
+
+function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabled = false): void {
+  closeInspector()
+  const layer = new Container()
+  const bg = new Graphics()
+  bg.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.92 })
+  bg.eventMode = "static"
+  layer.addChild(bg)
+  const mods = G.run ? computeMods(G.run) : undefined
+  const big = cardView(card, { big: true, mods })
+  big.position.set(W / 2 - 75, 40)
+  layer.addChild(big)
+  press(big, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
+  const lang = getLang()
+  const kw = txt(t(card.rarity) + (card.upgraded ? " · " + t("upgraded") : ""), { size: 18, ax: 0.5, color: 0xa9a59b })
+  kw.position.set(W / 2, 260)
+  layer.addChild(kw)
+  void lang
+  const close = () => layer.destroy({ children: true })
+  const take = button(takeLabel, 200, 46, () => {
+    close()
+    onTake()
+  }, { accent: !disabled, disabled })
+  take.position.set(W / 2 - 100, G.H - 130)
+  layer.addChild(take)
+  const back = button(t("cancel"), 200, 42, close)
+  back.position.set(W / 2 - 100, G.H - 74)
+  layer.addChild(back)
+  G.overlay.addChild(layer)
+}
+
+const DOOR_LABEL: Record<string, UiKey> = {
+  combat: "doorCombat",
+  elite: "doorElite",
+  rest: "doorRest",
+  shop: "doorShop",
+  event: "doorEvent",
+  treasure: "doorTreasure",
+  rift: "doorRift",
+  boss: "doorBoss",
+}
+
+export class DoorsScene extends MapScene {
+  private track(y: number): void {
+    const run = G.run!
+    const n = 7
+    const gap = 40
+    const x0 = W / 2 - ((n - 1) * gap) / 2
+    const g = new Graphics()
+    g.rect(x0, y - 1, (n - 1) * gap, 2).fill({ color: SHADOW })
+    this.root.addChild(g)
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i * gap
+      const boss = i === n - 1
+      const past = i < run.step
+      const cur = i === run.step
+      if (boss) {
+        const s = sprite(glyphTexture("skull", cur ? "accent" : "paper"), 3)
+        s.position.set(x, y)
+        this.root.addChild(s)
+      } else {
+        const d = new Graphics()
+        const r = cur ? 7 : 5
+        d.rect(x - r, y - r, r * 2, r * 2).fill({ color: cur ? palette.accent : past ? PAPER : INK })
+        d.rect(x - r, y - r, r * 2, r * 2).stroke({ color: cur ? palette.accent : past ? PAPER : SHADOW, width: 2 })
+        this.root.addChild(d)
+      }
+    }
+    const lbl = txt(`${t("act", { n: run.act })}/3`, { size: 15, ax: 0.5, color: 0x8a877f })
+    lbl.position.set(W / 2, y + 12)
+    this.root.addChild(lbl)
+  }
+
+  build(): void {
+    const run = G.run!
+    let y = this.header()
+    const head = txt(`${t("act", { n: run.act })} — ${t("chooseDoor")}`, { size: 22, ax: 0.5, color: palette.accent })
+    head.position.set(W / 2, y)
+    this.root.addChild(head)
+    y += 34
+    const doors = run.doors
+    const n = doors.length
+    const dw = n === 1 ? 140 : n === 2 ? 140 : 104
+    const gap = (W - n * dw) / (n + 1)
+    const doorH = Math.min(G.H - y - 150, 300)
+    const free = G.H - 130 - y - doorH
+    if (free > 0) y += Math.floor(free * 0.35)
+    this.track(G.H - 104)
+    doors.forEach((d, i) => {
+      const c = new Container()
+      const tex = doorTexture(d.type, d.veiled, d.seed)
+      const scale = Math.min(dw / 26, (doorH - 70) / 36)
+      const s = sprite(tex, scale, 0.5, 0)
+      s.position.set(dw / 2, 0)
+      c.addChild(s)
+      if (!d.veiled) {
+        const iconName = d.type === "combat" ? "strike" : d.type === "elite" ? "skull" : d.type === "boss" ? "skull" : d.type === "rest" ? "heart" : d.type === "shop" ? "gold" : d.type === "treasure" ? "lob" : d.type === "rift" ? "curse" : "veiled"
+        const ic = sprite(glyphTexture(iconName, d.type === "boss" || d.type === "elite" ? "accent" : "paper"), 4)
+        ic.position.set(dw / 2, s.height * 0.62)
+        c.addChild(ic)
+      } else {
+        const ic = sprite(glyphTexture("veiled", "accent"), 4)
+        ic.position.set(dw / 2, s.height * 0.62)
+        c.addChild(ic)
+      }
+      const label = txt(d.veiled ? t("doorVeiled") : t(DOOR_LABEL[d.type]), { size: 20, ax: 0.5, color: d.type === "boss" || d.type === "elite" ? palette.accent : PAPER, align: "center", wrap: dw + gap - 4 })
+      label.position.set(dw / 2, s.height + 6)
+      c.addChild(label)
+      const hintKey = (d.veiled ? "doorVeiledHint" : DOOR_LABEL[d.type] + "Hint") as UiKey
+      const hint = txt(t(hintKey), { size: 15, ax: 0.5, color: 0xa9a59b, align: "center", wrap: dw + gap - 6, lineHeight: 14 })
+      hint.position.set(dw / 2, s.height + 30)
+      c.addChild(hint)
+      c.position.set(gap + i * (dw + gap), y)
+      press(c, {
+        tap: () => {
+          audio.play("door")
+          buzz(20)
+          triggerGlitch(0.5, 180)
+          enterDoor(run, i)
+          this.go()
+        },
+        long: () => inspect(d.veiled ? t("doorVeiled") : t(DOOR_LABEL[d.type]), [t(hintKey)]),
+      })
+      this.root.addChild(c)
+    })
+    const deckB = button(`${t("deck")} (${run.deck.length})`, 150, 40, () => showDeck(run.deck, `${t("deck")} (${run.deck.length}/15)`))
+    deckB.position.set(W / 2 - 75, G.H - 56)
+    this.root.addChild(deckB)
+  }
+}
+
+export interface TrackHost {
+  root: Container
+}
+
+export class RewardScene extends MapScene {
+  build(): void {
+    const run = G.run!
+    const r = run.reward
+    if (!r) {
+      advance(run)
+      this.go()
+      return
+    }
+    let y = this.header()
+    const isTreasure = run.screen === "treasure"
+    const isEvent = run.screen === "event"
+    if (!isEvent) {
+      const head = txt(isTreasure ? t("treasure") : t("victoryCombat"), { size: 28, title: true, ax: 0.5, color: palette.accent })
+      head.position.set(W / 2, y)
+      this.root.addChild(head)
+      y += 44
+    }
+    y = renderRewardItems(this, y)
+    const next = button(t("next"), 200, 46, () => {
+      advance(run)
+      this.go()
+    }, { accent: true })
+    next.position.set(W / 2 - 100, G.H - 62)
+    this.root.addChild(next)
+  }
+}
+
+function renderRewardItems(scene: Scene, y0: number): number {
+  const run = G.run!
+  const r = run.reward!
+  let y = y0
+  const row = (iconTex: ReturnType<typeof relicTexture> | null, label: string, sub: string, taken: boolean, onTap: () => void, onLong?: () => void) => {
+    const c = new Container()
+    c.addChild(box(W - 40, 48, { border: taken ? SHADOW : PAPER }))
+    if (iconTex) {
+      const s = sprite(iconTex, 2.5, 0.5, 0.5)
+      s.position.set(26, 24)
+      if (taken) s.alpha = 0.3
+      c.addChild(s)
+    }
+    const l = txt(label, { size: 19, color: taken ? SHADOW : PAPER, wrap: W - 110 })
+    l.position.set(50, 6)
+    c.addChild(l)
+    const s2 = txt(sub, { size: 14, color: taken ? SHADOW : 0xa9a59b, wrap: W - 110, lineHeight: 13 })
+    s2.position.set(50, 26)
+    c.addChild(s2)
+    c.position.set(20, y)
+    press(c, { tap: onTap, long: onLong })
+    scene.root.addChild(c)
+    y += 56
+  }
+  if (r.gold > 0) row(glyphTexture("gold"), t("gold", { n: r.gold }), "", false, () => {})
+  for (const rel of r.relics) {
+    const taken = !!r.relicTaken
+    row(relicTexture(rel.icon), rel.name[getLang()], relicText(rel, getLang()), taken, () => {
+      if (taken) return
+      audio.play("reward")
+      buzz(25)
+      takeRewardRelic(run, rel.uid)
+      persist()
+      scene.rebuild()
+    }, () => inspectRelic2(rel))
+  }
+  if (r.consumable) {
+    const k = r.consumable
+    const taken = !!r.consumableTaken
+    row(potionTexture(k.icon), k.name[getLang()], run.consumables.length >= MAX_CONSUMABLES && !taken ? t("consumablesFull") : cardText(k.card, getLang()), taken, () => {
+      if (taken) return
+      if (takeRewardConsumable(run)) {
+        audio.play("reward")
+        persist()
+        scene.rebuild()
+      } else audio.play("error")
+    }, () => inspectConsumable(k))
+  }
+  if (r.cards.length) {
+    const head = txt(r.cardTaken ? "" : t("takeCard"), { size: 18, ax: 0.5, color: 0xa9a59b })
+    head.position.set(W / 2, y)
+    scene.root.addChild(head)
+    y += 24
+    const n = r.cards.length
+    const gap = (W - n * CARD_W) / (n + 1)
+    const mods = computeMods(run)
+    r.cards.forEach((card, i) => {
+      const cv = cardView(card, { mods, playable: !r.cardTaken })
+      cv.position.set(gap + i * (CARD_W + gap), y)
+      press(cv, {
+        tap: () => {
+          if (r.cardTaken) return inspectCard(card, mods)
+          cardOffer(card, () => {
+            audio.play("card")
+            takeRewardCard(run, card.uid)
+            persist()
+            scene.go()
+          })
+        },
+        long: () => inspectCard(card, mods),
+      })
+      scene.root.addChild(cv)
+    })
+    y += CARD_H + 10
+  }
+  return y
+}
+
+function inspectRelic2(r: Relic) {
+  inspect(r.name[getLang()], [relicText(r, getLang())], { icon: relicTexture(r.icon), iconScale: 3 })
+}
+
+export class RestScene extends MapScene {
+  build(): void {
+    const run = G.run!
+    let y = this.header()
+    const head = txt(t("rest"), { size: 28, title: true, ax: 0.5, color: palette.accent })
+    head.position.set(W / 2, y + 10)
+    this.root.addChild(head)
+    y += 70
+    const fire = new Graphics()
+    for (let i = 0; i < 30; i++) fire.rect(W / 2 - 20 + ((i * 7) % 40), y + 40 - ((i * 13) % 30), 4, 4).fill({ color: i % 3 ? palette.accent : PAPER })
+    this.root.addChild(fire)
+    y += 70
+    const add = (label: string, sub: string, fn: () => void, disabled = false) => {
+      const b = button(label, 260, 58, fn, { sub, disabled })
+      b.position.set(W / 2 - 130, y)
+      this.root.addChild(b)
+      y += 68
+    }
+    add(t("restHeal"), `${t("restHealHint")} (+${Math.round(run.maxHp * 0.3) + computeMods(run).healBonus})`, () => {
+      audio.play("heal")
+      restHeal(run)
+      this.go()
+    })
+    add(t("restUpgrade"), t("restUpgradeHint"), () => {
+      run.pick = { purpose: "upgrade", then: "rest" }
+      this.go()
+    }, !run.deck.some((c) => !c.upgraded))
+    add(t("restRemove"), t("restRemoveHint"), () => {
+      run.pick = { purpose: "remove", then: "rest" }
+      this.go()
+    }, run.deck.length <= MIN_DECK)
+  }
+}
+
+export class ShopScene extends MapScene {
+  build(): void {
+    const run = G.run!
+    let y = this.header()
+    const head = txt(t("shop"), { size: 26, title: true, ax: 0.5, color: palette.accent })
+    head.position.set(W / 2, y)
+    this.root.addChild(head)
+    y += 40
+    const items = run.shop ?? []
+    const cards = items.map((it, i) => ({ it, i })).filter((x) => x.it.kind === "card")
+    const gap = (W - 4 * CARD_W) / 5
+    const mods = computeMods(run)
+    cards.forEach(({ it, i }, k) => {
+      const cv = cardView(it.card!, { mods, playable: !it.sold })
+      cv.position.set(gap + k * (CARD_W + gap), y)
+      press(cv, {
+        tap: () => {
+          if (it.sold) return
+          cardOffer(it.card!, () => this.buy(i), `${t("take")} · ${it.price}`, run.gold < it.price)
+        },
+        long: () => inspectCard(it.card!, mods),
+      })
+      this.root.addChild(cv)
+      const p = txt(it.sold ? t("sold") : String(it.price), { size: 18, ax: 0.5, color: it.sold ? SHADOW : run.gold >= it.price ? PAPER : 0x8a5555 })
+      p.position.set(gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 2)
+      this.root.addChild(p)
+    })
+    y += CARD_H + 30
+    for (const { it, i } of items.map((it, i) => ({ it, i })).filter((x) => x.it.kind !== "card")) {
+      const c = new Container()
+      const affordable = run.gold >= it.price && !it.sold
+      c.addChild(box(W - 40, 46, { border: it.sold ? SHADOW : affordable ? PAPER : 0x6a5555 }))
+      let icon = null
+      let label = ""
+      let sub = ""
+      if (it.kind === "relic") {
+        icon = relicTexture(it.relic!.icon)
+        label = it.relic!.name[getLang()]
+        sub = relicText(it.relic!, getLang())
+      } else if (it.kind === "consumable") {
+        icon = potionTexture(it.consumable!.icon)
+        label = it.consumable!.name[getLang()]
+        sub = cardText(it.consumable!.card, getLang())
+      } else {
+        icon = glyphTexture("skull")
+        label = t("shopRemove")
+        sub = t("restRemoveHint")
+      }
+      const s = sprite(icon, 2.5, 0.5, 0.5)
+      s.position.set(24, 23)
+      c.addChild(s)
+      const l = txt(label, { size: 18, color: it.sold ? SHADOW : PAPER, wrap: W - 140 })
+      l.position.set(46, 4)
+      c.addChild(l)
+      const st = txt(sub, { size: 14, color: 0xa9a59b, wrap: W - 140, lineHeight: 13 })
+      st.position.set(46, 24)
+      c.addChild(st)
+      const p = txt(it.sold ? t("sold") : String(it.price), { size: 20, ax: 1, color: it.sold ? SHADOW : affordable ? palette.accent : 0x8a5555 })
+      p.position.set(W - 52, 12)
+      c.addChild(p)
+      c.position.set(20, y)
+      press(c, { tap: () => this.buy(i), long: () => (it.relic ? inspectRelic2(it.relic) : it.consumable ? inspectConsumable(it.consumable) : null) })
+      this.root.addChild(c)
+      y += 52
+    }
+    const leave = button(t("leave"), 200, 44, () => {
+      advance(run)
+      this.go()
+    })
+    leave.position.set(W / 2 - 100, G.H - 56)
+    this.root.addChild(leave)
+  }
+
+  private buy(i: number): void {
+    const run = G.run!
+    if (buyShopItem(run, i)) {
+      audio.play("reward")
+      buzz(20)
+      persist()
+      this.go()
+    } else audio.play("error")
+  }
+}
+
+export class EventScene extends MapScene {
+  build(): void {
+    const run = G.run!
+    const e = run.event
+    if (!e) {
+      advance(run)
+      this.go()
+      return
+    }
+    let y = this.header()
+    const head = txt(loc(e.title), { size: 24, ax: 0.5, color: palette.accent, align: "center", wrap: W - 30 })
+    head.position.set(W / 2, y)
+    this.root.addChild(head)
+    y += head.height + 12
+    const body = txt(loc(e.text), { size: 19, align: "center", ax: 0.5, wrap: W - 40, lineHeight: 18 })
+    body.position.set(W / 2, y)
+    this.root.addChild(body)
+    y += body.height + 16
+    if (e.choices.length) {
+      for (const ch of e.choices) {
+        const b = button(loc(ch.label), W - 60, 56, () => {
+          audio.play("door")
+          triggerGlitch(0.4, 160)
+          resolveEvent(run, ch.id)
+          persist()
+          this.go()
+        }, { sub: loc(ch.hint), disabled: ch.disabled })
+        b.position.set(30, y)
+        this.root.addChild(b)
+        y += 64
+      }
+      return
+    }
+    if (e.result) {
+      const res = txt(loc(e.result), { size: 20, align: "center", ax: 0.5, wrap: W - 40, color: palette.accent })
+      res.position.set(W / 2, y)
+      this.root.addChild(res)
+      y += res.height + 14
+    }
+    if (run.reward) y = renderRewardItems(this, y)
+    const next = button(t("next"), 200, 46, () => {
+      advance(run)
+      this.go()
+    }, { accent: true })
+    next.position.set(W / 2 - 100, G.H - 62)
+    this.root.addChild(next)
+  }
+}
+
+export class PickScene extends Scene {
+  build(): void {
+    const run = G.run!
+    applyRunAccent()
+    const p = run.pick!
+    let title = p.purpose === "upgrade" ? t("pickUpgrade") : p.purpose === "remove" ? t("pickRemove") : p.purpose === "duplicate" ? t("pickDuplicate") : t("pickReplace")
+    if (p.payload) title += ` ← ${loc(p.payload.name)}`
+    const cards = p.purpose === "upgrade" ? run.deck.filter((c) => !c.upgraded) : run.deck
+    if (p.payload) {
+      const nc = cardView(p.payload, { mods: computeMods(run) })
+      nc.position.set(W / 2 - CARD_W / 2, G.H / 2 - CARD_H / 2)
+      this.root.addChild(nc)
+    }
+    showDeck(
+      cards,
+      title,
+      (card) => {
+        audio.play(p.purpose === "remove" ? "death" : "reward")
+        applyPick(run, card.uid)
+        persist()
+        this.go()
+      },
+      p.purpose === "replace" ? t("skip") : t("cancel"),
+      () => {
+        applyPick(run, null)
+        persist()
+        this.go()
+      },
+    )
+  }
+}

@@ -1,0 +1,241 @@
+import { Container, Graphics, Rectangle } from "pixi.js"
+import { audio } from "../engine/audio"
+import { setHaptics } from "../engine/haptics"
+import { getLang, setLang, t } from "../engine/i18n"
+import { press } from "../engine/pixi"
+import { G, W, persist } from "../engine/services"
+import { recordRun } from "../game/meta"
+import { computeMods } from "../game/mods"
+import { STEPS_PER_ACT } from "../game/run"
+import { mutationText, relicText, statText } from "../game/text"
+import type { Card, RunState } from "../game/types"
+import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
+import { mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, hpBar, inspect, inspectCard, sprite, txt } from "./kit"
+
+export function inspectRelic(r: RunState["relics"][number]): void {
+  inspect(r.name[getLang()], [relicText(r, getLang()), { text: t(r.rarity), color: 0xa9a59b, size: 15 }], { icon: relicTexture(r.icon), iconScale: 3 })
+}
+
+export function relicStrip(run: RunState, maxW: number, onRelic?: () => void): Container {
+  const c = new Container()
+  let x = 0
+  let y = 0
+  for (const r of run.relics) {
+    const s = sprite(relicTexture(r.icon), 2, 0, 0)
+    s.position.set(x, y)
+    press(s, { tap: () => inspectRelic(r), long: () => inspectRelic(r) })
+    c.addChild(s)
+    x += 26
+    if (x > maxW - 24) {
+      x = 0
+      y += 26
+    }
+  }
+  for (const m of run.mutations) {
+    const s = sprite(mutationTexture(m.icon), 2, 0, 0)
+    s.position.set(x, y)
+    const show = () => inspect(m.name[getLang()], [...mutationText(m, getLang()), { text: t("mutations"), color: 0xa9a59b, size: 15 }], { icon: mutationTexture(m.icon) })
+    press(s, { tap: show, long: show })
+    c.addChild(s)
+    x += 24
+    if (x > maxW - 24) {
+      x = 0
+      y += 26
+    }
+  }
+  void onRelic
+  return c
+}
+
+export function topBar(run: RunState, onMenu: () => void, hp = run.hp, maxHp = run.maxHp): Container {
+  const c = new Container()
+  const heart = glyph("heart", "accent", 2)
+  heart.position.set(10, 16)
+  c.addChild(heart)
+  const bar = hpBar(hp, maxHp, 70, 8)
+  bar.position.set(28, 12)
+  c.addChild(bar)
+  const hpT = txt(`${Math.max(0, hp)}/${maxHp}`, { size: 18 })
+  hpT.position.set(103, 5)
+  c.addChild(hpT)
+  const gold = glyph("gold", "paper", 2)
+  gold.position.set(160, 16)
+  c.addChild(gold)
+  const gT = txt(String(run.gold), { size: 18 })
+  gT.position.set(174, 5)
+  c.addChild(gT)
+  if (run.corruption > 0) {
+    const cg = glyph("corruption", "accent", 2)
+    cg.position.set(208, 16)
+    c.addChild(cg)
+    const cT = txt(String(run.corruption), { size: 18, color: palette.accent })
+    cT.position.set(222, 5)
+    c.addChild(cT)
+    press(cg, { tap: () => inspect(t("corruption") + " " + run.corruption, [{ text: getLang() === "fr" ? "Tous les 10 points, une mutation néfaste. Le monde se dérègle." : "Every 10 points, a harmful mutation. The world comes undone." }]) })
+  }
+  const step = run.step >= STEPS_PER_ACT ? "☠" : `${run.step + 1}/${STEPS_PER_ACT}`
+  const actT = txt(`${["I", "II", "III"][run.act - 1] ?? run.act} · ${step}`, { size: 18, color: 0xa9a59b, ax: 1 })
+  actT.position.set(W - 46, 5)
+  c.addChild(actT)
+  const menu = new Container()
+  const mb = box(32, 28, { border: PAPER })
+  menu.addChild(mb)
+  const mg = glyph("gear", "paper", 3)
+  mg.anchor.set(0.5, 0.5)
+  mg.position.set(16, 14)
+  menu.addChild(mg)
+  menu.position.set(W - 40, 2)
+  press(menu, { tap: () => (audio.play("ui"), onMenu()) })
+  c.addChild(menu)
+  return c
+}
+
+function overlayBase(): { layer: Container; close: () => void } {
+  closeInspector()
+  const layer = new Container()
+  const bg = new Graphics()
+  bg.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.94 })
+  bg.eventMode = "static"
+  layer.addChild(bg)
+  G.overlay.addChild(layer)
+  const close = () => {
+    if (!layer.destroyed) layer.destroy({ children: true })
+  }
+  return { layer, close }
+}
+
+export function showDeck(cards: Card[], title: string, onPick?: (c: Card) => void, cancelLabel?: string, onCancel?: () => void): () => void {
+  const { layer, close } = overlayBase()
+  const head = txt(title, { size: 22, color: palette.accent, ax: 0.5, align: "center", wrap: W - 20 })
+  head.position.set(W / 2, 10)
+  layer.addChild(head)
+  const view = new Container()
+  const content = new Container()
+  view.addChild(content)
+  const top = 14 + head.height + 8
+  view.position.set(0, top)
+  const mask = new Graphics()
+  const viewH = G.H - top - 60
+  mask.rect(0, top, W, viewH).fill({ color: 0xffffff })
+  layer.addChild(mask)
+  view.mask = mask
+  layer.addChild(view)
+  const cols = 4
+  const gap = (W - cols * CARD_W) / (cols + 1)
+  const mods = G.run ? computeMods(G.run) : undefined
+  cards.forEach((card, i) => {
+    const cv = cardView(card, { mods })
+    cv.position.set(gap + (i % cols) * (CARD_W + gap), Math.floor(i / cols) * (CARD_H + 12) + 4)
+    press(cv, {
+      tap: () => {
+        if (onPick) {
+          audio.play("card")
+          close()
+          onPick(card)
+        } else inspectCard(card, mods)
+      },
+      long: () => inspectCard(card, mods),
+      dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale),
+      dragStart: () => {},
+    })
+    content.addChild(cv)
+  })
+  const contentH = Math.ceil(cards.length / cols) * (CARD_H + 12) + 10
+  let scrollY = 0
+  const scrollBy = (dy: number) => {
+    scrollY = Math.max(Math.min(0, viewH - contentH), Math.min(0, scrollY + dy))
+    content.y = scrollY
+  }
+  content.hitArea = new Rectangle(0, 0, W, Math.max(viewH, contentH))
+  press(content, { dragStart: () => {}, dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale) })
+  const btn = button(cancelLabel ?? t("close"), 160, 40, () => {
+    close()
+    onCancel?.()
+  })
+  btn.position.set(W / 2 - 80, G.H - 52)
+  layer.addChild(btn)
+  return close
+}
+
+export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () => void): void {
+  const { layer, close } = overlayBase()
+  const run = G.run
+  const head = txt(t("menu"), { size: 26, title: true, ax: 0.5, color: palette.accent })
+  head.position.set(W / 2, 30)
+  layer.addChild(head)
+  let y = 90
+  const add = (label: string, fn: () => void, accent = false) => {
+    const b = button(label, 240, 44, fn, { accent })
+    b.position.set(W / 2 - 120, y)
+    layer.addChild(b)
+    y += 54
+  }
+  add(t("resume"), close, true)
+  if (run && run.deck.length) add(t("viewDeck"), () => showDeck(run.deck, `${t("deck")} (${run.deck.length}/15)`))
+  if (run && (run.relics.length || run.mutations.length)) {
+    add(`${t("relics")} · ${t("mutations")}`, () => {
+      const lang = getLang()
+      const lines = [...run.relics.map((r) => `• ${r.name[lang]} — ${relicText(r, lang)}`), ...run.mutations.map((m) => `• ${m.name[lang]} — ${mutationText(m, lang).join(" / ")}`)]
+      const mods = computeMods(run)
+      void mods
+      void statText
+      inspect(`${t("relics")} · ${t("mutations")}`, lines.map((l) => ({ text: l, size: 15 })))
+    })
+  }
+  add(t("language"), () => {
+    G.settings.lang = getLang() === "fr" ? "en" : "fr"
+    setLang(G.settings.lang)
+    persist()
+    close()
+    extra?.()
+  })
+  add(t("sound", { v: G.settings.sound ? t("on") : t("off") }), () => {
+    G.settings.sound = !G.settings.sound
+    audio.setEnabled(G.settings.sound)
+    persist()
+    close()
+    showMenu(onTitle, onAbandon, extra)
+  })
+  add(t("haptics", { v: G.settings.haptics ? t("on") : t("off") }), () => {
+    G.settings.haptics = !G.settings.haptics
+    setHaptics(G.settings.haptics)
+    persist()
+    close()
+    showMenu(onTitle, onAbandon, extra)
+  })
+  if (run) {
+    add(t("backToTitle"), () => {
+      close()
+      onTitle()
+    })
+    let armed = false
+    const ab = button(t("abandon"), 240, 44, () => {
+      if (!armed) {
+        armed = true
+        ;(ab.children[1] as ReturnType<typeof txt>).text = t("abandonConfirm")
+        return
+      }
+      close()
+      onAbandon()
+    })
+    ab.position.set(W / 2 - 120, y)
+    layer.addChild(ab)
+  }
+  const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 15, color: SHADOW + 0x555555, ax: 0.5 })
+  foot.position.set(W / 2, G.H - 30)
+  layer.addChild(foot)
+}
+
+export function abandonRun(): void {
+  const run = G.run
+  if (!run) return
+  if (!run.ended) run.newUnlocks = recordRun(G.meta, run, false)
+  run.ended = true
+  run.screen = "gameover"
+  persist()
+}
+
+export function potionIcon(seed: number) {
+  return potionTexture(seed)
+}

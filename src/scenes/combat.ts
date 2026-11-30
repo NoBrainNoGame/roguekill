@@ -1,0 +1,1161 @@
+import { type Chip, Lambda, Sequence, Wait, easeInQuad, linear } from "@ghom/booyah"
+import { Container, type FederatedPointerEvent, Graphics, Rectangle, Sprite, type Text } from "pixi.js"
+import { audio, type Sfx } from "../engine/audio"
+import { buzz } from "../engine/haptics"
+import { type Hex, axialToOffset, dist, eq, key } from "../engine/hex"
+import { getLang, loc, t } from "../engine/i18n"
+import { Scene, press, toLocal, triggerGlitch, tween } from "../engine/pixi"
+import { G, W, persist } from "../engine/services"
+import {
+  type GameEvent,
+  affectedCells,
+  cardCost,
+  cellAt,
+  dangerMap,
+  endTurn,
+  freeMove,
+  freeMoveTargets,
+  hasTrait,
+  intentArea,
+  isVeiled,
+  playCard,
+  rangeCells,
+  resetTurn,
+  speciesOf,
+  unitAt,
+  useConsumable,
+  validTargets,
+} from "../game/combat"
+import { computeMods } from "../game/mods"
+import { loseCombat, winCombat } from "../game/run"
+import { BEHAVIOR, cardText, intentText, KEYWORDS, targetLabel, TERRAIN, TRAIT } from "../game/text"
+import type { Card, CombatState, Consumable, Intent, RunState, Unit } from "../game/types"
+import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
+import { creatureTexture, glyphTexture, overlayTexture, potionTexture, tileTexture } from "../gfx/sprites"
+import { relicStrip } from "../ui/hud"
+import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, toast, txt } from "../ui/kit"
+import { inspectConsumable, topBarWithMenu } from "./map"
+import { applyRunAccent } from "./menus"
+
+const CW = 44
+const RS = 36
+const CH = 48
+const BOARD_W = 7 * CW + CW / 2
+
+interface UnitView {
+  c: Container
+  body: Sprite
+  hp: Text
+  hpBox: Graphics
+  extras: Container
+  shield: Graphics
+  pos: Hex
+  hpVal: number
+}
+
+const STEP_MS = 95
+
+export class CombatScene extends Scene {
+  private board!: Container
+  private tiles!: Container
+  private overlays!: Container
+  private units!: Container
+  private intents!: Container
+  private fx!: Container
+  private hud!: Container
+  private bar!: Container
+  private hand!: Container
+  private views = new Map<string, UnitView>()
+  private tileSprites = new Map<string, Sprite>()
+  private relicSprites = new Map<string, Sprite>()
+  private selected: Card | null = null
+  private selectedCons: Consumable | null = null
+  private preview: Hex | null = null
+  private boardY = 0
+  private handY = 0
+  private barY = 0
+  private ghost: Container | null = null
+  private tall = false
+  private cardH = CARD_H
+  private infoY = 0
+  private infoH = 0
+  private info!: Container
+  private ending = false
+
+  private get run(): RunState {
+    return G.run!
+  }
+  private get cs(): CombatState {
+    return G.run!.combat!
+  }
+
+  build(): void {
+    applyRunAccent()
+    audio.setDrone(this.run.act, this.run.corruption)
+    this.views.clear()
+    this.tileSprites.clear()
+    this.relicSprites.clear()
+    this.selected = null
+    this.selectedCons = null
+    this.preview = null
+    this.tall = G.H - (66 + 8 * RS + CH + 50 + CARD_H + 8) > 64
+    this.cardH = this.tall ? TALL_H : CARD_H
+    this.handY = G.H - this.cardH - 8
+    this.barY = this.handY - 50
+    const top = 66
+    const boardH = 8 * RS + CH
+    const slack = this.barY - top - boardH
+    this.boardY = top + (slack > 70 ? Math.min(14, Math.floor((slack - 60) / 2)) : Math.max(0, Math.floor(slack / 2)))
+    this.infoY = this.boardY + boardH + 4
+    this.infoH = Math.min(84, this.barY - this.infoY - 4)
+    G.dbg = { boardX: Math.floor((W - BOARD_W) / 2), boardY: this.boardY, handY: this.handY, cardH: this.cardH, barY: this.barY }
+    this.hud = new Container()
+    this.board = new Container()
+    this.board.position.set(Math.floor((W - BOARD_W) / 2), this.boardY)
+    this.tiles = new Container()
+    this.overlays = new Container()
+    this.units = new Container()
+    this.intents = new Container()
+    this.fx = new Container()
+    this.board.addChild(this.tiles, this.overlays, this.units, this.intents, this.fx)
+    this.bar = new Container()
+    this.hand = new Container()
+    this.info = new Container()
+    this.root.addChild(this.board, this.hud, this.info, this.bar, this.hand)
+    this.board.hitArea = new Rectangle(-10, -10, BOARD_W + 20, boardH + 20)
+    press(this.board, {
+      tap: (e) => this.onBoardTap(this.hexAt(e)),
+      long: (e) => this.inspectHex(this.hexAt(e)),
+    })
+    for (const c of Object.values(this.cs.cells)) {
+      const s = new Sprite(tileTexture(c.t, c.deco))
+      s.scale.set(2)
+      const p = this.px(c)
+      s.anchor.set(0.5)
+      s.position.set(p.x, p.y)
+      this.tiles.addChild(s)
+      this.tileSprites.set(key(c), s)
+    }
+    this.syncUnits()
+    this.refresh()
+    if (this.cs.phase !== "player") void this.finish()
+  }
+
+  private px(h: Hex): { x: number; y: number } {
+    const [col, row] = axialToOffset(h)
+    return { x: col * CW + (row & 1) * (CW / 2) + CW / 2, y: row * RS + CH / 2 }
+  }
+
+  private hexAt(e: FederatedPointerEvent): Hex | null {
+    const p = toLocal(this.board, e)
+    let best: Hex | null = null
+    let bd = Infinity
+    for (const c of Object.values(this.cs.cells)) {
+      const q = this.px(c)
+      const d = Math.hypot(q.x - p.x, q.y - p.y)
+      if (d < bd) {
+        bd = d
+        best = { q: c.q, r: c.r }
+      }
+    }
+    return bd < 26 ? best : null
+  }
+
+  private makeView(u: Unit): UnitView {
+    const c = new Container()
+    const sp = speciesOf(this.cs, u)
+    const boss = sp?.tier === "boss"
+    const tex = u.side === "hero" ? creatureTexture(this.run.heroSprite, 12, 1, "hero") : creatureTexture(sp!.sprite, boss ? 16 : sp!.tier === "minion" ? 10 : 12, sp!.body, boss ? "boss" : "enemy")
+    const shield = new Graphics()
+    c.addChild(shield)
+    if (u.side === "hero") {
+      const ring = new Graphics()
+      ring.ellipse(0, 12, 14, 5).stroke({ color: palette.accent, width: 2 })
+      c.addChild(ring)
+    }
+    const body = new Sprite(tex)
+    body.anchor.set(0.5, 0.5)
+    body.scale.set(2)
+    body.position.set(0, boss ? -4 : -2)
+    if (sp?.tier === "elite") {
+      const crown = new Graphics()
+      for (let i = 0; i < 3; i++) crown.rect(-6 + i * 5, -22, 3, 3).fill({ color: palette.accent })
+      c.addChild(crown)
+    }
+    c.addChild(body)
+    const hpBox = new Graphics()
+    c.addChild(hpBox)
+    const hp = txt("", { size: 14, ax: 0.5, ay: 0.5, color: PAPER })
+    hp.position.set(0, 17)
+    c.addChild(hp)
+    const extras = new Container()
+    c.addChild(extras)
+    const p = this.px(u.pos)
+    c.position.set(p.x, p.y)
+    this.units.addChild(c)
+    const v: UnitView = { c, body, hp, hpBox, extras, shield, pos: { ...u.pos }, hpVal: u.hp }
+    this.views.set(u.id, v)
+    this.updateView(u, v)
+    return v
+  }
+
+  private updateView(u: Unit, v: UnitView): void {
+    v.hpVal = u.hp
+    v.hp.text = String(Math.max(0, u.hp))
+    const w = Math.max(16, v.hp.width + 6)
+    v.hpBox.clear()
+    v.hpBox.rect(-w / 2, 11, w, 12).fill({ color: u.side === "hero" ? palette.accentDim : INK })
+    v.hpBox.rect(-w / 2, 11, w, 12).stroke({ color: u.side === "hero" ? palette.accent : PAPER, width: 1 })
+    for (const ch of v.extras.removeChildren()) ch.destroy()
+    let x = -20
+    const add = (g: string, n: number, color: "paper" | "accent" = "paper") => {
+      const s = sprite(glyphTexture(g, color), 1, 0, 0.5)
+      s.position.set(x, -18)
+      v.extras.addChild(s)
+      const tt = txt(String(n), { size: 12, ay: 0.5, color: color === "accent" ? palette.accent : PAPER })
+      tt.position.set(x + s.width + 1, -19)
+      v.extras.addChild(tt)
+      x += s.width + tt.width + 3
+    }
+    if (u.block > 0) add("block", u.block, "accent")
+    if (u.burn > 0) add("burn", u.burn, "accent")
+    if (u.fracture > 0) add("fracture", u.fracture)
+    if (u.stun > 0) add("stun", u.stun)
+    v.shield.clear()
+    if (u.side === "enemy" && hasTrait(this.cs, u, "shielded")) {
+      const ang = [0, -60, -120, 180, 120, 60][u.facing] * (Math.PI / 180)
+      v.shield.arc(0, -2, 17, ang - 1.1, ang + 1.1).stroke({ color: palette.accent, width: 3 })
+    }
+  }
+
+  private syncUnits(): void {
+    const cs = this.cs
+    const alive = new Set<string>()
+    for (const u of [cs.hero, ...cs.enemies]) {
+      if (u.hp <= 0 && u.side === "enemy") continue
+      alive.add(u.id)
+      let v = this.views.get(u.id)
+      if (!v) v = this.makeView(u)
+      const p = this.px(u.pos)
+      v.c.position.set(p.x, p.y)
+      v.c.alpha = 1
+      v.c.scale.set(1)
+      v.c.rotation = 0
+      v.pos = { ...u.pos }
+      this.updateView(u, v)
+    }
+    for (const [id, v] of this.views) {
+      if (!alive.has(id)) {
+        v.c.destroy({ children: true })
+        this.views.delete(id)
+      }
+    }
+    this.units.children.sort((a, b) => a.y - b.y)
+  }
+
+  private refresh(): void {
+    this.drawOverlays()
+    this.drawIntents()
+    this.drawHud()
+    this.drawBar()
+    this.drawHand()
+  }
+
+  private activeCard(): Card | null {
+    return this.selected ?? this.selectedCons?.card ?? null
+  }
+
+  private canAfford(card: Card): boolean {
+    if (this.selectedCons && card === this.selectedCons.card) return true
+    return cardCost(this.cs, this.run, card) <= this.cs.energy
+  }
+
+  private dangerBadges: Container[] = []
+
+  private drawOverlays(): void {
+    for (const ch of this.overlays.removeChildren()) ch.destroy()
+    this.dangerBadges = []
+    const cs = this.cs
+    const put = (h: Hex, kind: Parameters<typeof overlayTexture>[0], alpha = 1) => {
+      const s = new Sprite(overlayTexture(kind))
+      s.anchor.set(0.5)
+      s.scale.set(2)
+      const p = this.px(h)
+      s.position.set(p.x, p.y)
+      s.alpha = alpha
+      this.overlays.addChild(s)
+      return s
+    }
+    const danger = dangerMap(cs)
+    for (const u of cs.enemies) {
+      if (u.stun > 0 || isVeiled(cs, u)) continue
+      for (const it of u.intents) {
+        const a = intentArea(cs, u, it)
+        for (const h of a.path) if (!a.cells.some((c) => eq(c, h))) put(h, "path")
+      }
+    }
+    for (const [k, d] of danger) {
+      const [q, r] = k.split(",").map(Number)
+      put({ q, r }, d.tracking ? "track" : "danger", 0.9)
+    }
+    const card = this.activeCard()
+    if (card) {
+      const affordable = this.canAfford(card)
+      for (const h of rangeCells(cs, card)) put(h, "range")
+      if (affordable) {
+        const valid = validTargets(cs, card)
+        for (const h of valid) put(h, "target")
+        if (this.preview) {
+          for (const h of affectedCells(cs, card, this.preview)) put(h, "affect")
+          put(this.preview, "select")
+        } else if (card.target.kind === "nova" || card.target.kind === "self") {
+          for (const h of affectedCells(cs, card, null)) put(h, "affect")
+          put(cs.hero.pos, "select")
+        }
+      }
+    } else if (cs.phase === "player") {
+      for (const h of freeMoveTargets(cs)) put(h, "move")
+    }
+    for (const [k, d] of danger) {
+      const [q, r] = k.split(",").map(Number)
+      const p = this.px({ q, r })
+      const onHero = eq(cs.hero.pos, { q, r })
+      const g = new Graphics()
+      const label = txt(String(d.dmg), { size: onHero ? 16 : 13, ax: 0.5, ay: 0.5, color: INK })
+      const bw = label.width + 6
+      g.rect(-bw / 2, -7, bw, 14).fill({ color: onHero ? palette.accent : PAPER })
+      const cont = new Container()
+      cont.addChild(g, label)
+      cont.position.set(p.x + 15, p.y + 1)
+      this.dangerBadges.push(cont)
+    }
+  }
+
+  private drawIntents(): void {
+    for (const ch of this.intents.removeChildren()) ch.destroy({ children: true })
+    const cs = this.cs
+    for (const b of this.dangerBadges) this.intents.addChild(b)
+    cs.enemies.forEach((u, idx) => {
+      const v = this.views.get(u.id)
+      if (!v) return
+      const c = new Container()
+      const veiled = isVeiled(cs, u)
+      const its = u.intents
+      let x = 0
+      const g = new Graphics()
+      c.addChild(g)
+      const addIcon = (name: string, n?: number) => {
+        const s = sprite(glyphTexture(name, "accent"), 1, 0, 0.5)
+        s.position.set(x + 2, 0)
+        c.addChild(s)
+        x += s.width + 3
+        if (n !== undefined) {
+          const tt = txt(String(n), { size: 12, ay: 0.5, color: PAPER })
+          tt.position.set(x, -1)
+          c.addChild(tt)
+          x += tt.width + 2
+        }
+      }
+      if (u.stun > 0) addIcon("stun")
+      else if (veiled) addIcon("veiled")
+      else
+        for (const it of its) {
+          const name = it.k === "strike" ? "strike" : it.k === "shoot" ? "shoot" : it.k === "lob" ? "lob" : it.k === "charge" ? "charge" : it.k === "curse" ? "curse" : it.k === "summon" ? "summon" : it.k === "guard" ? "guard" : "idle"
+          const n = "dmg" in it ? it.dmg : it.k === "guard" ? it.n : undefined
+          addIcon(name, n)
+        }
+      const ord = txt(String(idx + 1), { size: 11, ay: 0.5, color: 0x8a877f })
+      ord.position.set(x + 1, -1)
+      c.addChild(ord)
+      x += ord.width + 3
+      g.rect(0, -6, x, 12).fill({ color: INK, alpha: 0.85 })
+      g.rect(0, -6, x, 12).stroke({ color: SHADOW, width: 1 })
+      c.position.set(v.c.x - x / 2, v.c.y - 30)
+      this.intents.addChild(c)
+    })
+  }
+
+  private drawHud(): void {
+    for (const ch of this.hud.removeChildren()) ch.destroy({ children: true })
+    this.relicSprites.clear()
+    const cs = this.cs
+    const bar = topBarWithMenu(this, cs.hero.hp, cs.hero.maxHp)
+    this.hud.addChild(bar)
+    const strip = relicStrip(this.run, W - 110)
+    strip.position.set(8, 34)
+    this.hud.addChild(strip)
+    this.run.relics.forEach((r, i) => {
+      const s = strip.children[i] as Sprite
+      if (s) this.relicSprites.set(r.uid, s)
+    })
+    let x = W - 8
+    for (const k of [...this.run.consumables].reverse()) {
+      x -= 26
+      const sel = this.selectedCons?.uid === k.uid
+      const s = sprite(potionTexture(k.icon), 2, 0, 0)
+      s.position.set(x, 34)
+      if (sel) {
+        const g = new Graphics()
+        g.rect(x - 2, 32, s.width + 4, s.height + 4).stroke({ color: palette.accent, width: 2 })
+        this.hud.addChild(g)
+      }
+      press(s, { tap: () => this.selectConsumable(k), long: () => inspectConsumable(k) })
+      this.hud.addChild(s)
+    }
+  }
+
+  private drawInfo(card: Card): void {
+    const cs = this.cs
+    const lang = getLang()
+    const mods = computeMods(this.run)
+    const affordable = this.canAfford(card)
+    const valid = affordable ? validTargets(cs, card) : []
+    const hint = !affordable ? t("noEnergy") : !valid.length ? t("noTarget") : card.target.kind === "self" || card.target.kind === "nova" ? t("tapConfirm") : this.preview ? t("tapConfirm") : t("tapTarget")
+    const panel = box(W - 16, this.infoH, { border: palette.accent })
+    panel.position.set(8, this.infoY)
+    this.info.addChild(panel)
+    const name = txt(card.name[lang], { size: 18, color: palette.accent })
+    name.position.set(16, this.infoY + 4)
+    this.info.addChild(name)
+    const tl = txt(targetLabel(card.target, lang), { size: 16, color: 0xa9a59b, ax: 1 })
+    tl.position.set(W - 16, this.infoY + 5)
+    this.info.addChild(tl)
+    const desc = txt(cardTextShort(card, mods), { size: 17, wrap: W - 34, lineHeight: 15 })
+    desc.position.set(16, this.infoY + 24)
+    this.info.addChild(desc)
+    const h = txt(hint, { size: 15, color: affordable && valid.length ? PAPER : 0x9a6a6a, ay: 1 })
+    h.position.set(16, this.infoY + this.infoH - 3)
+    if (24 + desc.height + 16 <= this.infoH) this.info.addChild(h)
+    else h.destroy()
+    press(panel, { tap: () => this.deselect(), long: () => inspectCard(card, mods) })
+  }
+
+  private drawBar(): void {
+    for (const ch of this.bar.removeChildren()) ch.destroy({ children: true })
+    for (const ch of this.info.removeChildren()) ch.destroy({ children: true })
+    const cs = this.cs
+    this.bar.position.set(0, this.barY)
+    const card = this.activeCard()
+    if (card && this.infoH >= 56) this.drawInfo(card)
+    else if (card) {
+      const lang = getLang()
+      const mods = computeMods(this.run)
+      const panel = box(W - 16, 44, { border: palette.accent })
+      panel.position.set(8, 0)
+      this.bar.addChild(panel)
+      const affordable = this.canAfford(card)
+      const valid = affordable ? validTargets(cs, card) : []
+      const hint = !affordable ? t("noEnergy") : !valid.length ? t("noTarget") : card.target.kind === "self" || card.target.kind === "nova" ? t("tapConfirm") : this.preview ? t("tapConfirm") : t("tapTarget")
+      const name = txt(`${card.name[lang]} — ${cardTextShort(card, mods)}`, { size: 16, wrap: W - 34, lineHeight: 15 })
+      name.position.set(16, 4)
+      this.bar.addChild(name)
+      const h = txt(hint, { size: 14, color: affordable && valid.length ? palette.accent : 0x9a6a6a })
+      h.position.set(16, 27)
+      this.bar.addChild(h)
+      if (name.height > 22) h.visible = false
+      press(panel, { tap: () => this.deselect(), long: () => inspectCard(card, mods) })
+      return
+    }
+    const en = new Container()
+    en.addChild(box(64, 40, { border: palette.accent, fill: palette.accentDim }))
+    const eg = glyph("energy", "paper", 2)
+    eg.position.set(8, 20)
+    en.addChild(eg)
+    const et = txt(`${cs.energy}/${3 + computeMods(this.run).maxEnergy}`, { size: 22, ax: 0, ay: 0.5 })
+    et.position.set(24, 19)
+    en.addChild(et)
+    en.position.set(8, 2)
+    press(en, { tap: () => inspect(t("energy"), [getLang() === "fr" ? "Chaque carte coûte de l'énergie. Elle revient à chaque tour. Tu as aussi 1 déplacement gratuit d'une case par tour : touche une case adjacente en pointillés." : "Each card costs energy. It refills every turn. You also get 1 free one-cell move per turn: tap a dotted adjacent cell."]) })
+    this.bar.addChild(en)
+    const piles = new Container()
+    piles.addChild(box(86, 40, { border: SHADOW }))
+    const dg = glyph("deck", "paper", 2)
+    dg.position.set(8, 20)
+    piles.addChild(dg)
+    const pt = txt(`${cs.draw.length} · ${cs.discard.length}`, { size: 20, ay: 0.5 })
+    pt.position.set(24, 19)
+    piles.addChild(pt)
+    piles.position.set(78, 2)
+    press(piles, {
+      tap: () => {
+        const lang = getLang()
+        const names = (cs: Card[]) => cs.map((c) => c.name[lang]).sort().join(", ") || "—"
+        inspect(`${t("draw")} ${cs.draw.length} · ${t("discard")} ${cs.discard.length}`, [
+          { text: `${t("draw")} : ${names(cs.draw)}`, size: 15 },
+          { text: `${t("discard")} : ${names(cs.discard)}`, size: 15, color: 0xa9a59b },
+        ])
+      },
+    })
+    this.bar.addChild(piles)
+    const reset = new Container()
+    const canReset = cs.resetAvailable && cs.turn >= 1
+    reset.addChild(box(44, 40, { border: canReset ? PAPER : SHADOW }))
+    const rg = sprite(glyphTexture("reset", canReset ? "paper" : "ink"), 3)
+    rg.position.set(22, 20)
+    reset.addChild(rg)
+    reset.position.set(170, 2)
+    press(reset, {
+      tap: () => this.doReset(),
+      long: () => inspect(t("reset"), [canReset ? (getLang() === "fr" ? "Restaure le début de ce tour. Une seule fois par combat." : "Restores the start of this turn. Once per combat.") : t("resetUsed")]),
+    })
+    this.bar.addChild(reset)
+    const end = button(t("endTurn"), W - 230, 40, () => this.doEndTurn(), { accent: true, size: 18 })
+    end.position.set(222, 2)
+    this.bar.addChild(end)
+  }
+
+  private drawHand(): void {
+    for (const ch of this.hand.removeChildren()) ch.destroy({ children: true })
+    const cs = this.cs
+    const n = cs.hand.length
+    if (!n) return
+    const spacing = n <= 5 ? CARD_W + 6 : (W - 16 - CARD_W) / (n - 1)
+    const total = spacing * (n - 1) + CARD_W
+    const x0 = (W - total) / 2
+    const mods = computeMods(this.run)
+    cs.hand.forEach((card, i) => {
+      const cost = cardCost(cs, this.run, card)
+      const sel = this.selected?.uid === card.uid
+      const cv = cardView(card, { cost, mods, playable: cost <= cs.energy, tall: this.tall })
+      cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
+      if (sel) {
+        const g = new Graphics()
+        g.rect(-3, -3, CARD_W + 6, this.cardH + 6).stroke({ color: palette.accent, width: 2 })
+        cv.addChildAt(g, 0)
+      }
+      press(cv, {
+        tap: () => this.onCardTap(card),
+        long: () => inspectCard(card, mods),
+        dragStart: (e) => this.dragStart(card, e),
+        dragMove: (e) => this.dragMove(e),
+        dragEnd: (e) => this.dragEnd(card, e),
+      })
+      this.hand.addChild(cv)
+    })
+    if (this.selected) {
+      const selIdx = cs.hand.findIndex((c) => c.uid === this.selected!.uid)
+      if (selIdx >= 0) {
+        const selView = this.hand.children[selIdx]
+        this.hand.setChildIndex(selView, this.hand.children.length - 1)
+      }
+    }
+  }
+
+  private deselect(): void {
+    this.selected = null
+    this.selectedCons = null
+    this.preview = null
+    this.refresh()
+  }
+
+  private onCardTap(card: Card): void {
+    closeInspector()
+    if (this.selected?.uid === card.uid) {
+      if (card.target.kind === "self" || card.target.kind === "nova") {
+        void this.tryPlay(card, null)
+        return
+      }
+      this.deselect()
+      return
+    }
+    audio.play("ui")
+    this.selected = card
+    this.selectedCons = null
+    this.preview = null
+    if (!this.canAfford(card)) audio.play("error")
+    this.refresh()
+  }
+
+  private selectConsumable(k: Consumable): void {
+    if (this.selectedCons?.uid === k.uid) {
+      if (k.card.target.kind === "self" || k.card.target.kind === "nova") {
+        void this.tryPlay(k.card, null)
+        return
+      }
+      this.deselect()
+      return
+    }
+    audio.play("ui")
+    this.selected = null
+    this.selectedCons = k
+    this.preview = null
+    this.refresh()
+  }
+
+  private onBoardTap(h: Hex | null): void {
+    closeInspector()
+    if (!h) {
+      if (this.activeCard()) this.deselect()
+      return
+    }
+    const cs = this.cs
+    const card = this.activeCard()
+    if (card) {
+      const self = card.target.kind === "self" || card.target.kind === "nova"
+      if (self) {
+        if (eq(h, cs.hero.pos)) void this.tryPlay(card, null)
+        else this.deselect()
+        return
+      }
+      if (!this.canAfford(card)) {
+        audio.play("error")
+        toast(t("noEnergy"))
+        return
+      }
+      const valid = validTargets(cs, card)
+      if (!valid.some((v) => eq(v, h))) {
+        this.deselect()
+        return
+      }
+      if (this.preview && eq(this.preview, h)) {
+        void this.tryPlay(card, h)
+        return
+      }
+      audio.play("ui")
+      this.preview = h
+      this.drawOverlays()
+      this.drawIntents()
+      this.drawBar()
+      return
+    }
+    if (freeMoveTargets(cs).some((m) => eq(m, h))) {
+      const ev = freeMove(cs, this.run, h)
+      persist()
+      void this.animate(ev)
+      return
+    }
+    const u = unitAt(cs, h)
+    if (u) this.inspectHex(h)
+  }
+
+  private async tryPlay(card: Card, target: Hex | null): Promise<void> {
+    const cs = this.cs
+    const cons = this.selectedCons && this.selectedCons.card === card ? this.selectedCons : null
+    if (!cons && cardCost(cs, this.run, card) > cs.energy) {
+      audio.play("error")
+      toast(t("noEnergy"))
+      return
+    }
+    const ev = cons ? useConsumable(cs, this.run, cons.uid, target) : playCard(cs, this.run, card, target)
+    if (!ev.length && !cons) {
+      audio.play("error")
+      return
+    }
+    audio.play("card")
+    buzz(10)
+    this.selected = null
+    this.selectedCons = null
+    this.preview = null
+    persist()
+    this.drawHand()
+    this.drawBar()
+    this.drawHud()
+    await this.animate(ev)
+  }
+
+  private dragStart(card: Card, e: FederatedPointerEvent): void {
+    closeInspector()
+    this.selected = card
+    this.selectedCons = null
+    this.preview = null
+    this.drawHand()
+    const g = cardView(card, { cost: cardCost(this.cs, this.run, card) })
+    g.alpha = 0.85
+    g.scale.set(0.8)
+    G.overlay.addChild(g)
+    this.ghost = g
+    this.dragMove(e)
+  }
+
+  private dragMove(e: FederatedPointerEvent): void {
+    if (!this.ghost) return
+    const p = toLocal(G.overlay, e)
+    this.ghost.position.set(p.x - CARD_W * 0.4, p.y - CARD_H * 0.9)
+    const h = this.hexAt(e)
+    const card = this.selected
+    if (!card) return
+    const valid = this.canAfford(card) ? validTargets(this.cs, card) : []
+    const self = card.target.kind === "self" || card.target.kind === "nova"
+    const next = h && !self && valid.some((v) => eq(v, h)) ? h : null
+    if ((next && (!this.preview || !eq(next, this.preview))) || (!next && this.preview)) {
+      this.preview = next
+      this.drawOverlays()
+      this.drawIntents()
+      this.drawBar()
+    }
+  }
+
+  private dragEnd(card: Card, e: FederatedPointerEvent): void {
+    if (this.ghost) {
+      this.ghost.destroy({ children: true })
+      this.ghost = null
+    }
+    const h = this.hexAt(e)
+    const p = toLocal(this.root, e)
+    const self = card.target.kind === "self" || card.target.kind === "nova"
+    if (self && p.y < this.barY) {
+      void this.tryPlay(card, null)
+      return
+    }
+    if (h && !self && this.preview && eq(h, this.preview)) {
+      void this.tryPlay(card, h)
+      return
+    }
+    this.preview = null
+    this.refresh()
+  }
+
+  private doReset(): void {
+    const cs = this.cs
+    if (!cs.resetAvailable) {
+      audio.play("error")
+      toast(t("resetUsed"))
+      return
+    }
+    if (resetTurn(this.run)) {
+      audio.play("glitch")
+      triggerGlitch(1, 350)
+      persist()
+      this.rebuild()
+      toast(t("reset"))
+    }
+  }
+
+  private async doEndTurn(): Promise<void> {
+    if (this.cs.phase !== "player") return
+    closeInspector()
+    this.selected = null
+    this.selectedCons = null
+    this.preview = null
+    const ev = endTurn(this.cs, this.run)
+    persist()
+    for (const ch of this.hand.removeChildren()) ch.destroy({ children: true })
+    for (const ch of this.intents.removeChildren()) ch.destroy({ children: true })
+    for (const ch of this.overlays.removeChildren()) ch.destroy()
+    this.drawBar()
+    await this.animate(ev)
+  }
+
+  private async animate(ev: GameEvent[]): Promise<void> {
+    const chips: Chip[] = []
+    for (const e of ev) {
+      const c = this.eventChip(e)
+      if (c) chips.push(c)
+    }
+    if (chips.length) await this.play(new Sequence(chips))
+    this.syncUnits()
+    this.refresh()
+    if (this.cs.phase !== "player") await this.finish()
+  }
+
+  private async finish(): Promise<void> {
+    if (this.ending) return
+    this.ending = true
+    const won = this.cs.phase === "won"
+    this.banner(won ? t("victoryCombat") : t("gameOver"))
+    audio.play(won ? "reward" : "death")
+    if (!won) {
+      buzz([60, 40, 120])
+      triggerGlitch(1, 700)
+    }
+    await this.play(new Wait(won ? 900 : 1300))
+    if (won) winCombat(this.run)
+    else loseCombat(this.run)
+    persist()
+    this.go()
+  }
+
+  private banner(text: string): void {
+    const c = new Container()
+    const tt = txt(text, { size: 28, title: true, ax: 0.5, ay: 0.5, color: PAPER })
+    const g = new Graphics()
+    g.rect(-W / 2, -24, W, 48).fill({ color: INK, alpha: 0.85 })
+    g.rect(-W / 2, -24, W, 2).fill({ color: palette.accent })
+    g.rect(-W / 2, 22, W, 2).fill({ color: palette.accent })
+    c.addChild(g, tt)
+    c.position.set(W / 2, this.boardY + 160)
+    this.root.addChild(c)
+    this.spawn(
+      new Sequence([
+        tween(160, (k) => (c.scale.y = k)),
+        new Wait(500),
+        tween(200, (k) => (c.alpha = 1 - k)),
+        new Lambda(() => c.destroy({ children: true })),
+      ]),
+    )
+  }
+
+  private floatText(at: { x: number; y: number }, text: string, color = PAPER, size = 16): void {
+    const tt = txt(text, { size, ax: 0.5, ay: 0.5, color })
+    const bg = new Graphics()
+    bg.rect(-tt.width / 2 - 2, -tt.height / 2, tt.width + 4, tt.height).fill({ color: INK, alpha: 0.7 })
+    const c = new Container()
+    c.addChild(bg, tt)
+    c.position.set(at.x, at.y - 14)
+    this.fx.addChild(c)
+    const y0 = c.y
+    this.spawn(
+      new Sequence([
+        tween(600, (k) => {
+          c.y = y0 - k * 18
+          c.alpha = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1
+        }),
+        new Lambda(() => c.destroy({ children: true })),
+      ]),
+    )
+  }
+
+  private sfx(name: Sfx): Chip {
+    return new Lambda(() => audio.play(name))
+  }
+
+  private eventChip(e: GameEvent): Chip | null {
+    const lang = getLang()
+    switch (e.t) {
+      case "move": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        const steps: Chip[] = []
+        for (let i = 1; i < e.path.length; i++) {
+          const a = this.px(e.path[i - 1])
+          const b = this.px(e.path[i])
+          steps.push(this.sfx("move"))
+          steps.push(
+            tween(STEP_MS + 15, (k) => {
+              v.c.x = a.x + (b.x - a.x) * k
+              v.c.y = a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * 5
+            }, linear),
+          )
+        }
+        steps.push(new Lambda(() => (v.pos = e.path[e.path.length - 1])))
+        return new Sequence(steps)
+      }
+      case "teleport": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        const b = this.px(e.to)
+        return new Sequence([
+          this.sfx("glitch"),
+          tween(90, (k) => (v.c.scale.x = 1 - k)),
+          new Lambda(() => v.c.position.set(b.x, b.y)),
+          tween(90, (k) => (v.c.scale.x = k)),
+        ])
+      }
+      case "push": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        const a = this.px(e.from)
+        const b = this.px(e.to)
+        return new Sequence([
+          this.sfx("push"),
+          tween(STEP_MS, (k) => {
+            v.c.x = a.x + (b.x - a.x) * k
+            v.c.y = a.y + (b.y - a.y) * k
+          }),
+        ])
+      }
+      case "bump": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        const ang = [0, -60, -120, 180, 120, 60][e.dir] * (Math.PI / 180)
+        const base = this.px(e.at)
+        return new Sequence([
+          new Lambda(() => {
+            audio.play("bump")
+            buzz(30)
+          }),
+          tween(130, (k) => {
+            const o = Math.sin(k * Math.PI) * 7
+            v.c.x = base.x + Math.cos(ang) * o
+            v.c.y = base.y + Math.sin(ang) * o
+          }),
+        ])
+      }
+      case "fall": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        return new Sequence([
+          this.sfx("fall"),
+          tween(380, (k) => {
+            v.c.scale.set(1 - k)
+            v.c.rotation = k * 4
+            v.c.alpha = 1 - k * 0.5
+          }, easeInQuad),
+        ])
+      }
+      case "damage": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        const hero = e.id === "hero"
+        return new Sequence([
+          new Lambda(() => {
+            audio.play(e.kind === "burn" ? "burn" : hero ? "heroHit" : "hit")
+            if (hero && e.amount > 0) {
+              buzz(e.amount >= 8 ? [40, 30, 60] : 35)
+              triggerGlitch(Math.min(1, 0.2 + e.amount / 15), 140)
+              this.shake(e.amount >= 6 ? 5 : 3)
+            }
+            const p = { x: v.c.x, y: v.c.y }
+            if (e.amount > 0) this.floatText(p, `-${e.amount}`, hero ? palette.accent : PAPER, 18)
+            if (e.blocked > 0) this.floatText({ x: p.x + 14, y: p.y + 8 }, `◆${e.blocked}`, 0xa9a59b, 13)
+            v.hpVal -= e.amount
+            v.hp.text = String(Math.max(0, v.hpVal))
+          }),
+          tween(200, (k) => {
+            v.body.visible = Math.floor(k * 6) % 2 === 0
+            v.body.x = Math.sin(k * 30) * 2 * (1 - k)
+          }, linear),
+          new Lambda(() => {
+            v.body.visible = true
+            v.body.x = 0
+          }),
+        ])
+      }
+      case "heal": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        return new Lambda(() => {
+          audio.play("heal")
+          v.hpVal += e.amount
+          v.hp.text = String(v.hpVal)
+          this.floatText({ x: v.c.x, y: v.c.y }, `+${e.amount}`, palette.accent)
+        })
+      }
+      case "block": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        return new Sequence([
+          new Lambda(() => {
+            audio.play("block")
+            this.floatText({ x: v.c.x, y: v.c.y }, `◆+${e.amount}`, palette.accent, 14)
+          }),
+          new Wait(60),
+        ])
+      }
+      case "status": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        const names = { burn: { fr: "Brûlure", en: "Burn" }, fracture: { fr: "Fracture", en: "Fracture" }, stun: { fr: "Étourdi", en: "Stunned" } }
+        return new Sequence([new Lambda(() => this.floatText({ x: v.c.x, y: v.c.y - 8 }, `${names[e.status][lang]} ${e.status === "stun" ? "" : e.n}`, PAPER, 13)), new Wait(70)])
+      }
+      case "death": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        return new Sequence([
+          this.sfx("death"),
+          new Lambda(() => {
+            if (e.id !== "hero") buzz(15)
+          }),
+          tween(320, (k) => {
+            v.c.alpha = 1 - k
+            v.body.scale.set(2 + k * 1.2, 2 * (1 - k))
+          }),
+          new Lambda(() => {
+            v.c.visible = false
+          }),
+        ])
+      }
+      case "attack": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        const ang = [0, -60, -120, 180, 120, 60][e.dir] * (Math.PI / 180)
+        let bx = 0
+        let by = 0
+        return new Sequence([
+          new Lambda(() => {
+            bx = v.c.x
+            by = v.c.y
+          }),
+          tween(150, (k) => {
+            const o = Math.sin(k * Math.PI) * 10
+            v.c.x = bx + Math.cos(ang) * o
+            v.c.y = by + Math.sin(ang) * o
+          }),
+        ])
+      }
+      case "projectile": {
+        const a = this.px(e.from)
+        const b = this.px(e.to)
+        const g = new Graphics()
+        g.rect(-3, -3, 6, 6).fill({ color: e.enemy ? PAPER : palette.accent })
+        return new Sequence([
+          new Lambda(() => {
+            audio.play("shoot")
+            this.fx.addChild(g)
+          }),
+          tween(Math.max(110, dist(e.from, e.to) * 40), (k) => g.position.set(a.x + (b.x - a.x) * k, a.y - 4 + (b.y - a.y) * k), linear),
+          new Lambda(() => g.destroy()),
+        ])
+      }
+      case "lob": {
+        const a = this.px(e.from)
+        const b = this.px(e.to)
+        const g = new Graphics()
+        g.rect(-4, -4, 8, 8).fill({ color: PAPER })
+        return new Sequence([
+          new Lambda(() => {
+            audio.play("lob")
+            this.fx.addChild(g)
+          }),
+          tween(320, (k) => g.position.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * 60), linear),
+          new Lambda(() => g.destroy()),
+        ])
+      }
+      case "blast": {
+        const sprites: Sprite[] = []
+        return new Sequence([
+          new Lambda(() => {
+            audio.play("blast")
+            for (const h of e.cells) {
+              if (!cellAt(this.cs, h)) continue
+              const s = new Sprite(overlayTexture("affect"))
+              s.anchor.set(0.5)
+              s.scale.set(2)
+              const p = this.px(h)
+              s.position.set(p.x, p.y)
+              this.fx.addChild(s)
+              sprites.push(s)
+            }
+          }),
+          tween(200, (k) => sprites.forEach((s) => (s.alpha = 1 - k))),
+          new Lambda(() => sprites.forEach((s) => s.destroy())),
+        ])
+      }
+      case "terrain":
+        return new Lambda(() => {
+          const s = this.tileSprites.get(key(e.at))
+          const c = cellAt(this.cs, e.at)
+          if (s) s.texture = tileTexture(e.terrain, c?.deco ?? 0)
+          audio.play(e.terrain === "floor" ? "bump" : "blast")
+        })
+      case "spawn":
+        return new Sequence([
+          new Lambda(() => {
+            const u = this.cs.enemies.find((x) => x.id === e.id)
+            if (!u || this.views.has(e.id)) return
+            const v = this.makeView(u)
+            v.c.alpha = 0
+            audio.play("summon")
+          }),
+          tween(200, (k) => {
+            const v = this.views.get(e.id)
+            if (v) v.c.alpha = k
+          }),
+        ])
+      case "curse": {
+        const from = this.views.get(e.id)
+        const to = this.views.get(e.to)
+        if (!from || !to) return null
+        const g = new Graphics()
+        return new Sequence([
+          new Lambda(() => {
+            audio.play("curse")
+            this.fx.addChild(g)
+          }),
+          tween(240, (k) => {
+            g.clear()
+            const n = 10
+            for (let i = 0; i <= n; i++) {
+              const x = from.c.x + ((to.c.x - from.c.x) * i) / n + (Math.random() - 0.5) * 6
+              const y = from.c.y + ((to.c.y - from.c.y) * i) / n + (Math.random() - 0.5) * 6
+              if (i / n <= k) g.rect(x - 2, y - 2, 4, 4).fill({ color: palette.accent })
+            }
+          }, linear),
+          new Lambda(() => g.destroy()),
+        ])
+      }
+      case "reveal": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        return new Lambda(() => this.floatText({ x: v.c.x, y: v.c.y }, "!", palette.accent, 22))
+      }
+      case "text":
+        return new Sequence([new Lambda(() => this.floatText(this.px(e.at), loc(e.text), palette.accent, 15)), new Wait(120)])
+      case "relic":
+        return new Lambda(() => {
+          const s = this.relicSprites.get(e.uid)
+          if (!s) return
+          const sy = s.y
+          this.spawn(new Sequence([tween(260, (k) => (s.y = sy - Math.sin(k * Math.PI) * 6)), new Lambda(() => (s.y = sy))]))
+        })
+      case "draw":
+        return new Lambda(() => audio.play("draw"))
+      case "phase":
+        return new Sequence([
+          new Lambda(() => {
+            audio.play("turn")
+            if (e.side === "player") {
+              this.syncUnits()
+              this.refresh()
+            } else {
+              for (const ch of this.overlays.removeChildren()) ch.destroy()
+              for (const ch of this.intents.removeChildren()) ch.destroy({ children: true })
+            }
+            this.banner(e.side === "enemy" ? t("enemyTurn") : t("yourTurn"))
+          }),
+          new Wait(e.side === "enemy" ? 380 : 260),
+        ])
+      case "corrupt":
+        return new Lambda(() => {
+          audio.play("glitch")
+          triggerGlitch(0.8, 300)
+        })
+    }
+  }
+
+  private shake(px: number): void {
+    const r = this.root
+    this.spawn(
+      new Sequence([
+        tween(180, (k) => {
+          r.x = Math.round((Math.random() - 0.5) * px * 2 * (1 - k))
+          r.y = Math.round((Math.random() - 0.5) * px * 2 * (1 - k))
+        }, linear),
+        new Lambda(() => r.position.set(0, 0)),
+      ]),
+    )
+  }
+
+  private inspectHex(h: Hex | null): void {
+    if (!h) return
+    const cs = this.cs
+    const lang = getLang()
+    const u = unitAt(cs, h)
+    const cell = cellAt(cs, h)
+    if (u && u.side === "hero") {
+      const lines = [`${t("hp")} ${u.hp}/${u.maxHp}`]
+      if (u.block) lines.push(KEYWORDS.block[lang] + ` (${u.block})`)
+      if (u.burn) lines.push(KEYWORDS.burn[lang] + ` (${u.burn})`)
+      if (u.fracture) lines.push(KEYWORDS.fracture[lang] + ` (${u.fracture})`)
+      lines.push(t("freeMove"))
+      inspect(loc(this.run.heroName), lines, { icon: creatureTexture(this.run.heroSprite, 12, 1, "hero") })
+      return
+    }
+    if (u) {
+      const sp = speciesOf(cs, u)!
+      const idx = cs.enemies.indexOf(u) + 1
+      const lines: { text: string; color?: number; size?: number }[] = []
+      lines.push({ text: `${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}${u.burn ? ` · ${KEYWORDS.burn[lang].split(":")[0]} ${u.burn}` : ""}${u.fracture ? ` · Fracture ${u.fracture}` : ""}`, size: 17 })
+      if (u.stun > 0) lines.push({ text: t("stunnedLabel"), color: palette.accent })
+      else if (isVeiled(cs, u)) lines.push({ text: t("hidden"), color: palette.accent })
+      else for (const it of u.intents) lines.push({ text: intentText(it as Intent, lang), color: palette.accent })
+      lines.push({ text: t("order", { n: idx }), size: 14, color: 0xa9a59b })
+      for (const b of sp.behaviors) lines.push({ text: BEHAVIOR[b][lang], size: 15, color: 0xa9a59b })
+      for (const tr of sp.traits) lines.push({ text: `${TRAIT[tr].name[lang]} : ${TRAIT[tr].desc[lang]}`, size: 15 })
+      if (sp.traits.includes("mirage")) lines.push({ text: t("illusionHint"), size: 14, color: 0xa9a59b })
+      inspect(sp.name[lang], lines, { icon: creatureTexture(sp.sprite, sp.tier === "boss" ? 16 : sp.tier === "minion" ? 10 : 12, sp.body, sp.tier === "boss" ? "boss" : "enemy") })
+      return
+    }
+    if (cell) {
+      const tr = TERRAIN[cell.t]
+      const danger = dangerMap(cs).get(key(h))
+      const lines = [tr.desc[lang]]
+      if (danger) lines.push(getLang() === "fr" ? `Menacée : ${danger.dmg} dégâts.` : `Threatened: ${danger.dmg} damage.`)
+      inspect(tr.name[lang], lines, { icon: tileTexture(cell.t, cell.deco), iconScale: 2 })
+    }
+  }
+}
+
+function cardTextShort(card: Card, mods: ReturnType<typeof computeMods>): string {
+  return cardText(card, getLang(), mods)
+}

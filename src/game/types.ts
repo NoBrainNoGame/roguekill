@@ -353,4 +353,5 @@ export interface RunState {
   newUnlocks: string[]
   hue: number
   startedAt: number
+  ended?: boolean
 }
