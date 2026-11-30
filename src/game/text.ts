@@ -39,6 +39,7 @@ const ARCHETYPE: Dict = {
 export function targetKeyword(card: Card, lang: Lang): string | null {
   if (card.target.kind === "dash") return lang === "fr" ? "Charge" : "Charge"
   if (card.target.kind === "cell") return lang === "fr" ? "Indirect" : "Indirect"
+  if (card.target.kind === "line") return lang === "fr" ? "Tir" : "Shot"
   return null
 }
 
@@ -71,7 +72,7 @@ export function cardArchetype(card: Card, lang: Lang): string {
 }
 
 export function targetFooter(t: Targeting): { lead: string | null; range: string | null; aoe: string | null } {
-  const lead: Record<string, string | null> = { self: null, adjacent: null, arc: null, nova: null, ranged: null, line: "tgLine", beam: "tgLine", cell: null, blink: null, dash: null }
+  const lead: Record<string, string | null> = { self: null, adjacent: null, arc: null, nova: null, ranged: null, line: null, beam: null, cell: null, blink: null, dash: null }
   const max = t.kind === "self" || t.kind === "nova" ? null : t.kind === "adjacent" || t.kind === "arc" ? 1 : (t.range ?? 1)
   const range = max === null ? null : t.minRange && t.minRange > 1 && t.minRange < max ? `${t.minRange}-${max}` : String(max)
   const aoe = t.kind === "arc" ? "aoeArc" : t.kind === "nova" ? "aoeNova" : t.kind === "beam" ? "aoeBeam" : t.kind === "cell" && t.radius ? "aoeBlast" : null
