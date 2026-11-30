@@ -119,6 +119,87 @@ export const EVENT_TPLS: EventTpl[] = [
       }
     },
   },
+  {
+    id: "dice",
+    build: (rng, ctx) => {
+      const who = cosmicName(rng, 2)
+      return {
+        title: { fr: `${who} le Joueur`, en: `${who} the Gambler` },
+        text: { fr: "Des dés taillés dans des dents roulent sur une pierre plate. « Une partie ? »", en: "Dice carved from teeth roll on a flat stone. \"A game?\"" },
+        choices: [
+          { id: "small", label: { fr: "Miser 25 éclats", en: "Bet 25 shards" }, hint: { fr: "55 % : +60 éclats. Sinon : perdus.", en: "55%: +60 shards. Otherwise: lost." }, disabled: ctx.gold < 25 },
+          { id: "blood", label: { fr: "Miser ton sang (8 PV)", en: "Bet your blood (8 HP)" }, hint: { fr: "40 % : une relique. Sinon : rien.", en: "40%: a relic. Otherwise: nothing." }, disabled: ctx.hp <= 8 },
+          leave(),
+        ],
+      }
+    },
+  },
+  {
+    id: "chest",
+    build: () => ({
+      title: { fr: "Coffre suintant", en: "Oozing Chest" },
+      text: { fr: "Le coffre respire. Quelque chose cliquette à l'intérieur, ou quelqu'un.", en: "The chest breathes. Something rattles inside, or someone." },
+      choices: [
+        { id: "force", label: { fr: "Le forcer", en: "Force it" }, hint: { fr: "60 % : une relique rare. Sinon : -10 PV.", en: "60%: a rare relic. Otherwise: -10 HP." } },
+        { id: "listen", label: { fr: "Écouter", en: "Listen" }, hint: { fr: "70 % : un consommable. Sinon : +3 corruption.", en: "70%: a consumable. Otherwise: +3 corruption." } },
+        leave(),
+      ],
+    }),
+  },
+  {
+    id: "forge",
+    build: (_rng, ctx) => ({
+      title: { fr: "Forge instable", en: "Unstable Forge" },
+      text: { fr: "L'enclume chante une note trop aiguë. Les braises clignent comme des yeux.", en: "The anvil sings a note too high. The embers blink like eyes." },
+      choices: [
+        { id: "stoke", label: { fr: "Attiser", en: "Stoke" }, hint: { fr: "Améliore 2 cartes au hasard. 30 % : une autre carte se brise.", en: "Upgrade 2 random cards. 30%: another card breaks." }, disabled: ctx.deckSize <= 6 },
+        { id: "cool", label: { fr: "Tremper la lame", en: "Quench the blade" }, hint: { fr: "Améliore 1 carte au hasard.", en: "Upgrade 1 random card." } },
+        leave(),
+      ],
+    }),
+  },
+  {
+    id: "oracle",
+    build: (rng, ctx) => {
+      const who = cosmicName(rng, 3)
+      return {
+        title: { fr: `L'oracle ${who}`, en: `The oracle ${who}` },
+        text: { fr: "Ses orbites sont pleines d'étoiles. Elle connaît la réponse, mais pas forcément la tienne.", en: "Her sockets are full of stars. She knows the answer, though not necessarily yours." },
+        choices: [
+          { id: "ask", label: { fr: "Payer 20 éclats", en: "Pay 20 shards" }, hint: { fr: "50 % : +8 PV max. Sinon : +4 corruption.", en: "50%: +8 max HP. Otherwise: +4 corruption." }, disabled: ctx.gold < 20 },
+          { id: "stare", label: { fr: "Soutenir son regard", en: "Hold her gaze" }, hint: { fr: "50 % : soin complet. Sinon : -6 PV.", en: "50%: full heal. Otherwise: -6 HP." } },
+          leave(),
+        ],
+      }
+    },
+  },
+  {
+    id: "nest",
+    build: () => ({
+      title: { fr: "Nid palpitant", en: "Throbbing Nest" },
+      text: { fr: "Des œufs translucides battent au même rythme que ton cœur.", en: "Translucent eggs beat in time with your heart." },
+      choices: [
+        { id: "crack", label: { fr: "Briser un œuf", en: "Crack an egg" }, hint: { fr: "65 % : un consommable et 20 éclats. Sinon : la mère attaque (-9 PV).", en: "65%: a consumable and 20 shards. Otherwise: the mother strikes (-9 HP)." } },
+        { id: "eat", label: { fr: "En manger un", en: "Eat one" }, hint: { fr: "50 % : soigne 15 PV. Sinon : une mutation.", en: "50%: heal 15 HP. Otherwise: a mutation." } },
+        leave(),
+      ],
+    }),
+  },
+  {
+    id: "pilgrim",
+    build: (rng) => {
+      const who = cosmicName(rng, 2)
+      return {
+        title: { fr: `${who}, pèlerin blessé`, en: `${who}, wounded pilgrim` },
+        text: { fr: "Il tient son ventre ouvert d'une main et sa besace de l'autre.", en: "He holds his open belly with one hand and his satchel with the other." },
+        choices: [
+          { id: "help", label: { fr: "Le soigner (6 PV)", en: "Tend him (6 HP)" }, hint: { fr: "70 % : une carte rare au choix. Sinon : il meurt quand même.", en: "70%: choose a rare card. Otherwise: he dies anyway." } },
+          { id: "rob", label: { fr: "Le dépouiller", en: "Rob him" }, hint: { fr: "+40 éclats, +3 corruption. 40 % : il se défend (-7 PV).", en: "+40 shards, +3 corruption. 40%: he fights back (-7 HP)." } },
+          leave(),
+        ],
+      }
+    },
+  },
 ]
 
 export const RIFT_EVENT: EventTpl = {

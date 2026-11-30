@@ -8,7 +8,7 @@ import { BALANCE } from "./balance"
 import { cardSupported, relicSupported } from "./synergy"
 import { fxUnlocked } from "./unlocks"
 import { createCombat } from "./combat"
-import { aspectName } from "./text"
+import { aspectName, cardArchetype } from "./text"
 import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
 import { type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
@@ -518,6 +518,112 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "statue:pray":
       run.hp = Math.min(run.maxHp, run.hp + 6)
       out = res("La statue ne répond pas. Tu te sens mieux.", "The statue does not answer. You feel better.")
+      break
+    case "dice:small":
+      run.gold -= 25
+      if (rng.chance(0.55)) {
+        run.gold += 60
+        out = res("Six et six. Les dents claquent de dépit. (+60 éclats)", "Double six. The teeth chatter in spite. (+60 shards)")
+      } else out = res("Les dés te regardent. Tu as perdu. (-25 éclats)", "The dice stare at you. You lost. (-25 shards)")
+      break
+    case "dice:blood":
+      run.hp -= 8
+      if (rng.chance(0.4)) {
+        run.reward = { cards: [], relics: [newRelic(run, rng)], gold: 0 }
+        out = res("Gagné. Il te paie avec quelque chose de vivant.", "You win. He pays with something alive.")
+      } else out = res("Perdu. Il lèche le dé. (-8 PV)", "Lost. He licks the die. (-8 HP)")
+      break
+    case "chest:force":
+      if (rng.chance(0.6)) {
+        run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+        out = res("Le couvercle cède.", "The lid gives way.")
+      } else {
+        run.hp -= 10
+        out = res("Le coffre mord. (-10 PV)", "The chest bites. (-10 HP)")
+      }
+      break
+    case "chest:listen":
+      if (rng.chance(0.7)) {
+        run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
+        out = res("Une voix te dit où chercher.", "A voice tells you where to look.")
+      } else {
+        addCorruption(run, 3)
+        out = res("La voix connaît ton nom. (+3 corruption)", "The voice knows your name. (+3 corruption)")
+      }
+      break
+    case "forge:stoke":
+    case "forge:cool": {
+      const n = choiceId === "stoke" ? 2 : 1
+      for (let k = 0; k < n; k++) {
+        const cands = run.deck.filter((c) => !c.upgraded)
+        if (!cands.length) break
+        const c = rng.pick(cands)
+        const i = run.deck.indexOf(c)
+        run.deck[i] = upgradeCard(c)
+        logUpgrade(run, c, run.deck[i])
+        if (k === 0) e.resultCards = [c, run.deck[i]]
+      }
+      if (choiceId === "stoke" && rng.chance(0.3) && run.deck.length > MIN_DECK) {
+        const victims = run.deck.filter((c) => !c.upgraded)
+        const v = victims.length ? rng.pick(victims) : rng.pick(run.deck)
+        logRemove(run, v)
+        run.deck.splice(run.deck.indexOf(v), 1)
+        out = { fr: `L'enclume éclate. Une carte ${cardArchetype(v, "fr")} se brise.`, en: `The anvil bursts. A ${cardArchetype(v, "en")} card shatters.` }
+      } else out = res(n === 2 ? "Deux cartes sortent du feu, affûtées :" : "Une carte sort du feu, affûtée :", n === 2 ? "Two cards come out of the fire, sharpened:" : "A card comes out of the fire, sharpened:")
+      break
+    }
+    case "oracle:ask":
+      run.gold -= 20
+      if (rng.chance(0.5)) {
+        run.maxHp += 8
+        run.hp += 8
+        out = res("Elle sourit. Ton corps s'élargit. (+8 PV max)", "She smiles. Your body widens. (+8 max HP)")
+      } else {
+        addCorruption(run, 4)
+        out = res("Elle répond à une autre question. (+4 corruption)", "She answers another question. (+4 corruption)")
+      }
+      break
+    case "oracle:stare":
+      if (rng.chance(0.5)) {
+        run.hp = run.maxHp
+        out = res("Les étoiles te recousent. (soin complet)", "The stars stitch you up. (full heal)")
+      } else {
+        run.hp -= 6
+        out = res("Tu clignes des yeux le premier. (-6 PV)", "You blink first. (-6 HP)")
+      }
+      break
+    case "nest:crack":
+      if (rng.chance(0.65)) {
+        run.reward = { cards: [], relics: [], gold: 20, consumable: generateConsumable(rng, nextUid(run, "k")) }
+        out = res("L'œuf contenait des trésors.", "The egg held treasures.")
+      } else {
+        run.hp -= 9
+        out = res("La mère était là. (-9 PV)", "The mother was there. (-9 HP)")
+      }
+      break
+    case "nest:eat":
+      if (rng.chance(0.5)) {
+        run.hp = Math.min(run.maxHp, run.hp + 15)
+        out = res("Étrangement nourrissant. (+15 PV)", "Strangely nourishing. (+15 HP)")
+      } else {
+        applyMutation(run, generateMutation(rng, nextUid(run, "m")))
+        out = res("Quelque chose éclot en toi.", "Something hatches inside you.")
+      }
+      break
+    case "pilgrim:help":
+      run.hp -= 6
+      if (rng.chance(0.7)) {
+        run.reward = { cards: rewardCards(run, rng, 3, true, "rare"), relics: [], gold: 0 }
+        out = res("Il te bénit et ouvre sa besace.", "He blesses you and opens his satchel.")
+      } else out = res("Il meurt quand même. (-6 PV)", "He dies anyway. (-6 HP)")
+      break
+    case "pilgrim:rob":
+      run.gold += 40
+      addCorruption(run, 3)
+      if (rng.chance(0.4)) {
+        run.hp -= 7
+        out = res("Il avait encore un couteau. (+40 éclats, -7 PV)", "He still had a knife. (+40 shards, -7 HP)")
+      } else out = res("Il ne résiste pas. (+40 éclats)", "He does not resist. (+40 shards)")
       break
     case "rift:enter":
       if (rng.chance(0.5)) {

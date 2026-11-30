@@ -23,3 +23,27 @@ describe("full deck replacement", () => {
     expect(run.deck[0].uid).toBe("r1")
   })
 })
+
+import { EVENT_TPLS } from "../src/gen/events"
+import { resolveEvent } from "../src/game/run"
+
+describe("events", () => {
+  it("every choice of every event resolves with a result", () => {
+    for (const tpl of EVENT_TPLS)
+      for (let seed = 0; seed < 12; seed++) {
+        const probe = newRun(seed, newMeta())
+        chooseHero(probe, probe.heroChoices![0])
+        const built = tpl.build(new Rng(seed), { hp: probe.hp, gold: 100, deckSize: probe.deck.length })
+        for (const ch of built.choices) {
+          const run = newRun(seed, newMeta())
+          chooseHero(run, run.heroChoices![0])
+          run.gold = 100
+          run.screen = "event"
+          run.event = { tpl: tpl.id, seed, ...tpl.build(new Rng(seed), { hp: run.hp, gold: 100, deckSize: run.deck.length }) }
+          const out = resolveEvent(run, ch.id)
+          expect(out, `${tpl.id}:${ch.id}`).toBeTruthy()
+          if (ch.id !== "leave") expect(out!.fr).not.toBe("Tu passes ton chemin.")
+        }
+      }
+  })
+})
