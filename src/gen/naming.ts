@@ -7,7 +7,7 @@ const L = (fr: string, en: string): Loc => ({ fr, en })
 const EFFECT_NOUNS: Record<string, Loc[]> = {
   block: [L("Écaille", "Scale"), L("Carapace", "Carapace"), L("Bouclier", "Shield"), L("Égide", "Aegis")],
   draw: [L("Grimoire", "Grimoire"), L("Parchemin", "Scroll"), L("Marque-page", "Bookmark")],
-  energy: [L("Pile", "Cell"), L("Cœur battant", "Beating Heart"), L("Étincelle", "Spark")],
+  energy: [L("Pile", "Cell"), L("Dynamo", "Dynamo"), L("Étincelle", "Spark")],
   dmgAdjacent: [L("Lame tournoyante", "Whirling Blade"), L("Collier d'épines", "Thorn Collar")],
   dmgRandom: [L("Fléchette", "Dart"), L("Dague", "Dagger"), L("Aiguille", "Needle")],
   burnRandom: [L("Torche", "Torch"), L("Lanterne", "Lantern"), L("Mèche", "Wick")],
@@ -26,7 +26,7 @@ const EFFECT_NOUNS: Record<string, Loc[]> = {
 }
 
 const STAT_NOUNS: Record<string, Loc[]> = {
-  maxEnergy: [L("Réacteur", "Reactor"), L("Cœur d'étoile", "Star Heart")],
+  maxEnergy: [L("Réacteur", "Reactor"), L("Étoile captive", "Captive Star")],
   handSize: [L("Gant à six doigts", "Six-Fingered Glove"), L("Main de trop", "Extra Hand")],
   freeMoves: [L("Ailes", "Wings"), L("Bottes", "Boots")],
   attackBonus: [L("Pierre à aiguiser", "Whetstone"), L("Lame", "Blade")],
@@ -85,7 +85,7 @@ export function relicName(rng: Rng, r: Pick<Relic, "trigger" | "effect" | "aspec
 
 const CONS_NAMES: { test: (c: Pick<Card, "effects" | "target">) => boolean; names: Loc[] }[] = [
   { test: (c) => c.effects.some((e) => e.k === "heal"), names: [L("Élixir de soin", "Healing Elixir"), L("Baume de chair", "Flesh Balm"), L("Sève rouge", "Red Sap")] },
-  { test: (c) => c.effects.some((e) => e.k === "energy"), names: [L("Fiole d'éclair", "Lightning Phial"), L("Café d'étoile", "Star Coffee"), L("Cœur de pile", "Battery Core")] },
+  { test: (c) => c.effects.some((e) => e.k === "energy"), names: [L("Fiole d'éclair", "Lightning Phial"), L("Café d'étoile", "Star Coffee"), L("Noyau de pile", "Battery Core")] },
   { test: (c) => c.effects.some((e) => e.k === "block"), names: [L("Onguent de pierre", "Stoneskin Salve"), L("Écaille à avaler", "Swallowed Scale")] },
   { test: (c) => c.effects.some((e) => e.k === "burn"), names: [L("Bombe incendiaire", "Firebomb"), L("Huile de feu", "Fire Oil")] },
   { test: (c) => c.effects.some((e) => e.k === "dmg"), names: [L("Dague de lancer", "Throwing Dagger"), L("Fléchette venimeuse", "Venom Dart"), L("Javelot", "Javelin")] },
