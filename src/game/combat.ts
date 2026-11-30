@@ -8,6 +8,7 @@ import type { Card, CombatState, Effect, Intent, Loc, Relic, RunState, Species, 
 
 export type GameEvent =
   | { t: "move"; id: string; path: Hex[] }
+  | { t: "charge"; id: string; path: Hex[]; dir: number }
   | { t: "teleport"; id: string; from: Hex; to: Hex }
   | { t: "push"; id: string; from: Hex; to: Hex }
   | { t: "bump"; id: string; at: Hex; dir: number }
@@ -530,7 +531,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     }
     if (path.length > 1) {
       hero.pos = dest
-      c.ev.push({ t: "move", id: hero.id, path })
+      c.ev.push({ t: "charge", id: hero.id, path, dir: dashDir })
       heroMoved(c)
     }
   }
@@ -801,7 +802,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
     case "charge": {
       const { path, hit } = chargePath(cs, u, it.dir, it.range)
       if (path.length) {
-        c.ev.push({ t: "move", id: u.id, path: [u.pos, ...path] })
+        c.ev.push({ t: "charge", id: u.id, path: [u.pos, ...path], dir: it.dir })
         u.pos = path[path.length - 1]
       }
       if (hit) {

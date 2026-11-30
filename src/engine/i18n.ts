@@ -29,6 +29,8 @@ const UI = {
   noTarget: { fr: "Aucune cible valide", en: "No valid target" },
   tapTarget: { fr: "Touche une case en surbrillance", en: "Tap a highlighted cell" },
   tapConfirm: { fr: "Touche la carte ou ton héros pour jouer", en: "Tap the card or your hero to play" },
+  tapConfirmTarget: { fr: "Touche la carte ou la cible pour jouer", en: "Tap the card or the target to play" },
+  back: { fr: "RETOUR", en: "BACK" },
   victoryCombat: { fr: "Victoire", en: "Victory" },
   reward: { fr: "Butin", en: "Spoils" },
   takeCard: { fr: "Prends une carte", en: "Take a card" },

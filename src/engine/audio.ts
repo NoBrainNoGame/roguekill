@@ -2,6 +2,8 @@ export type Sfx =
   | "ui"
   | "card"
   | "move"
+  | "charge"
+  | "windup"
   | "hit"
   | "heroHit"
   | "block"
@@ -110,7 +112,16 @@ class Synth {
         this.tone("triangle", 320, 720, 0.08, 0.25)
         break
       case "move":
-        this.burst(0.07, 900, 1, 0.18)
+        this.burst(0.035, 700, 1, 0.12)
+        this.burst(0.03, 500, 1, 0.08, "lowpass", 0.05)
+        break
+      case "windup":
+        this.tone("sawtooth", 70, 320, 0.18, 0.18)
+        this.burst(0.18, 300, 4, 0.15, "bandpass", 0, 1800)
+        break
+      case "charge":
+        this.burst(0.28, 600, 1.5, 0.45, "bandpass", 0, 5000)
+        this.tone("square", 180, 60, 0.25, 0.18)
         break
       case "hit":
         this.burst(0.09, 2500, 1, 0.35)

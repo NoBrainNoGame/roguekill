@@ -291,7 +291,7 @@ export class CombatScene extends Scene {
       if (u.stun > 0 || isVeiled(cs, u)) continue
       for (const it of u.intents) {
         const a = intentArea(cs, u, it)
-        for (const h of a.path) if (!a.cells.some((c) => eq(c, h))) put(h, "path")
+        for (const h of a.path) if (!a.cells.some((c) => eq(c, h))) put(h, it.k === "charge" ? "rush" : "path")
       }
     }
     for (const [k, d] of danger) {
@@ -410,7 +410,7 @@ export class CombatScene extends Scene {
     const mods = computeMods(this.run)
     const affordable = this.canAfford(card)
     const valid = affordable ? validTargets(cs, card) : []
-    const hint = !affordable ? t("noEnergy") : !valid.length ? t("noTarget") : card.target.kind === "self" || card.target.kind === "nova" ? t("tapConfirm") : this.preview ? t("tapConfirm") : t("tapTarget")
+    const hint = !affordable ? t("noEnergy") : !valid.length ? t("noTarget") : card.target.kind === "self" || card.target.kind === "nova" ? t("tapConfirm") : this.preview ? t("tapConfirmTarget") : t("tapTarget")
     const panel = box(W - 16, this.infoH, { border: palette.accent })
     panel.position.set(8, this.infoY)
     this.info.addChild(panel)
@@ -427,7 +427,7 @@ export class CombatScene extends Scene {
     h.position.set(16, this.infoY + this.infoH - 3)
     if (24 + desc.height + 16 <= this.infoH) this.info.addChild(h)
     else h.destroy()
-    press(panel, { tap: () => this.deselect(), long: () => inspectCard(card, mods) })
+    press(panel, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
   }
 
   private drawBar(): void {
@@ -440,20 +440,23 @@ export class CombatScene extends Scene {
     else if (card) {
       const lang = getLang()
       const mods = computeMods(this.run)
-      const panel = box(W - 16, 44, { border: palette.accent })
+      const panel = box(W - 108, 44, { border: palette.accent })
       panel.position.set(8, 0)
       this.bar.addChild(panel)
       const affordable = this.canAfford(card)
       const valid = affordable ? validTargets(cs, card) : []
-      const hint = !affordable ? t("noEnergy") : !valid.length ? t("noTarget") : card.target.kind === "self" || card.target.kind === "nova" ? t("tapConfirm") : this.preview ? t("tapConfirm") : t("tapTarget")
-      const name = txt(`${card.name[lang]} — ${cardTextShort(card, mods)}`, { size: 16, wrap: W - 34, lineHeight: 15 })
+      const hint = !affordable ? t("noEnergy") : !valid.length ? t("noTarget") : card.target.kind === "self" || card.target.kind === "nova" ? t("tapConfirm") : this.preview ? t("tapConfirmTarget") : t("tapTarget")
+      const name = txt(`${card.name[lang]} — ${cardTextShort(card, mods)}`, { size: 16, wrap: W - 126, lineHeight: 15 })
       name.position.set(16, 4)
       this.bar.addChild(name)
       const h = txt(hint, { size: 14, color: affordable && valid.length ? palette.accent : 0x9a6a6a })
       h.position.set(16, 27)
       this.bar.addChild(h)
       if (name.height > 22) h.visible = false
-      press(panel, { tap: () => this.deselect(), long: () => inspectCard(card, mods) })
+      press(panel, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
+      const back = button(t("back"), 88, 44, () => this.deselect(), { size: 18 })
+      back.position.set(W - 96, 0)
+      this.bar.addChild(back)
       return
     }
     const en = new Container()
@@ -499,7 +502,9 @@ export class CombatScene extends Scene {
       long: () => inspect(t("reset"), [canReset ? (getLang() === "fr" ? "Restaure le début de ce tour. Une seule fois par combat." : "Restores the start of this turn. Once per combat.") : t("resetUsed")]),
     })
     this.bar.addChild(reset)
-    const end = button(t("endTurn"), W - 230, 40, () => this.doEndTurn(), { accent: true, size: 18 })
+    const end = card
+      ? button(t("back"), W - 230, 40, () => this.deselect(), { size: 18 })
+      : button(t("endTurn"), W - 230, 40, () => this.doEndTurn(), { accent: true, size: 18 })
     end.position.set(222, 2)
     this.bar.addChild(end)
   }
@@ -548,37 +553,49 @@ export class CombatScene extends Scene {
     this.refresh()
   }
 
+  private confirmSelected(card: Card): void {
+    if (card.target.kind === "self" || card.target.kind === "nova") {
+      void this.tryPlay(card, null)
+      return
+    }
+    if (this.preview) {
+      void this.tryPlay(card, this.preview)
+      return
+    }
+    audio.play("error")
+    toast(this.canAfford(card) ? t("tapTarget") : t("noEnergy"), this.barY - 30)
+  }
+
+  private autoTarget(card: Card): Hex | null {
+    if (card.target.kind === "self" || card.target.kind === "nova" || !this.canAfford(card)) return null
+    const valid = validTargets(this.cs, card)
+    return valid.length === 1 ? valid[0] : null
+  }
+
   private onCardTap(card: Card): void {
     closeInspector()
     if (this.selected?.uid === card.uid) {
-      if (card.target.kind === "self" || card.target.kind === "nova") {
-        void this.tryPlay(card, null)
-        return
-      }
-      this.deselect()
+      this.confirmSelected(card)
       return
     }
     audio.play("ui")
     this.selected = card
     this.selectedCons = null
-    this.preview = null
+    this.preview = this.autoTarget(card)
     if (!this.canAfford(card)) audio.play("error")
     this.refresh()
   }
 
   private selectConsumable(k: Consumable): void {
+    closeInspector()
     if (this.selectedCons?.uid === k.uid) {
-      if (k.card.target.kind === "self" || k.card.target.kind === "nova") {
-        void this.tryPlay(k.card, null)
-        return
-      }
-      this.deselect()
+      this.confirmSelected(k.card)
       return
     }
     audio.play("ui")
     this.selected = null
     this.selectedCons = k
-    this.preview = null
+    this.preview = this.autoTarget(k.card)
     this.refresh()
   }
 
@@ -830,6 +847,59 @@ export class CombatScene extends Scene {
         }
         steps.push(new Lambda(() => (v.pos = e.path[e.path.length - 1])))
         return new Sequence(steps)
+      }
+      case "charge": {
+        const v = this.views.get(e.id)
+        if (!v || e.path.length < 2) return null
+        const pts = e.path.map((h) => this.px(h))
+        const ang = [0, -60, -120, 180, 120, 60][e.dir] * (Math.PI / 180)
+        const a = pts[0]
+        const b = pts[pts.length - 1]
+        const ghosts: Sprite[] = []
+        const n = pts.length - 1
+        return new Sequence([
+          new Lambda(() => {
+            audio.play("windup")
+            v.body.tint = palette.accent
+          }),
+          tween(170, (k) => {
+            const back = Math.sin(k * Math.PI * 0.5) * 6
+            v.c.x = a.x - Math.cos(ang) * back + (Math.random() - 0.5) * 2 * k
+            v.c.y = a.y - Math.sin(ang) * back
+          }, linear),
+          new Lambda(() => {
+            audio.play("charge")
+            buzz(15)
+          }),
+          tween(45 * n + 40, (k) => {
+            v.c.x = a.x + (b.x - a.x) * k
+            v.c.y = a.y + (b.y - a.y) * k
+            if (ghosts.length < Math.floor(k * n * 2)) {
+              const gs = new Sprite(v.body.texture)
+              gs.anchor.set(0.5)
+              gs.scale.copyFrom(v.body.scale)
+              gs.tint = palette.accent
+              gs.alpha = 0.5
+              gs.position.set(v.c.x, v.c.y + v.body.y)
+              this.fx.addChild(gs)
+              ghosts.push(gs)
+            }
+          }, easeInQuad),
+          new Lambda(() => {
+            v.body.tint = 0xffffff
+            v.pos = e.path[e.path.length - 1]
+          }),
+          tween(160, (k) => {
+            for (const gs of ghosts) if (!gs.destroyed) gs.alpha = 0.5 * (1 - k)
+            const o = Math.sin(k * Math.PI) * 3
+            v.c.x = b.x + Math.cos(ang) * o
+            v.c.y = b.y + Math.sin(ang) * o
+          }),
+          new Lambda(() => {
+            for (const gs of ghosts) if (!gs.destroyed) gs.destroy()
+            v.c.position.set(b.x, b.y)
+          }),
+        ])
       }
       case "teleport": {
         const v = this.views.get(e.id)
