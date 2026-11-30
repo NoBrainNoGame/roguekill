@@ -262,6 +262,18 @@ export function cardKeywords(card: Card): string[] {
   return [...out]
 }
 
+export const ASPECT_PERK: Record<string, Loc> = {
+  void: L("Atout Gravité : tes collisions infligent +2, et le vide ne te fait jamais tomber.", "Gravity perk: your collisions deal +2, and the void never makes you fall."),
+  ember: L("Atout Ignifugé : tu es immunisé à la Brûlure et aux Brasiers.", "Fireproof perk: you are immune to Burn and Pyres."),
+  crystal: L("Atout Prisme : chaque Cristal qui se brise te donne 3 Armure.", "Prism perk: every Crystal that shatters gives you 3 Block."),
+  rift: L("Atout Phase : +1 Déplacement gratuit par tour.", "Phase perk: +1 free Move per turn."),
+  entropy: L("Atout Usure : la Fracture que tu infliges avec tes cartes est augmentée de 1.", "Wear perk: Fracture you inflict with cards is increased by 1."),
+  forge: L("Atout Ingénieur : tes automates ont +1 de puissance.", "Engineer perk: your automatons have +1 power."),
+  echo: L("Atout Résonance : la 3e carte que tu joues chaque tour se répète (copie Spectrale).", "Resonance perk: the 3rd card you play each turn repeats (Spectral copy)."),
+  eye: L("Atout Clairvoyance : les ennemis Voilés te sont toujours révélés, et chaque étourdissement te fait piocher 1.", "Clairvoyance perk: Veiled enemies are always revealed to you, and every stun draws you 1."),
+  hunger: L("Atout Vorace : chaque ennemi tué te soigne de 2.", "Voracious perk: every enemy killed heals you for 2."),
+}
+
 export const ASPECT_DESC: Record<string, Loc> = {
   void: L("Vide : déplacer les ennemis. Repousser et attirer pour les jeter dans les gouffres, les écraser contre les obstacles ou les placer dans les tirs de leurs alliés. Peut créer des gouffres.", "Void: move enemies around. Push and pull them into chasms, slam them into obstacles or into their allies' shots. Can create chasms."),
   ember: L("Braise : le feu qui se propage. Applique la Brûlure, embrase le sol (un ennemi poussé sur un Brasier prend feu) et la Contagion fait passer la Brûlure d'un mort à ses voisins. Attise les flammes, puis consume-les d'un coup avec la Combustion.", "Ember: fire that spreads. Applies Burn, sets the ground ablaze (an enemy pushed onto a Pyre catches fire) and Contagion passes Burn from the dead to their neighbours. Stoke the flames, then consume them at once with Combust."),

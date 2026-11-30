@@ -5,7 +5,7 @@ import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { autoDesc } from "../game/automata"
-import { ASPECT_DESC, aspectName, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS, targetLabel } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, aspectName, cardKeywords, cardLines, cardTitle, compactLine, KEYWORDS, targetLabel } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { cardIconTexture, glyphTexture } from "../gfx/sprites"
@@ -250,7 +250,8 @@ export function aspectChip(aspect: Aspect | "neutral", label?: string, size = 16
 export function inspectAspect(aspect: Aspect | "neutral"): void {
   const lang = getLang()
   const d = ASPECT_DESC[aspect][lang].replace(/^[^:]+:\s*/, "")
-  inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1)], { stack: true, icon: cardIconTexture(7, aspect), iconScale: 2 })
+  const perk = ASPECT_PERK[aspect]?.[lang]
+  inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : [])], { stack: true, icon: cardIconTexture(7, aspect), iconScale: 2 })
 }
 
 export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; at?: "top" | "bottom"; stack?: boolean } = {}): void {

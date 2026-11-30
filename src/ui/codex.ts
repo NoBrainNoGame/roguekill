@@ -4,7 +4,7 @@ import { getLang, t } from "../engine/i18n"
 import { press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { UNLOCKS } from "../game/meta"
-import { aspectName, ASPECT_DESC, BEHAVIOR, cardLines, KEYWORDS, TERRAIN, TRAIT, TRIG } from "../game/text"
+import { aspectName, ASPECT_DESC, ASPECT_PERK, BEHAVIOR, cardLines, KEYWORDS, TERRAIN, TRAIT, TRIG } from "../game/text"
 import { ALL_ASPECTS, type Behavior, type Lang, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
 import {
   ADV_BEHAVIORS,
@@ -286,7 +286,7 @@ function glossaryTab(c: Container): number {
   for (const a of ALL_ASPECTS) {
     const ok = aspectUnlockedIn(u, a)
     const [name, ...rest] = ASPECT_DESC[a][lang].split(":")
-    y = entry(c, y, ok, name, rest.join(":").trim())
+    y = entry(c, y, ok, name, rest.join(":").trim() + "\n" + ASPECT_PERK[a][lang])
   }
   y = section(c, y + 4, t("cxStatuses"))
   for (const s of STATUSES) {

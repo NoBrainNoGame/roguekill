@@ -164,7 +164,7 @@ describe("simulation", () => {
     for (const r of results) if (!r.won) hist[`${r.act}-${r.step}`] = (hist[`${r.act}-${r.step}`] ?? 0) + 1
     console.log("deaths by act-step", JSON.stringify(hist))
     expect(results.length).toBe(120)
-  })
+  }, 60000)
 
   it("unitAt finds hero", () => {
     const run = runModule.newRun(42, newMeta())

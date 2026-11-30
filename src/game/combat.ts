@@ -8,7 +8,7 @@ import { cardHasTag } from "./tags"
 import { MAX_ALLIES, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
 import { cardText, relicEffectShort } from "./text"
-import type { AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit } from "./types"
+import type { Aspect, AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit } from "./types"
 
 export type GameEvent =
   | { t: "move"; id: string; path: Hex[] }
@@ -109,6 +109,8 @@ function done(c: Ctx): GameEvent[] {
   c.cs.rng = c.rng.state
   return c.ev
 }
+
+export const hasPerk = (cs: CombatState, a: Aspect): boolean => !!cs.perks?.includes(a)
 
 export const speciesOf = (cs: CombatState, u: Unit): Species | undefined => (u.species ? cs.species[u.species] : undefined)
 export const hasTrait = (cs: CombatState, u: Unit, t: string): boolean => !!speciesOf(cs, u)?.traits.includes(t as never)
@@ -525,6 +527,10 @@ function heal(c: Ctx, u: Unit, n: number): void {
 
 function addStatus(c: Ctx, u: Unit, s: "burn" | "fracture" | "stun", n: number): void {
   if (n <= 0 || u.hp <= 0) return
+  if (s === "burn" && u === c.cs.hero && hasPerk(c.cs, "ember")) {
+    c.ev.push({ t: "text", at: u.pos, text: { fr: "Immunisé au feu", en: "Fireproof" } })
+    return
+  }
   if (s === "stun") u.stun = Math.max(u.stun, n)
   else u[s] += n
   c.ev.push({ t: "status", id: u.id, status: s, n })
@@ -617,6 +623,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     if (src.kind === "bump") c.run.stats.bumpKills += 1
     if (src.unit && src.unit.side === "enemy") c.run.stats.friendlyKills += 1
     triggerRelics(c, "kill")
+    if (hasPerk(c.cs, "hunger") && !u.illusion) heal(c, c.cs.hero, 2)
     if (u.burn > 0) {
       const near = neighbors(u.pos).map((h) => unitAt(c.cs, h)).filter((v): v is Unit => !!v && v.side === "enemy" && v.hp > 0)
       if (near.length) c.ev.push({ t: "text", at: u.pos, text: TXT.contagion })
@@ -677,15 +684,17 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
     if (!cell || cell.t === "rock" || cell.t === "crystal" || other) {
       c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
       if (opts.byHero) triggerRelics(c, "bump")
-      damage(c, u, bumpDamage(c), { kind: "bump" })
-      if (other) damage(c, other, bumpDamage(c), { kind: "bump" })
+      const bump = bumpDamage(c) + (opts.byHero && hasPerk(c.cs, "void") ? 2 : 0)
+      damage(c, u, bump, { kind: "bump" })
+      if (other) damage(c, other, bump, { kind: "bump" })
       if (cell?.t === "crystal") breakCrystal(c, next)
       return
     }
     if (cell.t === "void" && !flying) {
       if (u === c.cs.hero) {
         c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
-        damage(c, u, FALL_HERO_DMG, { kind: "fall" })
+        if (hasPerk(c.cs, "void")) c.ev.push({ t: "text", at: u.pos, text: { fr: "Le vide te retient", en: "The void holds you" } })
+        else damage(c, u, FALL_HERO_DMG, { kind: "fall" })
         return
       }
       const from = u.pos
@@ -878,12 +887,13 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) addStatus(c, u, "burn", e.n + c.mods.burnBonus)
         break
       case "fracture":
-        for (const u of alive) addStatus(c, u, "fracture", e.n)
+        for (const u of alive) addStatus(c, u, "fracture", e.n + (hasPerk(cs, "entropy") ? 1 : 0))
         break
       case "stun":
         for (const u of alive) {
           addStatus(c, u, "stun", 1)
           triggerRelics(c, "stunned")
+          if (hasPerk(cs, "eye")) drawCards(c, 1)
         }
         break
       case "empower":
@@ -1054,6 +1064,14 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (cost === 0) triggerRelics(c, "zeroCost")
     if (card.ghost) triggerRelics(c, "ghostPlayed")
     cs.cardsThisTurn += 1
+    if (cs.cardsThisTurn === 3 && !card.ghost && hasPerk(cs, "echo") && cs.hand.length < 10) {
+      const copy = ghostOf(cs, card)
+      if (copy) {
+        cs.hand.push(copy)
+        c.ev.push({ t: "draw", n: 1 })
+        clog(c, "good", (l) => (l === "fr" ? "Écho : ta 3e carte se répète (copie Spectrale)." : "Echo: your 3rd card repeats (Spectral copy)."))
+      }
+    }
     run.stats.maxCardsInTurn = Math.max(run.stats.maxCardsInTurn, cs.cardsThisTurn)
     if (card.aspect !== "neutral") triggerRelics(c, "aspectPlayed", { aspect: card.aspect })
     triggerRelics(c, "cardsPlayed")
@@ -1179,6 +1197,7 @@ export function freeMove(cs: CombatState, run: RunState, to: Hex): GameEvent[] {
 }
 
 export function isVeiled(cs: CombatState, u: Unit): boolean {
+  if (hasPerk(cs, "eye")) return false
   return hasTrait(cs, u, "veiled") && !u.revealed && dist(u.pos, cs.hero.pos) > 1
 }
 
@@ -1429,6 +1448,7 @@ export function breakCrystal(c: Ctx, h: Hex, bonus = 0): void {
     const v = unitAt(c.cs, n)
     if (v && c.cs.enemies.includes(v)) damage(c, v, BALANCE.crystalShard + bonus, { kind: "normal", from: h, label: { fr: "Éclats de cristal", en: "Crystal shards" } })
   }
+  if (hasPerk(c.cs, "crystal")) gainBlock(c, c.cs.hero, 3)
   triggerRelics(c, "crystalBreak")
 }
 
@@ -1661,6 +1681,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   }
   const deck = rng.fork("deck").shuffle(run.deck.map((c) => ({ ...c })))
   const cs: CombatState = {
+    perks: [...run.aspects],
     kind,
     cells: arena.cells,
     hero,

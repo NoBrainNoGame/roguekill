@@ -326,6 +326,7 @@ export interface CombatState {
   storedEnergy?: number
   bonusDraw?: number
   feast?: number
+  perks?: Aspect[]
   storedMoves?: number
   log?: CombatLogEntry[]
   lastHit?: string

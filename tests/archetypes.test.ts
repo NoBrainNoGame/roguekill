@@ -9,6 +9,7 @@ function setup(): RunState {
   const run = newRun(777, newMeta())
   chooseHero(run, run.heroChoices![0])
   run.relics = []
+  run.aspects = []
   enterDoor(run, 0)
   const cs = run.combat!
   const cells: Record<string, Cell> = {}
@@ -257,5 +258,26 @@ describe("move effect", () => {
     cs.enemies[0].hp = 1
     playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
     expect(cs.freeMoves).toBe(before + 3)
+  })
+})
+
+describe("aspect perks", () => {
+  it("ember heroes ignore burn, hunger heroes heal on kill, entropy adds fracture", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.perks = ["ember", "hunger", "entropy"]
+    cs.hero.hp = 30
+    cs.enemies[0].intents = [{ k: "curse", dmg: 0, status: "burn", n: 3 }]
+    cs.enemies[0].hp = 4
+    playCard(cs, run, card([{ k: "fracture", n: 2 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].fracture).toBe(3)
+    playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.hero.hp).toBe(32)
+    const run2 = setup()
+    const cs2 = run2.combat!
+    cs2.perks = ["ember"]
+    cs2.enemies[0].intents = [{ k: "curse", dmg: 0, status: "burn", n: 3 }]
+    endTurn(cs2, run2)
+    expect(cs2.hero.burn).toBe(0)
   })
 })
