@@ -123,3 +123,16 @@ describe("mechanics", () => {
     }
   })
 })
+
+describe("charge", () => {
+  it("can charge an adjacent enemy: hits and pushes without moving", () => {
+    const run = setup()
+    const cs = run.combat!
+    const dash: Card = { ...card([{ k: "dmg", n: 6 }, { k: "push", n: 1 }], { kind: "dash", range: 3 }) }
+    const before = { ...cs.hero.pos }
+    playCard(cs, run, dash, { q: 1, r: 1 })
+    expect(cs.hero.pos).toEqual(before)
+    expect(cs.enemies[0].hp).toBe(14)
+    expect(cs.enemies[0].pos).toEqual({ q: 2, r: 1 })
+  })
+})

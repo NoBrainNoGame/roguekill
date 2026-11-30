@@ -173,7 +173,7 @@ export function validTargets(cs: CombatState, card: Card): Hex[] {
         for (let i = 0; i < range; i++) {
           h = neighbor(h, d)
           if (isEnemyAt(cs, h)) {
-            if (i > 0) out.push(h)
+            out.push(h)
             break
           }
           if (!canStand(cs, h)) break
