@@ -6,7 +6,8 @@ import { generateHero } from "../gen/heroes"
 import { generateConsumable, generateMutation, generateRelic } from "../gen/items"
 import { BALANCE } from "./balance"
 import { createCombat } from "./combat"
-import { cardDiff } from "./text"
+import { cardDiff, aspectName } from "./text"
+import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
 import { type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
 import type { Card, Door, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
@@ -78,6 +79,8 @@ export function chooseHero(run: RunState, hero: HeroDef): void {
   delete run.heroChoices
   run.screen = "doors"
   run.doors = generateDoors(run)
+  run.log = []
+  journal(run, "door", "info", (l) => (l === "fr" ? `${hero.name.fr} s'éveille dans le vide. Aspects : ${hero.aspects.map((a) => aspectName(a, l)).join(", ")}. ${hero.maxHp} PV, ${hero.deck.length} cartes.` : `${hero.name.en} awakens in the void. Aspects: ${hero.aspects.map((a) => aspectName(a, l)).join(", ")}. ${hero.maxHp} HP, ${hero.deck.length} cards.`))
 }
 
 export function accentHue(run: RunState): number {
@@ -123,22 +126,34 @@ export function enterDoor(run: RunState, index: number): void {
     case "boss":
       run.combat = createCombat(run, d.type === "combat" ? "normal" : d.type, d.seed)
       run.screen = "combat"
+      {
+        const cs = run.combat
+        const what = { combat: { fr: "Combat", en: "Combat" }, elite: { fr: "Élite", en: "Elite" }, boss: { fr: "Gardien d'acte", en: "Act guardian" } }[d.type]
+        journal(run, d.type === "boss" ? "skull" : "strike", "info", (l) => `${what[l]}${l === "fr" ? " : " : ": "}${enemyNames(cs, l)}.`)
+      }
       break
     case "rest":
       run.screen = "rest"
+      journal(run, "heart", "info", (l) => (l === "fr" ? "Trouve un feu de camp." : "Finds a campfire."))
       break
     case "shop":
       run.shop = generateShop(run, rng)
       run.screen = "shop"
+      journal(run, "gold", "info", (l) => (l === "fr" ? `Entre au bazar avec ${run.gold} éclats.` : `Enters the bazaar with ${run.gold} shards.`))
       break
     case "event":
     case "rift":
       run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length }, d.type === "rift")
       run.screen = "event"
+      {
+        const ev = run.event
+        journal(run, "veiled", "info", (l) => (l === "fr" ? `Rencontre : ${ev.title.fr}.` : `Encounter: ${ev.title.en}.`))
+      }
       break
     case "treasure":
       run.reward = { cards: [], relics: [newRelic(run, rng, rng.chance(0.3) ? "rare" : "common")], gold: rng.int(15, 30) + computeMods(run).goldBonus }
       run.screen = "treasure"
+      journal(run, "gold", "info", (l) => (l === "fr" ? "Découvre un trésor." : "Discovers a treasure."))
       break
   }
 }
@@ -168,8 +183,18 @@ export function rewardCards(run: RunState, rng: Rng, count: number, elite = fals
 
 export function winCombat(run: RunState): void {
   const cs = run.combat!
+  const hpBefore = run.hp
   run.hp = Math.max(0, cs.hero.hp)
   if (cs.damageTaken === 0) run.stats.flawless += 1
+  {
+    const lost = Math.max(0, hpBefore - run.hp)
+    const kind = cs.kind
+    journal(run, kind === "boss" ? "skull" : "strike", "good", (l) =>
+      l === "fr"
+        ? `${kind === "boss" ? "Gardien vaincu" : kind === "elite" ? "Élite vaincue" : "Victoire"} en ${cs.turn} tour${cs.turn > 1 ? "s" : ""}${lost ? `, −${lost} PV` : ", sans une égratignure"} (${run.hp}/${run.maxHp} PV).`
+        : `${kind === "boss" ? "Guardian defeated" : kind === "elite" ? "Elite defeated" : "Victory"} in ${cs.turn} turn${cs.turn > 1 ? "s" : ""}${lost ? `, −${lost} HP` : ", without a scratch"} (${run.hp}/${run.maxHp} HP).`,
+    )
+  }
   const rng = new Rng(seedFrom(run.seed, "reward", run.act, run.step))
   const mods = computeMods(run)
   const reward: RewardState = { cards: [], relics: [], gold: 0 }
@@ -195,6 +220,8 @@ export function winCombat(run: RunState): void {
 }
 
 export function loseCombat(run: RunState): void {
+  const cs = run.combat
+  if (cs) journal(run, "skull", "bad", (l) => (l === "fr" ? `Meurt au tour ${cs.turn}, emporté par ${killerName(cs, l)}.` : `Dies on turn ${cs.turn}, taken by ${killerName(cs, l)}.`))
   run.hp = 0
   run.screen = "gameover"
 }
@@ -204,6 +231,7 @@ export function takeGold(run: RunState): boolean {
   if (!r || r.goldTaken || r.gold <= 0) return false
   run.gold += r.gold
   r.goldTaken = true
+  journal(run, "gold", "good", (l) => (l === "fr" ? `Ramasse ${r.gold} éclats.` : `Picks up ${r.gold} shards.`))
   return true
 }
 
@@ -213,6 +241,7 @@ export function takeRewardCard(run: RunState, uid: string): void {
   const card = r.cards.find((c) => c.uid === uid)
   if (!card) return
   r.cardTaken = true
+  if (run.deck.length < MAX_DECK) logCard(run, card, "reward")
   addCardOrReplace(run, card, run.screen)
 }
 
@@ -231,6 +260,7 @@ export function takeRewardRelic(run: RunState, uid: string): void {
   if (!relic) return
   r.relicTaken = true
   gainRelic(run, relic)
+  logRelic(run, relic)
 }
 
 export function gainRelic(run: RunState, relic: Relic): void {
@@ -243,6 +273,8 @@ export function takeRewardConsumable(run: RunState): boolean {
   if (run.consumables.length >= MAX_CONSUMABLES) return false
   run.consumables.push(r.consumable)
   r.consumableTaken = true
+  const k = r.consumable
+  journal(run, "heart", "good", (l) => (l === "fr" ? `Prend le consommable ${k.name.fr}.` : `Takes the consumable ${k.name.en}.`))
   return true
 }
 
@@ -278,11 +310,13 @@ export function advance(run: RunState): void {
   delete run.currentDoor
   if (wasBoss) {
     if (run.act >= ACTS) {
+      journal(run, "power", "good", (l) => (l === "fr" ? "Le dernier gardien tombe. Le vide se tait." : "The last guardian falls. The void falls silent."))
       run.screen = "victory"
       return
     }
     run.act += 1
     run.step = 0
+    journal(run, "door", "info", (l) => (l === "fr" ? `Entre dans l'acte ${run.act}.` : `Enters act ${run.act}.`))
   } else {
     run.step += 1
   }
@@ -292,7 +326,9 @@ export function advance(run: RunState): void {
 
 export function restHeal(run: RunState): void {
   const n = Math.round(run.maxHp * BALANCE.restHeal) + computeMods(run).healBonus
+  const before = run.hp
   run.hp = Math.min(run.maxHp, run.hp + n)
+  journal(run, "heart", "good", (l) => (l === "fr" ? `Se repose : +${run.hp - before} PV (${run.hp}/${run.maxHp}).` : `Rests: +${run.hp - before} HP (${run.hp}/${run.maxHp}).`))
   advance(run)
 }
 
@@ -309,17 +345,27 @@ export function applyPick(run: RunState, uid: string | null): void {
   const idx = run.deck.findIndex((c) => c.uid === uid)
   if (idx < 0) return
   switch (p.purpose) {
-    case "upgrade":
-      run.deck[idx] = upgradeCard(run.deck[idx])
+    case "upgrade": {
+      const before = run.deck[idx]
+      run.deck[idx] = upgradeCard(before)
+      logUpgrade(run, before, run.deck[idx])
       break
+    }
     case "remove":
+      logRemove(run, run.deck[idx])
       run.deck.splice(idx, 1)
       break
     case "duplicate":
-      if (run.deck.length < MAX_DECK) run.deck.push({ ...JSON.parse(JSON.stringify(run.deck[idx])), uid: nextUid(run, "c") })
+      if (run.deck.length < MAX_DECK) {
+        run.deck.push({ ...JSON.parse(JSON.stringify(run.deck[idx])), uid: nextUid(run, "c") })
+        logCard(run, run.deck[idx], "dup")
+      }
       break
     case "replace":
-      if (p.payload) run.deck[idx] = p.payload
+      if (p.payload) {
+        logReplace(run, run.deck[idx], p.payload)
+        run.deck[idx] = p.payload
+      }
       break
   }
   run.screen = then
@@ -345,9 +391,19 @@ export function buyShopItem(run: RunState, index: number): boolean {
   if (it.kind === "remove" && run.deck.length <= MIN_DECK) return false
   run.gold -= it.price
   it.sold = true
-  if (it.kind === "card" && it.card) addCardOrReplace(run, it.card, "shop")
-  if (it.kind === "relic" && it.relic) gainRelic(run, it.relic)
-  if (it.kind === "consumable" && it.consumable) run.consumables.push(it.consumable)
+  if (it.kind === "card" && it.card) {
+    if (run.deck.length < MAX_DECK) logCard(run, it.card, "shop", it.price)
+    addCardOrReplace(run, it.card, "shop")
+  }
+  if (it.kind === "relic" && it.relic) {
+    gainRelic(run, it.relic)
+    logRelic(run, it.relic, it.price)
+  }
+  if (it.kind === "consumable" && it.consumable) {
+    run.consumables.push(it.consumable)
+    const k = it.consumable
+    journal(run, "heart", "good", (l) => (l === "fr" ? `Achète ${k.name.fr} pour ${it.price} éclats.` : `Buys ${k.name.en} for ${it.price} shards.`))
+  }
   if (it.kind === "remove") run.pick = { purpose: "remove", then: "shop" }
   return true
 }
@@ -449,11 +505,17 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     default:
       out = res("Tu passes ton chemin.", "You move on.")
   }
+  {
+    const label = e.choices.find((c) => c.id === choiceId)?.label
+    const res = out
+    journal(run, "veiled", "info", (l) => `${label ? label[l] : "…"} — ${res ? res[l] : ""}`)
+  }
   e.result = out
   e.choices = []
   if (run.hp <= 0) {
     run.hp = 0
     run.screen = "gameover"
+    journal(run, "skull", "bad", (l) => (l === "fr" ? `Succombe : ${e.title.fr}.` : `Succumbs: ${e.title.en}.`))
   }
   return out
 }

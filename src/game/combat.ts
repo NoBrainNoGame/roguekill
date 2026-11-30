@@ -508,6 +508,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   target.hp -= dealt
   c.ev.push({ t: "damage", id: target.id, amount: dealt, blocked, kind: src.kind })
   if (target === c.cs.hero && dealt > 0) {
+    c.cs.lastHit = src.unit?.species ?? (src.unit?.auto ? "normal" : src.kind)
     c.cs.damageTaken += dealt
     c.run.stats.damageTaken += dealt
   }

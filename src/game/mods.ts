@@ -1,5 +1,7 @@
 import { Rng, seedFrom } from "../engine/rng"
 import { generateMutation } from "../gen/items"
+import { journal } from "./journal"
+import { mutationText } from "./text"
 import type { Mutation, RunState, StatKey } from "./types"
 
 export type Mods = Record<StatKey, number>
@@ -44,6 +46,7 @@ export function nextUid(run: RunState, prefix = "u"): string {
 
 export function applyMutation(run: RunState, mu: Mutation): void {
   run.mutations.push(mu)
+  journal(run, "corruption", mu.boon ? "info" : "bad", (l) => `Mutation : ${mu.name[l]} — ${mutationText(mu, l).join(" · ")}`)
   for (const s of [mu.boon, mu.bane]) {
     if (!s) continue
     if (s.stat === "maxHp") {

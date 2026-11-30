@@ -317,6 +317,7 @@ export interface CombatState {
   storedEnergy?: number
   bonusDraw?: number
   feast?: number
+  lastHit?: string
   portals?: string[]
   lastPlayed?: Card
 }
@@ -444,4 +445,5 @@ export interface RunState {
   hue: number
   startedAt: number
   ended?: boolean
+  log?: import("./journal").LogEntry[]
 }

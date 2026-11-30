@@ -12,7 +12,7 @@ import { inspectRelic, overlayBase } from "./hud"
 import { threatLabel } from "../scenes/map"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, hpBar, inspect, inspectCard, sprite, txt } from "./kit"
 
-export type VesselTab = "vessel" | "deck" | "relics"
+export type VesselTab = "vessel" | "deck" | "relics" | "journal"
 
 const GREY = 0xa9a59b
 
@@ -24,14 +24,15 @@ export function showVessel(tab: VesselTab = "vessel"): void {
     ["vessel", t("vessel")],
     ["deck", `${t("deck")} ${run.deck.length}`],
     ["relics", `${t("relics")} ${run.relics.length + run.mutations.length}`],
+    ["journal", t("journal")],
   ]
-  const tw = (W - 16 - 8) / 3
+  const tw = (W - 16 - 12) / 4
   tabs.forEach(([id, label], i) => {
     const b = button(label, tw, 36, () => {
       if (id === tab) return
       close()
       showVessel(id)
-    }, { accent: id === tab, size: 17 })
+    }, { accent: id === tab, size: 16 })
     b.position.set(8 + i * (tw + 4), 8)
     layer.addChild(b)
   })
@@ -50,6 +51,7 @@ export function showVessel(tab: VesselTab = "vessel"): void {
   let h = 0
   if (tab === "vessel") h = vesselTab(run, content)
   else if (tab === "deck") h = deckTab(run, content)
+  else if (tab === "journal") h = journalTab(run, content)
   else h = relicsTab(run, content)
   content.hitArea = new Rectangle(0, 0, W, Math.max(viewH, h))
   let scrollY = 0
@@ -58,6 +60,7 @@ export function showVessel(tab: VesselTab = "vessel"): void {
     content.y = scrollY
   }
   press(content, { dragStart: () => {}, dragMove: (e) => scrollBy((e as unknown as { dragDY: number }).dragDY / G.scale) })
+  if (tab === "journal") scrollBy(-1e6)
   const closeB = button(t("close"), 180, 42, close)
   closeB.position.set(W / 2 - 90, G.H - 50)
   layer.addChild(closeB)
@@ -213,6 +216,42 @@ function deckTab(run: RunState, c: Container): number {
     })
     const n = groupCards(cards).length
     y += Math.ceil(n / cols) * (CARD_H + 10)
+  }
+  return y + 10
+}
+
+function journalTab(run: RunState, c: Container): number {
+  const lang = getLang()
+  const log = run.log ?? []
+  let y = 6
+  if (!log.length) return para(c, y, t("journalEmpty"), { color: GREY })
+  let lastAct = -1
+  let lastStep = -1
+  for (const e of log) {
+    if (e.act !== lastAct) {
+      y = section(c, y + 4, t("act", { n: e.act }))
+      lastAct = e.act
+      lastStep = -1
+    }
+    if (e.step !== lastStep) {
+      const st = txt(e.step >= STEPS_PER_ACT ? t("doorBoss") : t("step", { n: e.step + 1, m: STEPS_PER_ACT }), { size: 14, color: GREY })
+      st.position.set(12, y)
+      c.addChild(st)
+      y += 18
+      lastStep = e.step
+    }
+    const g = sprite(glyphTexture(e.icon, e.tone === "good" ? "accent" : "paper"), 2, 0.5, 0)
+    g.position.set(22, y + 4)
+    if (e.tone === "info") g.alpha = 0.6
+    const tt = txt(e.text[lang], { size: 16, color: e.tone === "info" ? GREY : PAPER, wrap: W - 50, lineHeight: 15 })
+    tt.position.set(38, y)
+    if (e.tone === "bad") {
+      const bar = new Graphics()
+      bar.rect(8, y - 1, 3, tt.height + 2).fill({ color: palette.accent })
+      c.addChild(bar)
+    }
+    c.addChild(g, tt)
+    y += tt.height + 6
   }
   return y + 10
 }

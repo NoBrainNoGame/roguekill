@@ -1,3 +1,4 @@
+import { showVessel } from "../ui/vessel"
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang, loc, t } from "../engine/i18n"
@@ -396,6 +397,11 @@ export class EndScene extends Scene {
         this.root.addChild(tl)
         y += 22
       }
+    }
+    if (run.log?.length) {
+      const jb = button(t("showJournal"), 220, 42, () => showVessel("journal"))
+      jb.position.set(W / 2 - 110, G.H - 172)
+      this.root.addChild(jb)
     }
     const again = button(t("newRun"), 220, 46, () => {
       G.run = newRun(Math.floor(Math.random() * 2 ** 31), G.meta)
