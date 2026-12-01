@@ -187,43 +187,43 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
   let y = 70
   const count = 8 + (run && run.deck.length ? 1 : 0) + (run ? 2 : 0)
   const step = Math.max(34, Math.min(50, Math.floor((G.H - 110 - y) / count)))
-  const add = (label: string, fn: () => void, accent = false) => {
-    const b = button(label, 240, step - 8, fn, { accent, size: step < 44 ? 17 : undefined })
+  const add = (label: string, fn: () => void, accent = false, icon?: string) => {
+    const b = button(label, 240, step - 8, fn, { accent, size: step < 44 ? 17 : undefined, icon })
     b.position.set(W / 2 - 120, y)
     layer.addChild(b)
     y += step
   }
-  add(t("resume"), close, true)
+  add(t("resume"), close, true, "play")
   if (run && run.deck.length)
     add(t("vessel"), () => {
       close()
       showVessel()
-    })
+    }, false, "deck")
   add(t("cxGlossary"), () => {
     close()
     showCodex("glossary")
-  })
+  }, false, "book")
   add(t("language"), () => {
     G.settings.lang = getLang() === "fr" ? "en" : "fr"
     setLang(G.settings.lang)
     persist()
     close()
     extra?.()
-  })
+  }, false, "globe")
   add(t("sound", { v: G.settings.sound ? t("on") : t("off") }), () => {
     G.settings.sound = !G.settings.sound
     audio.setEnabled(G.settings.sound)
     persist()
     close()
     showMenu(onTitle, onAbandon, extra)
-  })
+  }, false, G.settings.sound ? "note" : "mute")
   add(t("haptics", { v: G.settings.haptics ? t("on") : t("off") }), () => {
     G.settings.haptics = !G.settings.haptics
     setHaptics(G.settings.haptics)
     persist()
     close()
     showMenu(onTitle, onAbandon, extra)
-  })
+  }, false, "vibe")
   const steps = [0, 16, 32, 48]
   const cur = G.settings.extraTop ?? 0
   add(t("topMargin", { v: cur ? `${t("auto")} +${cur}` : t("auto") }), () => {
@@ -234,7 +234,7 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     window.dispatchEvent(new Event("resize"))
     extra?.()
     showMenu(onTitle, onAbandon, extra)
-  })
+  }, false, "margin")
   const HUES: [number | null, string, string][] = [
     [null, "Auto", "Auto"], [0, "Rouge", "Red"], [0.07, "Orange", "Orange"], [0.14, "Jaune", "Yellow"], [0.3, "Vert", "Green"],
     [0.47, "Turquoise", "Teal"], [0.58, "Bleu", "Blue"], [0.72, "Violet", "Purple"], [0.88, "Rose", "Pink"],
@@ -247,18 +247,18 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     applyRunAccent()
     extra?.()
     showMenu(onTitle, onAbandon, extra)
-  })
+  }, false, "palette")
   add(t("reloadGame"), () => {
     persist()
     const idle = (window as unknown as { __rkIdle?: { reload: () => void } }).__rkIdle
     if (idle) idle.reload()
     else location.reload()
-  })
+  }, false, "reset")
   if (run) {
     add(t("backToTitle"), () => {
       close()
       onTitle()
-    })
+    }, false, "back")
     let armed = false
     const ab = button(t("abandon"), 240, 42, () => {
       if (!armed) {
@@ -268,7 +268,7 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
       }
       close()
       onAbandon()
-    })
+    }, { icon: "flag" })
     ab.position.set(W / 2 - 120, y)
     layer.addChild(ab)
     y += 50
@@ -285,7 +285,7 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     G.meta = newMeta()
     persist()
     location.reload()
-  }, { size: 16 })
+  }, { size: 16, icon: "trash" })
   wipe.position.set(W / 2 - 120, Math.max(y, G.H - 100))
   layer.addChild(wipe)
   const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 15, color: SHADOW + 0x555555, ax: 0.5 })

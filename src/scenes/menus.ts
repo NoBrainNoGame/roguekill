@@ -89,15 +89,15 @@ export class TitleScene extends Scene {
     sub.position.set(W / 2, G.H * 0.2 + 56)
     this.root.addChild(sub)
     let y = G.H * 0.46
-    const add = (label: string, fn: () => void, accent = false, sub2?: string) => {
-      const b = button(label, 250, sub2 ? 54 : 46, fn, { accent, sub: sub2 })
+    const add = (label: string, fn: () => void, accent = false, sub2?: string, icon?: string) => {
+      const b = button(label, 250, sub2 ? 54 : 46, fn, { accent, sub: sub2, icon })
       b.position.set(W / 2 - 125, y)
       this.root.addChild(b)
       y += sub2 ? 64 : 56
       return b
     }
     const run = G.run && !G.run.ended ? G.run : null
-    if (run) add(t("continue"), () => this.go(), true, run.heroName[getLang()] ? `${loc(run.heroName).split(",")[0]} · ${t("act", { n: run.act })}` : undefined)
+    if (run) add(t("continue"), () => this.go(), true, run.heroName[getLang()] ? `${loc(run.heroName).split(",")[0]} · ${t("act", { n: run.act })}` : undefined, "play")
     const nb = add(t("newRun"), () => {
       if (run && !this.armed) {
         this.armed = true
@@ -106,14 +106,14 @@ export class TitleScene extends Scene {
       }
       if (run) abandonRun()
       this.startRun(Math.floor(Math.random() * 2 ** 31), false)
-    }, !run)
+    }, !run, undefined, "door")
     add(t("daily"), () => {
       if (run) abandonRun()
       const d = new Date()
       this.startRun(seedFrom("daily", d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), true)
-    })
-    add(t("codex"), () => this.showLore())
-    add(t("settings"), () => showMenu(() => {}, () => {}, () => this.rebuild()))
+    }, false, undefined, "calendar")
+    add(t("codex"), () => this.showLore(), false, undefined, "book")
+    add(t("settings"), () => showMenu(() => {}, () => {}, () => this.rebuild()), false, undefined, "gear")
     const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 16, ax: 0.5, color: 0x77746c })
     foot.position.set(W / 2, G.H - 28)
     this.root.addChild(foot)
@@ -418,7 +418,7 @@ export class HeroSelectScene extends Scene {
       audio.play("glitch")
       triggerGlitch(0.7, 220)
       this.rebuild()
-    })
+    }, { icon: "dice" })
     reroll.position.set(10, G.H - 60)
     this.root.addChild(reroll)
     const home = button("‹", 40, 36, () => {
@@ -460,7 +460,7 @@ export class HeroSelectScene extends Scene {
       audio.play("door")
       triggerGlitch(0.6, 200)
       this.go()
-    }, { accent: true })
+    }, { accent: true, icon: "play" })
     go.position.set(170, G.H - 60)
     this.root.addChild(go)
 
@@ -590,17 +590,17 @@ export class EndScene extends Scene {
     }
     void y
     if (run.log?.length) {
-      const jb = button(t("showJournal"), 220, 42, () => showVessel("journal"))
+      const jb = button(t("showJournal"), 220, 42, () => showVessel("journal"), { icon: "book" })
       jb.position.set(W / 2 - 110, G.H - 120)
       this.root.addChild(jb)
     }
     const finalLog = run.combat?.log ?? (won ? run.lastCombatLog : undefined)
     if (finalLog?.length) {
-      const cb = button(won ? t("lastCombatLog") : t("combatLog"), 220, 42, () => showCombatLog(finalLog, won ? t("lastCombatLog") : t("combatLog")))
+      const cb = button(won ? t("lastCombatLog") : t("combatLog"), 220, 42, () => showCombatLog(finalLog, won ? t("lastCombatLog") : t("combatLog")), { icon: "deck" })
       cb.position.set(W / 2 - 110, G.H - 172)
       this.root.addChild(cb)
     }
-    const next = button(`${t("revealGo")} ›`, 220, 46, () => this.go("reveal"), { accent: true })
+    const next = button(`${t("revealGo")} ›`, 220, 46, () => this.go("reveal"), { accent: true, icon: "trophy" })
     next.position.set(W / 2 - 110, G.H - 66)
     this.root.addChild(next)
     void INK
@@ -733,7 +733,7 @@ export class RevealScene extends Scene {
     const again = button(t("newRun"), 220, 46, () => {
       G.run = newRun(Math.floor(Math.random() * 2 ** 31), G.meta)
       this.go()
-    }, { accent: true })
+    }, { accent: true, icon: "door" })
     again.position.set(W / 2 - 110, G.H - 120)
     this.root.addChild(again)
     const codexB = button(t("codex"), 106, 42, () =>

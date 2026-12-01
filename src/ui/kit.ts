@@ -71,6 +71,7 @@ export interface ButtonOpts {
   size?: number
   sub?: string
   long?: () => void
+  icon?: string
 }
 
 export function button(label: string, w: number, h: number, onTap: () => void, o: ButtonOpts = {}): Container {
@@ -78,9 +79,18 @@ export function button(label: string, w: number, h: number, onTap: () => void, o
   const color = o.disabled ? SHADOW : o.accent ? palette.accent : PAPER
   const bg = box(w, h, { border: color, fill: o.accent && !o.disabled ? palette.accentDim : INK })
   c.addChild(bg)
-  const label1 = txt(label, { size: o.size ?? 20, color: o.disabled ? SHADOW : o.accent ? PAPER : PAPER, ax: 0.5, ay: 0.5, align: "center", wrap: w - 12 })
-  label1.position.set(w / 2, o.sub ? h / 2 - 8 : h / 2)
+  const pad = o.icon ? 26 : 0
+  const label1 = txt(label, { size: o.size ?? 20, color: o.disabled ? SHADOW : o.accent ? PAPER : PAPER, ax: 0.5, ay: 0.5, align: "center", wrap: w - 12 - pad })
+  label1.position.set(w / 2 + pad / 2, o.sub ? h / 2 - 8 : h / 2)
   c.addChild(label1)
+  if (o.icon) {
+    const ic = new Sprite(glyphTexture(o.icon, o.disabled ? "ink" : o.accent ? "paper" : "accent"))
+    ic.anchor.set(0.5)
+    ic.scale.set(h < 40 ? 2 : 3)
+    ic.position.set(16, h / 2)
+    if (o.disabled) ic.alpha = 0.4
+    c.addChild(ic)
+  }
   if (o.sub) {
     const s = txt(o.sub, { size: 14, color: o.disabled ? SHADOW : 0xa9a59b, ax: 0.5, ay: 0.5, align: "center", wrap: w - 12 })
     s.position.set(w / 2, h / 2 + 10)
