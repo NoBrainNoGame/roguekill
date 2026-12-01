@@ -598,13 +598,13 @@ class Synth {
       o.frequency.setValueAtTime(110, t)
       o.frequency.exponentialRampToValueAtTime(42, t + 0.12)
       const g = ctx.createGain()
-      g.gain.setValueAtTime(0.085 * amt, t)
+      g.gain.setValueAtTime(0.11 * amt, t)
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
       o.connect(g).connect(this.beatBus!)
       o.start(t)
       o.stop(t + 0.2)
     }
-    if (L.has("snare") && SNARES[v].includes(st)) this.noiseHit(t, "bandpass", 1700, (st === 7 || st === 15 ? 0.012 : 0.02) * amt, 0.09)
+    if (L.has("snare") && SNARES[v].includes(st)) this.noiseHit(t, "bandpass", 1700, (st === 7 || st === 15 ? 0.016 : 0.027) * amt, 0.09)
     if (L.has("ghost") && (GHOSTS[v].includes(st) || (st === 15 && bar % 2 === 1))) this.noiseHit(t, "bandpass", 1900, 0.006 * amt, 0.04)
     const hat16 = this.danger > 0.5
     if (L.has("hats") && (hat16 || st % 2 === 0)) this.noiseHit(t, "highpass", 7000, (st % 4 === 2 ? 0.006 : 0.0035) * amt, 0.02)
