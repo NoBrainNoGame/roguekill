@@ -46,7 +46,7 @@ import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyp
 import { inspectConsumable, topBarWithMenu } from "./map"
 import { pixelLine, quip, type QuipKind } from "../game/quips"
 import { creatureSprite } from "../gfx/pixcore"
-import { burnFx, damageFlash, healFx, rainbowPulse } from "../ui/screenfx"
+import { burnFx, damageFlash, healFx, rainbowPulse, wavePulse } from "../ui/screenfx"
 import { applyRunAccent } from "./menus"
 
 const CW = 44
@@ -1464,6 +1464,8 @@ export class CombatScene extends Scene {
     this.drawHand()
     this.drawBar()
     this.drawHud()
+    if (card.effects.some((e) => e.k === "flood" || e.k === "drown" || e.k === "undertow")) wavePulse("water", 1300)
+    else if (card.effects.some((e) => e.k === "corrupt")) wavePulse("trip", 1800)
     await this.animate(ev, "play")
   }
 

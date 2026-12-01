@@ -41,6 +41,80 @@ void main(){
   finalColor = vec4(outc, a);
 }`
 
+let wave: Filter | null = null
+let waveOn = false
+let waveStrength = 0
+let waveUntil = 0
+let waveKind = 0
+
+const WAVE_FRAGMENT = `in vec2 vTextureCoord;
+out vec4 finalColor;
+uniform sampler2D uTexture;
+uniform highp vec4 uInputSize;
+uniform float uTime;
+uniform float uStrength;
+uniform float uKind;
+void main(){
+  float s = uStrength;
+  float t = uTime;
+  vec2 px = vTextureCoord * uInputSize.xy;
+  vec2 ctr = uInputSize.xy * 0.5;
+  vec2 d = px - ctr;
+  float r = length(d);
+  vec2 water = vec2(sin(px.y * 0.045 + t * 3.0) * 7.0 + sin(px.y * 0.013 - t * 1.4) * 4.0, sin(px.x * 0.03 + t * 2.2) * 2.5);
+  float ang = sin(t * 0.9) * 0.0009 * r;
+  vec2 swirl = vec2(cos(ang) * d.x - sin(ang) * d.y, sin(ang) * d.x + cos(ang) * d.y) - d + vec2(sin(px.y * 0.02 + t * 1.7), cos(px.x * 0.02 + t * 1.3)) * 6.0;
+  vec2 off = mix(water, swirl, uKind) * s;
+  vec2 uv = (px + off) * uInputSize.zw;
+  vec4 c = texture(uTexture, uv);
+  vec2 ghost = vec2(sin(t * 1.1), cos(t * 0.8)) * 9.0 * s * uKind;
+  vec4 g = texture(uTexture, (px + off + ghost) * uInputSize.zw);
+  c = mix(c, max(c, g * 0.6), uKind * s);
+  vec3 col = c.rgb;
+  vec3 waterTint = col * vec3(0.75, 0.95, 1.2) + vec3(0.0, 0.02, 0.05) * c.a;
+  float h = t * 0.6;
+  vec3 tripTint = vec3(col.r * (0.8 + 0.3 * sin(h)), col.g * (0.8 + 0.3 * sin(h + 2.1)), col.b * (0.8 + 0.3 * sin(h + 4.2)));
+  col = mix(col, mix(waterTint, tripTint, uKind), s * 0.8);
+  finalColor = vec4(col, c.a);
+}`
+
+export function wavePulse(kind: "water" | "trip", ms: number): void {
+  fxLayer()
+  waveKind = kind === "trip" ? 1 : 0
+  waveUntil = Math.max(waveUntil, performance.now() + ms)
+}
+
+function tickWave(now: number): void {
+  const on = now < waveUntil
+  waveStrength += ((on ? 1 : 0) - waveStrength) * 0.06
+  if (!on && waveStrength < 0.02) {
+    waveStrength = 0
+    if (waveOn) {
+      G.scenes.filters = ((G.scenes.filters as unknown as Filter[] | null) ?? []).filter((f) => f !== wave)
+      waveOn = false
+    }
+    return
+  }
+  if (!wave) {
+    try {
+      wave = new Filter({
+        glProgram: new GlProgram({ vertex: PRISM_VERTEX, fragment: WAVE_FRAGMENT, name: "wave" }),
+        resources: { waveUniforms: { uTime: { value: 0, type: "f32" }, uStrength: { value: 0, type: "f32" }, uKind: { value: 0, type: "f32" } } },
+      })
+    } catch {
+      return
+    }
+  }
+  if (!waveOn) {
+    G.scenes.filters = [wave, ...((G.scenes.filters as unknown as Filter[] | null) ?? [])]
+    waveOn = true
+  }
+  const u = wave.resources.waveUniforms.uniforms
+  u.uTime = now / 1000
+  u.uStrength = waveStrength
+  u.uKind = waveKind
+}
+
 let prism: Filter | null = null
 let prismOn = false
 let strength = 0
@@ -164,6 +238,10 @@ function ensureTicker(): void {
     }
     tickRainbow(now)
     tickScan(now)
+    tickWave(now)
+    const any = prismOn || scanOn || waveOn
+    if (any && G.scenes.filterArea !== G.app.screen) G.scenes.filterArea = G.app.screen
+    else if (!any && G.scenes.filterArea) G.scenes.filterArea = undefined as unknown as typeof G.scenes.filterArea
   })
 }
 
@@ -174,7 +252,6 @@ function tickScan(now: number): void {
     if (scanOn) {
       G.scenes.filters = ((G.scenes.filters as unknown as Filter[] | null) ?? []).filter((f) => f !== scan)
       scanOn = false
-      if (!prismOn) G.scenes.filterArea = undefined as unknown as typeof G.scenes.filterArea
     }
     return
   }
@@ -190,7 +267,6 @@ function tickScan(now: number): void {
   }
   if (!scanOn) {
     G.scenes.filters = [...((G.scenes.filters as unknown as Filter[] | null) ?? []), scan]
-    G.scenes.filterArea = G.app.screen
     scanOn = true
   }
   const u = scan.resources.scanUniforms.uniforms
@@ -213,7 +289,6 @@ function tickRainbow(now: number): void {
     if (prismOn) {
       G.scenes.filters = ((G.scenes.filters as unknown as Filter[] | null) ?? []).filter((f) => f !== prism)
       prismOn = false
-      if (!scanOn) G.scenes.filterArea = undefined as unknown as typeof G.scenes.filterArea
     }
     return
   }
@@ -229,7 +304,6 @@ function tickRainbow(now: number): void {
   }
   if (!prismOn) {
     G.scenes.filters = [...((G.scenes.filters as unknown as Filter[] | null) ?? []), prism]
-    G.scenes.filterArea = G.app.screen
     prismOn = true
   }
   const u = prism.resources.prismUniforms.uniforms
