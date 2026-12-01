@@ -36,8 +36,8 @@ function starfield(root: Container, n = 50): void {
   root.addChild(g)
 }
 
-const PARADE_BEH = ["brute", "archer", "mortar", "charger", "hexer", "summoner", "guardian", "kamikaze", "harpooner", "shover", "leech", "blinker", "pyro", "healer"]
-const PARADE_TR = ["shielded", "veiled", "flying", "mirage", "thorns", "heavy", "swift", "explosive", "regen", "splitting", "berserk", "pyrophore"]
+const DRIFT_BEH = ["brute", "archer", "mortar", "charger", "hexer", "summoner", "guardian", "kamikaze", "harpooner", "shover", "leech", "blinker", "pyro", "healer"]
+const DRIFT_TR = ["shielded", "veiled", "flying", "mirage", "thorns", "heavy", "swift", "explosive", "regen", "splitting", "berserk", "pyrophore"]
 
 interface Drifter {
   s: Sprite
@@ -54,10 +54,10 @@ interface Drifter {
 function rollSpec(rng: Rng): Drifter["spec"] {
   const r = rng.next()
   const tier = r < 0.12 ? "boss" : r < 0.35 ? "elite" : r < 0.45 ? "minion" : "normal"
-  const behaviors = [rng.pick(PARADE_BEH)]
-  if (tier === "boss" || rng.chance(0.25)) behaviors.push(rng.pick(PARADE_BEH.filter((b) => b !== behaviors[0])))
+  const behaviors = [rng.pick(DRIFT_BEH)]
+  if (tier === "boss" || rng.chance(0.25)) behaviors.push(rng.pick(DRIFT_BEH.filter((b) => b !== behaviors[0])))
   const nt = tier === "minion" ? 0 : tier === "boss" ? rng.int(1, 3) : tier === "elite" ? rng.int(1, 2) : rng.int(0, 1)
-  const traits = rng.sample(PARADE_TR, nt)
+  const traits = rng.sample(DRIFT_TR, nt)
   return { sprite: Math.floor(rng.next() * 2 ** 31), body: rng.int(0, 8), tier, behaviors, traits }
 }
 
@@ -67,7 +67,7 @@ export class TitleScene extends Scene {
   private back!: Container
   private front!: Container
   private lastTick = 0
-  private paradeRng = new Rng(Math.floor(Math.random() * 2 ** 31))
+  private driftRng = new Rng(Math.floor(Math.random() * 2 ** 31))
 
   build(): void {
     setAccentHue((Date.now() / 60000) % 1)
@@ -120,7 +120,7 @@ export class TitleScene extends Scene {
   }
 
   private spawnDrifter(fg: boolean, anywhere = false): void {
-    const rng = this.paradeRng
+    const rng = this.driftRng
     const spec = rollSpec(rng)
     const depth = fg ? 1 : rng.float(0.15, 0.75)
     const s = sprite(speciesTexture(spec), fg ? 4.5 : 1.5 + depth * 2.5)
@@ -165,7 +165,7 @@ export class TitleScene extends Scene {
     const now = performance.now()
     const dt = Math.min(0.05, this.lastTick ? (now - this.lastTick) / 1000 : 0)
     this.lastTick = now
-    const rng = this.paradeRng
+    const rng = this.driftRng
     const m = 90
     for (const d of [...this.drifters]) {
       if (d.s.destroyed) continue
