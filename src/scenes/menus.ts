@@ -44,7 +44,9 @@ interface Drifter {
   vx: number
   vy: number
   spin: number
+  turn: number
   base: number
+  dieAt: number
   fg: boolean
   spec: { sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }
   glitchUntil: number
@@ -136,10 +138,18 @@ export class TitleScene extends Scene {
     else {
       const side = rng.int(0, 3)
       if (fg) {
-        const fromLeft = rng.chance(0.5)
-        s.position.set(fromLeft ? -m : W + m, rng.float(G.H * 0.45, G.H * 0.85))
-        vx = (fromLeft ? 1 : -1) * speed
-        vy = rng.float(-12, 12)
+        const edge = [
+          [-m, rng.float(-m, G.H + m)],
+          [W + m, rng.float(-m, G.H + m)],
+          [rng.float(-m, W + m), -m],
+          [rng.float(-m, W + m), G.H + m],
+        ][side]
+        s.position.set(edge[0], edge[1])
+        const tx = rng.float(W * 0.15, W * 0.85)
+        const ty = rng.float(G.H * 0.42, G.H * 0.8)
+        const a = Math.atan2(ty - edge[1], tx - edge[0]) + rng.float(-0.25, 0.25)
+        vx = Math.cos(a) * speed
+        vy = Math.sin(a) * speed
       } else if (side === 0) {
         s.position.set(-m, rng.float(0, G.H))
         vx = Math.abs(vx)
@@ -158,7 +168,7 @@ export class TitleScene extends Scene {
     s.alpha = base
     if (vx < 0) s.scale.x *= -1
     ;(fg ? this.front : this.back).addChild(s)
-    this.drifters.push({ s, vx, vy, spin: fg ? 0 : rng.float(-0.15, 0.15), base, fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
+    this.drifters.push({ s, vx, vy, spin: fg ? rng.float(-0.25, 0.25) : rng.float(-0.15, 0.15), turn: fg ? rng.float(-0.25, 0.25) : rng.float(-0.08, 0.08), base, dieAt: performance.now() + (fg ? 14000 : 70000), fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
   }
 
   protected _onTick(): void {
@@ -170,6 +180,13 @@ export class TitleScene extends Scene {
     const m = 90
     for (const d of [...this.drifters]) {
       if (d.s.destroyed) continue
+      if (d.turn) {
+        const c = Math.cos(d.turn * dt)
+        const sn = Math.sin(d.turn * dt)
+        const vx = d.vx * c - d.vy * sn
+        d.vy = d.vx * sn + d.vy * c
+        d.vx = vx
+      }
       d.s.x += d.vx * dt
       d.s.y += d.vy * dt + Math.sin(now / 700 + d.base * 40) * 0.08
       d.s.rotation += d.spin * dt
@@ -194,7 +211,9 @@ export class TitleScene extends Scene {
         d.s.alpha = d.base
         if (d.s.texture !== speciesTexture(d.spec)) d.s.texture = speciesTexture(d.spec)
       }
-      if (d.s.x < -m || d.s.x > W + m || d.s.y < -m || d.s.y > G.H + m) {
+      const dying = now > d.dieAt
+      if (dying) d.s.alpha = Math.max(0, d.base * (1 - (now - d.dieAt) / 1200))
+      if (d.s.x < -m || d.s.x > W + m || d.s.y < -m || d.s.y > G.H + m || (dying && now - d.dieAt > 1200)) {
         d.s.destroy()
         this.drifters.splice(this.drifters.indexOf(d), 1)
         const hasFg = this.drifters.some((x) => x.fg)
