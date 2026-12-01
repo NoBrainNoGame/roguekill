@@ -813,6 +813,21 @@ function tutorCards(c: Ctx, n: number, tag: string): void {
 
 function heroMoved(c: Ctx): void {
   triggerRelics(c, "move")
+  const cs = c.cs
+  cs.moveCount = (cs.moveCount ?? 0) + 1
+  if (cs.moveCount < BALANCE.retargetEvery || cs.phase !== "player") return
+  cs.moveCount = 0
+  let n = 0
+  for (const u of cs.enemies) {
+    if (u.hp <= 0 || u.stun > 0) continue
+    const before = JSON.stringify(u.intents)
+    retarget(cs, u)
+    if (JSON.stringify(u.intents) !== before) {
+      n++
+      c.ev.push({ t: "text", at: u.pos, text: { fr: "Réajuste", en: "Re-aims" } })
+    }
+  }
+  clog(c, n ? "bad" : "info", (l) => (l === "fr" ? `Les ennemis réajustent leurs attaques${n ? ` (${n} changent de cible)` : ""}.` : `Enemies re-aim their attacks${n ? ` (${n} change target)` : ""}.`))
 }
 
 export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex | null, fromConsumable = false): GameEvent[] {

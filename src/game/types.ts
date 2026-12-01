@@ -412,6 +412,7 @@ export interface CombatState {
   runes?: string[]
   wrath?: number
   keepBlock?: boolean
+  moveCount?: number
   storedEnergy?: number
   bonusDraw?: number
   feast?: number

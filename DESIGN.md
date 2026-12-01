@@ -47,6 +47,7 @@ Jeu : https://roguekill.nobrainnogame.ghom.fr
 Les intentions directionnelles sont **relatives à l'ennemi** : si tu le pousses, son attaque se déplace avec lui et peut toucher un autre ennemi (tir ami). Les intentions de zone visent une case absolue. Les malédictions suivent le héros (inesquivables, mais bloquables).
 
 ### Règles de position
+- **Réajustement** : tous les 2 déplacements du héros (gratuits ou cartes de mouvement, compteur conservé d'un tour à l'autre), les ennemis réorientent leurs attaques annoncées sur ta nouvelle position, sans bouger. Le HUD montre les déplacements gratuits restants et une jauge du prochain réajustement.
 
 - **Pousser / attirer** : direction depuis le héros (ou depuis le centre d'une zone).
 - **Collision** : une unité poussée contre un obstacle, un bord ou une autre unité subit 2 dégâts (l'autre unité aussi). Un cristal percuté se brise.

@@ -100,6 +100,7 @@ const UI = {
   resetUsed: { fr: "Déjà utilisé", en: "Already used" },
   draw: { fr: "Pioche", en: "Draw" },
   discard: { fr: "Défausse", en: "Discard" },
+  moves: { fr: "Déplacements", en: "Moves" },
   energy: { fr: "Énergie", en: "Energy" },
   noEnergy: { fr: "Pas assez d'énergie", en: "Not enough energy" },
   noTarget: { fr: "Aucune cible valide", en: "No valid target" },

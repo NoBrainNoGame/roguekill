@@ -706,25 +706,56 @@ export class CombatScene extends Scene {
       return
     }
     const en = new Container()
-    en.addChild(box(64, 40, { border: palette.accent, fill: palette.accentDim }))
+    en.addChild(box(58, 40, { border: palette.accent, fill: palette.accentDim }))
     const eg = glyph("energy", "paper", 2)
-    eg.position.set(8, 20)
+    eg.position.set(7, 20)
     en.addChild(eg)
-    const et = txt(`${cs.energy}/${3 + computeMods(this.run).maxEnergy}`, { size: 22, ax: 0, ay: 0.5 })
-    et.position.set(24, 19)
+    const et = txt(`${cs.energy}/${3 + computeMods(this.run).maxEnergy}`, { size: 19, ax: 0, ay: 0.5 })
+    et.position.set(21, 19)
     en.addChild(et)
     en.position.set(8, 2)
     press(en, { tap: () => inspect(t("energy"), [getLang() === "fr" ? "Chaque carte coûte de l'énergie. Elle revient à chaque tour. Tu as aussi 1 déplacement gratuit d'une case par tour : touche une case adjacente en pointillés." : "Each card costs energy. It refills every turn. You also get 1 free one-cell move per turn: tap a dotted adjacent cell."]) })
     this.bar.addChild(en)
+    const mv = new Container()
+    const every = BALANCE.retargetEvery
+    const step = (cs.moveCount ?? 0) % every
+    mv.addChild(box(54, 40, { border: cs.freeMoves > 0 ? PAPER : SHADOW }))
+    const bg = glyph("boot", cs.freeMoves > 0 ? "paper" : "ink", 2)
+    bg.position.set(7, 17)
+    mv.addChild(bg)
+    const mt = txt(String(cs.freeMoves), { size: 19, ay: 0.5, color: cs.freeMoves > 0 ? PAPER : 0x6a6a6a })
+    mt.position.set(24, 16)
+    mv.addChild(mt)
+    const gauge = new Graphics()
+    const segW = (54 - 10 - (every - 1) * 3) / every
+    for (let i = 0; i < every; i++) gauge.rect(5 + i * (segW + 3), 31, segW, 4).fill({ color: i < step ? palette.accent : SHADOW })
+    mv.addChild(gauge)
+    mv.position.set(70, 2)
+    press(mv, {
+      tap: () =>
+        inspect(t("moves"), [
+          getLang() === "fr"
+            ? `Déplacements gratuits restants : ${cs.freeMoves}. Touche une case adjacente en pointillés pour bouger.`
+            : `Free moves left: ${cs.freeMoves}. Tap a dotted adjacent cell to move.`,
+          {
+            text:
+              getLang() === "fr"
+                ? `Tous les ${every} déplacements (gratuits ou cartes de mouvement), les ennemis réajustent leurs attaques sur ta nouvelle position. Jauge : ${step}/${every}.`
+                : `Every ${every} moves (free or movement cards), enemies re-aim their attacks at your new position. Gauge: ${step}/${every}.`,
+            color: palette.accent,
+          },
+        ]),
+    })
+    this.bar.addChild(mv)
     const piles = new Container()
-    piles.addChild(box(70, 40, { border: SHADOW }))
+    piles.addChild(box(56, 40, { border: SHADOW }))
     const dg = glyph("deck", "paper", 2)
-    dg.position.set(8, 20)
+    dg.position.set(7, 20)
     piles.addChild(dg)
-    const pt = txt(`${cs.draw.length}·${cs.discard.length}`, { size: 19, ay: 0.5 })
-    pt.position.set(24, 19)
+    const pt = txt(`${cs.draw.length}·${cs.discard.length}`, { size: 16, ay: 0.5 })
+    pt.position.set(20, 19)
     piles.addChild(pt)
-    piles.position.set(76, 2)
+    piles.position.set(128, 2)
     press(piles, {
       tap: () => {
         const lang = getLang()
@@ -745,16 +776,16 @@ export class CombatScene extends Scene {
     this.bar.addChild(piles)
     const eye = new Container()
     const on = G.settings.showStats !== false
-    eye.addChild(box(36, 40, { border: on ? PAPER : SHADOW, fill: on ? INK : INK }))
+    eye.addChild(box(34, 40, { border: on ? PAPER : SHADOW, fill: on ? INK : INK }))
     const eg2 = sprite(glyphTexture("eye", on ? "paper" : "ink"), 3)
-    eg2.position.set(18, 20)
+    eg2.position.set(17, 20)
     eye.addChild(eg2)
     if (!on) {
       const slash = new Graphics()
-      slash.moveTo(8, 32).lineTo(28, 8).stroke({ color: SHADOW + 0x333333, width: 2 })
+      slash.moveTo(7, 32).lineTo(27, 8).stroke({ color: SHADOW + 0x333333, width: 2 })
       eye.addChild(slash)
     }
-    eye.position.set(150, 2)
+    eye.position.set(188, 2)
     press(eye, {
       tap: () => {
         G.settings.showStats = !on
@@ -768,20 +799,20 @@ export class CombatScene extends Scene {
     this.bar.addChild(eye)
     const reset = new Container()
     const canReset = cs.resetAvailable && cs.turn >= 1
-    reset.addChild(box(36, 40, { border: canReset ? PAPER : SHADOW }))
+    reset.addChild(box(34, 40, { border: canReset ? PAPER : SHADOW }))
     const rg = sprite(glyphTexture("reset", canReset ? "paper" : "ink"), 3)
-    rg.position.set(18, 20)
+    rg.position.set(17, 20)
     reset.addChild(rg)
-    reset.position.set(190, 2)
+    reset.position.set(226, 2)
     press(reset, {
       tap: () => this.doReset(),
       long: () => inspect(t("reset"), [canReset ? (getLang() === "fr" ? "Restaure le début de ce tour. Une seule fois par combat." : "Restores the start of this turn. Once per combat.") : t("resetUsed")]),
     })
     this.bar.addChild(reset)
     const end = card
-      ? button(t("back"), W - 238, 40, () => this.deselect(), { size: 18 })
-      : button(t("endTurn"), W - 238, 40, () => this.doEndTurn(), { accent: true, size: 18 })
-    end.position.set(230, 2)
+      ? button(t("back"), W - 272, 40, () => this.deselect(), { size: 15 })
+      : button(t("endTurn"), W - 272, 40, () => this.doEndTurn(), { accent: true, size: 15 })
+    end.position.set(264, 2)
     this.bar.addChild(end)
   }
 

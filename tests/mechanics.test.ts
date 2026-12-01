@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
-import { endTurn, playCard, resetTurn } from "../src/game/combat"
+import { endTurn, freeMove, playCard, resetTurn } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
@@ -257,6 +257,21 @@ describe("merged lineage effects", () => {
     playCard(cs, run, card([{ k: "runeair", n: 1 }]), { q: 1, r: 1 })
     expect(cs.runes).toEqual([])
     expect(cs.enemies[0].hp).toBeLessThanOrEqual(hp - 3 - 5)
+  })
+})
+
+describe("re-aim", () => {
+  it("enemies re-aim their attacks every two hero moves", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].pos = { q: 2, r: 1 }
+    cs.enemies[0].intents = [{ k: "strike", dir: 0, dmg: 5 }]
+    cs.freeMoves = 2
+    freeMove(cs, run, { q: 0, r: 2 })
+    expect(cs.enemies[0].intents[0]).toMatchObject({ dir: 0 })
+    freeMove(cs, run, { q: 1, r: 2 })
+    expect(cs.moveCount).toBe(0)
+    expect(cs.enemies[0].intents[0]).not.toMatchObject({ dir: 0 })
   })
 })
 
