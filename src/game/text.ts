@@ -276,7 +276,7 @@ const ICON_WORDS: Record<Lang, [RegExp, string][]> = {
     [/^Impact$/, "boom"],
     [/^Combust$/, "fire"],
     [/^Stoke$/, "fire"],
-    [/^Rift$/, "blink"],
+    [/^Portal$/, "blink"],
     [/^Summon$/, "gear"],
     [/^Exhaust$/, "exhaust"],
     [/^Spectral$/, "ghost"],

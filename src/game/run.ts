@@ -639,7 +639,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         out = res("Tu reviens avec quelque chose.", "You come back with something.")
       } else {
         run.hp -= 12
-        out = res("La faille se referme sur toi.", "The rift closes on you.")
+        out = res("Le portail se referme sur toi.", "The portal closes on you.")
       }
       break
     case "rift:reach": {

@@ -205,7 +205,7 @@ export const EVENT_TPLS: EventTpl[] = [
 export const RIFT_EVENT: EventTpl = {
   id: "rift",
   build: () => ({
-    title: { fr: "Faille instable", en: "Unstable Rift" },
+    title: { fr: "Portail instable", en: "Unstable Portal" },
     text: {
       fr: "L'espace se plie comme du papier mouillé. Quelque chose brille de l'autre côté.",
       en: "Space folds like wet paper. Something glimmers on the other side.",
