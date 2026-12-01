@@ -145,6 +145,12 @@ const EFFECT_SHAPE: Record<string, string> = {
   bomb: "burst",
   bulwark: "shield",
   tremor: "crack",
+  waltz: "pushArrows",
+  magnet: "pullArrows",
+  ricochet: "coin",
+  dice: "coin",
+  hunt: "blade",
+  rewind: "portal",
   aftershock: "burst",
 }
 

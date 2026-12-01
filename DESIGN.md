@@ -139,6 +139,46 @@ Tout ce que le joueur n'utilise pas, ou qui se produit sur le plateau, peut alim
 - **Cartes de Puissance** (Écho, Cristal, Faim, neutre) pour construire autour.
 - **Pioche ciblée** « Pioche N [mot-clé] » : cherche dans la pioche puis la défausse une carte portant ce mot-clé (effet, ciblage, aspect, type, « à 0 », Épuisable), sinon pioche normalement. Le mot-clé est choisi d'après le deck au moment où la carte est proposée.
 
+## Audit tactique des lignées
+
+Règles : chaque lignée doit (1) avoir un vrai jeu de plateau (position, terrain, zone, distance ou déplacement forcé), (2) synergiser avec au moins 5 autres lignées via des **crochets partagés** du plateau, jamais via une mécanique propre à une autre lignée, et (3) rester complète seule : aucune carte d'une lignée n'exige un élément d'une autre.
+
+Crochets partagés : **déplacement forcé** (poussée, attraction, rotation), **regroupement**, **terrain** (gouffre, brasier, cristal, eau, graine, piège, bombe, portail), **amplificateurs de coups** (Fracture, Proie, eau +1), **ennemis immobiles** (racines, étourdissement), **Armure du héros**, **morts**, **nombre de cartes jouées**.
+
+Ajouts de l'audit :
+- **Danse** — *Valse* : les ennemis au contact tournent d'une case autour du héros (collisions, gouffres, brasiers, pièges), puis subissent X + Tempo.
+- **Tonnerre** — *Aimant* : attire les ennemis à 2-3 cases vers un point puis le frappe ; l'Arc électrique se propage à tous les ennemis dans l'eau si la cible y est.
+- **Hasard** — *Ricochet* (rebondit d'ennemi en ennemi sur pile) et *Coup de dés* (repousse 1, ou 3 sur pile).
+- **Avidité** — *Traque* : dégâts doublés sur une cible sans autre ennemi au contact.
+- **Écho** — *Reflux* : retour à la case de début de tour (fonce, frappe, reviens).
+- **Rune** — le feu embrase le sol sous la cible, l'eau inonde sa case, la terre enracine les ennemis au contact.
+- **Rouille** — un ennemi corrodé subit double dégâts de collision ; nouvelle carte Corrosion + poussée.
+- **Sang** — le Saignement se déclenche aussi quand l'ennemi est déplacé de force.
+
+| Lignée | Jeu de plateau | Synergies (≥ 5) |
+|---|---|---|
+| Gravité | poussées, gouffres, collisions | Braise, Bastion, Portail, Marée, Ombre, Sang, Rouille, Séisme |
+| Braise | brasiers, bombes, Brûlure | Gravité, Marée, Danse, Hasard, Lune, Sève, Rune, Séisme |
+| Bastion | cristaux, Armure | Gravité, Rouille, Sang, Lune, Hasard, Rune, Danse |
+| Portail | portails, blink, échange | Gravité, Ombre, Visée, Écho, Séisme, Avidité |
+| Fêlure | Fracture, chaînes | Séisme, Tonnerre, Visée, Hasard, Écho, Avidité, Marée |
+| Écho | copies, Reflux | Portail, Ombre, Visée, Tonnerre, Rune, Hasard, Danse |
+| Emprise | Proie, étourdir, envoûter | Visée, Séisme, Tonnerre, Fêlure, Hasard, Braise, Sève |
+| Avidité | Traque, Exécution, Festin | Gravité, Portail, Danse, Hasard, Marée, Fêlure, Sang |
+| Ménagerie | automates = obstacles | Gravité, Sève, Ombre, Bastion, Danse, Rouille |
+| Marée | eau, glisse, Ressac | Gravité, Tonnerre, Rune, Séisme, Fêlure, Sève, Lune |
+| Sève | graines, racines | Gravité, Tonnerre, Braise, Ombre, Séisme, Visée, Rune |
+| Sang | Saignement au déplacement | Gravité, Marée, Danse, Hasard, Lune, Avidité, Bastion |
+| Tonnerre | Aimant, sauts, eau | Gravité, Marée, Séisme, Fêlure, Emprise, Sève, Braise |
+| Rouille | Corrosion, collisions ×2 | Gravité, Marée, Danse, Hasard, Séisme, Bastion, Avidité |
+| Ombre | Voile, pièges | Portail, Écho, Gravité, Danse, Ménagerie, Sève |
+| Danse | Valse (rotation) | Gravité, Braise, Ombre, Bastion, Sang, Rouille, Écho |
+| Lune | Marée lunaire, phases | Gravité, Braise, Ombre, Sang, Rouille, Bastion |
+| Hasard | Ricochet, Coup de dés | Gravité, Braise, Ombre, Sang, Rouille, Fêlure, Emprise |
+| Visée | distance, perçant | Gravité, Portail, Emprise, Fêlure, Marée, Sève |
+| Rune | terrain élémentaire | Braise, Marée, Tonnerre, Sève, Gravité, Bastion |
+| Séisme | zones | Gravité, Tonnerre, Fêlure, Braise, Sève, Emprise, Marée |
+
 ## Ennemis
 
 - **Gardiens (boss)** : Carapace (Armure à chaque fin de tour ennemi, 4/6/8 selon l'acte), Tenace (après un étourdissement, immunisé 3 tours), se rattrape au bord du vide (collision ×2 au lieu de tomber), phase 2 sous 50 % PV (+2 attaques, 2 renforts), Furie quand il est seul (+1 attaque par tour, cumulatif).

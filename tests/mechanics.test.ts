@@ -385,3 +385,99 @@ describe("crystals", () => {
     expect(cs.hero.block).toBe(5)
   })
 })
+
+describe("cross-lineage hooks", () => {
+  it("bleed triggers when an enemy is pushed", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].bleed = 3
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].pos).toEqual({ q: 2, r: 1 })
+    expect(cs.enemies[0].hp).toBe(17)
+  })
+
+  it("corroded enemies take double collision damage", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].corrode = 2
+    cs.enemies.push(enemy("e2", 2, 1))
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(16)
+    expect(cs.enemies[1].hp).toBe(18)
+  })
+
+  it("waltz spins adjacent enemies around the hero, into chasms", () => {
+    const run = setup()
+    const cs = run.combat!
+    playCard(cs, run, card([{ k: "waltz", n: 1 }], { kind: "self" }), null)
+    expect(cs.enemies[0].pos).toEqual({ q: 1, r: 0 })
+    expect(cs.enemies[0].hp).toBe(19)
+    cs.cells[key({ q: 0, r: 0 })].t = "void"
+    playCard(cs, run, card([{ k: "waltz", n: 1 }], { kind: "self" }), null)
+    expect(cs.enemies.length).toBe(0)
+  })
+
+  it("magnet gathers enemies around the target point", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("e1", 3, 1), enemy("e2", 5, 1)]
+    playCard(cs, run, card([{ k: "magnet", n: 4 }], { kind: "ranged", range: 4, needsEnemy: true }), { q: 3, r: 1 })
+    expect(cs.enemies[1].pos).toEqual({ q: 4, r: 1 })
+    expect(cs.enemies[0].hp).toBe(16)
+    expect(cs.enemies[1].hp).toBe(16)
+  })
+
+  it("ricochet bounces on heads, dice roll pushes three times further", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies.push(enemy("e2", 2, 1))
+    cs.loaded = true
+    playCard(cs, run, card([{ k: "ricochet", n: 3 }]), { q: 1, r: 1 })
+    expect(cs.enemies.map((e) => e.hp)).toEqual([17, 17])
+    cs.enemies.pop()
+    cs.loaded = true
+    playCard(cs, run, card([{ k: "dice", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].pos).toEqual({ q: 4, r: 1 })
+  })
+
+  it("hunt doubles on isolated prey", () => {
+    const run = setup()
+    const cs = run.combat!
+    playCard(cs, run, card([{ k: "hunt", n: 4 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(12)
+    cs.enemies.push(enemy("e2", 2, 1))
+    playCard(cs, run, card([{ k: "hunt", n: 4 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(8)
+  })
+
+  it("rewind brings the hero back to where the turn started", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.turnPos = { q: 0, r: 1 }
+    cs.hero.pos = { q: 3, r: 2 }
+    playCard(cs, run, card([{ k: "rewind" }], { kind: "self" }), null)
+    expect(cs.hero.pos).toEqual({ q: 0, r: 1 })
+  })
+
+  it("runes mark the battlefield", () => {
+    const run = setup()
+    const cs = run.combat!
+    playCard(cs, run, card([{ k: "runewater", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.cells[key({ q: 1, r: 1 })].t).toBe("water")
+    cs.enemies = [enemy("e1", 1, 0)]
+    playCard(cs, run, card([{ k: "runefire", n: 1 }]), { q: 1, r: 0 })
+    expect(cs.cells[key({ q: 1, r: 0 })].t).toBe("ember")
+    playCard(cs, run, card([{ k: "runeearth", n: 1 }], { kind: "self" }), null)
+    expect(cs.enemies[0].root).toBe(1)
+  })
+
+  it("water conducts the arc to every enemy in water", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 1, r: 1 })].t = "water"
+    cs.cells[key({ q: 6, r: 1 })].t = "water"
+    cs.enemies.push(enemy("e2", 6, 1))
+    playCard(cs, run, card([{ k: "zap", n: 2 }]), { q: 1, r: 1 })
+    expect(cs.enemies[1].hp).toBeLessThan(20)
+  })
+})

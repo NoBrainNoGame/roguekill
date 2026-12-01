@@ -60,6 +60,10 @@ type ScalKey =
   | "wrath"
   | "mend"
   | "mark"
+  | "waltz"
+  | "magnet"
+  | "ricochet"
+  | "hunt"
 
 interface Scal {
   s: ScalKey
@@ -86,7 +90,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "zap", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor"])
+const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "zap", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -173,6 +177,10 @@ const UNIT_COST: Record<ScalKey, number> = {
   wrath: 1.0,
   mend: 1.9,
   mark: 2.2,
+  waltz: 1.5,
+  magnet: 1.6,
+  ricochet: 1.6,
+  hunt: 1.4,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -242,6 +250,10 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 3.5
     case "bulwark":
       return 3
+    case "dice":
+      return UNIT_COST.push * e.n * 1.8 * m
+    case "rewind":
+      return 2.5
     case "lifesteal":
       return 2
     case "push":
@@ -404,6 +416,13 @@ export const FX_DEFS: FxDef[] = [
   { id: "shockwave", aspect: "quake", kind: "attack", main: { targets: ["beam", "arc"], specs: () => [S("dmg", 1)] } },
   { id: "tremor", aspect: "quake", kind: "attack", main: { targets: ["arc", "nova", "area"], specs: () => [S("tremor", 1)] } },
   { id: "aftershock", aspect: "quake", kind: "attack", rider: { needs: "dmg", spec: () => S("aftershock", 0.35, 1, 4) } },
+  { id: "waltz", aspect: "choir", kind: "attack", main: { targets: ["self"], specs: () => [S("waltz", 1)], costs: [1, 2] } },
+  { id: "magnet", aspect: "thunder", kind: "attack", main: { targets: ["ranged", "area"], specs: () => [S("magnet", 1)], costs: [1, 2] } },
+  { id: "ricochet", aspect: "chance", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("ricochet", 1)] } },
+  { id: "dice", aspect: "chance", kind: "attack", main: { targets: ["adjacent", "line"], specs: () => [S("dmg", 1), F({ k: "dice", n: 1 })] }, rider: { needs: "unit", spec: () => F({ k: "dice", n: 1 }) } },
+  { id: "hunt", aspect: "hunger", kind: "attack", main: { targets: ["adjacent", "ranged", "dash"], specs: () => [S("hunt", 1)] } },
+  { id: "rewind", aspect: "echo", kind: "move", main: { targets: ["self"], specs: (r) => [F({ k: "rewind" }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "acidpush", aspect: "rust", kind: "attack", main: { targets: ["adjacent", "line"], specs: (r) => [S("acid", 0.4, 1, 2), S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] } },
   { id: "execute", aspect: "hunger", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("dmg", 0.45), S("execute", 0.55, 3)] } },
 ]
 

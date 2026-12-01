@@ -122,6 +122,12 @@ export type Effect =
   | { k: "bulwark" }
   | { k: "tremor"; n: number }
   | { k: "aftershock"; n: number }
+  | { k: "waltz"; n: number }
+  | { k: "magnet"; n: number }
+  | { k: "ricochet"; n: number }
+  | { k: "dice"; n: number }
+  | { k: "hunt"; n: number }
+  | { k: "rewind" }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"
@@ -422,6 +428,7 @@ export interface CombatState {
   depth?: number
   perks?: Aspect[]
   storedMoves?: number
+  turnPos?: Hex
   log?: CombatLogEntry[]
   lastHit?: string
   portals?: string[]

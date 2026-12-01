@@ -28,14 +28,16 @@ export function cardProvides(card: Card): Need[] {
     if (e.k === "vanish") out.add("veil")
     if (e.k === "flood") out.add("water").add("terrain")
     if (e.k === "trap" || e.k === "bomb") out.add("terrain")
-    if (e.k === "push" || e.k === "pull") out.add("push")
+    if (e.k === "push" || e.k === "pull" || e.k === "dice" || e.k === "magnet" || e.k === "waltz" || e.k === "runeair" || e.k === "undertow" || e.k === "moontide") out.add("push")
+    if (e.k === "runefire") out.add("burn").add("terrain")
+    if (e.k === "runewater") out.add("water").add("terrain")
     if (e.k === "stun") out.add("stun")
     if (e.k === "charm") out.add("charm")
     if (e.k === "echo" || e.k === "replay") out.add("ghost").add("exhaust").add("zero")
   }
   if (card.exhaust) out.add("exhaust")
   if (card.cost === 0) out.add("zero")
-  if (card.target.kind === "blink" || card.target.kind === "dash" || card.effects.some((e) => e.k === "swap")) out.add("move")
+  if (card.target.kind === "blink" || card.target.kind === "dash" || card.effects.some((e) => e.k === "swap" || e.k === "rewind")) out.add("move")
   return [...out]
 }
 
