@@ -1,6 +1,6 @@
 import { cardAspects } from "../game/types"
 import { type Chip, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@ghom/booyah"
-import { Container, type FederatedPointerEvent, Graphics, Rectangle, Sprite, type Text } from "pixi.js"
+import { Container, type FederatedPointerEvent, Graphics, Rectangle, Sprite, type Text, type Texture } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
 import { buzz } from "../engine/haptics"
 import { type Hex, axialToOffset, dist, eq, key } from "../engine/hex"
@@ -2362,6 +2362,11 @@ export class CombatScene extends Scene {
     row(fr ? `Reliques : ${run.relics.length} · Consommables : ${run.consumables.length}/3 · Éclats : ${run.gold}` : `Relics: ${run.relics.length} · Consumables: ${run.consumables.length}/3 · Shards: ${run.gold}`, PAPER, 14)
     if (mods.backstabBonus) row(fr ? "Le petit arc blanc d'un ennemi montre où il regarde : frappe-le de l'autre côté." : "An enemy's small white arc shows where it faces: hit it from the other side.", GREYC, 14)
     row(t("freeMove"), GREYC, 14)
+    const ci = this.cellInfo(u.pos)
+    if (ci) {
+      head((fr ? "Terrain sous toi : " : "Terrain under you: ") + ci.title)
+      for (const l of ci.lines) lines.push(typeof l === "string" ? { text: l, color: PAPER, size: 15 } : l)
+    }
     inspect(loc(run.heroName), lines, { icon: heroTexture(run.heroSprite, run.aspects) })
   }
 
@@ -2419,10 +2424,16 @@ export class CombatScene extends Scene {
   }
 
   private inspectCell(h: Hex, top?: number): void {
+    const info = this.cellInfo(h)
+    if (!info) return
+    inspect(info.title, info.lines, { icon: info.icon, iconScale: 2, stack: top !== undefined, top })
+  }
+
+  private cellInfo(h: Hex): { title: string; lines: (string | InspectLine)[]; icon: Texture } | null {
     const cs = this.cs
     const lang = getLang()
     const cell = cellAt(cs, h)
-    if (!cell) return
+    if (!cell) return null
     const tr = TERRAIN[cell.t]
     const danger = dangerMap(cs).get(key(h))
     const lines: (string | InspectLine)[] = [tr.desc[lang]]
@@ -2444,7 +2455,7 @@ export class CombatScene extends Scene {
         }
       })
     }
-    inspect(tr.name[lang], lines, { icon: tileTexture(cell.t, cell.deco), iconScale: 2, stack: top !== undefined, top })
+    return { title: tr.name[lang], lines, icon: tileTexture(cell.t, cell.deco) }
   }
 }
 

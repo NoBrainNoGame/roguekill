@@ -2,7 +2,7 @@ import { cardAspects } from "../game/types"
 import { Container, Graphics, Sprite, Text, type Texture } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang, t } from "../engine/i18n"
-import { press } from "../engine/pixi"
+import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { autoDesc } from "../game/automata"
@@ -379,14 +379,35 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
     y += rowH + 4
   }
   const bw = W - 16
-  const bh = y + pad * 2
+  const fullH = y + pad * 2
+  const topY = o.top ?? 10
+  const maxH = Math.max(120, G.H - topY - 10)
+  const scrolls = fullH > maxH && o.at !== "bottom"
+  const bh = scrolls ? maxH : fullH
   const bg = box(bw, bh, { border: palette.accent })
   panel.addChild(bg)
   inner.position.set(pad, pad)
   panel.addChild(inner)
   panel.position.set(8, o.top ?? (o.at === "bottom" ? G.H - bh - 10 : 10))
   layer.addChild(panel)
-  press(panel, { tap: closeIt, allowWhenLocked: true })
+  if (scrolls) {
+    const mask = new Graphics()
+    mask.rect(2, 2, bw - 4, bh - 4).fill({ color: 0xffffff })
+    panel.addChild(mask)
+    inner.mask = mask
+    const hint = txt("▼", { size: 14, color: palette.accent, ax: 0.5, ay: 1 })
+    hint.position.set(bw / 2, bh - 2)
+    panel.addChild(hint)
+    let sy = 0
+    const minY = bh - fullH
+    const scrollBy = (dy: number) => {
+      sy = Math.max(minY, Math.min(0, sy + dy))
+      inner.y = pad + sy
+      hint.visible = sy > minY + 2
+    }
+    const kin = kinetic(panel, scrollBy)
+    press(panel, { tap: closeIt, allowWhenLocked: true, ...kin })
+  } else press(panel, { tap: closeIt, allowWhenLocked: true })
   G.overlay.addChild(layer)
   inspectorStack.push(layer)
   return panel.y + bh
