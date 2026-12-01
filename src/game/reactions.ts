@@ -1,6 +1,6 @@
 import type { Hex } from "../engine/hex"
 import { neighbors } from "../engine/hex"
-import { affectedCells, cellAt, unitAt } from "./combat"
+import { affectedCells, cellAt, surgeReady, unitAt } from "./combat"
 import type { Card, CombatState, ReactionId } from "./types"
 
 export type Element = "shock" | "water" | "fire" | "seed" | "crystal" | "bleed" | "fracture" | "corrode" | "mark" | "veil" | "root" | "trap" | "bomb"
@@ -57,6 +57,8 @@ export function deckReactions(card: Card, deck: Card[]): ReactionId[] {
 
 export function predictReactions(cs: CombatState, card: Card, tgt: Hex | null): ReactionId[] {
   const els = cardElements(card)
+  if (surgeReady(cs, card)) els.add("shock")
+  else els.delete("shock")
   if (!els.size) return []
   const cells = affectedCells(cs, card, tgt)
   const out = new Set<ReactionId>()

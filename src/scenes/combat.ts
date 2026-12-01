@@ -35,6 +35,7 @@ import {
   focusThreshold,
   surgeReady,
   surgeVictims,
+  arcReach,
   type Snap,
 } from "../game/combat"
 import { BALANCE, retargetEvery } from "../game/balance"
@@ -621,7 +622,7 @@ export class CombatScene extends Scene {
         if (this.preview) {
           const cells = affectedCells(cs, card, this.preview)
           for (const h of cells) put(h, "affect")
-          if (surgeReady(cs, card)) for (const v of surgeVictims(cs, cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u))) put(v.pos, "affect")
+          if (surgeReady(cs, card)) for (const v of surgeVictims(cs, cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u), arcReach(card))) put(v.pos, "affect")
           put(this.preview, "select")
         } else if (card.target.kind === "nova" || card.target.kind === "self") {
           for (const h of affectedCells(cs, card, null)) put(h, "affect")

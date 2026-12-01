@@ -471,14 +471,16 @@ describe("cross-lineage hooks", () => {
     expect(cs.enemies[0].root).toBe(1)
   })
 
-  it("water conducts the arc to every enemy in water", () => {
+  it("arc extends the overcharge reach", () => {
     const run = setup()
     const cs = run.combat!
-    cs.cells[key({ q: 1, r: 1 })].t = "water"
-    cs.cells[key({ q: 6, r: 1 })].t = "water"
-    cs.enemies.push(enemy("e2", 6, 1))
-    playCard(cs, run, card([{ k: "zap", n: 2 }]), { q: 1, r: 1 })
-    expect(cs.enemies[1].hp).toBeLessThan(20)
+    cs.enemies.push(enemy("e2", 3, 1))
+    cs.charge = 3
+    playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[1].hp).toBe(20)
+    cs.charge = 3
+    playCard(cs, run, card([{ k: "dmg", n: 1 }, { k: "zap", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[1].hp).toBe(16)
   })
 })
 
@@ -632,7 +634,8 @@ describe("synergy dimension", () => {
     const cs = run.combat!
     for (const q of [1, 2, 3]) cs.cells[key({ q, r: 1 })].t = "water"
     cs.enemies.push(enemy("e2", 3, 1))
-    playCard(cs, run, card([{ k: "zap", n: 2 }]), { q: 1, r: 1 })
+    cs.charge = 3
+    playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies.every((e) => e.stun === 1)).toBe(true)
     expect(run.unlocked).toContain("react:electrocute")
   })

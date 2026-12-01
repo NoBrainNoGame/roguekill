@@ -222,7 +222,7 @@ function trace(cs: CombatState, from: Hex, d: number, range: number, stopAtUnits
 
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
-const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "fortune", "runeearth", "magnet", "ricochet", "hunt", "breach"].includes(e.k))
+const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "fortune", "runeearth", "magnet", "ricochet", "hunt", "breach"].includes(e.k))
 const isTargetAt = (cs: CombatState, card: Card, h: Hex) => isEnemyAt(cs, h) || (hurtsCrystals(card) && isCrystalAt(cs, h))
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
 const hasUnitEffect = (card: Card) => card.effects.some((e) => ["breach", "magnet", "ricochet", "dice", "hunt", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
@@ -960,16 +960,21 @@ function heroMoved(c: Ctx): void {
   fillGauge(c, 1)
 }
 
-export function surgeVictims(cs: CombatState, targets: Unit[]): Unit[] {
+export function arcReach(card: Card): number {
+  const arc = card.effects.reduce((n, e) => n + (e.k === "zap" ? e.n : 0), 0)
+  return 1 + Math.min(3, arc)
+}
+
+export function surgeVictims(cs: CombatState, targets: Unit[], reach = 1): Unit[] {
   const out: Unit[] = []
   const add = (v: Unit) => {
     if (v.hp > 0 && cs.enemies.includes(v) && !out.includes(v)) out.push(v)
   }
   for (const u of targets) {
     if (u.hp > 0 && cs.enemies.includes(u)) add(u)
-    for (const v of cs.enemies) if (dist(v.pos, u.pos) === 1) add(v)
+    for (const v of cs.enemies) if (dist(v.pos, u.pos) <= reach) add(v)
   }
-  for (const v of cs.enemies) if (dist(v.pos, cs.hero.pos) === 1) add(v)
+  for (const v of cs.enemies) if (dist(v.pos, cs.hero.pos) <= reach) add(v)
   return out
 }
 
@@ -1030,7 +1035,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   const chainBonus = cs.cardsThisTurn
   const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
   const bonus = chain ? chain.n * chainBonus : 0
-  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "chord", "moonward", "vanish", "waltz", "magnet", "ricochet", "hunt", "breach"].includes(e.k))
+  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "chord", "moonward", "vanish", "waltz", "magnet", "ricochet", "hunt", "breach"].includes(e.k))
   const power = usesPower ? (cs.empower ?? 0) : 0
   if (power) cs.empower = 0
   const atk = attackBonusNow(cs, run, c.mods) + ((cs.veil ?? 0) > 0 && hasPerk(cs, "shadow") ? 3 : 0)
@@ -1299,12 +1304,6 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         }
         break
       case "zap":
-        for (const u of alive) {
-          dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect, el: "shock" })
-          const near = cs.enemies.filter((v) => v !== u && v.hp > 0 && dist(v.pos, u.pos) <= 2).sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos)).slice(0, 2)
-          if (onWater(cs, u)) for (const v of cs.enemies) if (v !== u && v.hp > 0 && onWater(cs, v) && !near.includes(v)) near.push(v)
-          for (const v of near) dealtTotal += damage(c, v, e.n, { kind: "normal", unit: hero, indirect: true, el: "shock" })
-        }
         break
       case "static":
         addCharge(c, 1)
@@ -1689,8 +1688,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (cardHasAspect(card, "thunder")) addCharge(c, 1)
     if ((cs.charge ?? 0) >= 3 && dealtTotal > 0) {
       cs.charge! -= 3
-      const victims = surgeVictims(cs, units)
-      clog(c, "good", (l) => (l === "fr" ? `Surcharge (3 Charges consommées) : ${BALANCE.surge} dégâts à la cible, aux ennemis collés à elle et aux ennemis collés à toi (${victims.length} touché${victims.length > 1 ? "s" : ""}).` : `Overcharge (3 Charges spent): ${BALANCE.surge} damage to the target, enemies next to it and enemies next to you (${victims.length} hit).`))
+      const victims = surgeVictims(cs, units, arcReach(card))
+      const reach = arcReach(card)
+      clog(c, "good", (l) => (l === "fr" ? `Surcharge (3 Charges consommées) : ${BALANCE.surge} dégâts à la cible et aux ennemis à ${reach} case${reach > 1 ? "s" : ""} ou moins d'elle ou de toi${reach > 1 ? " (Arc électrique)" : ""} — ${victims.length} touché${victims.length > 1 ? "s" : ""}.` : `Overcharge (3 Charges spent): ${BALANCE.surge} damage to the target and enemies within ${reach} cell${reach > 1 ? "s" : ""} of it or you${reach > 1 ? " (Arc)" : ""} — ${victims.length} hit.`))
       c.ev.push({ t: "blast", cells: victims.map((v) => ({ ...v.pos })) })
       for (const v of victims) if (v.hp > 0) damage(c, v, BALANCE.surge, { kind: "normal", unit: hero, indirect: true, el: "shock", label: { fr: "Surcharge", en: "Overcharge" } })
     }
@@ -2282,7 +2282,7 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   return u
 }
 
-const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "dissolve", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "tremor", "aftershock", "waltz", "magnet", "ricochet", "hunt", "breach"])
+const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "frenzy", "ambush", "resonance", "silver", "discharge", "dissolve", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "tremor", "aftershock", "waltz", "magnet", "ricochet", "hunt", "breach"])
 
 export function isAreaCard(card: Card): boolean {
   const k = card.target.kind

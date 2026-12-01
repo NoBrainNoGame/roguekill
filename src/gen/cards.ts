@@ -92,7 +92,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "zap", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach"])
+const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -259,6 +259,8 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 2.5
     case "syncopate":
       return 3
+    case "zap":
+      return 1.6 * e.n
     case "lifesteal":
       return 2
     case "push":
@@ -387,7 +389,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "bleed", aspect: "blood", kind: "skill", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("bleed", 1, 1)] }, rider: { needs: "unit", spec: () => S("bleed", 0.4, 1) } },
   { id: "transfuse", aspect: "blood", kind: "skill", main: { targets: ["self"], specs: () => [S("block", 1), F({ k: "transfuse" })], costs: [1, 2] } },
   { id: "frenzy", aspect: "blood", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("frenzy", 1)] } },
-  { id: "zap", aspect: "thunder", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("zap", 1)] } },
+  { id: "zap", aspect: "thunder", kind: "attack", main: { targets: ["ranged", "line", "adjacent"], specs: (r) => [S("dmg", 1), F({ k: "zap", n: r.int(1, 2) })] }, rider: { needs: "dmg", spec: (r) => F({ k: "zap", n: r.int(1, 2) }) } },
   { id: "static", aspect: "thunder", kind: "skill", rider: { needs: "any", spec: () => F({ k: "static" }) } },
   { id: "overload", aspect: "thunder", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "overload" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
   { id: "discharge", aspect: "thunder", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("discharge", 1, 1, 3)], costs: [1, 2], minRarity: "rare" } },
