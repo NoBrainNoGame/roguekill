@@ -2425,11 +2425,25 @@ export class CombatScene extends Scene {
     if (!cell) return
     const tr = TERRAIN[cell.t]
     const danger = dangerMap(cs).get(key(h))
-    const lines = [tr.desc[lang]]
+    const lines: (string | InspectLine)[] = [tr.desc[lang]]
     if (cell.t === "crystal") lines.unshift(`${t("hp")} ${crystalHp(cs, h)}/${BALANCE.crystalHp}`)
     if (cell.t === "seed") lines.unshift(lang === "fr" ? `Croissance ${(cell.g ?? 0) + 1}/${BALANCE.seedGrowth}` : `Growth ${(cell.g ?? 0) + 1}/${BALANCE.seedGrowth}`)
     if (cell.t === "bomb") lines.unshift(lang === "fr" ? `Explose dans ${2 - (cell.g ?? 0)} tour(s)` : `Explodes in ${2 - (cell.g ?? 0)} turn(s)`)
-    if (danger) lines.push(lang === "fr" ? `Menacée : ${danger.dmg} dégâts.` : `Threatened: ${danger.dmg} damage.`)
+    if (danger) {
+      lines.push({ text: lang === "fr" ? `Menacée : ${danger.dmg} dégâts au total.` : `Threatened: ${danger.dmg} damage in total.`, color: palette.accent })
+      cs.enemies.forEach((u, idx) => {
+        if (u.stun > 0 || isVeiled(cs, u)) return
+        for (const it of u.intents) {
+          const area = intentArea(cs, u, it)
+          if (!area.cells.some((c) => eq(c, h))) continue
+          const sp = speciesOf(cs, u)
+          const name = sp ? sp.name[lang] : "?"
+          const zone = area.cells.length > 1 ? (lang === "fr" ? ` — zone de ${area.cells.length} cases` : ` — ${area.cells.length}-cell area`) : ""
+          lines.push({ text: `▸ ${name} (${lang === "fr" ? "agit en" : "acts"} ${idx + 1}${lang === "fr" ? "e" : ""})${zone}${area.tracking ? (lang === "fr" ? ", te suit" : ", tracks you") : ""}`, color: PAPER, size: 15 })
+          lines.push({ text: intentText(it, lang), color: 0xa9a59b, size: 14 })
+        }
+      })
+    }
     inspect(tr.name[lang], lines, { icon: tileTexture(cell.t, cell.deco), iconScale: 2, stack: top !== undefined, top })
   }
 }
