@@ -898,9 +898,9 @@ function heroMoved(c: Ctx): void {
 }
 
 export function surgeReady(cs: CombatState, card: Card): boolean {
-  if (!cardHasAspect(card, "thunder") || !card.effects.some((e) => DAMAGING.has(e.k))) return false
+  if (!card.effects.some((e) => DAMAGING.has(e.k)) || card.effects.some((e) => e.k === "discharge")) return false
   const extra = card.effects.reduce((n, e) => n + (e.k === "static" ? 1 : e.k === "overload" ? Math.max(1, cs.charge ?? 0) : 0), 0)
-  return (cs.charge ?? 0) + 1 + extra >= 3 && !card.effects.some((e) => e.k === "discharge")
+  return (cs.charge ?? 0) + (cardHasAspect(card, "thunder") ? 1 : 0) + extra >= 3
 }
 
 export function timing(cs: CombatState): number {
@@ -1582,7 +1582,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     cs.cardsThisTurn += 1
     cs.lastCost = cost
     if (cardHasAspect(card, "thunder")) addCharge(c, 1)
-    if ((cs.charge ?? 0) >= 3 && dealtTotal > 0 && cardHasAspect(card, "thunder")) {
+    if ((cs.charge ?? 0) >= 3 && dealtTotal > 0) {
       cs.charge! -= 3
       clog(c, "good", (l) => (l === "fr" ? "Surcharge : l'éclair saute aux ennemis voisins." : "Overcharge: lightning jumps to nearby enemies."))
       for (const u of units) for (const v of [...cs.enemies]) if (v !== u && v.hp > 0 && dist(v.pos, u.pos) === 1) damage(c, v, BALANCE.surge, { kind: "normal", unit: hero, indirect: true, el: "shock", label: { fr: "Surcharge", en: "Overcharge" } })

@@ -807,7 +807,7 @@ export class CombatScene extends Scene {
     const reacts = tgtNow || card.target.kind === "self" || card.target.kind === "nova" ? predictReactions(this.cs, card, tgtNow) : []
     const thunder = cardHasAspect(card, "thunder")
     const ch = this.cs.charge ?? 0
-    const chargeLine = !thunder
+    const chargeLine = !thunder && !surgeReady(this.cs, card)
       ? ""
       : surgeReady(this.cs, card)
         ? lang === "fr" ? `⚡ Surcharge : ${BALANCE.surge} aux ennemis collés aux cibles` : `⚡ Overcharge: ${BALANCE.surge} to enemies next to targets`
@@ -2260,7 +2260,7 @@ export class CombatScene extends Scene {
     }
 
     const res: string[] = []
-    if (cs.charge) res.push(fr ? `Charges : ${cs.charge}/3. Chaque carte Tonnerre en ajoute 1 ; à 3, une attaque Tonnerre qui touche déclenche une Surcharge (${BALANCE.surge} dégâts aux ennemis collés à ses cibles) et consomme 3 Charges.` : `Charges: ${cs.charge}/3. Every Thunder card adds 1; at 3, a Thunder attack that hits triggers an Overcharge (${BALANCE.surge} damage to enemies next to its targets) and spends 3 Charges.`)
+    if (cs.charge) res.push(fr ? `Charges : ${cs.charge}/3. Chaque carte Tonnerre en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (${BALANCE.surge} dégâts aux ennemis collés à ses cibles) et consomme 3 Charges.` : `Charges: ${cs.charge}/3. Every Thunder card adds 1; at 3, any attack that hits triggers an Overcharge (${BALANCE.surge} damage to enemies next to its targets) and spends 3 Charges.`)
     if (cs.runes?.length) res.push(fr ? `Runes : ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} élément(s) ce tour.` : `Runes: ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} element(s) this turn.`)
     if (cs.loaded) res.push(fr ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
     if (cs.veil) res.push(fr ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")

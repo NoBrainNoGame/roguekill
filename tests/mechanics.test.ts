@@ -728,3 +728,18 @@ describe("tempo lineage", () => {
     expect(cs.energy).toBe(energy + 1)
   })
 })
+
+describe("overcharge", () => {
+  it("any damaging card releases 3 charges, only thunder cards add charges", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies.push(enemy("e2", 2, 1))
+    cs.charge = 2
+    playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.charge).toBe(2)
+    cs.charge = 3
+    playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.charge).toBe(0)
+    expect(cs.enemies[1].hp).toBe(16)
+  })
+})
