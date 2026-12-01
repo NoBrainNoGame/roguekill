@@ -1,8 +1,66 @@
-import { ColorMatrixFilter, Container, Graphics } from "pixi.js"
+import { Container, Filter, GlProgram, Graphics } from "pixi.js"
 import { G, W } from "../engine/services"
 
 let layer: Container | null = null
-let rainbow: ColorMatrixFilter | null = null
+let prism: Filter | null = null
+let prismOn = false
+let strength = 0
+
+const PRISM_VERTEX = `in vec2 aPosition;
+out vec2 vTextureCoord;
+uniform vec4 uInputSize;
+uniform vec4 uOutputFrame;
+uniform vec4 uOutputTexture;
+vec4 filterVertexPosition(void){
+  vec2 position = aPosition * uOutputFrame.zw + uOutputFrame.xy;
+  position.x = position.x * (2.0 / uOutputTexture.x) - 1.0;
+  position.y = position.y * (2.0*uOutputTexture.z / uOutputTexture.y) - uOutputTexture.z;
+  return vec4(position, 0.0, 1.0);
+}
+vec2 filterTextureCoord(void){ return aPosition * (uOutputFrame.zw * uInputSize.zw); }
+void main(void){ gl_Position = filterVertexPosition(); vTextureCoord = filterTextureCoord(); }`
+
+const PRISM_FRAGMENT = `in vec2 vTextureCoord;
+out vec4 finalColor;
+uniform sampler2D uTexture;
+uniform highp vec4 uInputSize;
+uniform float uTime;
+uniform float uStrength;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec3 hsv(float h, float s, float v){
+  vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+  return v * mix(vec3(1.0), k, s);
+}
+void main(){
+  float s = uStrength;
+  float t = uTime;
+  vec2 px = vTextureCoord * uInputSize.xy;
+  vec2 warp = vec2(sin(px.y * 0.021 + t * 2.3), cos(px.x * 0.018 + t * 1.9)) * 3.5 * s;
+  vec2 uv = (px + warp) * uInputSize.zw;
+  float ab = 2.0 * s * uInputSize.z;
+  vec4 c = texture(uTexture, uv);
+  float cr = texture(uTexture, uv + vec2(ab, 0.0)).r;
+  float cb = texture(uTexture, uv - vec2(ab, 0.0)).b;
+  vec3 base = c.a > 0.0 ? vec3(cr, c.g, cb) / max(c.a, 0.001) : vec3(0.0);
+  float lum = dot(base, vec3(0.299, 0.587, 0.114));
+  float hue = fract(px.x * 0.0011 + px.y * 0.0017 - t * 0.22 + sin(px.y * 0.009 + t * 1.3) * 0.08 + sin(px.x * 0.013 - t) * 0.05);
+  vec3 rb = hsv(hue, 0.8, 1.0);
+  vec3 col = mix(base, base * 0.45 + rb * (0.25 + lum * 0.95), 0.6 * s);
+  float d = fract((px.x * 0.7 + px.y) * 0.0032 - t * 0.33);
+  float streak = smoothstep(0.0, 0.015, d) * (1.0 - smoothstep(0.015, 0.05, d));
+  vec3 prismc = hsv(fract(hue + 0.5), 0.35, 1.0);
+  col += prismc * streak * (0.25 + lum) * 0.55 * s;
+  float glow = (0.05 + 0.05 * sin(px.y * 0.02 + t * 2.0)) * s;
+  vec2 cell = floor((px + vec2(0.0, t * 26.0)) / 22.0);
+  float r = hash(cell);
+  vec2 center = (cell + vec2(hash(cell + 3.1), hash(cell + 7.7))) * 22.0 - vec2(0.0, t * 26.0);
+  float tw = pow(max(0.0, sin(t * 3.2 + r * 6.283)), 14.0);
+  float spark = r > 0.62 ? tw * smoothstep(2.2, 0.0, length(px - center)) : 0.0;
+  vec3 sparkc = mix(vec3(1.0), hsv(r, 0.5, 1.0), 0.5);
+  float a = max(c.a, max(glow, spark * s));
+  vec3 outc = col * c.a + rb * glow * (1.0 - c.a) + sparkc * spark * s;
+  finalColor = vec4(outc, a);
+}`
 let rainbowUntil = 0
 let rainbowSticky = false
 let ticking = false
@@ -64,19 +122,34 @@ function ensureTicker(): void {
 
 function tickRainbow(now: number): void {
   const on = rainbowSticky || now < rainbowUntil
-  if (!on) {
-    if (rainbow && G.scenes.filters) {
-      G.scenes.filters = (G.scenes.filters as unknown as ColorMatrixFilter[]).filter((f) => f !== rainbow)
-      rainbow = null
+  strength += ((on ? 1 : 0) - strength) * 0.08
+  if (!on && strength < 0.02) {
+    strength = 0
+    if (prismOn) {
+      G.scenes.filters = ((G.scenes.filters as unknown as Filter[] | null) ?? []).filter((f) => f !== prism)
+      G.scenes.filterArea = undefined as unknown as typeof G.scenes.filterArea
+      prismOn = false
     }
     return
   }
-  if (!rainbow) {
-    rainbow = new ColorMatrixFilter()
-    const cur = (G.scenes.filters as unknown as ColorMatrixFilter[] | null) ?? []
-    G.scenes.filters = [...cur, rainbow]
+  if (!prism) {
+    try {
+      prism = new Filter({
+        glProgram: new GlProgram({ vertex: PRISM_VERTEX, fragment: PRISM_FRAGMENT, name: "prism" }),
+        resources: { prismUniforms: { uTime: { value: 0, type: "f32" }, uStrength: { value: 0, type: "f32" } } },
+      })
+    } catch {
+      return
+    }
   }
-  rainbow.hue((now / 6) % 360, false)
+  if (!prismOn) {
+    G.scenes.filters = [...((G.scenes.filters as unknown as Filter[] | null) ?? []), prism]
+    G.scenes.filterArea = G.app.screen
+    prismOn = true
+  }
+  const u = prism.resources.prismUniforms.uniforms
+  u.uTime = now / 1000
+  u.uStrength = strength
 }
 
 export function screenFlash(color: number, alpha = 0.35, ms = 380): void {
