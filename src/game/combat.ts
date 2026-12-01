@@ -799,6 +799,7 @@ function enterRift(c: Ctx, u: Unit): boolean {
   u.pos = to
   c.ev.push({ t: "teleport", id: u.id, from, to })
   triggerRelics(c, "riftUsed")
+  if (u === c.cs.hero && c.cs.phase === "player" && !c.enemyTurn) heroMoved(c)
   return true
 }
 
@@ -1548,7 +1549,9 @@ function openPortal(c: Ctx, tgt: Hex): void {
     const cl = cellAt(cs, h)
     return !!cl && (cl.t === "floor" || cl.t === "ember")
   }
-  let home: Hex | undefined = okCell(cs.hero.pos) ? cs.hero.pos : neighbors(cs.hero.pos).find((h) => okCell(h) && !unitAt(cs, h) && !eq(h, tgt))
+  const free = neighbors(cs.hero.pos).filter((h) => okCell(h) && !unitAt(cs, h) && !eq(h, tgt))
+  free.sort((a, b) => dist(a, tgt) - dist(b, tgt))
+  const home: Hex | undefined = free[0]
   if (!home || !okCell(tgt) || eq(home, tgt)) return
   const a = cellAt(cs, home)
   const b = cellAt(cs, tgt)

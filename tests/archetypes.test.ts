@@ -89,15 +89,17 @@ describe("entropy", () => {
 })
 
 describe("rift", () => {
-  it("portal links your cell and the target; pushed enemies come out the other side", () => {
+  it("portal opens next to you and at the target; pushed enemies come out the other side", () => {
     const run = setup()
     const cs = run.combat!
-    cs.hero.pos = { q: 2, r: 1 }
-    cs.enemies[0].pos = { q: 3, r: 1 }
+    cs.hero.pos = { q: 1, r: 1 }
+    cs.enemies[0].pos = { q: 3, r: 2 }
     playCard(cs, run, card([{ k: "portal" }], { kind: "cell", range: 5, needsEmpty: true }, "skill"), { q: 5, r: 0 })
+    expect(cs.cells[key({ q: 1, r: 1 })].t).toBe("floor")
     expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("rift")
     expect(cs.cells[key({ q: 5, r: 0 })].pair).toBe(key({ q: 2, r: 1 }))
     cs.hero.pos = { q: 4, r: 1 }
+    cs.enemies[0].pos = { q: 3, r: 1 }
     playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 3, r: 1 })
     expect(cs.enemies[0].pos).toEqual({ q: 5, r: 0 })
     playCard(cs, run, card([{ k: "portal" }], { kind: "cell", range: 5, needsEmpty: true }, "skill"), { q: 1, r: 2 })
