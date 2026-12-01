@@ -1,4 +1,4 @@
-import { type Chip, Sequence, Wait, easeInQuad, linear } from "@ghom/booyah"
+import { type Chip, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@ghom/booyah"
 import { Container, type FederatedPointerEvent, Graphics, Rectangle, Sprite, type Text } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
 import { buzz } from "../engine/haptics"
@@ -44,6 +44,7 @@ import { relicStrip } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, toast, txt } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
+import { quip, type QuipKind } from "../game/quips"
 import { burnFx, damageFlash, healFx, rainbowPulse } from "../ui/screenfx"
 import { applyRunAccent } from "./menus"
 
@@ -1350,7 +1351,7 @@ export class CombatScene extends Scene {
     this.drawHand()
     this.drawBar()
     this.drawHud()
-    await this.animate(ev)
+    await this.animate(ev, "play")
   }
 
   private dragStart(card: Card, e: FederatedPointerEvent): void {
@@ -1474,16 +1475,133 @@ export class CombatScene extends Scene {
     for (const ch of this.intents.removeChildren()) ch.destroy({ children: true })
     for (const ch of this.overlays.removeChildren()) ch.destroy()
     this.drawBar()
-    await this.animate(ev)
+    await this.animate(ev, "enemy")
   }
 
-  private async animate(ev: GameEvent[]): Promise<void> {
+  private lastQuip = 0
+  private comboTurn = -1
+  private lastDeath: { x: number; y: number } | null = null
+
+  private planDrama(ev: GameEvent[], src: "play" | "enemy" | "other"): { at: number; kind: QuipKind; id?: string; hex?: Hex } | null {
+    const cs = this.cs
+    const now = performance.now()
+    const phase2 = ev.findIndex((e) => e.t === "text" && e.text.fr === "Phase 2")
+    if (phase2 >= 0) return { at: phase2, kind: "phase2", hex: (ev[phase2] as { at: Hex }).at }
+    if (now - this.lastQuip < 3000) return null
+    if (src === "play") {
+      const kills: number[] = []
+      ev.forEach((e, i) => {
+        if (e.t === "death" && e.id !== "hero" && !e.illusion && !e.id.startsWith("a")) kills.push(i)
+      })
+      if (kills.length >= 2) return { at: kills[kills.length - 1], kind: "multiKill" }
+      let big = -1
+      ev.forEach((e, i) => {
+        if (e.t === "damage" && e.id !== "hero" && e.amount >= 14 && (big < 0 || e.amount > (ev[big] as { amount: number }).amount)) big = i
+      })
+      if (big >= 0) {
+        const id = (ev[big] as { id: string }).id
+        const died = ev.slice(big).some((e) => e.t === "death" && e.id === id)
+        const target = cs.enemies.find((u) => u.id === id)
+        return { at: big, kind: died && !target && (ev[big] as { amount: number }).amount >= 22 ? "overkill" : "bigHit", id }
+      }
+      if (ev.filter((e) => e.t === "relic").length >= 3) return { at: ev.length - 1, kind: "synergy" }
+      if (cs.cardsThisTurn >= 5 && this.comboTurn !== cs.turn) {
+        this.comboTurn = cs.turn
+        return { at: ev.length - 1, kind: "combo" }
+      }
+    }
+    if (src === "enemy" && cs.hero.hp > 0) {
+      let taken = 0
+      for (const e of ev) if (e.t === "damage" && e.id === "hero") taken += e.amount
+      if (taken >= 5 && cs.hero.hp <= cs.hero.maxHp * 0.15) return { at: ev.length - 1, kind: "closeCall", id: "hero" }
+      if (taken >= cs.hero.maxHp * 0.35) return { at: ev.length - 1, kind: "ouch", id: "hero" }
+    }
+    return null
+  }
+
+  private zoomTo(focus: () => { x: number; y: number } | null, scale: number, inMs: number, holdMs: number, outMs: number): Chip {
+    const b = this.board
+    const bx = Math.floor((W - BOARD_W) / 2)
+    const by = this.boardY
+    let p: { x: number; y: number } | null | undefined
+    const set = (s: number) => {
+      if (p === undefined) p = focus()
+      if (b.destroyed || !p) return
+      b.scale.set(s)
+      b.position.set(bx + p.x * (1 - s), by + p.y * (1 - s))
+    }
+    return new Sequence([
+      tween(inMs, (k) => set(1 + (scale - 1) * k), easeOutQuad),
+      new Wait(holdMs),
+      tween(outMs, (k) => set(scale - (scale - 1) * k), easeInQuad),
+      safeLambda(() => {
+        if (b.destroyed) return
+        b.scale.set(1)
+        b.position.set(bx, by)
+      }),
+    ])
+  }
+
+  private quipText(text: string, ms: number, big = false): void {
+    const c = new Container()
+    const size = big ? 30 : 24
+    const sh = txt(text, { size, title: true, ax: 0.5, ay: 0.5, color: palette.accent, wrap: W - 40, align: "center" })
+    sh.position.set(3, 3)
+    const tt = txt(text, { size, title: true, ax: 0.5, ay: 0.5, color: PAPER, wrap: W - 40, align: "center" })
+    const bg = new Graphics()
+    bg.rect(-tt.width / 2 - 14, -tt.height / 2 - 8, tt.width + 28, tt.height + 16).fill({ color: INK, alpha: 0.82 })
+    bg.rect(-tt.width / 2 - 14, tt.height / 2 + 6, tt.width + 28, 2).fill({ color: palette.accent })
+    c.addChild(bg, sh, tt)
+    c.position.set(W / 2, this.boardY + (big ? 72 : 48))
+    c.rotation = (Math.random() - 0.5) * 0.12
+    this.root.addChild(c)
+    this.spawn(
+      new Sequence([
+        tween(140, (k) => !c.destroyed && c.scale.set(0.4 + k * 0.8), easeOutQuad),
+        tween(90, (k) => !c.destroyed && c.scale.set(1.2 - k * 0.2)),
+        new Wait(ms),
+        tween(220, (k) => {
+          if (c.destroyed) return
+          c.alpha = 1 - k
+          c.y -= 0.6
+        }),
+        safeLambda(() => !c.destroyed && c.destroy({ children: true })),
+      ]),
+    )
+  }
+
+  private dramaChip(kind: QuipKind, focus: () => { x: number; y: number } | null): Chip {
+    const strong = kind === "multiKill" || kind === "overkill" || kind === "phase2"
+    return new Sequence([
+      safeLambda(() => {
+        this.lastQuip = performance.now()
+        this.quipText(quip(kind, getLang()), strong ? 900 : 700)
+        this.shake(strong ? 7 : 4)
+        triggerGlitch(strong ? 0.5 : 0.25, 160)
+        buzz(strong ? [30, 20, 50] : 25)
+      }),
+      this.zoomTo(focus, strong ? 1.22 : 1.14, 140, strong ? 520 : 380, 260),
+    ])
+  }
+
+  private async animate(ev: GameEvent[], src: "play" | "enemy" | "other" = "other"): Promise<void> {
     this.relicCombo = 0
     const chips: Chip[] = []
-    for (const e of ev) {
+    const drama = this.planDrama(ev, src)
+    ev.forEach((e, i) => {
       const c = this.eventChip(e)
       if (c) chips.push(c)
-    }
+      if (drama && drama.at === i) {
+        chips.push(
+          this.dramaChip(drama.kind, () => {
+            if (drama.hex) return this.px(drama.hex)
+            const id = drama.id ?? (e as { id?: string }).id
+            const v = id ? this.views.get(id) : undefined
+            return v && !v.c.destroyed ? { x: v.c.x, y: v.c.y } : this.lastDeath
+          }),
+        )
+      }
+    })
     if (chips.length) await this.play(new Sequence(chips))
     this.syncUnits()
     this.refresh()
@@ -1494,7 +1612,14 @@ export class CombatScene extends Scene {
     if (this.ending) return
     this.ending = true
     const won = this.cs.phase === "won"
-    if (won) rainbowPulse(1800)
+    const boss = this.cs.kind === "boss"
+    const heroV = this.views.get("hero")
+    const focus = won ? this.lastDeath : heroV && !heroV.c.destroyed ? { x: heroV.c.x, y: heroV.c.y } : null
+    this.lastQuip = performance.now()
+    this.quipText(quip(won ? (boss ? "bossWin" : "win") : "lose", getLang()), won ? 1100 : 1500, true)
+    this.shake(won ? (boss ? 9 : 5) : 8)
+    if (focus) this.spawn(this.zoomTo(() => focus, won ? 1.25 : 1.35, 220, won ? 900 : 1300, 400))
+    if (won) rainbowPulse(boss ? 3200 : 1800)
     this.banner(won ? t("victoryCombat") : t("gameOver"))
     audio.play(won ? "reward" : "death")
     if (!won) {
@@ -1761,6 +1886,7 @@ export class CombatScene extends Scene {
           this.sfx("death"),
           safeLambda(() => {
             if (e.id !== "hero") buzz(15)
+            if (e.id !== "hero") this.lastDeath = { x: v.c.x, y: v.c.y }
           }),
           tween(320, (k) => {
             v.c.alpha = 1 - k
