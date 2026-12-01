@@ -1,7 +1,46 @@
 import { Container, Filter, GlProgram, Graphics } from "pixi.js"
 import { G, W } from "../engine/services"
+import { palette } from "../gfx/palette"
 
 let layer: Container | null = null
+let scan: Filter | null = null
+let scanOn = false
+let scanStrength = 0
+let scanSticky = false
+
+const SCAN_FRAGMENT = `in vec2 vTextureCoord;
+out vec4 finalColor;
+uniform sampler2D uTexture;
+uniform highp vec4 uInputSize;
+uniform float uTime;
+uniform float uStrength;
+uniform vec3 uColor;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main(){
+  float s = uStrength;
+  float t = uTime;
+  vec2 px = vTextureCoord * uInputSize.xy;
+  float h = uInputSize.y;
+  float sweep = fract(t * 0.55) * (h + 160.0) - 80.0;
+  float dy = px.y - sweep;
+  float near = exp(-abs(dy) / 28.0);
+  float jit = (hash(vec2(floor(px.y / 3.0), floor(t * 30.0))) - 0.5) * 10.0 * near * s;
+  vec2 uv = (px + vec2(jit, 0.0)) * uInputSize.zw;
+  vec4 c = texture(uTexture, uv);
+  vec3 base = c.a > 0.0 ? c.rgb / max(c.a, 0.001) : vec3(0.0);
+  float line = mod(floor(px.y), 3.0) < 1.0 ? 0.82 : 1.0;
+  base *= mix(1.0, line, s);
+  vec2 blk = floor(px / 10.0);
+  float flick = step(0.985, hash(blk + floor(t * 12.0))) * s;
+  base = mix(base, uColor * (0.5 + dot(base, vec3(0.33))), flick * 0.8);
+  float band = exp(-abs(dy) / 3.0);
+  float trail = dy < 0.0 ? exp(dy / 60.0) * 0.18 : 0.0;
+  float glow = (band * 0.9 + trail) * s;
+  float a = max(c.a, glow * 0.7 + flick * 0.4);
+  vec3 outc = base * c.a + uColor * glow + uColor * flick * 0.3 * (1.0 - c.a);
+  finalColor = vec4(outc, a);
+}`
+
 let prism: Filter | null = null
 let prismOn = false
 let strength = 0
@@ -51,11 +90,18 @@ void main(){
   vec3 prismc = hsv(fract(hue + 0.5), 0.35, 1.0);
   col += prismc * streak * (0.25 + lum) * 0.55 * s;
   float glow = (0.05 + 0.05 * sin(px.y * 0.02 + t * 2.0)) * s;
-  vec2 cell = floor((px + vec2(0.0, t * 26.0)) / 22.0);
+  float unit = max(1.0, uInputSize.y / 900.0);
+  float cs2 = 26.0 * unit;
+  vec2 drift = vec2(sin(t * 0.7) * 6.0 * unit, t * 34.0 * unit);
+  vec2 cell = floor((px + drift) / cs2);
   float r = hash(cell);
-  vec2 center = (cell + vec2(hash(cell + 3.1), hash(cell + 7.7))) * 22.0 - vec2(0.0, t * 26.0);
-  float tw = pow(max(0.0, sin(t * 3.2 + r * 6.283)), 14.0);
-  float spark = r > 0.62 ? tw * smoothstep(2.2, 0.0, length(px - center)) : 0.0;
+  vec2 center = (cell + vec2(0.2 + 0.6 * hash(cell + 3.1), 0.2 + 0.6 * hash(cell + 7.7))) * cs2 - drift;
+  float tw = pow(max(0.0, sin(t * 2.2 + r * 6.283)), 3.0);
+  vec2 dp = abs(px - center) / unit;
+  float core = smoothstep(4.5, 0.0, length(dp));
+  float cross = smoothstep(1.4, 0.0, min(dp.x, dp.y)) * smoothstep(14.0, 0.0, max(dp.x, dp.y));
+  float halo = smoothstep(10.0, 0.0, length(dp)) * 0.35;
+  float spark = r > 0.35 ? tw * clamp(core + cross + halo, 0.0, 1.0) * 2.2 : 0.0;
   vec3 sparkc = mix(vec3(1.0), hsv(r, 0.5, 1.0), 0.5);
   float a = max(c.a, max(glow, spark * s));
   vec3 outc = col * c.a + rb * glow * (1.0 - c.a) + sparkc * spark * s;
@@ -117,7 +163,46 @@ function ensureTicker(): void {
       p.g.scale.set(1 + k * 0.3)
     }
     tickRainbow(now)
+    tickScan(now)
   })
+}
+
+function tickScan(now: number): void {
+  scanStrength += ((scanSticky ? 1 : 0) - scanStrength) * 0.12
+  if (!scanSticky && scanStrength < 0.02) {
+    scanStrength = 0
+    if (scanOn) {
+      G.scenes.filters = ((G.scenes.filters as unknown as Filter[] | null) ?? []).filter((f) => f !== scan)
+      scanOn = false
+      if (!prismOn) G.scenes.filterArea = undefined as unknown as typeof G.scenes.filterArea
+    }
+    return
+  }
+  if (!scan) {
+    try {
+      scan = new Filter({
+        glProgram: new GlProgram({ vertex: PRISM_VERTEX, fragment: SCAN_FRAGMENT, name: "scan" }),
+        resources: { scanUniforms: { uTime: { value: 0, type: "f32" }, uStrength: { value: 0, type: "f32" }, uColor: { value: new Float32Array([1, 0.3, 0.6]), type: "vec3<f32>" } } },
+      })
+    } catch {
+      return
+    }
+  }
+  if (!scanOn) {
+    G.scenes.filters = [...((G.scenes.filters as unknown as Filter[] | null) ?? []), scan]
+    G.scenes.filterArea = G.app.screen
+    scanOn = true
+  }
+  const u = scan.resources.scanUniforms.uniforms
+  u.uTime = now / 1000
+  u.uStrength = scanStrength
+  const a = palette.accent
+  ;(u.uColor as Float32Array).set([((a >> 16) & 255) / 255, ((a >> 8) & 255) / 255, (a & 255) / 255])
+}
+
+export function setScan(on: boolean): void {
+  fxLayer()
+  scanSticky = on
 }
 
 function tickRainbow(now: number): void {
@@ -127,8 +212,8 @@ function tickRainbow(now: number): void {
     strength = 0
     if (prismOn) {
       G.scenes.filters = ((G.scenes.filters as unknown as Filter[] | null) ?? []).filter((f) => f !== prism)
-      G.scenes.filterArea = undefined as unknown as typeof G.scenes.filterArea
       prismOn = false
+      if (!scanOn) G.scenes.filterArea = undefined as unknown as typeof G.scenes.filterArea
     }
     return
   }

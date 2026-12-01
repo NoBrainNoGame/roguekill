@@ -1,7 +1,7 @@
 import { Composite, Lambda, Signal, Tween, type Chip, easeOutQuad } from "@ghom/booyah"
 import { Application, Container, Filter, type FederatedPointerEvent, GlProgram, Rectangle, TextureStyle } from "pixi.js"
 import { INK } from "../gfx/palette"
-import { setRainbow } from "../ui/screenfx"
+import { setRainbow, setScan } from "../ui/screenfx"
 import { audio } from "./audio"
 import { G, W, locked, persist, screenFor } from "./services"
 import { firstTime, Roulette } from "./roulette"
@@ -222,6 +222,7 @@ export abstract class Scene extends Composite {
     this._builtH = G.H
     G.scene = this
     setRainbow(false)
+    setScan(false)
     audio.setCombat(false)
     this.build()
   }
@@ -246,12 +247,13 @@ export abstract class Scene extends Composite {
   abstract build(): void
 
   protected rainbowWanted(): boolean {
-    return !!this.roulette
+    return false
   }
 
   protected _onTick(): void {
     this.roulette?.tick()
     setRainbow(this.rainbowWanted())
+    setScan(!!this.roulette)
   }
 
   startRoulette(key: string, onDone?: () => void): Roulette | null {

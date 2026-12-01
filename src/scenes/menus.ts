@@ -535,7 +535,7 @@ function groupDeck(deck: Card[]): { card: Card; count: number }[] {
 
 export class EndScene extends Scene {
   protected rainbowWanted(): boolean {
-    return G.run?.screen === "victory" || !!this.roulette
+    return G.run?.screen === "victory"
   }
 
   build(): void {

@@ -300,6 +300,7 @@ export class CombatScene extends Scene {
     const focus = { x: v.c.x, y: v.c.y }
     audio.play("glitch")
     triggerGlitch(0.9, 300)
+    rainbowPulse(3600)
     this.shake(8)
     buzz([40, 30, 80])
     this.spawn(this.zoomTo(() => focus, 1.7, 260, 3300, 380))
@@ -1687,6 +1688,7 @@ export class CombatScene extends Scene {
     return new Sequence([
       safeLambda(() => {
         this.lastQuip = performance.now()
+        if (strong || kind === "bigHit" || kind === "combo" || kind === "synergy") rainbowPulse(strong ? 1600 : 1000)
         this.quipText(quip(kind, getLang()), strong ? 900 : 700)
         this.shake(strong ? 7 : 4)
         triggerGlitch(strong ? 0.5 : 0.25, 160)
