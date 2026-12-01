@@ -37,6 +37,13 @@ class Synth {
   private droneNodes: AudioNode[] = []
   private droneOsc: OscillatorNode[] = []
   private droneTarget = { act: 1, corruption: 0 }
+  private beatBus: GainNode | null = null
+  private combat = false
+  private beatTimer = 0
+  private nextStep = 0
+  private step = 0
+  private section: { kind: "chop" | "bass" | "drums" | "full"; start: number; end: number } | null = null
+  private nextSection = 0
   enabled = true
 
   unlock(): void {
@@ -58,6 +65,16 @@ class Synth {
       const d = this.noise.getChannelData(0)
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
       this.startDrone()
+      const lp = this.ctx.createBiquadFilter()
+      lp.type = "lowpass"
+      lp.frequency.value = 4200
+      this.beatBus = this.ctx.createGain()
+      this.beatBus.gain.value = 0
+      this.beatBus.connect(lp).connect(this.master)
+      if (this.combat) {
+        this.combat = false
+        this.setCombat(true)
+      }
     }
     if (this.ctx.state === "suspended") void this.ctx.resume()
   }
@@ -240,6 +257,133 @@ class Synth {
     filter.connect(this.droneBus!)
     this.droneBus!.gain.setTargetAtTime(0.09, ctx.currentTime, 2)
     this.applyDrone()
+  }
+
+  setCombat(on: boolean): void {
+    if (this.combat === on) return
+    this.combat = on
+    if (!this.ctx) return
+    if (on) {
+      this.section = null
+      this.nextSection = this.ctx.currentTime + 14 + Math.random() * 16
+      if (!this.beatTimer) this.beatTimer = window.setInterval(() => this.schedule(), 60)
+    } else this.endSection()
+  }
+
+  private endSection(): void {
+    const ctx = this.ctx
+    if (!ctx) return
+    const t = ctx.currentTime
+    this.section = null
+    this.beatBus?.gain.setTargetAtTime(0, t, 0.8)
+    this.droneBus?.gain.cancelScheduledValues(t)
+    this.droneBus?.gain.setTargetAtTime(0.09, t, 0.6)
+  }
+
+  private schedule(): void {
+    const ctx = this.ctx
+    if (!ctx || !this.beatBus || !this.droneBus) return
+    if (!this.combat) {
+      clearInterval(this.beatTimer)
+      this.beatTimer = 0
+      return
+    }
+    const now = ctx.currentTime
+    const sixteenth = 60 / 172 / 4
+    if (!this.section && now >= this.nextSection) {
+      const kinds = ["chop", "chop", "bass", "drums", "full"] as const
+      const kind = kinds[Math.floor(Math.random() * kinds.length)]
+      const bars = Math.random() < 0.5 ? 8 : 12
+      this.section = { kind, start: now, end: now + bars * 16 * sixteenth }
+      this.nextStep = now + 0.05
+      this.step = 0
+      this.beatBus.gain.setTargetAtTime(1, now, 2.2)
+    }
+    const sec = this.section
+    if (!sec) return
+    if (now > sec.end) {
+      this.endSection()
+      this.nextSection = now + 25 + Math.random() * 35
+      return
+    }
+    const fadeOut = Math.max(0, Math.min(1, (sec.end - now) / 4))
+    while (this.nextStep < now + 0.25) {
+      const t = this.nextStep
+      const st = this.step % 16
+      const bar = Math.floor(this.step / 16)
+      const amt = Math.min(1, (t - sec.start) / 4) * fadeOut
+      if (sec.kind !== "drums") this.chopStep(t, st, sixteenth, amt)
+      if (sec.kind === "bass" || sec.kind === "full") this.bassStep(t, st, bar, sixteenth, amt)
+      if (sec.kind === "drums" || sec.kind === "full") this.drumStep(t, st, bar, sixteenth, amt)
+      this.nextStep += sixteenth
+      this.step++
+    }
+  }
+
+  private chopStep(t: number, st: number, len: number, amt: number): void {
+    const pattern = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0]
+    const g = this.droneBus!.gain
+    const hi = 0.09
+    const lo = 0.09 * (1 - 0.65 * amt)
+    g.setValueAtTime(pattern[st] ? hi : lo, t)
+    if (pattern[st]) g.setTargetAtTime(lo, t + len * 0.4, len * 0.6)
+  }
+
+  private bassStep(t: number, st: number, bar: number, len: number, amt: number): void {
+    const hits: Record<number, number> = { 0: 1, 3: 1, 6: 1.5, 10: 1, 13: bar % 2 ? 1.335 : 1 }
+    const m = hits[st]
+    if (!m) return
+    const ctx = this.ctx!
+    const base = ([55, 49, 41.2][Math.min(2, this.droneTarget.act - 1)] ?? 55) * m
+    const o = ctx.createOscillator()
+    o.type = "sine"
+    o.frequency.setValueAtTime(base, t)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(0.11 * amt, t + 0.01)
+    g.gain.setTargetAtTime(0, t + len * 1.4, 0.05)
+    o.connect(g).connect(this.beatBus!)
+    o.start(t)
+    o.stop(t + len * 3)
+  }
+
+  private drumStep(t: number, st: number, bar: number, len: number, amt: number): void {
+    const ctx = this.ctx!
+    if (st === 0 || st === 10) {
+      const o = ctx.createOscillator()
+      o.frequency.setValueAtTime(110, t)
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.12)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.09 * amt, t)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
+      o.connect(g).connect(this.beatBus!)
+      o.start(t)
+      o.stop(t + 0.2)
+    }
+    const snare = st === 4 || st === 12
+    const ghost = st === 7 || (st === 15 && bar % 2 === 1)
+    if (snare || ghost) this.noiseHit(t, "bandpass", 1700, snare ? 0.022 * amt : 0.007 * amt, snare ? 0.09 : 0.04)
+    if (st % 2 === 0) this.noiseHit(t, "highpass", 7000, 0.006 * amt, 0.02)
+    if (bar % 4 === 3 && st >= 12) {
+      this.noiseHit(t + len / 2, "highpass", 7500, 0.004 * amt, 0.015)
+      if (Math.random() < 0.5) this.noiseHit(t + len / 4, "bandpass", 2200, 0.005 * amt, 0.02)
+    }
+  }
+
+  private noiseHit(t: number, type: BiquadFilterType, freq: number, peak: number, dur: number): void {
+    const ctx = this.ctx!
+    if (!this.noise || peak <= 0.0005) return
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    const f = ctx.createBiquadFilter()
+    f.type = type
+    f.frequency.value = freq
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(peak, t)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    src.connect(f).connect(g).connect(this.beatBus!)
+    src.start(t, Math.random() * 0.5)
+    src.stop(t + dur + 0.02)
   }
 
   setDrone(act: number, corruption: number): void {

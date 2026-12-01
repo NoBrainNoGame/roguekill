@@ -60,7 +60,7 @@ async function boot(): Promise<void> {
   runner.start()
   void screenFor
   document.getElementById("boot")?.remove()
-  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx } })
+  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx, audio } })
 }
 
 registerSW({ immediate: true })

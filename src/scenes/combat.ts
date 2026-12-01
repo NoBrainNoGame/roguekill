@@ -115,6 +115,7 @@ export class CombatScene extends Scene {
   build(): void {
     applyRunAccent()
     audio.setDrone(this.run.act, this.run.corruption)
+    audio.setCombat(true)
     this.views.clear()
     this.tileSprites.clear()
     this.relicSprites.clear()

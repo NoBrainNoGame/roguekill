@@ -42,6 +42,7 @@ abstract class MapScene extends Scene {
     const run = G.run!
     applyRunAccent()
     audio.setDrone(run.act, run.corruption)
+    audio.setCombat(false)
     const bar = this.topBarFor()
     this.root.addChild(bar)
     const strip = relicStrip(run, W - 20)
