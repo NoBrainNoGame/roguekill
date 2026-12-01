@@ -559,7 +559,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   chance: L("Atout Veine : une fois par tour, un pile ou face perdu est relancé.", "Luck perk: once per turn, a lost coin flip is flipped again."),
   aim: L("Atout Œil de lynx : tes coups au-delà de 3 cases infligent +1 par case supplémentaire.", "Hawkeye perk: your hits beyond 3 cells deal +1 per extra cell."),
   rune: L("Atout Arcane : la Quintessence ne demande que 3 éléments différents.", "Arcane perk: Quintessence needs only 3 different elements."),
-  quake: L("Atout Épicentre : tes cartes de zone (arc, nova, rayon, explosion) infligent +1 dégât par ennemi dans la zone.", "Epicenter perk: your area cards (arc, nova, beam, blast) deal +1 damage per enemy in the area."),
+  quake: L("Atout Épicentre : tes cartes de zone (arc, nova, rayon, explosion) infligent +1 dégât par ennemi dans la zone. Une carte de zone qui n'inflige pas de dégâts te donne +1 Puissance par ennemi dans la zone.", "Epicenter perk: your area cards (arc, nova, beam, blast) deal +1 damage per enemy in the area. An area card that deals no damage grants +1 Power per enemy in the area instead."),
   hunger: L("Atout Vorace : chaque ennemi tué te donne +1 Festin (+1 dégât à toutes tes attaques ce combat).", "Voracious perk: each enemy killed grants +1 Feast (+1 damage to all your attacks this combat)."),
 }
 

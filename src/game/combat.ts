@@ -1424,6 +1424,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (cs.phase !== "player") break
   }
 
+  if (zone > 0 && cs.phase === "player" && !card.effects.some((e) => DAMAGING.has(e.k))) {
+    clog(c, "good", (l) => (l === "fr" ? `Épicentre : +${zone} Puissance (${zone} ennemi${zone > 1 ? "s" : ""} dans la zone).` : `Epicenter: +${zone} Power (${zone} enem${zone > 1 ? "ies" : "y"} in the area).`))
+    gainPower(c, zone)
+  }
   for (const g of ghosts) {
     const copy = ghostOf(cs, g)
     if (copy && cs.hand.length < 10) {
@@ -1869,6 +1873,8 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   cs.enemies.push(u)
   return u
 }
+
+const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "dissolve", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "tremor", "aftershock"])
 
 export function isAreaCard(card: Card): boolean {
   const k = card.target.kind

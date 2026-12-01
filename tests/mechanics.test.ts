@@ -284,6 +284,8 @@ describe("zone and tank perks", () => {
     cs.perks = ["quake"]
     playCard(cs, run, card([{ k: "dmg", n: 3 }], { kind: "nova" }), null)
     expect(cs.enemies.map((e) => e.hp)).toEqual([15, 15])
+    playCard(cs, run, card([{ k: "burn", n: 1 }], { kind: "nova" }), null)
+    expect(cs.empower).toBe(2)
   })
 
   it("bastion: only half the block is lost between turns", () => {
