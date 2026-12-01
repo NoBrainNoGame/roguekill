@@ -33,7 +33,7 @@ import { deckReactions } from "../game/reactions"
 import { REACTION } from "../game/text"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
-import { wavePulse } from "../ui/screenfx"
+import { grossWords, wavePulse } from "../ui/screenfx"
 
 abstract class MapScene extends Scene {
   onInventoryChanged(): void {
@@ -676,6 +676,10 @@ export class EventScene extends MapScene {
           triggerGlitch(0.4, 160)
           resolveEvent(run, ch.id)
           const k = `${e.tpl}:${ch.id}`
+          if (["nest:eat", "pool:drink"].includes(k)) {
+            grossWords(getLang())
+            audio.play("gulp")
+          }
           if (k === "pool:drink" || k === "pool:bathe") wavePulse("water", 3500)
           else if (["nest:eat", "merchant:sell", "oracle:ask", "oracle:stare", "rift:enter", "rift:reach", "statue:graft"].includes(k)) wavePulse("trip", 4000)
           persist()

@@ -1468,6 +1468,7 @@ export class CombatScene extends Scene {
     }
     const from = this.shownCards.get(card.uid)
     const ev = cons ? useConsumable(cs, this.run, cons.uid, target) : playCard(cs, this.run, card, target)
+    if (cons && ev.length) audio.play("gulp")
     if (!ev.length) {
       audio.play("error")
       toast(t("noTarget"), this.barY - 30)

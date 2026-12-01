@@ -1,5 +1,6 @@
 import { Container, Filter, GlProgram, Graphics } from "pixi.js"
 import { G, W } from "../engine/services"
+import { txt } from "./kit"
 import { palette } from "../gfx/palette"
 
 let layer: Container | null = null
@@ -197,6 +198,31 @@ interface Particle {
 const particles: Particle[] = []
 const flashes: { g: Graphics; t0: number; ms: number; a: number }[] = []
 
+const words: { c: Container; t0: number; ms: number; rot: number; y: number; seed: number }[] = []
+
+const GROSS: Record<"fr" | "en", string[]> = {
+  fr: ["hmm...", "Beurk", "Pas très bon...", "(vomit)", "Blurp", "Ça se mange ?", "Gloups", "Hic !", "Ugh", "C'était vivant ?", "Ça gigote...", "*glou glou*", "Bwerk", "Ça pique la langue", "Encore ?", "Mmmh... non.", "(rot)", "Ça a un goût de pixel", "Hmpf", "Pouah !"],
+  en: ["hmm...", "Yuck", "Not great...", "(vomits)", "Blurp", "Is this edible?", "Gulp", "Hic!", "Ugh", "Was it alive?", "It wiggles...", "*glug glug*", "Bleh", "It stings", "More?", "Mmmh... no.", "(burp)", "Tastes like pixels", "Hmpf", "Eww!"],
+}
+
+export function grossWords(lang: "fr" | "en", ms = 3800): void {
+  const l = fxLayer()
+  const pool = [...GROSS[lang]].sort(() => Math.random() - 0.5)
+  const n = 7 + Math.floor(Math.random() * 4)
+  const now = performance.now()
+  for (let i = 0; i < n; i++) {
+    const big = Math.random() < 0.3
+    const t = txt(pool[i % pool.length], { size: big ? 28 : 18 + Math.floor(Math.random() * 7), wrap: W - 40, align: "center", title: Math.random() < 0.5, ax: 0.5, ay: 0.5, color: Math.random() < 0.4 ? palette.accent : 0xf2efe6 })
+    const hw = Math.min(W / 2 - 10, (t.width * 1.25) / 2 + 8)
+    const x = hw + Math.random() * Math.max(0, W - 2 * hw)
+    const y = G.H * (0.12 + Math.random() * 0.76)
+    t.position.set(x, y)
+    t.visible = false
+    l.addChild(t)
+    words.push({ c: t, t0: now + i * (ms / (n + 2)) + Math.random() * 120, ms: 1300 + Math.random() * 700, rot: (Math.random() - 0.5) * 0.5, y, seed: Math.random() * 10 })
+  }
+}
+
 function fxLayer(): Container {
   if (!layer || layer.destroyed) {
     layer = new Container()
@@ -235,6 +261,24 @@ function ensureTicker(): void {
       const k = p.life / p.max
       p.g.alpha = k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8
       p.g.scale.set(1 + k * 0.3)
+    }
+    for (const w of [...words]) {
+      const k = (now - w.t0) / w.ms
+      if (w.c.destroyed || k >= 1) {
+        if (!w.c.destroyed) w.c.destroy()
+        words.splice(words.indexOf(w), 1)
+        continue
+      }
+      if (k < 0) {
+        w.c.visible = false
+        continue
+      }
+      w.c.visible = true
+      const pop = k < 0.12 ? (k / 0.12) * 1.25 : k < 0.2 ? 1.25 - ((k - 0.12) / 0.08) * 0.25 : 1 + Math.sin(now / 90 + w.seed) * 0.04
+      w.c.scale.set(pop)
+      w.c.rotation = w.rot + Math.sin(now / 160 + w.seed) * 0.08
+      w.c.y = w.y - k * 18
+      w.c.alpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1
     }
     tickRainbow(now)
     tickScan(now)
