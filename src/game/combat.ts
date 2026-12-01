@@ -17,10 +17,11 @@ export type GameEvent =
   | { t: "push"; id: string; from: Hex; to: Hex }
   | { t: "bump"; id: string; at: Hex; dir: number }
   | { t: "fall"; id: string; at: Hex }
-  | { t: "damage"; id: string; amount: number; blocked: number; kind: DmgKind }
-  | { t: "heal"; id: string; amount: number }
-  | { t: "block"; id: string; amount: number }
-  | { t: "status"; id: string; status: "burn" | "fracture" | "stun"; n: number }
+  | { t: "damage"; id: string; amount: number; blocked: number; kind: DmgKind; snap?: Snap }
+  | { t: "heal"; id: string; amount: number; snap?: Snap }
+  | { t: "block"; id: string; amount: number; snap?: Snap }
+  | { t: "status"; id: string; status: "burn" | "fracture" | "stun"; n: number; snap?: Snap }
+  | { t: "sync"; id: string; snap?: Snap }
   | { t: "death"; id: string; illusion?: boolean }
   | { t: "attack"; id: string; dir: number }
   | { t: "projectile"; from: Hex; to: Hex; enemy: boolean }
@@ -71,8 +72,40 @@ export interface Ctx {
   cause?: Loc
 }
 
+export interface Snap {
+  hp: number
+  block: number
+  burn: number
+  fracture: number
+  stun: number
+  charm?: number
+  bleed?: number
+  corrode?: number
+  root?: number
+  mark?: number
+}
+
+const SNAP_EVENTS = new Set(["damage", "heal", "block", "status", "sync"])
+
+function unitById(cs: CombatState, id: string): Unit | undefined {
+  if (cs.hero.id === id) return cs.hero
+  return cs.enemies.find((u) => u.id === id) ?? cs.allies?.find((u) => u.id === id)
+}
+
+function trackEvents(cs: CombatState, ev: GameEvent[]): GameEvent[] {
+  ev.push = (...items: GameEvent[]) => {
+    for (const it of items) {
+      if (!SNAP_EVENTS.has(it.t) || !("id" in it)) continue
+      const u = unitById(cs, it.id)
+      if (u) (it as { snap?: Snap }).snap = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, charm: u.charm, bleed: u.bleed, corrode: u.corrode, root: u.root, mark: u.mark }
+    }
+    return Array.prototype.push.apply(ev, items)
+  }
+  return ev
+}
+
 function ctxOf(cs: CombatState, run: RunState, ev: GameEvent[] = []): Ctx {
-  return { cs, run, mods: computeMods(run), ev, rng: new Rng(cs.rng), depth: 0 }
+  return { cs, run, mods: computeMods(run), ev: trackEvents(cs, ev), rng: new Rng(cs.rng), depth: 0 }
 }
 
 const MAX_CLOG = 300
@@ -1937,6 +1970,7 @@ function tickStatuses(c: Ctx, u: Unit): void {
     if (u.side === "enemy") triggerRelics(c, "burnTick")
   }
   if (u.fracture > 0 && !(u.side === "enemy" && hasPerk(c.cs, "entropy"))) u.fracture -= 1
+  c.ev.push({ t: "sync", id: u.id })
 }
 
 export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
@@ -1974,6 +2008,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
 
   for (const u of [...cs.enemies]) {
     u.block = 0
+    c.ev.push({ t: "sync", id: u.id })
     tickStatuses(c, u)
   }
   if (cs.phase !== "player") return done(c)
@@ -2088,6 +2123,7 @@ function startPlayerTurn(c: Ctx): void {
   cs.spikes = 0
   if (cs.keepBlock) cs.keepBlock = false
   else cs.hero.block = 0
+  c.ev.push({ t: "sync", id: cs.hero.id })
   c.ev.push({ t: "phase", side: "player" })
   const handSize = Math.max(2, HAND_BASE + c.mods.handSize + (cellAt(cs, cs.hero.pos)?.t === "sanctum" ? 1 : 0) + (cs.bonusDraw ?? 0))
   cs.bonusDraw = 0
@@ -2259,7 +2295,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   if (run.aspects.includes("moon")) cs.moonOff = hasPerk(cs, "moon") ? 1 : rng.int(0, 3)
   if (mods.corruptionPerCombat) addCorruption(run, mods.corruptionPerCombat)
   for (const u of [...cs.enemies]) planAndMove(c, u)
-  c.ev = []
+  c.ev = trackEvents(cs, [])
   if (mods.startBlock) gainBlock(c, hero, mods.startBlock)
   if (mods.combatStartSelfDmg) damage(c, hero, mods.combatStartSelfDmg, { kind: "self" })
   triggerRelics(c, "combatStart")

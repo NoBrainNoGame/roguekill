@@ -30,6 +30,7 @@ import {
   useConsumable,
   validTargets,
   moonPhase,
+  type Snap,
 } from "../game/combat"
 import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
@@ -283,10 +284,14 @@ export class CombatScene extends Scene {
     return v
   }
 
-  private showLive(id: string, v: UnitView): void {
+  private showLive(id: string, v: UnitView, snap?: Snap): void {
     if (v.c.destroyed) return
+    if (snap) {
+      v.hpVal = snap.hp
+      v.blockVal = snap.block
+    }
     const u = id === "hero" ? this.cs.hero : [...this.cs.enemies, ...(this.cs.allies ?? [])].find((x) => x.id === id)
-    if (u) this.updateView({ ...u, hp: v.hpVal, block: v.blockVal }, v)
+    if (u) this.updateView({ ...u, ...(snap ?? {}), hp: v.hpVal, block: v.blockVal }, v)
     if (id === "hero") this.drawTopBar(Math.max(0, v.hpVal), v.blockVal)
   }
 
@@ -583,7 +588,8 @@ export class CombatScene extends Scene {
     this.relicSprites.clear()
     const cs = this.cs
     this.topBar = undefined
-    this.drawTopBar(cs.hero.hp, cs.hero.block)
+    const hv = this.views.get("hero")
+    this.drawTopBar(hv && !hv.c.destroyed ? Math.max(0, hv.hpVal) : cs.hero.hp, hv && !hv.c.destroyed ? hv.blockVal : cs.hero.block)
     const strip = relicStrip(this.run, W - 110)
     strip.position.set(8, 34)
     this.hud.addChild(strip)
@@ -1689,7 +1695,7 @@ export class CombatScene extends Scene {
             if (e.blocked > 0) this.floatText({ x: p.x + 14, y: p.y + 8 }, `◆${e.blocked}`, 0xa9a59b, 13)
             v.hpVal -= e.amount
             v.blockVal = Math.max(0, v.blockVal - e.blocked)
-            this.showLive(e.id, v)
+            this.showLive(e.id, v, e.snap)
           }),
           tween(200, (k) => {
             v.body.visible = Math.floor(k * 6) % 2 === 0
@@ -1707,7 +1713,7 @@ export class CombatScene extends Scene {
         return safeLambda(() => {
           audio.play("heal")
           v.hpVal += e.amount
-          this.showLive(e.id, v)
+          this.showLive(e.id, v, e.snap)
           this.floatText({ x: v.c.x, y: v.c.y }, `+${e.amount}`, palette.accent)
         })
       }
@@ -1718,7 +1724,7 @@ export class CombatScene extends Scene {
           safeLambda(() => {
             audio.play("block")
             v.blockVal += e.amount
-            this.showLive(e.id, v)
+            this.showLive(e.id, v, e.snap)
             this.floatText({ x: v.c.x, y: v.c.y }, `◆+${e.amount}`, palette.accent, 14)
           }),
           new Wait(60),
@@ -1728,7 +1734,19 @@ export class CombatScene extends Scene {
         const v = this.views.get(e.id)
         if (!v) return null
         const names = { burn: { fr: "Brûlure", en: "Burn" }, fracture: { fr: "Fracture", en: "Fracture" }, stun: { fr: "Étourdi", en: "Stunned" } }
-        return new Sequence([safeLambda(() => this.floatText({ x: v.c.x, y: v.c.y - 8 }, `${names[e.status][lang]} ${e.status === "stun" ? "" : e.n}`, PAPER, 13)), new Wait(70)])
+        return new Sequence([
+          safeLambda(() => {
+            this.floatText({ x: v.c.x, y: v.c.y - 8 }, `${names[e.status][lang]} ${e.status === "stun" ? "" : e.n}`, PAPER, 13)
+            this.showLive(e.id, v, e.snap)
+          }),
+          new Wait(70),
+        ])
+      }
+      case "sync": {
+        const v = this.views.get(e.id)
+        if (!v || !e.snap) return null
+        const snap = e.snap
+        return safeLambda(() => this.showLive(e.id, v, snap))
       }
       case "death": {
         const v = this.views.get(e.id)
