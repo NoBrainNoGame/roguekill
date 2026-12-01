@@ -17,7 +17,8 @@ import { computeMods } from "../game/mods"
 import type { Aspect, Card, HeroDef, Legacy, Loc } from "../game/types"
 import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
-import { creatureTexture, heroTexture, potionTex, relicTex } from "../gfx/sprites"
+import { heroTexture, potionTex, relicTex, speciesTexture } from "../gfx/sprites"
+import { enemyName } from "../gen/lexicon"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
@@ -36,20 +37,68 @@ function starfield(root: Container, n = 50): void {
   root.addChild(g)
 }
 
+const PARADE_BEH = ["brute", "archer", "mortar", "charger", "hexer", "summoner", "guardian", "kamikaze", "harpooner", "shover", "leech", "blinker", "pyro", "healer"]
+const PARADE_TR = ["shielded", "veiled", "flying", "mirage", "thorns", "heavy", "swift", "explosive", "regen", "splitting", "berserk", "pyrophore"]
+
+interface ParadeSlot {
+  c: Container
+  body: Sprite
+  label: ReturnType<typeof txt>
+  x: number
+  y: number
+  phase: "in" | "idle" | "out" | "wait"
+  t0: number
+  dur: number
+  from: number
+  glitchUntil: number
+  nextGlitch: number
+  spec: { sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }
+}
+
+function rollSpec(rng: Rng): ParadeSlot["spec"] {
+  const r = rng.next()
+  const tier = r < 0.12 ? "boss" : r < 0.35 ? "elite" : r < 0.45 ? "minion" : "normal"
+  const behaviors = [rng.pick(PARADE_BEH)]
+  if (tier === "boss" || rng.chance(0.25)) behaviors.push(rng.pick(PARADE_BEH.filter((b) => b !== behaviors[0])))
+  const nt = tier === "minion" ? 0 : tier === "boss" ? rng.int(1, 3) : tier === "elite" ? rng.int(1, 2) : rng.int(0, 1)
+  const traits = rng.sample(PARADE_TR, nt)
+  return { sprite: Math.floor(rng.next() * 2 ** 31), body: rng.int(0, 8), tier, behaviors, traits }
+}
+
 export class TitleScene extends Scene {
   private armed = false
   private floaters: Sprite[] = []
+  private parade: ParadeSlot[] = []
+  private paradeRng = new Rng(Math.floor(Math.random() * 2 ** 31))
 
   build(): void {
     setAccentHue((Date.now() / 60000) % 1)
     starfield(this.root, 70)
-    const seedBase = Math.floor(Date.now() / 3600000)
-    for (let i = 0; i < 5; i++) {
-      const s = sprite(creatureTexture(seedFrom(seedBase, i), i === 2 ? 16 : 12, i, i === 2 ? "boss" : "enemy"), i === 2 ? 4 : 3)
-      s.alpha = 0.18
-      s.position.set(40 + i * 70, 120 + (i % 2) * 70)
+    this.floaters = []
+    for (let i = 0; i < 4; i++) {
+      const s = sprite(speciesTexture(rollSpec(this.paradeRng)), 3)
+      s.anchor.set(0.5)
+      s.alpha = 0.1
+      s.position.set(30 + i * 100, G.H * 0.08 + (i % 2) * G.H * 0.62)
       this.root.addChild(s)
       this.floaters.push(s)
+    }
+    this.parade = []
+    const subY = G.H * 0.2 + 56
+    const lane = subY + (G.H * 0.46 - subY) * 0.7
+    const scale = Math.max(2, Math.min(4, (lane - subY - 26) / 22))
+    const n = 3
+    for (let i = 0; i < n; i++) {
+      const c = new Container()
+      const body = sprite(speciesTexture(rollSpec(this.paradeRng)), scale)
+      body.anchor.set(0.5, 1)
+      const label = txt("", { size: 13, ax: 0.5, color: 0x77746c, wrap: W / 3 - 8, align: "center" })
+      label.position.set(0, 4)
+      c.addChild(body, label)
+      c.visible = false
+      this.root.addChild(c)
+      const x = (W / (n + 1)) * (i + 1)
+      this.parade.push({ c, body, label, x, y: lane, phase: "wait", t0: performance.now() + 300 + i * 650, dur: 0, from: 0, glitchUntil: 0, nextGlitch: 0, spec: rollSpec(this.paradeRng) })
     }
     const title = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: PAPER })
     title.position.set(W / 2, G.H * 0.2)
@@ -92,11 +141,79 @@ export class TitleScene extends Scene {
   }
 
   protected _onTick(): void {
-    const tm = performance.now() / 1000
+    super._onTick()
+    const now = performance.now()
+    const tm = now / 1000
     this.floaters.forEach((s, i) => {
+      if (s.destroyed) return
       s.y += Math.sin(tm * 0.6 + i) * 0.15
       s.x += Math.cos(tm * 0.3 + i * 2) * 0.1
     })
+    for (const p of this.parade) if (!p.c.destroyed) this.tickParade(p, now)
+  }
+
+  private tickParade(p: ParadeSlot, now: number): void {
+    const rng = this.paradeRng
+    const k = p.dur ? Math.min(1, (now - p.t0) / p.dur) : 1
+    const ease = (x: number) => 1 - Math.pow(1 - x, 3)
+    const glitching = now < p.glitchUntil
+    p.body.tint = glitching && rng.chance(0.5) ? palette.accent : 0xffffff
+    p.body.skew.x = glitching ? rng.float(-0.35, 0.35) : 0
+    switch (p.phase) {
+      case "wait":
+        if (now < p.t0) return
+        p.spec = rollSpec(rng)
+        p.body.texture = speciesTexture(p.spec)
+        p.label.text = enemyName(p.spec.behaviors, p.spec.traits, p.spec.tier, rng)[getLang()]
+        p.label.style.fill = p.spec.tier === "boss" ? palette.accent : p.spec.tier === "elite" ? PAPER : 0x77746c
+        p.from = rng.chance(0.5) ? -60 : W + 60
+        p.phase = "in"
+        p.t0 = now
+        p.dur = 700
+        p.c.visible = true
+        p.c.alpha = 1
+        p.glitchUntil = now + 180
+        return
+      case "in":
+        p.c.position.set(p.from + (p.x - p.from) * ease(k), p.y)
+        if (k >= 1) {
+          p.phase = "idle"
+          p.t0 = now
+          p.dur = rng.int(2200, 4200)
+          p.nextGlitch = now + rng.int(500, 1400)
+        }
+        return
+      case "idle": {
+        const bob = Math.sin(now / 260 + p.x) * 2
+        p.c.position.set(p.x + (glitching ? rng.int(-3, 3) : 0), p.y + bob)
+        p.c.alpha = glitching && rng.chance(0.3) ? 0.4 : 1
+        if (now > p.nextGlitch) {
+          p.glitchUntil = now + rng.int(70, 220)
+          p.nextGlitch = now + rng.int(700, 1800)
+          if (rng.chance(0.35)) p.body.texture = speciesTexture(rollSpec(rng))
+        } else if (!glitching && p.body.texture !== speciesTexture(p.spec)) p.body.texture = speciesTexture(p.spec)
+        if (k >= 1) {
+          p.phase = "out"
+          p.t0 = now
+          p.dur = 520
+          p.glitchUntil = now + 520
+          p.from = rng.chance(0.5) ? -80 : W + 80
+        }
+        return
+      }
+      case "out": {
+        const e = k * k
+        p.c.position.set(p.x + (p.from - p.x) * e + rng.int(-4, 4), p.y)
+        p.c.alpha = 1 - k
+        if (rng.chance(0.4)) p.body.texture = speciesTexture(rollSpec(rng))
+        if (k >= 1) {
+          p.c.visible = false
+          p.phase = "wait"
+          p.t0 = now + rng.int(150, 700)
+        }
+        return
+      }
+    }
   }
 
   private startRun(seed: number, daily: boolean, legacy?: Legacy): void {
