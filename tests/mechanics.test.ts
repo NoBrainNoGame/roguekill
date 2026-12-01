@@ -5,7 +5,8 @@ import { endTurn, freeMove, playCard, resetTurn } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
-import { generateCard } from "../src/gen/cards"
+import { generateCard, pickAspectForReward } from "../src/gen/cards"
+import { pickTarget } from "../src/game/ai"
 
 function setup(): RunState {
   const run = newRun(777, newMeta())
@@ -479,5 +480,64 @@ describe("cross-lineage hooks", () => {
     cs.enemies.push(enemy("e2", 6, 1))
     playCard(cs, run, card([{ k: "zap", n: 2 }]), { q: 1, r: 1 })
     expect(cs.enemies[1].hp).toBeLessThan(20)
+  })
+})
+
+describe("summons, breach and multi-lineage cards", () => {
+  it("breach ignores block", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].block = 10
+    playCard(cs, run, card([{ k: "breach", n: 5 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(15)
+    expect(cs.enemies[0].block).toBe(10)
+  })
+
+  it("every new summon acts without crashing", () => {
+    for (const auto of ["clone", "salamander", "golem", "bramble", "spring", "coil", "shade", "singularity", "totem"] as const) {
+      const run = setup()
+      const cs = run.combat!
+      cs.enemies = [enemy("e1", 3, 1), enemy("e2", 5, 1)]
+      playCard(cs, run, card([{ k: "summon", auto, n: 3 }], { kind: "cell", range: 3, needsEmpty: true }), { q: 2, r: 1 })
+      expect(cs.allies?.length).toBe(1)
+      endTurn(cs, run)
+    }
+  })
+
+  it("clones draw enemies that are closer to them", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("e1", 5, 1)]
+    playCard(cs, run, card([{ k: "summon", auto: "clone", n: 3 }], { kind: "cell", range: 5, needsEmpty: true }), { q: 4, r: 1 })
+    expect(pickTarget(cs, cs.enemies[0]).auto).toBe("clone")
+  })
+})
+
+describe("reward odds", () => {
+  it("half neutral, mostly own lineage, rare other and multi", () => {
+    const rng = new Rng(9)
+    const counts = { neutral: 0, own: 0, other: 0, multi: 0 }
+    for (let i = 0; i < 4000; i++) {
+      const p = pickAspectForReward(rng, ["ember"], [], ["ember", "void", "tide", "sap"])
+      if (p.aspects) counts.multi++
+      else if (p.aspect === "neutral") counts.neutral++
+      else if (p.aspect === "ember") counts.own++
+      else counts.other++
+    }
+    expect(counts.neutral / 4000).toBeGreaterThan(0.45)
+    expect(counts.own).toBeGreaterThan(counts.other * 3)
+    expect(Math.abs(counts.other - counts.multi)).toBeLessThan(150)
+  })
+
+  it("multi-lineage cards carry the effects of every lineage", () => {
+    let made = 0
+    for (let s = 0; s < 30; s++) {
+      const c = generateCard(new Rng(s), { aspect: "ember", aspects: ["ember", "void"], rarity: "rare", uid: "m" + s })
+      if (!c.aspects) continue
+      made++
+      expect(c.aspects).toEqual(["ember", "void"])
+      expect(c.effects.length).toBeGreaterThanOrEqual(2)
+    }
+    expect(made).toBeGreaterThan(20)
   })
 })

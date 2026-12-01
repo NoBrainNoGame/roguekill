@@ -1,3 +1,4 @@
+import { cardAspects } from "./types"
 import { ASPECT_LABEL } from "../gen/lexicon"
 import { ARCHETYPE, archetypeKey, tagLabel } from "./tags"
 import { autoName, autoStat } from "./automata"
@@ -186,6 +187,7 @@ const FX: Dict = {
   dice: L("Coup de dés {n}", "Dice roll {n}"),
   hunt: L("Traque {n}", "Hunt {n}"),
   rewind: L("Reflux", "Rewind"),
+  breach: L("Brèche {n}", "Breach {n}"),
   aftershock: L("Réplique {n}", "Aftershock {n}"),
   exhaust: L("Épuisable", "Exhaust"),
 }
@@ -417,6 +419,7 @@ export const KEYWORDS: Record<string, Loc> = {
   dice: L("Coup de dés X : repousse de X. Pile : repousse de 3×X à la place.", "Dice roll X: pushes X. Heads: pushes 3×X instead."),
   hunt: L("Traque X : X dégâts, doublés si la cible n'a aucun autre ennemi au contact.", "Hunt X: X damage, doubled if the target has no other enemy next to it."),
   rewind: L("Reflux : te ramène à la case où tu as commencé le tour.", "Rewind: brings you back to the cell where you started the turn."),
+  breach: L("Brèche X : X dégâts qui ignorent l'Armure.", "Breach X: X damage that ignores Block."),
   aftershock: L("Réplique X : X dégâts aux ennemis juste autour de la zone touchée.", "Aftershock X: X damage to enemies right around the area hit."),
   bulwark: L("Rempart : ton Armure n'est pas remise à zéro au début de ton prochain tour.", "Bulwark: your Block is not reset at the start of your next turn."),
   bossKit: L("Gardien : gagne {c} Armure à la fin de chaque tour ennemi. Après un étourdissement, il est Tenace (immunisé) pendant 3 tours. Ne tombe jamais dans le vide. Phase 2 (sous la moitié de ses PV) : +2 aux attaques et appelle 2 renforts. Seul sur le plateau, il enrage : +1 aux attaques à chaque tour.", "Guardian: gains {c} Block at the end of every enemy turn. After being stunned, it is Tenacious (immune) for 3 turns. Never falls into the void. Phase 2 (below half HP): +2 to attacks and calls 2 reinforcements. Alone on the board, it rages: +1 to attacks every turn."),
@@ -541,6 +544,7 @@ export const FX_NAME: Record<string, Loc> = {
   dice: L("Coup de dés", "Dice roll"),
   hunt: L("Traque", "Hunt"),
   rewind: L("Reflux", "Rewind"),
+  breach: L("Brèche", "Breach"),
   aftershock: L("Réplique sismique", "Aftershock"),
   quake: L("Onde de choc", "Shockwave"),
   shockwave: L("Rayon sismique", "Seismic beam"),
@@ -867,5 +871,5 @@ export function cardDiff(a: Card, b: Card, lang: Lang): string[] {
 }
 
 export function cardTitle(card: Card, lang: Lang): string {
-  return `${cardArchetype(card, lang)} · ${aspectName(card.aspect, lang)}${card.upgraded ? " +" : ""}`
+  return `${cardArchetype(card, lang)} · ${cardAspects(card).map((a) => aspectName(a, lang)).join(" + ")}${card.upgraded ? " +" : ""}`
 }

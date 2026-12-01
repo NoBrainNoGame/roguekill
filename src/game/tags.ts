@@ -1,3 +1,4 @@
+import { cardHasAspect } from "./types"
 import type { Rng } from "../engine/rng"
 import { ASPECT_LABEL } from "../gen/lexicon"
 import type { Aspect, Card, Lang, Loc } from "./types"
@@ -74,7 +75,7 @@ const ARCH_GROUP: Record<string, string> = {
   trap: "terrain", bomb: "terrain",
   tremor: "attack",
   waltz: "control", magnet: "control", dice: "control",
-  ricochet: "attack", hunt: "attack",
+  ricochet: "attack", hunt: "attack", breach: "attack",
   rewind: "control",
 }
 
@@ -106,7 +107,7 @@ export function cardHasTag(card: Card, tag: string): boolean {
     case "tg":
       return card.target.kind === val
     case "asp":
-      return card.aspect === val
+      return cardHasAspect(card, val)
     case "cost0":
       return card.cost === 0
     case "exhaust":

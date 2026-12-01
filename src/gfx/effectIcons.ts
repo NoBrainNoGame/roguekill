@@ -151,6 +151,7 @@ const EFFECT_SHAPE: Record<string, string> = {
   dice: "coin",
   hunt: "blade",
   rewind: "portal",
+  breach: "crack",
   aftershock: "burst",
 }
 

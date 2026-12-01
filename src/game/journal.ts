@@ -1,3 +1,4 @@
+import { cardAspects } from "./types"
 import { aspectName, cardDiff, cardText, relicText } from "./text"
 import type { Card, CombatState, Lang, Loc, Relic, RunState } from "./types"
 
@@ -24,7 +25,7 @@ export function journal(run: RunState, icon: string, tone: LogTone, text: Loc | 
 
 const fr = (lang: Lang, a: string, b: string) => (lang === "fr" ? a : b)
 
-export const cardLabel = (card: Card, lang: Lang) => `« ${cardText(card, lang).replace(/\.$/, "")} » (${aspectName(card.aspect, lang)}${card.upgraded ? " +" : ""})`
+export const cardLabel = (card: Card, lang: Lang) => `« ${cardText(card, lang).replace(/\.$/, "")} » (${cardAspects(card).map((a) => aspectName(a, lang)).join(" + ")}${card.upgraded ? " +" : ""})`
 const relicLabel = (r: Relic, lang: Lang) => `${r.name[lang]} — ${relicText(r, lang).replace(/\.$/, "")}`
 
 export function logCard(run: RunState, card: Card, how: "reward" | "shop" | "event" | "dup", price = 0): void {

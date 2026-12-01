@@ -64,6 +64,7 @@ type ScalKey =
   | "magnet"
   | "ricochet"
   | "hunt"
+  | "breach"
 
 interface Scal {
   s: ScalKey
@@ -85,12 +86,13 @@ interface Tpl {
   fx: (rng: Rng) => FxSpec[]
   exhaust?: number
   minRarity?: Rarity
+  aspects?: Aspect[]
 }
 
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "zap", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice"])
+const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "zap", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -181,6 +183,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   magnet: 1.6,
   ricochet: 1.6,
   hunt: 1.4,
+  breach: 1.3,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -354,6 +357,10 @@ export const FX_DEFS: FxDef[] = [
   ...(["turret", "drone", "decoy", "grapple", "repulsor", "aegis", "mender"] as AutoKind[]).map(
     (a): FxDef => ({ id: `summon:${a}`, aspect: "forge", kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, a === "grapple" ? 2 : a === "decoy" ? 4 : 1, a === "grapple" ? 3 : undefined)], costs: a === "drone" || a === "decoy" ? [0, 1] : a === "mender" ? [2] : [1, 2] } }),
   ),
+  ...([["clone", "echo"], ["salamander", "ember"], ["golem", "crystal"], ["bramble", "sap"], ["spring", "tide"], ["coil", "thunder"], ["shade", "shadow"], ["singularity", "void"], ["totem", "quake"]] as [AutoKind, Aspect][]).map(
+    ([a, asp]): FxDef => ({ id: `summon:${a}`, aspect: asp, kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, 1)], costs: a === "golem" || a === "totem" || a === "singularity" ? [2] : [1, 2] } }),
+  ),
+  { id: "breach", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("breach", 1)] }, rider: { needs: "dmg", spec: () => S("breach", 0.35, 1, 3) } },
   { id: "activate", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "activate" }), S("block", 1, 0)] } },
   { id: "overclock", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("overclock", 0.7, 1, 3), S("draw", 0.3, 0, 1)], costs: [0, 1] } },
   { id: "repair", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("repair", 1, 2)], costs: [0] } },
@@ -437,12 +444,15 @@ export interface TplDesc {
   fx: FxSpec[]
   exhaust?: number
   minRarity?: Rarity
+  tk?: string
+  aspects?: Aspect[]
 }
 
 function descToTpl(d: TplDesc): Tpl {
   return {
     id: d.id,
     aspect: d.aspect,
+    aspects: d.aspects,
     kind: d.kind,
     costs: d.costs,
     exhaust: d.exhaust,
@@ -500,7 +510,37 @@ function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => bo
   const costs = main.main!.costs ?? (riders.length ? [1, 2] : [1, 1, 2])
   const exhaust = main.main!.exhaust ?? (tk === "nova" && main.id === "crystal" ? 1 : undefined)
   const minRarity = main.main!.minRarity ?? (tk === "nova" && main.id === "crystal" ? "rare" : undefined)
-  return { id, aspect, kind, costs, target, fx: specs, exhaust, minRarity }
+  return { id, aspect, kind, costs, target, fx: specs, exhaust, minRarity, tk }
+}
+
+const BASIC_KEYS = new Set(["block", "draw", "dmg", "move"])
+
+export function composeMulti(rng: Rng, aspects: Aspect[], fxOk: (d: FxDef) => boolean, id: string): TplDesc | null {
+  const base = composeOne(rng, aspects[0], fxOk, id)
+  if (!base || !base.tk) return null
+  const tk = base.tk as TK
+  const unit = UNIT_TK.has(tk)
+  const keyOf = (x: FxSpec) => ("fixed" in x ? x.fixed.k : x.s)
+  const fx = [...base.fx]
+  const has = new Set(fx.map(keyOf))
+  for (const b of aspects.slice(1)) {
+    const dmg = specHasDmg(fx)
+    const options: FxSpec[][] = []
+    for (const d of FX_DEFS) {
+      if (d.aspect !== b || !fxOk(d)) continue
+      if (d.rider && (d.rider.needs === "any" || (d.rider.needs === "unit" && unit) || (d.rider.needs === "dmg" && unit && dmg))) options.push([d.rider.spec(rng)])
+      if (d.main && (d.main.targets.includes(tk) || (d.main.targets.length === 1 && d.main.targets[0] === "self"))) options.push(d.main.specs(rng))
+    }
+    const ok = options.filter((o) => o.every((x) => !has.has(keyOf(x))) && o.some((x) => !BASIC_KEYS.has(keyOf(x))))
+    if (!ok.length) return null
+    for (const sp of rng.pick(ok)) {
+      fx.push("fixed" in sp ? sp : { ...sp, w: sp.w * 0.7 })
+      has.add(keyOf(sp))
+    }
+  }
+  const kind: CardKind = specHasDmg(fx) && base.kind === "skill" ? "attack" : base.kind
+  const costs = [...new Set(base.costs.map((c) => Math.min(3, c + 1)))]
+  return { ...base, id, aspects, fx, kind, costs, minRarity: aspects.length >= 3 ? "rare" : base.minRarity }
 }
 
 export function composeTemplates(rng: Rng, aspects: (Aspect | "neutral")[], fxOk: (d: FxDef) => boolean): TplDesc[] {
@@ -579,6 +619,8 @@ export interface CardGenOptions {
   uid: string
   deck?: Card[]
   tpls?: TplDesc[]
+  aspects?: Aspect[]
+  fxOk?: (d: FxDef) => boolean
 }
 
 const ALL_ASPECT_KEYS: (Aspect | "neutral")[] = ["neutral", ...ALL_ASPECTS]
@@ -589,7 +631,14 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   else {
     let descs = opts.tpls ?? []
     if (opts.tpl) descs = descs.filter((d) => d.id === opts.tpl)
-    else if (opts.aspect) descs = descs.filter((d) => d.aspect === opts.aspect)
+    else if (opts.aspects && opts.aspects.length >= 2) {
+      descs = []
+      for (let i = 0; i < 8 && !descs.length; i++) {
+        const d = composeMulti(rng.fork("multi" + i), opts.aspects, opts.fxOk ?? (() => true), `multi:${opts.aspects.join("+")}:${Math.floor(rng.next() * 1e6)}`)
+        if (d) descs = [d]
+      }
+      if (!descs.length) descs = (opts.tpls ?? []).filter((d) => d.aspect === opts.aspects![0])
+    } else if (opts.aspect) descs = descs.filter((d) => d.aspect === opts.aspect)
     if (!descs.length) {
       const asp = opts.aspect ?? rng.pick(ALL_ASPECT_KEYS)
       descs = composeTemplates(rng.fork("adhoc"), [asp], () => true)
@@ -611,6 +660,7 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
     uid: opts.uid,
     tpl: tpl.id,
     aspect: tpl.aspect,
+    aspects: tpl.aspects,
     cost,
     rarity,
     kind: tpl.kind,
@@ -650,8 +700,27 @@ export function rollRarity(rng: Rng, act: number, elite = false): Rarity {
   return "common"
 }
 
-export function pickAspectForReward(rng: Rng, heroAspects: Aspect[], archetypes: Aspect[], unlocked: Aspect[]): Aspect | "neutral" {
-  const items: [Aspect | "neutral", number][] = unlocked.map((a) => [a, heroAspects.includes(a) ? 5 : archetypes.includes(a) ? 2.5 : 1])
-  items.push(["neutral", 0.6])
-  return rng.weighted(items)
+export const REWARD_ODDS = { neutral: 0.5, own: 0.7, other: 0.15, multi: 0.15 }
+
+export type RewardPick = { aspect: Aspect | "neutral"; aspects?: Aspect[] }
+
+export function pickAspectForReward(rng: Rng, heroAspects: Aspect[], archetypes: Aspect[], unlocked: Aspect[]): RewardPick {
+  if (rng.chance(REWARD_ODDS.neutral) || !unlocked.length) return { aspect: "neutral" }
+  const own = heroAspects.filter((a) => unlocked.includes(a))
+  const others = unlocked.filter((a) => !own.includes(a))
+  const roll = rng.weighted<"own" | "other" | "multi">([
+    ["own", own.length ? REWARD_ODDS.own : 0],
+    ["other", others.length ? REWARD_ODDS.other : 0],
+    ["multi", unlocked.length >= 2 ? REWARD_ODDS.multi : 0],
+  ])
+  if (roll === "other") return { aspect: rng.weighted(others.map((a) => [a, archetypes.includes(a) ? 2 : 1] as [Aspect, number])) }
+  if (roll === "multi") {
+    const first = own.length ? rng.pick(own) : rng.pick(unlocked)
+    const pool = unlocked.filter((a) => a !== first)
+    const n = Math.min(pool.length, rng.chance(0.3) ? 2 : 1)
+    const rest: Aspect[] = []
+    for (let i = 0; i < n; i++) rest.push(rng.pick(pool.filter((a) => !rest.includes(a))))
+    return { aspect: first, aspects: [first, ...rest] }
+  }
+  return { aspect: own.length ? rng.pick(own) : rng.pick(unlocked) }
 }

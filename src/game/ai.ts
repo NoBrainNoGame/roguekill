@@ -181,6 +181,9 @@ export function pickTarget(cs: CombatState, u: Unit): Unit {
   }
   const decoys = (cs.allies ?? []).filter((a) => a.auto === "decoy" && a.hp > 0)
   if (decoys.length) return decoys.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]
+  const heroAt = (cs.veil ?? 0) > 0 && cs.lastSeen ? cs.lastSeen : cs.hero.pos
+  const clone = (cs.allies ?? []).filter((a) => a.auto === "clone" && a.hp > 0 && dist(a.pos, u.pos) < dist(heroAt, u.pos)).sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]
+  if (clone) return clone
   if ((cs.veil ?? 0) > 0 && cs.lastSeen) return { ...cs.hero, pos: cs.lastSeen }
   return cs.hero
 }

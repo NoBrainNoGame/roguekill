@@ -1,3 +1,4 @@
+import { cardAspects } from "../game/types"
 import { type Chip, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@ghom/booyah"
 import { Container, type FederatedPointerEvent, Graphics, Rectangle, Sprite, type Text } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
@@ -781,7 +782,7 @@ export class CombatScene extends Scene {
     const panel = box(W - 16, this.infoH, { border: palette.accent })
     panel.position.set(8, this.infoY)
     this.info.addChild(panel)
-    const name = aspectChip(card.aspect, aspectName(card.aspect, lang) + (card.upgraded ? " +" : ""), 16)
+    const name = aspectChip(card.aspect, cardAspects(card).map((a) => aspectName(a, lang)).join(" + ") + (card.upgraded ? " +" : ""), 16)
     name.position.set(14, this.infoY + 4)
     this.info.addChild(name)
     const tl = targetIcons(card.target, 16, 2, 0xa9a59b)

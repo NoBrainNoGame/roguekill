@@ -1,3 +1,4 @@
+import { cardHasAspect } from "../game/types"
 import { inspectConsumable } from "../scenes/map"
 import { Container, Graphics, Rectangle } from "pixi.js"
 import { getLang, loc, t } from "../engine/i18n"
@@ -127,7 +128,7 @@ function vesselTab(run: RunState, c: Container): number {
   y = section(c, y, t("aspects"))
   let ax = 12
   for (const a of run.aspects) {
-    const n = run.deck.filter((x) => x.aspect === a).length
+    const n = run.deck.filter((x) => cardHasAspect(x, a)).length
     const chip = aspectChip(a, `${aspectName(a, lang)} · ${n}`, 17)
     chip.position.set(ax, y)
     c.addChild(chip)
@@ -208,7 +209,7 @@ function deckTab(run: RunState, c: Container): number {
   const gap = (W - cols * CARD_W) / (cols + 1)
   y = para(c, y, `${run.deck.length}/${MAX_DECK} · ${t("deckHint")}`, { color: GREY, size: 15 })
   for (const a of order) {
-    const cards = run.deck.filter((x) => x.aspect === a)
+    const cards = run.deck.filter((x) => (a === "neutral" ? x.aspect === a : cardHasAspect(x, a)))
     if (!cards.length) continue
     y = section(c, y + 4, `${aspectName(a, lang)} (${cards.length})`)
     groupCards(cards).forEach((g, i) => {

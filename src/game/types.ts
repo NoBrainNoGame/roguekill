@@ -8,9 +8,12 @@ export interface Loc {
 
 export const ALL_ASPECTS = ["void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune", "quake"] as const
 
-export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy"] as const
+export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy", "clone", "salamander", "golem", "bramble", "spring", "coil", "shade", "singularity", "totem"] as const
 export type AutoKind = (typeof AUTO_KINDS)[number]
 export type Aspect = (typeof ALL_ASPECTS)[number]
+
+export const cardAspects = (c: { aspect: Aspect | "neutral"; aspects?: Aspect[] }): (Aspect | "neutral")[] => (c.aspects?.length ? c.aspects : [c.aspect])
+export const cardHasAspect = (c: { aspect: Aspect | "neutral"; aspects?: Aspect[] }, a: string): boolean => cardAspects(c).includes(a as Aspect)
 
 export type TargetKind =
   | "self"
@@ -128,6 +131,7 @@ export type Effect =
   | { k: "dice"; n: number }
   | { k: "hunt"; n: number }
   | { k: "rewind" }
+  | { k: "breach"; n: number }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"
@@ -137,6 +141,7 @@ export interface Card {
   tpl: string
   name?: Loc
   aspect: Aspect | "neutral"
+  aspects?: Aspect[]
   cost: number
   rarity: Rarity
   kind: CardKind

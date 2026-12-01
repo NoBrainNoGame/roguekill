@@ -1,3 +1,4 @@
+import { cardAspects } from "../game/types"
 import { Container, Graphics, Sprite, Text, type Texture } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang, t } from "../engine/i18n"
@@ -388,7 +389,7 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
     { text: `${t("cost", { n: card.cost })} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
     { text: targetingText(card.target, lang), color: palette.accent, size: 17 },
     { text: cardLines(card, lang, mods).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 19 },
-    { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: [{ label: aspectName(card.aspect, lang), act: () => inspectAspect(card.aspect) }] },
+    { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: cardAspects(card).map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) },
   ]
   const TARGET_KEYS = new Set(["self", "adjacent", "line", "ranged", "arc", "beam", "nova", "cell", "blink", "dash"])
   for (const k of cardKeywords(card)) if (KEYWORDS[k] && !TARGET_KEYS.has(k)) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
