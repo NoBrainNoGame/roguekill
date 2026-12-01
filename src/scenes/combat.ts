@@ -44,7 +44,7 @@ import { loseCombat, winCombat } from "../game/run"
 import { hybridPerks, hybridText } from "../game/hybrid"
 import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
-import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, statText, mutationText } from "../game/text"
+import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, tileTexture, speciesTexture } from "../gfx/sprites"
@@ -2284,17 +2284,6 @@ export class CombatScene extends Scene {
     const maxE = 3 + mods.maxEnergy
     row(`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆ ${u.block}` : ""} · ⚡ ${cs.energy}/${maxE} · ${fr ? "Déplacements" : "Moves"} ${cs.freeMoves}${run.corruption ? ` · ${fr ? "Corruption" : "Corruption"} ${run.corruption}` : ""}`, PAPER, 17)
 
-    let incoming = 0
-    for (const e of cs.enemies) {
-      if (e.stun > 0 || isVeiled(cs, e)) continue
-      for (const it of e.intents) {
-        if (it.k === "curse" && it.target === cs.hero.id) incoming += it.dmg
-        else if ("dmg" in it && it.k !== "curse" && intentArea(cs, e, it).cells.some((c) => c.q === u.pos.q && c.r === u.pos.r)) incoming += intentArea(cs, e, it).dmg
-      }
-    }
-    if (incoming > 0) row(fr ? `Dégâts annoncés sur ta case : ${incoming}${u.block ? ` (Armure ${u.block})` : ""}` : `Incoming damage on your cell: ${incoming}${u.block ? ` (Block ${u.block})` : ""}`, 0xff6a6a)
-    else row(fr ? "Aucune attaque annoncée sur ta case." : "No attack aimed at your cell.", GREYC, 15)
-
     const status: string[] = []
     if (u.burn) status.push(fr ? `Brûlure ${u.burn} : ${u.burn} dégâts à la fin de ton tour, puis -1.` : `Burn ${u.burn}: ${u.burn} damage at the end of your turn, then -1.`)
     if (u.fracture) status.push(fr ? `Fracture ${u.fracture} : +${u.fracture} dégâts sur chaque coup reçu.` : `Fracture ${u.fracture}: +${u.fracture} damage from every hit taken.`)
@@ -2345,23 +2334,11 @@ export class CombatScene extends Scene {
     const asp = Object.keys(cs.turnAspects ?? {})
     row(fr ? `Lignées jouées ce tour : ${asp.length ? asp.map((a) => aspectName(a, lang)).join(", ") : "aucune"}${cs.harmony ? " · Harmonie ✓" : ""}${cs.devotion ? " · Dévotion ✓" : ""}.` : `Lineages played this turn: ${asp.length ? asp.map((a) => aspectName(a, lang)).join(", ") : "none"}${cs.harmony ? " · Harmony ✓" : ""}${cs.devotion ? " · Devotion ✓" : ""}.`, GREYC, 14)
 
-    const statLines = (Object.keys(mods) as (keyof typeof mods)[]).filter((k) => mods[k] && k !== "freeMoves" && k !== "maxEnergy").map((k) => statText({ stat: k, n: mods[k] }, lang))
-    if (mods.maxEnergy) statLines.unshift(statText({ stat: "maxEnergy", n: mods.maxEnergy }, lang))
-    if (mods.freeMoves) statLines.unshift(statText({ stat: "freeMoves", n: mods.freeMoves }, lang))
-    if (statLines.length) {
-      head(fr ? "Bonus et malus permanents" : "Permanent modifiers")
-      for (const x of statLines) row("• " + x, PAPER, 14)
-    }
     if (run.mutations?.length) {
       head(fr ? `Mutations (${run.mutations.length})` : `Mutations (${run.mutations.length})`)
       for (const m of run.mutations) row(`• ${m.name[lang]} : ${mutationText(m, lang).join(" / ")}`, PAPER, 14)
     }
 
-    head(fr ? "Cartes" : "Cards")
-    row(fr ? `Main ${cs.hand.length} · Pioche ${cs.draw.length} · Défausse ${cs.discard.length} · Épuisées ${cs.exhausted.length} · Jouées ce tour ${cs.cardsThisTurn}` : `Hand ${cs.hand.length} · Draw ${cs.draw.length} · Discard ${cs.discard.length} · Exhausted ${cs.exhausted.length} · Played this turn ${cs.cardsThisTurn}`, PAPER, 14)
-    row(fr ? `Reliques : ${run.relics.length} · Consommables : ${run.consumables.length}/3 · Éclats : ${run.gold}` : `Relics: ${run.relics.length} · Consumables: ${run.consumables.length}/3 · Shards: ${run.gold}`, PAPER, 14)
-    if (mods.backstabBonus) row(fr ? "Le petit arc blanc d'un ennemi montre où il regarde : frappe-le de l'autre côté." : "An enemy's small white arc shows where it faces: hit it from the other side.", GREYC, 14)
-    row(t("freeMove"), GREYC, 14)
     const bottom = inspect(loc(run.heroName), lines, { icon: heroTexture(run.heroSprite, run.aspects) })
     this.inspectCell(u.pos, bottom + 6)
   }
