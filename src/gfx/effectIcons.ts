@@ -152,6 +152,7 @@ const EFFECT_SHAPE: Record<string, string> = {
   hunt: "blade",
   rewind: "portal",
   breach: "crack",
+  syncopate: "wing",
   aftershock: "burst",
 }
 

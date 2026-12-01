@@ -462,7 +462,6 @@ export class CombatScene extends Scene {
     if (u.side === "hero") {
       const cs = this.cs
       if (cs.charge) mid.push(["energy", cs.charge, true])
-      if (cs.tempo) mid.push(["play", cs.tempo, true])
       if (cs.veil) mid.push(["veiled", 1, true])
       if (cs.runes?.length) mid.push(["spark", cs.runes.length, true])
       if (cs.loaded) mid.push(["gold", 1, true])
@@ -871,8 +870,8 @@ export class CombatScene extends Scene {
           {
             text:
               getLang() === "fr"
-                ? `Tous les ${every} déplacements (gratuits ou cartes de mouvement), les ennemis réajustent leurs attaques sur ta nouvelle position. Jauge : ${step}/${every}.`
-                : `Every ${every} moves (free or movement cards), enemies re-aim their attacks at your new position. Gauge: ${step}/${every}.`,
+                ? `Jauge de timing : ${step}/${every}. Chaque déplacement (gratuit ou carte de mouvement) la remplit d'une case. Pleine, les ennemis réajustent leurs attaques sur ta nouvelle position et elle se vide.`
+                : `Timing gauge: ${step}/${every}. Every move (free or movement card) fills one cell. When full, enemies re-aim their attacks at your new position and it empties.`,
             color: palette.accent,
           },
         ]),
@@ -2246,7 +2245,6 @@ export class CombatScene extends Scene {
 
     const res: string[] = []
     if (cs.charge) res.push(fr ? `Charges : ${cs.charge} (Surcharge à 3).` : `Charges: ${cs.charge} (Overcharge at 3).`)
-    if (cs.tempo) res.push(fr ? `Tempo : ${cs.tempo}.` : `Tempo: ${cs.tempo}.`)
     if (cs.runes?.length) res.push(fr ? `Runes : ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} élément(s) ce tour.` : `Runes: ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} element(s) this turn.`)
     if (cs.loaded) res.push(fr ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
     if (cs.veil) res.push(fr ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")
@@ -2262,7 +2260,7 @@ export class CombatScene extends Scene {
     if (cs.storedMoves) next.push(fr ? `+${cs.storedMoves} déplacement(s)` : `+${cs.storedMoves} move(s)`)
     if (next.length) row((fr ? "Prochain tour : " : "Next turn: ") + next.join(", "), PAPER, 15)
     const every = retargetEvery(cs)
-    row(fr ? `Réajustement ennemi : ${(cs.moveCount ?? 0) % every}/${every} déplacements.` : `Enemy re-aim: ${(cs.moveCount ?? 0) % every}/${every} moves.`, GREYC, 14)
+    row(fr ? `Jauge de timing : ${(cs.moveCount ?? 0) % every}/${every} déplacements avant le réajustement ennemi.` : `Timing gauge: ${(cs.moveCount ?? 0) % every}/${every} moves.`, GREYC, 14)
 
     if (run.aspects.length) {
       lines.push({ text: fr ? "Lignées :" : "Lineages:", color: palette.accent, size: 15, chips: run.aspects.map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) })

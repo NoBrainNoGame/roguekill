@@ -54,7 +54,7 @@ export const PACKS: Pack[] = [
   { id: "p-thunder2", name: L("Tonnerre : la Décharge", "Thunder: Discharge"), aspects: ["thunder"], items: ["fx:discharge"] },
   { id: "p-rust2", name: L("Rouille : la Dissolution", "Rust: Dissolve"), aspects: ["rust"], items: ["fx:dissolve"] },
   { id: "p-shadow2", name: L("Ombre : l'Embuscade", "Shadow: Ambush"), aspects: ["shadow"], items: ["fx:ambush"] },
-  { id: "p-choir2", name: L("Danse : le Silence", "Dance: Silence"), aspects: ["choir"], items: ["fx:silence"] },
+  { id: "p-choir2", name: L("Tempo : le Silence", "Tempo: Silence"), aspects: ["choir"], items: ["fx:silence"] },
   { id: "p-moon2", name: L("Lune : l'Éclipse", "Moon: the Eclipse"), aspects: ["moon"], items: ["fx:eclipse"] },
   { id: "p-chance2", name: L("Hasard : la pièce truquée", "Chance: the loaded coin"), aspects: ["chance"], items: ["fx:loaded"] },
   { id: "p-aim2", name: L("Visée : le tir de recul", "Aim: recoil shot"), aspects: ["aim"], items: ["fx:recoil"] },

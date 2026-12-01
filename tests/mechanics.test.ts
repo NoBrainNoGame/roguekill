@@ -205,7 +205,6 @@ describe("new lineages", () => {
     const zap: Card = { ...card([{ k: "zap", n: 3 }], { kind: "ranged", range: 4, needsEnemy: true }), aspect: "thunder" }
     playCard(cs, run, zap, { q: 1, r: 1 })
     expect(cs.charge).toBe(1)
-    expect(cs.tempo).toBe(1)
     playCard(cs, run, card([{ k: "discharge", n: 2 }], { kind: "ranged", range: 4, needsEnemy: true }), { q: 1, r: 1 })
     expect(cs.charge).toBe(0)
     cs.moonOff = (((2 - cs.turn) % 4) + 4) % 4
@@ -698,5 +697,34 @@ describe("synergy dimension", () => {
     playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].bleed).toBe(1)
     expect(cs.enemies[0].pos).toEqual({ q: 3, r: 1 })
+  })
+})
+
+describe("tempo lineage", () => {
+  it("resonance grows with the timing gauge, crescendo fills it, syncopation empties it", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.moveCount = 2
+    playCard(cs, run, card([{ k: "resonance", n: 2 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(14)
+    cs.moveCount = 1
+    playCard(cs, run, card([{ k: "crescendo" }], { kind: "self" }), null)
+    expect(cs.moveCount).toBe(2)
+    const moves = cs.freeMoves
+    playCard(cs, run, card([{ k: "syncopate" }], { kind: "self" }), null)
+    expect(cs.moveCount).toBe(0)
+    expect(cs.hero.block).toBe(6)
+    expect(cs.freeMoves).toBe(moves + 1)
+  })
+
+  it("cadence perk: bigger gauge and energy when it fills", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.perks = ["choir"]
+    cs.moveCount = 3
+    const energy = cs.energy
+    playCard(cs, run, card([{ k: "crescendo" }], { kind: "self" }), null)
+    expect(cs.moveCount).toBe(0)
+    expect(cs.energy).toBe(energy + 1)
   })
 })

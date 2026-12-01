@@ -257,6 +257,8 @@ function fixedCost(e: Effect, t: Targeting): number {
       return UNIT_COST.push * e.n * 1.8 * m
     case "rewind":
       return 2.5
+    case "syncopate":
+      return 3
     case "lifesteal":
       return 2
     case "push":
@@ -360,6 +362,7 @@ export const FX_DEFS: FxDef[] = [
   ...([["clone", "echo"], ["salamander", "ember"], ["golem", "crystal"], ["bramble", "sap"], ["spring", "tide"], ["coil", "thunder"], ["shade", "shadow"], ["singularity", "void"], ["totem", "quake"]] as [AutoKind, Aspect][]).map(
     ([a, asp]): FxDef => ({ id: `summon:${a}`, aspect: asp, kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, 1)], costs: a === "golem" || a === "totem" || a === "singularity" ? [2] : [1, 2] } }),
   ),
+  { id: "syncopate", aspect: "choir", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "syncopate" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
   { id: "breach", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("breach", 1)] }, rider: { needs: "dmg", spec: () => S("breach", 0.35, 1, 3) } },
   { id: "activate", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "activate" }), S("block", 1, 0)] } },
   { id: "overclock", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("overclock", 0.7, 1, 3), S("draw", 0.3, 0, 1)], costs: [0, 1] } },

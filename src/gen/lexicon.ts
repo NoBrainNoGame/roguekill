@@ -82,7 +82,7 @@ export const ASPECT_LABEL: Record<Aspect | "neutral", Loc> = {
   thunder: { fr: "Tonnerre", en: "Thunder" },
   rust: { fr: "Rouille", en: "Rust" },
   shadow: { fr: "Ombre", en: "Shadow" },
-  choir: { fr: "Danse", en: "Dance" },
+  choir: { fr: "Tempo", en: "Tempo" },
   moon: { fr: "Lune", en: "Moon" },
   chance: { fr: "Hasard", en: "Chance" },
   aim: { fr: "Visée", en: "Aim" },

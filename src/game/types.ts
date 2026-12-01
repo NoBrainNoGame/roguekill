@@ -132,6 +132,7 @@ export type Effect =
   | { k: "hunt"; n: number }
   | { k: "rewind" }
   | { k: "breach"; n: number }
+  | { k: "syncopate" }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"

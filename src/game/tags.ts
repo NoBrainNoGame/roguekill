@@ -77,6 +77,7 @@ const ARCH_GROUP: Record<string, string> = {
   waltz: "control", magnet: "control", dice: "control",
   ricochet: "attack", hunt: "attack", breach: "attack",
   rewind: "control",
+  syncopate: "defense",
 }
 
 export function archetypeKey(card: Card): string {

@@ -53,6 +53,6 @@ export function threatTraits(relics: unknown[]): number {
   return Math.min(BALANCE.maxRelicTraits, Math.floor(relicCount(relics) / BALANCE.relicsPerTrait))
 }
 
-export function retargetEvery(_cs: { depth?: number; kind?: string }): number {
-  return BALANCE.retargetEvery
+export function retargetEvery(cs: { perks?: string[] }): number {
+  return BALANCE.retargetEvery + (cs.perks?.includes("choir") ? 1 : 0)
 }

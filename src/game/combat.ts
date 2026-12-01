@@ -894,10 +894,26 @@ function tutorCards(c: Ctx, n: number, tag: string): void {
 
 function heroMoved(c: Ctx): void {
   triggerRelics(c, "move")
+  fillGauge(c, 1)
+}
+
+export function timing(cs: CombatState): number {
+  return (cs.moveCount ?? 0) % retargetEvery(cs)
+}
+
+function fillGauge(c: Ctx, by: number): void {
+  for (let i = 0; i < by; i++) fillGaugeOnce(c)
+}
+
+function fillGaugeOnce(c: Ctx): void {
   const cs = c.cs
   cs.moveCount = (cs.moveCount ?? 0) + 1
   if (cs.moveCount < retargetEvery(cs) || cs.phase !== "player") return
   cs.moveCount = 0
+  if (hasPerk(cs, "choir")) {
+    cs.energy += 1
+    c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Temps fort : +1 Énergie", en: "Downbeat: +1 Energy" } })
+  }
   let n = 0
   for (const u of cs.enemies) {
     if (u.hp <= 0 || u.stun > 0) continue
@@ -1222,18 +1238,18 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) * ((cs.veil ?? 0) > 0 ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       case "resonance":
-        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + (cs.tempo ?? 0), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + 2 * timing(cs), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       case "chord":
-        gainBlock(c, hero, e.n + (cs.tempo ?? 0) + power + c.mods.blockBonus)
+        gainBlock(c, hero, e.n + 2 * timing(cs) + power + c.mods.blockBonus)
         break
       case "crescendo":
-        cs.tempo = (cs.tempo ?? 0) + 2
-        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Tempo ${cs.tempo}`, en: `Tempo ${cs.tempo}` } })
+        fillGauge(c, 1)
+        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Timing ${timing(cs)}/${retargetEvery(cs)}`, en: `Timing ${timing(cs)}/${retargetEvery(cs)}` } })
         break
       case "silence":
         for (const u of [...cs.enemies]) if (dist(u.pos, hero.pos) === 1) addStatus(c, u, "stun", 1)
-        cs.tempo = 0
+        cs.moveCount = 0
         break
       case "silver":
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) * (moonPhase(cs) === 2 ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
@@ -1352,9 +1368,19 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         cs.keepBlock = true
         c.ev.push({ t: "text", at: hero.pos, text: { fr: "Rempart : Armure conservée", en: "Bulwark: Block kept" } })
         break
+      case "syncopate": {
+        const g = timing(cs)
+        cs.moveCount = 0
+        if (g > 0) {
+          gainBlock(c, hero, 3 * g + c.mods.blockBonus)
+          gainMoves(c, 1)
+        }
+        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Contretemps (${g})`, en: `Syncopation (${g})` } })
+        break
+      }
       case "waltz": {
         waltz(c)
-        for (const u of [...cs.enemies]) if (u.hp > 0 && dist(u.pos, hero.pos) === 1) dealtTotal += damage(c, u, hitN(e.n) + (cs.tempo ?? 0), { kind: "normal", unit: hero, indirect: true })
+        for (const u of [...cs.enemies]) if (u.hp > 0 && dist(u.pos, hero.pos) === 1) dealtTotal += damage(c, u, hitN(e.n) + 2 * timing(cs), { kind: "normal", unit: hero, indirect: true })
         break
       }
       case "magnet": {
@@ -1548,7 +1574,6 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (cost === 0) triggerRelics(c, "zeroCost")
     if (card.ghost) triggerRelics(c, "ghostPlayed")
     cs.cardsThisTurn += 1
-    cs.tempo = cs.lastCost === undefined || cost >= cs.lastCost ? (cs.tempo ?? 0) + 1 : 0
     cs.lastCost = cost
     if (cardHasAspect(card, "thunder")) addCharge(c, 1)
     if ((cs.charge ?? 0) >= 3 && dealtTotal > 0 && cardHasAspect(card, "thunder")) {
@@ -2663,7 +2688,6 @@ function startPlayerTurn(c: Ctx): void {
   cs.rerolled = false
   cs.runes = []
   cs.veil = 0
-  if (!hasPerk(cs, "choir")) cs.tempo = 0
   if (cs.moonOff !== undefined) {
     const names = [{ fr: "Nouvelle lune", en: "New moon" }, { fr: "Lune croissante", en: "Waxing moon" }, { fr: "Pleine lune", en: "Full moon" }, { fr: "Lune décroissante", en: "Waning moon" }]
     const ph = names[moonPhase(cs)]

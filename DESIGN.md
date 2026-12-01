@@ -84,7 +84,7 @@ Lisibilité des synergies : une carte qui alimente une relique porte un losange 
 Chaque aspect a une mécanique qui laisse une trace (terrain, statut qui se propage, copies, ennemis retournés, puissance qui grandit) et des reliques qui s'y branchent (Contagion, Désintégration, Faille traversée, carte Spectrale jouée, Emprise, Festin).
 
 ### Noms et fusions (plan « 20 lignées »)
-Noms affichés : Portail (ex-Faille ; le terrain, l’effet, les portes de la carte et l’événement « Portail instable » aussi), Gravité (ex-Vide), Bastion (ex-Cristal ; atout : cristaux +1 PV par tour et seulement la moitié de l'Armure perdue entre deux tours), Fêlure (ex-Entropie), Ménagerie (ex-Forge), Emprise (ex-Œil ; l'effet de contrôle s'appelle désormais Envoûtement), Avidité (ex-Faim), Danse (ex-Chœur). Les identifiants internes ne changent pas.
+Noms affichés : Portail (ex-Faille ; le terrain, l’effet, les portes de la carte et l’événement « Portail instable » aussi), Gravité (ex-Vide), Bastion (ex-Cristal ; atout : cristaux +1 PV par tour et seulement la moitié de l'Armure perdue entre deux tours), Fêlure (ex-Entropie), Ménagerie (ex-Forge), Emprise (ex-Œil ; l'effet de contrôle s'appelle désormais Envoûtement), Avidité (ex-Faim), Tempo (ex-Chœur). Les identifiants internes ne changent pas.
 Effets absorbés : Rempart (Bastion, garde l'Armure un tour), Bombe (Braise, explose après 2 tours, toi compris), Piège (Ombre, invisible, 6 dégâts + enracine), Pot-de-vin (Avidité, 20 éclats : la cible passe son tour), Colère (Sang, +3 à chaque utilisation), Mot soignant (Sève, soigne toi et tes alliés), Proie (Emprise, +X à chaque coup reçu).
 Nouvelles lignées : **Séisme** (zones : Onde de choc, Rayon sismique, Secousse qui fracture, Réplique qui blesse autour de la zone ; atout Épicentre : +1 dégât par ennemi dans la zone, ou +1 Puissance par ennemi si la carte de zone n’inflige pas de dégâts), **Hasard** (pile ou face ×2 / ÷2, Fortune, Roue, Pièce truquée ; atout : un pile ou face perdu relancé par tour), **Visée** (Tir précis +1 par case, Flèche perçante, Tir de recul ; atout : +1 par case au-delà de 3), **Rune** (runes de feu, d'eau, de terre, d'air ; les 4 dans un tour = Quintessence, 5 dégâts à tous et pioche 1 ; atout : 3 suffisent).
 
@@ -146,7 +146,7 @@ Règles : chaque lignée doit (1) avoir un vrai jeu de plateau (position, terrai
 Crochets partagés : **déplacement forcé** (poussée, attraction, rotation), **regroupement**, **terrain** (gouffre, brasier, cristal, eau, graine, piège, bombe, portail), **amplificateurs de coups** (Fracture, Proie, eau +1), **ennemis immobiles** (racines, étourdissement), **Armure du héros**, **morts**, **nombre de cartes jouées**.
 
 Ajouts de l'audit :
-- **Danse** — *Valse* : les ennemis au contact tournent d'une case autour du héros (collisions, gouffres, brasiers, pièges), puis subissent X + Tempo.
+- **Tempo** — *Valse* : les ennemis au contact tournent d'une case autour du héros (collisions, gouffres, brasiers, pièges), puis subissent X + Tempo.
 - **Tonnerre** — *Aimant* : attire les ennemis à 2-3 cases vers un point puis le frappe ; l'Arc électrique se propage à tous les ennemis dans l'eau si la cible y est.
 - **Hasard** — *Ricochet* (rebondit d'ennemi en ennemi sur pile) et *Coup de dés* (repousse 1, ou 3 sur pile).
 - **Avidité** — *Traque* : dégâts doublés sur une cible sans autre ennemi au contact.
@@ -158,21 +158,21 @@ Ajouts de l'audit :
 | Lignée | Jeu de plateau | Synergies (≥ 5) |
 |---|---|---|
 | Gravité | poussées, gouffres, collisions | Braise, Bastion, Portail, Marée, Ombre, Sang, Rouille, Séisme |
-| Braise | brasiers, bombes, Brûlure | Gravité, Marée, Danse, Hasard, Lune, Sève, Rune, Séisme |
-| Bastion | cristaux, Armure | Gravité, Rouille, Sang, Lune, Hasard, Rune, Danse |
+| Braise | brasiers, bombes, Brûlure | Gravité, Marée, Tempo, Hasard, Lune, Sève, Rune, Séisme |
+| Bastion | cristaux, Armure | Gravité, Rouille, Sang, Lune, Hasard, Rune, Tempo |
 | Portail | portails, blink, échange | Gravité, Ombre, Visée, Écho, Séisme, Avidité |
 | Fêlure | Fracture, chaînes | Séisme, Tonnerre, Visée, Hasard, Écho, Avidité, Marée |
-| Écho | copies, Reflux | Portail, Ombre, Visée, Tonnerre, Rune, Hasard, Danse |
+| Écho | copies, Reflux | Portail, Ombre, Visée, Tonnerre, Rune, Hasard, Tempo |
 | Emprise | Proie, étourdir, envoûter | Visée, Séisme, Tonnerre, Fêlure, Hasard, Braise, Sève |
-| Avidité | Traque, Exécution, Festin | Gravité, Portail, Danse, Hasard, Marée, Fêlure, Sang |
-| Ménagerie | automates = obstacles | Gravité, Sève, Ombre, Bastion, Danse, Rouille |
+| Avidité | Traque, Exécution, Festin | Gravité, Portail, Tempo, Hasard, Marée, Fêlure, Sang |
+| Ménagerie | automates = obstacles | Gravité, Sève, Ombre, Bastion, Tempo, Rouille |
 | Marée | eau, glisse, Ressac | Gravité, Tonnerre, Rune, Séisme, Fêlure, Sève, Lune |
 | Sève | graines, racines | Gravité, Tonnerre, Braise, Ombre, Séisme, Visée, Rune |
-| Sang | Saignement au déplacement | Gravité, Marée, Danse, Hasard, Lune, Avidité, Bastion |
+| Sang | Saignement au déplacement | Gravité, Marée, Tempo, Hasard, Lune, Avidité, Bastion |
 | Tonnerre | Aimant, sauts, eau | Gravité, Marée, Séisme, Fêlure, Emprise, Sève, Braise |
-| Rouille | Corrosion, collisions ×2 | Gravité, Marée, Danse, Hasard, Séisme, Bastion, Avidité |
-| Ombre | Voile, pièges | Portail, Écho, Gravité, Danse, Ménagerie, Sève |
-| Danse | Valse (rotation) | Gravité, Braise, Ombre, Bastion, Sang, Rouille, Écho |
+| Rouille | Corrosion, collisions ×2 | Gravité, Marée, Tempo, Hasard, Séisme, Bastion, Avidité |
+| Ombre | Voile, pièges | Portail, Écho, Gravité, Tempo, Ménagerie, Sève |
+| Tempo | jauge de timing, Valse | Gravité, Braise, Ombre, Bastion, Sang, Rouille, Écho |
 | Lune | Marée lunaire, phases | Gravité, Braise, Ombre, Sang, Rouille, Bastion |
 | Hasard | Ricochet, Coup de dés | Gravité, Braise, Ombre, Sang, Rouille, Fêlure, Emprise |
 | Visée | distance, perçant | Gravité, Portail, Emprise, Fêlure, Marée, Sève |
