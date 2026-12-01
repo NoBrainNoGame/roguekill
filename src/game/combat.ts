@@ -97,9 +97,24 @@ function unitById(cs: CombatState, id: string): Unit | undefined {
   return cs.enemies.find((u) => u.id === id) ?? cs.allies?.find((u) => u.id === id)
 }
 
-function trackEvents(cs: CombatState, ev: GameEvent[]): GameEvent[] {
+function logShownText(cs: CombatState, it: GameEvent, enemyTurn: boolean): void {
+  if (it.t !== "text") return
+  const norm = (s: string) => s.toLowerCase().replace(/[!.…:]/g, "").trim()
+  const key = norm(it.text.fr)
+  if (!key || /^[+-]?\d+$/.test(key)) return
+  cs.log ??= []
+  const recent = cs.log.slice(-8)
+  if (recent.some((e) => norm(e.text.fr).includes(key))) return
+  const u = unitAt(cs, it.at)
+  const who = (l: Lang) => (u ? unitName(cs, u, l) + " : " : "")
+  cs.log.push({ turn: cs.turn, enemy: enemyTurn, tone: "info", text: { fr: `${who("fr")}« ${it.text.fr} »`, en: `${who("en")}“${it.text.en}”` } })
+  if (cs.log.length > MAX_CLOG) cs.log.splice(0, cs.log.length - MAX_CLOG)
+}
+
+function trackEvents(cs: CombatState, ev: GameEvent[], c?: Ctx): GameEvent[] {
   ev.push = (...items: GameEvent[]) => {
     for (const it of items) {
+      logShownText(cs, it, !!c?.enemyTurn)
       if (!SNAP_EVENTS.has(it.t) || !("id" in it)) continue
       const u = unitById(cs, it.id)
       if (u) (it as { snap?: Snap }).snap = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, charm: u.charm, bleed: u.bleed, corrode: u.corrode, root: u.root, mark: u.mark }
@@ -110,7 +125,9 @@ function trackEvents(cs: CombatState, ev: GameEvent[]): GameEvent[] {
 }
 
 function ctxOf(cs: CombatState, run: RunState, ev: GameEvent[] = []): Ctx {
-  return { cs, run, mods: computeMods(run), ev: trackEvents(cs, ev), rng: new Rng(cs.rng), depth: 0 }
+  const c: Ctx = { cs, run, mods: computeMods(run), ev, rng: new Rng(cs.rng), depth: 0 }
+  c.ev = trackEvents(cs, ev, c)
+  return c
 }
 
 const MAX_CLOG = 300
@@ -800,7 +817,14 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
   const from = { ...u.pos }
   pushSteps(c, u, d, n, opts)
   const moved = !eq(from, u.pos)
-  if (!moved) return
+  if (!moved) {
+    if (u.hp > 0) clog(c, "info", (l) => (l === "fr" ? `${unitName(c.cs, u, l)} ne bouge pas (bloqué ou trop lourd).` : `${unitName(c.cs, u, l)} does not move (blocked or too heavy).`))
+    return
+  }
+  if (u.hp > 0) {
+    const d = dist(from, u.pos)
+    clog(c, "info", (l) => (l === "fr" ? `${unitName(c.cs, u, l)} est ${opts.pull ? "attiré" : "repoussé"} de ${d} case${d > 1 ? "s" : ""}${cellAt(c.cs, u.pos)?.t === "water" ? " (glisse sur l'eau)" : ""}.` : `${unitName(c.cs, u, l)} is ${opts.pull ? "pulled" : "pushed"} ${d} cell${d > 1 ? "s" : ""}${cellAt(c.cs, u.pos)?.t === "water" ? " (slides on water)" : ""}.`))
+  }
   if (u.side === "enemy" && c.cs.phase === "player") chainHook(c, "displaced")
   if (u.hp > 0 && (u.bleed ?? 0) > 0) {
     damage(c, u, u.bleed!, { kind: "burn", label: { fr: "Saignement", en: "Bleed" } })

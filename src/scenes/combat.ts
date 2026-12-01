@@ -270,7 +270,10 @@ export class CombatScene extends Scene {
     const sub = txt(lang === "fr" ? `GARDIEN DE L'ACTE ${"I".repeat(this.run.act)}` : `ACT ${"I".repeat(this.run.act)} GUARDIAN`, { size: 14, ax: 0.5, ay: 0, color: palette.accent, title: true })
     const name = txt(title, { size: nsize, ax: 0.5, ay: 0, color: PAPER, title: true, wrap: W - 40, align: "center" })
     const nameSh = txt(title, { size: nsize, ax: 0.5, ay: 0, color: palette.accent, title: true, wrap: W - 40, align: "center" })
-    const quipT = txt(pixelLine(lang, n, pix.w, pix.h), { size: 15, ax: 0.5, ay: 0, color: 0xa9a59b, wrap: W - 60, align: "center" })
+    const pixelText = pixelLine(lang, n, pix.w, pix.h)
+    const quipT = txt(pixelText, { size: 15, ax: 0.5, ay: 0, color: 0xa9a59b, wrap: W - 60, align: "center" })
+    this.sceneLog(`✦ ${lang === "fr" ? `Gardien de l'acte ${"I".repeat(this.run.act)}` : `Act ${"I".repeat(this.run.act)} guardian`} : ${sp.name[lang]}. ${pixelText}`, "bad")
+    for (const l of lines) this.sceneLog(l.text, "info")
     let yy = 0
     sub.position.set(0, yy)
     yy += sub.height + 6
@@ -1682,7 +1685,15 @@ export class CombatScene extends Scene {
     ])
   }
 
+  private sceneLog(text: string, tone: "good" | "bad" | "info" = "info"): void {
+    const cs = this.cs
+    cs.log ??= []
+    cs.log.push({ turn: cs.turn, enemy: false, tone, text: { fr: text, en: text } })
+  }
+
   private quipText(text: string, ms: number, big = false): void {
+    this.sceneLog(`✦ « ${text} »`, "good")
+    ms += 1500
     const c = new Container()
     const size = big ? 30 : 24
     const sh = txt(text, { size, title: true, ax: 0.5, ay: 0.5, color: palette.accent, wrap: W - 40, align: "center" })
@@ -1762,7 +1773,8 @@ export class CombatScene extends Scene {
     this.shake(won ? (boss ? 9 : 5) : 8)
     if (focus) this.spawn(this.zoomTo(() => focus, won ? 1.25 : 1.35, 220, won ? 900 : 1300, 400))
     if (won) rainbowPulse(boss ? 3200 : 1800)
-    this.banner(won ? t("victoryCombat") : t("gameOver"))
+    this.banner(won ? t("victoryCombat") : t("gameOver"), 2000)
+    this.sceneLog(`✦ ${won ? t("victoryCombat") : t("gameOver")}`, won ? "good" : "bad")
     audio.combatEnd(won)
     audio.play(won ? "reward" : "death")
     if (!won) {
@@ -1776,7 +1788,7 @@ export class CombatScene extends Scene {
     this.go()
   }
 
-  private banner(text: string): void {
+  private banner(text: string, hold = 500): void {
     const c = new Container()
     const tt = txt(text, { size: 28, title: true, ax: 0.5, ay: 0.5, color: PAPER })
     const g = new Graphics()
@@ -1789,7 +1801,7 @@ export class CombatScene extends Scene {
     this.spawn(
       new Sequence([
         tween(160, (k) => !c.destroyed && (c.scale.y = k)),
-        new Wait(500),
+        new Wait(hold),
         tween(200, (k) => !c.destroyed && (c.alpha = 1 - k)),
         safeLambda(() => !c.destroyed && c.destroy({ children: true })),
       ]),
