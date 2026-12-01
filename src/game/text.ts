@@ -179,6 +179,8 @@ const FX: Dict = {
   trap: L("Pose un piège", "Set a trap"),
   bomb: L("Pose une bombe", "Plant a bomb"),
   bulwark: L("Rempart", "Bulwark"),
+  tremor: L("Secousse {n}", "Tremor {n}"),
+  aftershock: L("Réplique {n}", "Aftershock {n}"),
   exhaust: L("Épuisable", "Exhaust"),
 }
 
@@ -402,6 +404,8 @@ export const KEYWORDS: Record<string, Loc> = {
   mark: L("Proie X : la cible subit +X à chaque coup, jusqu'à la fin du combat.", "Prey X: the target takes +X from every hit, until the end of the combat."),
   trap: L("Piège : invisible pour les ennemis. Un ennemi qui y passe ou y est poussé subit 6 dégâts et reste enraciné un tour.", "Trap: invisible to enemies. An enemy that walks or is pushed onto it takes 6 damage and is rooted for a turn."),
   bomb: L("Bombe : explose à la fin de ton 2e tour : 6 dégâts à toutes les unités autour, toi compris.", "Bomb: explodes at the end of your 2nd turn: 6 damage to every unit around, you included."),
+  tremor: L("Secousse X : X dégâts et Fracture 1 à chaque ennemi touché.", "Tremor X: X damage and Fracture 1 to every enemy hit."),
+  aftershock: L("Réplique X : X dégâts aux ennemis juste autour de la zone touchée.", "Aftershock X: X damage to enemies right around the area hit."),
   bulwark: L("Rempart : ton Armure n'est pas remise à zéro au début de ton prochain tour.", "Bulwark: your Block is not reset at the start of your next turn."),
   bossKit: L("Gardien : gagne {c} Armure à la fin de chaque tour ennemi. Après un étourdissement, il est Tenace (immunisé) pendant 3 tours. Ne tombe jamais dans le vide. Phase 2 (sous la moitié de ses PV) : +2 aux attaques et appelle 2 renforts. Seul sur le plateau, il enrage : +1 aux attaques à chaque tour.", "Guardian: gains {c} Block at the end of every enemy turn. After being stunned, it is Tenacious (immune) for 3 turns. Never falls into the void. Phase 2 (below half HP): +2 to attacks and calls 2 reinforcements. Alone on the board, it rages: +1 to attacks every turn."),
   automaton: L("Automate : allié qui agit seul à la fin de ton tour. Maximum 4 : le plus ancien disparaît. Il bloque les cases, peut être repoussé, tomber dans le vide ou être détruit. Il ne subit pas tes attaques, mais tes poussées le déplacent.", "Automaton: an ally that acts on its own at the end of your turn. Max 4: the oldest vanishes. It blocks cells, can be pushed, fall into the void or be destroyed. Your attacks don't hurt it, but your pushes move it."),
@@ -518,6 +522,10 @@ export const FX_NAME: Record<string, Loc> = {
   trap: L("Piège", "Trap"),
   bomb: L("Bombe", "Bomb"),
   bulwark: L("Rempart", "Bulwark"),
+  tremor: L("Secousse", "Tremor"),
+  aftershock: L("Réplique sismique", "Aftershock"),
+  quake: L("Onde de choc", "Shockwave"),
+  shockwave: L("Rayon sismique", "Seismic beam"),
   wave: L("Vague", "Wave"),
   shadowstep: L("Pas de l'ombre", "Shadowstep"),
   stun: L("Étourdit", "Stun"),
@@ -534,7 +542,7 @@ export const FX_NAME: Record<string, Loc> = {
 export const ASPECT_PERK: Record<string, Loc> = {
   void: L("Atout Gravité : tes poussées et attractions déplacent d'une case de plus, et le vide ne te fait jamais tomber.", "Gravity perk: your pushes and pulls move one cell further, and the void never makes you fall."),
   ember: L("Atout Fournaise : la Brûlure des ennemis leur inflige +1 à chaque tour, et tu es immunisé à la Brûlure et aux Brasiers.", "Furnace perk: enemy Burn deals +1 each turn, and you are immune to Burn and Pyres."),
-  crystal: L("Atout Croissance : à la fin de chacun de tes tours, tes cristaux gagnent 1 PV (ils grandissent, et éclatent plus fort).", "Growth perk: at the end of each of your turns, your crystals gain 1 HP (they grow, and burst harder)."),
+  crystal: L("Atout Croissance : tes cristaux gagnent 1 PV à la fin de chacun de tes tours, et tu ne perds que la moitié de ton Armure entre deux tours.", "Growth perk: your crystals gain 1 HP at the end of each of your turns, and you only lose half your Block between turns."),
   rift: L("Atout Phase : +1 Déplacement gratuit par tour.", "Phase perk: +1 free Move per turn."),
   entropy: L("Atout Usure : la Fracture des ennemis ne diminue plus à la fin de leur tour.", "Wear perk: enemy Fracture no longer decreases at the end of their turn."),
   forge: L("Atout Ingénieur : tes automates agissent dès leur invocation et ont +1 de puissance.", "Engineer perk: your automatons act as soon as they are summoned and have +1 power."),
@@ -551,6 +559,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   chance: L("Atout Veine : une fois par tour, un pile ou face perdu est relancé.", "Luck perk: once per turn, a lost coin flip is flipped again."),
   aim: L("Atout Œil de lynx : tes coups au-delà de 3 cases infligent +1 par case supplémentaire.", "Hawkeye perk: your hits beyond 3 cells deal +1 per extra cell."),
   rune: L("Atout Arcane : la Quintessence ne demande que 3 éléments différents.", "Arcane perk: Quintessence needs only 3 different elements."),
+  quake: L("Atout Épicentre : tes cartes de zone (arc, nova, rayon, explosion) infligent +1 dégât par ennemi dans la zone.", "Epicenter perk: your area cards (arc, nova, beam, blast) deal +1 damage per enemy in the area."),
   hunger: L("Atout Vorace : chaque ennemi tué te donne +1 Festin (+1 dégât à toutes tes attaques ce combat).", "Voracious perk: each enemy killed grants +1 Feast (+1 damage to all your attacks this combat)."),
 }
 
@@ -575,6 +584,7 @@ export const ASPECT_DESC: Record<string, Loc> = {
   chance: L("Hasard : tenter sa chance. Des cartes à pile ou face qui doublent ou divisent leur effet, une roue de fortune, et de quoi truquer la pièce.", "Chance: try your luck. Coin-flip cards that double or halve their effect, a wheel of fortune, and ways to load the coin."),
   aim: L("Visée : frapper de loin. Tir précis plus fort avec la distance, flèches qui traversent les rangs et tirs de recul pour garder ses distances.", "Aim: strike from afar. Snipes that grow with distance, arrows that pierce through ranks and recoil shots to keep your distance."),
   rune: L("Rune : combiner les éléments. Feu, eau, terre et air ont chacun leur effet ; réunis dans un même tour, ils déclenchent une Quintessence.", "Rune: combine the elements. Fire, water, earth and air each have their effect; gathered in one turn, they trigger a Quintessence."),
+  quake: L("Séisme : frapper large. Arcs, novas, rayons et explosions, plus forts quand la zone est pleine ; Secousse fracture tout ce qu'elle touche et Réplique blesse les ennemis tout autour.", "Quake: hit wide. Arcs, novas, beams and blasts, stronger when the area is packed; Tremor fractures everything it hits and Aftershock hurts enemies all around."),
   neutral: L("Neutre : cartes de base, sans lignée. Elles ne déclenchent pas les reliques liées à une lignée.", "Neutral: basic cards with no lineage. They do not trigger lineage relics."),
 }
 

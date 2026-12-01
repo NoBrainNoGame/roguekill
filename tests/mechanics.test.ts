@@ -276,6 +276,28 @@ describe("re-aim", () => {
   })
 })
 
+describe("zone and tank perks", () => {
+  it("quake: area cards deal +1 per enemy in the area", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies.push(enemy("e2", 0, 2))
+    cs.perks = ["quake"]
+    playCard(cs, run, card([{ k: "dmg", n: 3 }], { kind: "nova" }), null)
+    expect(cs.enemies.map((e) => e.hp)).toEqual([15, 15])
+  })
+
+  it("bastion: only half the block is lost between turns", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.perks = ["crystal"]
+    cs.enemies[0].intents = [{ k: "idle" }]
+    playCard(cs, run, card([{ k: "block", n: 9 }], { kind: "self" }), null)
+    cs.hand = []
+    endTurn(cs, run)
+    expect(cs.hero.block).toBe(4)
+  })
+})
+
 describe("bosses", () => {
   it("are tenacious after a stun, never fall into the void and grow a carapace", () => {
     const run = setup()

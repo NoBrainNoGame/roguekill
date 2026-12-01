@@ -144,6 +144,8 @@ const EFFECT_SHAPE: Record<string, string> = {
   trap: "spikes",
   bomb: "burst",
   bulwark: "shield",
+  tremor: "crack",
+  aftershock: "burst",
 }
 
 const MINI: Record<string, string[]> = {
@@ -221,6 +223,7 @@ const ASPECT_TEXTURE: Record<string, { accent: number; holes?: number; ghost?: b
   chance: { accent: 0.3 },
   aim: { accent: 0.15 },
   rune: { accent: 0.35, core: true },
+  quake: { accent: 0.2, holes: 0.06 },
 }
 
 export function effectIconCells(seed: number, aspect: string, effects: string[], targetKind?: string, size = 14): IconCell[] {

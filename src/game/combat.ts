@@ -200,12 +200,12 @@ function trace(cs: CombatState, from: Hex, d: number, range: number, stopAtUnits
 
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
-const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "fortune", "runeearth"].includes(e.k))
+const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "fortune", "runeearth"].includes(e.k))
 const isTargetAt = (cs: CombatState, card: Card, h: Hex) => isEnemyAt(cs, h) || (hurtsCrystals(card) && isCrystalAt(cs, h))
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
-const hasUnitEffect = (card: Card) => card.effects.some((e) => ["coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
+const hasUnitEffect = (card: Card) => card.effects.some((e) => ["tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
 
-const ENEMY_FX = new Set(["coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "weaken", "inferno", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
+const ENEMY_FX = new Set(["tremor", "aftershock", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "weaken", "inferno", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
 const COST_FX = new Set(["selfdmg", "corrupt"])
 
 export function needsEnemyInArea(card: Card): boolean {
@@ -888,7 +888,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   const power = usesPower ? (cs.empower ?? 0) : 0
   if (power) cs.empower = 0
   const atk = attackBonusNow(cs, run, c.mods) + ((cs.veil ?? 0) > 0 && hasPerk(cs, "shadow") ? 3 : 0)
-  const hitN = (n: number) => n + atk + bonus + power
+  let zone = 0
+  const hitN = (n: number) => n + atk + bonus + power + zone
 
   if (card.target.kind === "blink" && tgt) {
     const from = hero.pos
@@ -916,6 +917,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
 
   const cells = affectedCells(cs, card, tgt)
   const units = cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u && u !== hero)
+  if (hasPerk(cs, "quake") && isAreaCard(card)) zone = units.filter((u) => cs.enemies.includes(u)).length
   const pushDir = new Map<Unit, number>()
   const center = tgt && card.target.kind === "cell" && card.target.radius ? tgt : null
   for (const u of units) {
@@ -950,10 +952,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) {
           for (let i = 0; i < (e.hits ?? 1); i++) {
             if (u.hp <= 0) break
-            dealtTotal += damage(c, u, e.n + atk + bonus + power, { kind: "normal", from: attackFrom, unit: hero, indirect })
+            dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
           }
         }
-        for (const h of cells) if (isCrystalAt(cs, h) && !unitAt(cs, h)) damageCrystal(c, h, (e.n + atk + bonus + power) * (e.hits ?? 1))
+        for (const h of cells) if (isCrystalAt(cs, h) && !unitAt(cs, h)) damageCrystal(c, h, hitN(e.n) * (e.hits ?? 1))
         if (selfBlast) for (let i = 0; i < (e.hits ?? 1) && hero.hp > 0; i++) damage(c, hero, e.n + atk + bonus + power, { kind: "normal", indirect: true, label: { fr: "Ta propre explosion", en: "Your own blast" } })
         break
       case "fracturedmg":
@@ -1307,6 +1309,22 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         cs.keepBlock = true
         c.ev.push({ t: "text", at: hero.pos, text: { fr: "Rempart : Armure conservée", en: "Bulwark: Block kept" } })
         break
+      case "tremor":
+        for (const u of alive) {
+          dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
+          addStatus(c, u, "fracture", 1)
+        }
+        break
+      case "aftershock": {
+        const hit = new Set(units)
+        const around = new Set<Unit>()
+        for (const h of cells) for (const n of neighbors(h)) {
+          const v = unitAt(cs, n)
+          if (v && cs.enemies.includes(v) && !hit.has(v)) around.add(v)
+        }
+        for (const v of around) dealtTotal += damage(c, v, e.n, { kind: "normal", unit: hero, indirect: true, label: { fr: "Réplique sismique", en: "Aftershock" } })
+        break
+      }
       case "stoke":
         for (const u of [...cs.enemies]) if (u.burn > 0) addStatus(c, u, "burn", e.n + c.mods.burnBonus)
         break
@@ -1852,6 +1870,11 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   return u
 }
 
+export function isAreaCard(card: Card): boolean {
+  const k = card.target.kind
+  return k === "arc" || k === "nova" || k === "beam" || (k === "cell" && !!card.target.radius)
+}
+
 export function moonPhase(cs: CombatState): number {
   return (((cs.turn + (cs.moonOff ?? 0)) % 4) + 4) % 4
 }
@@ -2122,6 +2145,7 @@ function startPlayerTurn(c: Ctx): void {
   const blockLeft = cs.hero.block
   cs.spikes = 0
   if (cs.keepBlock) cs.keepBlock = false
+  else if (hasPerk(cs, "crystal")) cs.hero.block = Math.floor(cs.hero.block / 2)
   else cs.hero.block = 0
   c.ev.push({ t: "sync", id: cs.hero.id })
   c.ev.push({ t: "phase", side: "player" })

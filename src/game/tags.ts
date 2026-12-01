@@ -72,6 +72,7 @@ const ARCH_GROUP: Record<string, string> = {
   fortune: "defense", runeearth: "defense", bulwark: "defense",
   mark: "status", bribe: "control",
   trap: "terrain", bomb: "terrain",
+  tremor: "attack",
 }
 
 export function archetypeKey(card: Card): string {

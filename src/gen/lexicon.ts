@@ -37,6 +37,7 @@ export const ASPECT_ADJ: Record<Aspect | "neutral", Adj[]> = {
   chance: [a("chanceux", "chanceuse", "Lucky"), a("pipé", "pipée", "Loaded"), a("joueur", "joueuse", "Gambling"), a("fortuné", "fortunée", "Fortunate")],
   aim: [a("précis", "précise", "Precise"), a("lointain", "lointaine", "Far"), a("affûté", "affûtée", "Keen"), a("ajusté", "ajustée", "Steady")],
   rune: [a("runique", "runique", "Runic"), a("gravé", "gravée", "Engraved"), a("élémentaire", "élémentaire", "Elemental"), a("arcanique", "arcanique", "Arcane")],
+  quake: [a("tellurique", "tellurique", "Telluric"), a("grondant", "grondante", "Rumbling"), a("fendu", "fendue", "Split"), a("sismique", "sismique", "Seismic")],
   neutral: [a("simple", "simple", "Plain"), a("vieux", "vieille", "Old"), a("fidèle", "fidèle", "Faithful"), a("nu", "nue", "Bare")],
 }
 
@@ -61,6 +62,7 @@ export const ASPECT_GEN: Record<Aspect | "neutral", Loc[]> = {
   chance: [{ fr: "du Hasard", en: "of Chance" }, { fr: "des Dés", en: "of Dice" }, { fr: "de la Fortune", en: "of Fortune" }],
   aim: [{ fr: "du Tireur", en: "of the Marksman" }, { fr: "de la Visée", en: "of Aim" }, { fr: "des Lointains", en: "of Distances" }],
   rune: [{ fr: "des Runes", en: "of Runes" }, { fr: "des Éléments", en: "of Elements" }, { fr: "de la Quintessence", en: "of Quintessence" }],
+  quake: [{ fr: "du Séisme", en: "of the Quake" }, { fr: "des Failles profondes", en: "of Deep Faults" }, { fr: "de l'Épicentre", en: "of the Epicenter" }],
   neutral: [{ fr: "du Voyageur", en: "of the Traveler" }, { fr: "d'Antan", en: "of Old" }],
 }
 
@@ -85,6 +87,7 @@ export const ASPECT_LABEL: Record<Aspect | "neutral", Loc> = {
   chance: { fr: "Hasard", en: "Chance" },
   aim: { fr: "Visée", en: "Aim" },
   rune: { fr: "Rune", en: "Rune" },
+  quake: { fr: "Séisme", en: "Quake" },
   neutral: { fr: "Neutre", en: "Neutral" },
 }
 
@@ -134,6 +137,7 @@ const HERO_VERBS: Record<Aspect, [string, string][]> = {
   chance: [["Parie", "Gambler"], ["Lance", "Roller"]],
   aim: [["Vise", "Marksman"], ["Perce", "Piercer"]],
   rune: [["Grave", "Carver"], ["Lie", "Binder"]],
+  quake: [["Secoue", "Shaker"], ["Fend", "Splitter"]],
 }
 
 const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
@@ -157,6 +161,7 @@ const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
   chance: [["Dés", "Dice"], ["Fortunes", "Fortune"]],
   aim: [["Cibles", "Target"], ["Horizons", "Horizon"]],
   rune: [["Runes", "Rune"], ["Éléments", "Element"]],
+  quake: [["Montagnes", "Mountain"], ["Plaines", "Plain"]],
 }
 
 export function heroName(rng: Rng, aspects: Aspect[]): Loc {

@@ -47,6 +47,8 @@ type ScalKey =
   | "silver"
   | "moontide"
   | "moonward"
+  | "tremor"
+  | "aftershock"
   | "coin"
   | "fortune"
   | "snipe"
@@ -84,7 +86,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "zap", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark"])
+const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "zap", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -158,6 +160,8 @@ const UNIT_COST: Record<ScalKey, number> = {
   silver: 1.4,
   moontide: 2,
   moonward: 1.35,
+  tremor: 1.5,
+  aftershock: 2,
   coin: 1.0,
   fortune: 1.0,
   snipe: 1.0,
@@ -396,6 +400,10 @@ export const FX_DEFS: FxDef[] = [
   { id: "trap", aspect: "shadow", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "trap" }), S("block", 1, 0)], costs: [0, 1] } },
   { id: "bomb", aspect: "ember", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "bomb" }), S("burn", 1, 0)], costs: [1] } },
   { id: "bulwark", aspect: "crystal", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "bulwark" }), S("block", 1, 2)], costs: [1, 2] } },
+  { id: "quake", aspect: "quake", kind: "attack", main: { targets: ["nova", "area"], specs: () => [S("dmg", 0.8), F({ k: "push", n: 1 })] } },
+  { id: "shockwave", aspect: "quake", kind: "attack", main: { targets: ["beam", "arc"], specs: () => [S("dmg", 1)] } },
+  { id: "tremor", aspect: "quake", kind: "attack", main: { targets: ["arc", "nova", "area"], specs: () => [S("tremor", 1)] } },
+  { id: "aftershock", aspect: "quake", kind: "attack", rider: { needs: "dmg", spec: () => S("aftershock", 0.35, 1, 4) } },
   { id: "execute", aspect: "hunger", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("dmg", 0.45), S("execute", 0.55, 3)] } },
 ]
 

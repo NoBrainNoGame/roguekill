@@ -239,6 +239,11 @@ export function heroPix(seed: number, aspects: string[]): Pix {
         set(0, 8, C.ACC)
         set(15, 8, C.ACC)
         break
+      case "quake":
+        for (let x = 1; x < N - 1; x += 2) if (!get(x, 15)) set(x, 15, C.SHADOW)
+        for (let y = torsoTop; y <= torsoBot; y++) if (get(7, y) && y % 3 === 0) set(7, y, C.INK)
+        sym(armX, Math.min(14, torsoTop + 5), C.ACC)
+        break
       case "forge":
         if (big) {
           for (let x = 7 - headW; x <= 8 + headW; x++) set(x, eyeY, C.PAPER)

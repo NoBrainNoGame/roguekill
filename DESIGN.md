@@ -59,7 +59,7 @@ Les intentions directionnelles sont **relatives à l'ennemi** : si tu le pousses
 
 Sol, Gouffre, Rocher (indestructible), Cristal (1 PV, créé par des cartes), Faille (paire de téléporteurs), Brasier (brûlure 2 en fin de tour), Sanctuaire (pioche +1 si le héros y commence son tour).
 
-## Les 20 lignées (aspects)
+## Les 21 lignées (aspects)
 
 | Aspect | Identité | Débloqué |
 |---|---|---|
@@ -84,9 +84,9 @@ Lisibilité des synergies : une carte qui alimente une relique porte un losange 
 Chaque aspect a une mécanique qui laisse une trace (terrain, statut qui se propage, copies, ennemis retournés, puissance qui grandit) et des reliques qui s'y branchent (Contagion, Désintégration, Faille traversée, carte Spectrale jouée, Emprise, Festin).
 
 ### Noms et fusions (plan « 20 lignées »)
-Noms affichés : Gravité (ex-Vide), Bastion (ex-Cristal), Fêlure (ex-Entropie), Ménagerie (ex-Forge), Emprise (ex-Œil ; l'effet de contrôle s'appelle désormais Envoûtement), Avidité (ex-Faim), Danse (ex-Chœur). Les identifiants internes ne changent pas.
+Noms affichés : Gravité (ex-Vide), Bastion (ex-Cristal ; atout : cristaux +1 PV par tour et seulement la moitié de l'Armure perdue entre deux tours), Fêlure (ex-Entropie), Ménagerie (ex-Forge), Emprise (ex-Œil ; l'effet de contrôle s'appelle désormais Envoûtement), Avidité (ex-Faim), Danse (ex-Chœur). Les identifiants internes ne changent pas.
 Effets absorbés : Rempart (Bastion, garde l'Armure un tour), Bombe (Braise, explose après 2 tours, toi compris), Piège (Ombre, invisible, 6 dégâts + enracine), Pot-de-vin (Avidité, 20 éclats : la cible passe son tour), Colère (Sang, +3 à chaque utilisation), Mot soignant (Sève, soigne toi et tes alliés), Proie (Emprise, +X à chaque coup reçu).
-Nouvelles lignées : **Hasard** (pile ou face ×2 / ÷2, Fortune, Roue, Pièce truquée ; atout : un pile ou face perdu relancé par tour), **Visée** (Tir précis +1 par case, Flèche perçante, Tir de recul ; atout : +1 par case au-delà de 3), **Rune** (runes de feu, d'eau, de terre, d'air ; les 4 dans un tour = Quintessence, 5 dégâts à tous et pioche 1 ; atout : 3 suffisent).
+Nouvelles lignées : **Séisme** (zones : Onde de choc, Rayon sismique, Secousse qui fracture, Réplique qui blesse autour de la zone ; atout Épicentre : +1 dégât par ennemi dans la zone), **Hasard** (pile ou face ×2 / ÷2, Fortune, Roue, Pièce truquée ; atout : un pile ou face perdu relancé par tour), **Visée** (Tir précis +1 par case, Flèche perçante, Tir de recul ; atout : +1 par case au-delà de 3), **Rune** (runes de feu, d'eau, de terre, d'air ; les 4 dans un tour = Quintessence, 5 dégâts à tous et pioche 1 ; atout : 3 suffisent).
 
 ### Les 8 lignées ajoutées
 - **Marée** : cases d'Eau (+1 dégât par coup, glissade d'une case de plus quand on est poussé). Inondation, Noyade (×2 sur l'eau), Ressac (attire tout le monde), Vague. Atout Houle : l'eau ne te gêne pas, collisions sur l'eau +2.

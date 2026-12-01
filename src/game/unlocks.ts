@@ -15,7 +15,7 @@ export const ADV_FX = new Set([
   "feast", "execute", "corrupt",
   "weaken", "spikes", "plunder", "decay", "overclock", "inferno",
   "undertow", "harvest", "transfuse", "discharge", "dissolve", "ambush", "silence", "eclipse",
-  "loaded", "recoil", "runeair", "bribe", "wrath", "mend", "mark", "trap", "bomb", "bulwark",
+  "loaded", "recoil", "runeair", "bribe", "wrath", "mend", "mark", "trap", "bomb", "bulwark", "aftershock",
 ])
 
 export const ADV_TRIGGERS = new Set<Trigger>(["bump", "reshuffle", "zeroCost", "consumable", "stunned", "crystalBreak", "terrainMade", "voidFall", "illusion", "summoned", "contagion", "disintegrate", "riftUsed", "ghostPlayed", "charmed"])
@@ -66,6 +66,7 @@ export const PACKS: Pack[] = [
   { id: "p-blood3", name: L("Sang : la Colère", "Blood: Wrath"), aspects: ["blood"], items: ["fx:wrath"] },
   { id: "p-sap3", name: L("Sève : le mot soignant", "Sap: mending word"), aspects: ["sap"], items: ["fx:mend"] },
   { id: "p-dominion3", name: L("Emprise : la Proie", "Dominion: Prey"), aspects: ["eye"], items: ["fx:mark"] },
+  { id: "p-quake2", name: L("Séisme : les répliques", "Quake: aftershocks"), aspects: ["quake"], items: ["fx:aftershock"] },
   { id: "p-pyro", name: L("Les Brasiers et les pyromanes", "Pyres and pyromaniacs"), items: ["terrain:ember", "enemy:pyro", "trait:pyrophore"] },
   { id: "p-blink", name: L("Les Failles et les rôdeurs", "Rifts and stalkers"), items: ["terrain:rift", "enemy:blinker", "trait:mirage"] },
   { id: "p-kamikaze", name: L("Les kamikazes", "Kamikazes"), items: ["enemy:kamikaze", "trait:explosive"] },
@@ -78,7 +79,7 @@ export const PACKS: Pack[] = [
 ]
 
 export const BASE_ASPECT_LIST: Aspect[] = []
-export const ASPECT_ORDER: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge", "echo", "eye", "hunger", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune"]
+export const ASPECT_ORDER: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge", "echo", "eye", "hunger", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune", "quake"]
 
 export function aspectKillThreshold(i: number): number {
   return Math.round(5 * Math.pow(i + 1, 1.45))
