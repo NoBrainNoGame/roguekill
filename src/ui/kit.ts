@@ -278,10 +278,23 @@ export function targetIcons(target: Card["target"], fsize: number, gs: number, f
 }
 
 let inspectorStack: Container[] = []
+let stackPanels: { panel: Container; baseY: number; h: number }[] = []
+let stackOffset = 0
 
 export function closeInspector(): void {
   for (const l of inspectorStack) if (!l.destroyed) l.destroy({ children: true })
   inspectorStack = []
+  stackPanels = []
+  stackOffset = 0
+}
+
+function scrollStack(dy: number): void {
+  stackPanels = stackPanels.filter((p) => !p.panel.destroyed)
+  if (!stackPanels.length) return
+  const bottom = Math.max(...stackPanels.map((p) => p.baseY + p.h))
+  const min = Math.min(0, G.H - 10 - bottom)
+  stackOffset = Math.max(min, Math.min(0, stackOffset + dy))
+  for (const p of stackPanels) p.panel.y = p.baseY + stackOffset
 }
 
 function closeLayer(layer: Container): void {
@@ -379,38 +392,19 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
     y += rowH + 4
   }
   const bw = W - 16
-  const fullH = y + pad * 2
-  const topY = o.top ?? 10
-  const maxH = Math.max(120, G.H - topY - 10)
-  const scrolls = fullH > maxH && o.at !== "bottom"
-  const bh = scrolls ? maxH : fullH
+  const bh = y + pad * 2
   const bg = box(bw, bh, { border: palette.accent })
   panel.addChild(bg)
   inner.position.set(pad, pad)
   panel.addChild(inner)
-  panel.position.set(8, o.top ?? (o.at === "bottom" ? G.H - bh - 10 : 10))
+  const baseY = o.top ?? (o.at === "bottom" ? G.H - bh - 10 : 10)
+  panel.position.set(8, baseY + (o.stack ? stackOffset : 0))
   layer.addChild(panel)
-  if (scrolls) {
-    const mask = new Graphics()
-    mask.rect(2, 2, bw - 4, bh - 4).fill({ color: 0xffffff })
-    panel.addChild(mask)
-    inner.mask = mask
-    const hint = txt("▼", { size: 14, color: palette.accent, ax: 0.5, ay: 1 })
-    hint.position.set(bw / 2, bh - 2)
-    panel.addChild(hint)
-    let sy = 0
-    const minY = bh - fullH
-    const scrollBy = (dy: number) => {
-      sy = Math.max(minY, Math.min(0, sy + dy))
-      inner.y = pad + sy
-      hint.visible = sy > minY + 2
-    }
-    const kin = kinetic(panel, scrollBy)
-    press(panel, { tap: closeIt, allowWhenLocked: true, ...kin })
-  } else press(panel, { tap: closeIt, allowWhenLocked: true })
+  stackPanels.push({ panel, baseY, h: bh })
+  press(panel, { tap: closeIt, allowWhenLocked: true, ...kinetic(panel, scrollStack) })
   G.overlay.addChild(layer)
   inspectorStack.push(layer)
-  return panel.y + bh
+  return baseY + bh
 }
 
 export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []): void {

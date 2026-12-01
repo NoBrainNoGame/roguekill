@@ -2362,12 +2362,8 @@ export class CombatScene extends Scene {
     row(fr ? `Reliques : ${run.relics.length} · Consommables : ${run.consumables.length}/3 · Éclats : ${run.gold}` : `Relics: ${run.relics.length} · Consumables: ${run.consumables.length}/3 · Shards: ${run.gold}`, PAPER, 14)
     if (mods.backstabBonus) row(fr ? "Le petit arc blanc d'un ennemi montre où il regarde : frappe-le de l'autre côté." : "An enemy's small white arc shows where it faces: hit it from the other side.", GREYC, 14)
     row(t("freeMove"), GREYC, 14)
-    const ci = this.cellInfo(u.pos)
-    if (ci) {
-      head((fr ? "Terrain sous toi : " : "Terrain under you: ") + ci.title)
-      for (const l of ci.lines) lines.push(typeof l === "string" ? { text: l, color: PAPER, size: 15 } : l)
-    }
-    inspect(loc(run.heroName), lines, { icon: heroTexture(run.heroSprite, run.aspects) })
+    const bottom = inspect(loc(run.heroName), lines, { icon: heroTexture(run.heroSprite, run.aspects) })
+    this.inspectCell(u.pos, bottom + 6)
   }
 
   private inspectHex(h: Hex | null): void {
