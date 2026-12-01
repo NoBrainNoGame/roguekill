@@ -31,7 +31,7 @@ import {
   validTargets,
   moonPhase,
 } from "../game/combat"
-import { BALANCE } from "../game/balance"
+import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
 import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT } from "../game/text"
@@ -717,7 +717,7 @@ export class CombatScene extends Scene {
     press(en, { tap: () => inspect(t("energy"), [getLang() === "fr" ? "Chaque carte coûte de l'énergie. Elle revient à chaque tour. Tu as aussi 1 déplacement gratuit d'une case par tour : touche une case adjacente en pointillés." : "Each card costs energy. It refills every turn. You also get 1 free one-cell move per turn: tap a dotted adjacent cell."]) })
     this.bar.addChild(en)
     const mv = new Container()
-    const every = BALANCE.retargetEvery
+    const every = retargetEvery(cs)
     const step = (cs.moveCount ?? 0) % every
     mv.addChild(box(54, 40, { border: cs.freeMoves > 0 ? PAPER : SHADOW }))
     const bg = glyph("boot", cs.freeMoves > 0 ? "paper" : "ink", 2)

@@ -10,7 +10,7 @@ export const BALANCE = {
   seedGrowth: 3,
   surge: 4,
   bribe: 20,
-  retargetEvery: 2,
+  retargetEvery: 3,
   quintessence: 5,
   trap: 6,
   bombDmg: 6,
@@ -49,4 +49,8 @@ export function threatHpMult(relics: unknown[]): number {
 
 export function threatTraits(relics: unknown[]): number {
   return Math.min(BALANCE.maxRelicTraits, Math.floor(relicCount(relics) / BALANCE.relicsPerTrait))
+}
+
+export function retargetEvery(_cs: { depth?: number; kind?: string }): number {
+  return BALANCE.retargetEvery
 }

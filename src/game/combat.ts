@@ -3,7 +3,7 @@ import { Rng } from "../engine/rng"
 import { eliteOf, threatOf, withExtraTraits } from "../gen/enemies"
 import { generateArena, WALKABLE } from "../gen/terrain"
 import { planEnemy, retarget } from "./ai"
-import { BALANCE, rageBonus, threatHpMult, threatTraits } from "./balance"
+import { BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery } from "./balance"
 import { cardHasTag } from "./tags"
 import { MAX_ALLIES, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
@@ -815,7 +815,7 @@ function heroMoved(c: Ctx): void {
   triggerRelics(c, "move")
   const cs = c.cs
   cs.moveCount = (cs.moveCount ?? 0) + 1
-  if (cs.moveCount < BALANCE.retargetEvery || cs.phase !== "player") return
+  if (cs.moveCount < retargetEvery(cs) || cs.phase !== "player") return
   cs.moveCount = 0
   let n = 0
   for (const u of cs.enemies) {

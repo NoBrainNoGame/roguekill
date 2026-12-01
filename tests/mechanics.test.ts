@@ -261,15 +261,16 @@ describe("merged lineage effects", () => {
 })
 
 describe("re-aim", () => {
-  it("enemies re-aim their attacks every two hero moves", () => {
+  it("enemies re-aim their attacks every three hero moves", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies[0].pos = { q: 2, r: 1 }
     cs.enemies[0].intents = [{ k: "strike", dir: 0, dmg: 5 }]
-    cs.freeMoves = 2
+    cs.freeMoves = 3
     freeMove(cs, run, { q: 0, r: 2 })
+    freeMove(cs, run, { q: 0, r: 1 })
     expect(cs.enemies[0].intents[0]).toMatchObject({ dir: 0 })
-    freeMove(cs, run, { q: 1, r: 2 })
+    freeMove(cs, run, { q: 1, r: 1 })
     expect(cs.moveCount).toBe(0)
     expect(cs.enemies[0].intents[0]).not.toMatchObject({ dir: 0 })
   })
