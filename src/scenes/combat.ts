@@ -46,7 +46,7 @@ import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyp
 import { inspectConsumable, topBarWithMenu } from "./map"
 import { pixelLine, quip, type QuipKind } from "../game/quips"
 import { creatureSprite } from "../gfx/pixcore"
-import { burnFx, damageFlash, healFx } from "../ui/screenfx"
+import { burnFx, damageFlash, healFx, rainbowPulse } from "../ui/screenfx"
 import { applyRunAccent } from "./menus"
 
 const CW = 44
@@ -1731,6 +1731,7 @@ export class CombatScene extends Scene {
     this.quipText(quip(won ? (boss ? "bossWin" : "win") : "lose", getLang()), won ? 1100 : 1500, true)
     this.shake(won ? (boss ? 9 : 5) : 8)
     if (focus) this.spawn(this.zoomTo(() => focus, won ? 1.25 : 1.35, 220, won ? 900 : 1300, 400))
+    if (won) rainbowPulse(boss ? 3200 : 1800)
     this.banner(won ? t("victoryCombat") : t("gameOver"))
     audio.play(won ? "reward" : "death")
     if (!won) {
