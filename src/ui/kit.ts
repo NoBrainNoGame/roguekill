@@ -347,7 +347,7 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
   catcher.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: linked ? 0.001 : 0.55 })
   layer.addChild(catcher)
   const closeIt = () => (linked ? closeInspector() : closeLayer(layer))
-  press(catcher, { tap: closeIt, allowWhenLocked: true })
+  press(catcher, { tap: closeIt, allowWhenLocked: true, ...kinetic(catcher, scrollStack) })
   const panel = new Container()
   const pad = 10
   const inner = new Container()
