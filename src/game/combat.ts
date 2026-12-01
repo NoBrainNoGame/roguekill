@@ -784,7 +784,7 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
       glided = true
       n += 1
     }
-    if (cell.t === "ember" && !flying && u.side === "enemy") addStatus(c, u, "burn", 2)
+    if (cell.t === "ember") pyreAt(c, u, next)
     if (cell.t === "rift" && enterRift(c, u)) return
   }
 }
@@ -895,6 +895,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     const from = hero.pos
     hero.pos = tgt
     c.ev.push({ t: "teleport", id: hero.id, from, to: tgt })
+    pyreAt(c, hero, tgt)
     enterRift(c, hero)
     heroMoved(c)
   }
@@ -911,6 +912,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (path.length > 1) {
       hero.pos = dest
       c.ev.push({ t: "charge", id: hero.id, path, dir: dashDir })
+      crossPyres(c, hero, path.slice(1))
       heroMoved(c)
     }
   }
@@ -1581,6 +1583,7 @@ export function freeMove(cs: CombatState, run: RunState, to: Hex): GameEvent[] {
   cs.hero.pos = to
   cs.freeMoves -= 1
   c.ev.push({ t: "move", id: cs.hero.id, path: [from, to] })
+  pyreAt(c, cs.hero, to)
   enterRift(c, cs.hero)
   heroMoved(c)
   return done(c)
@@ -1706,6 +1709,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       if (path.length) {
         c.ev.push({ t: "charge", id: u.id, path: [u.pos, ...path], dir: it.dir })
         u.pos = path[path.length - 1]
+        crossPyres(c, u, path)
       }
       if (hit) {
         const v = unitAt(cs, hit)
@@ -1987,11 +1991,25 @@ function tickBombs(c: Ctx): void {
   }
 }
 
+function pyreAt(c: Ctx, u: Unit, h: Hex): void {
+  if (u.hp <= 0 || cellAt(c.cs, h)?.t !== "ember" || hasTrait(c.cs, u, "flying")) return
+  if (u === c.cs.hero && hasPerk(c.cs, "ember")) return
+  damage(c, u, BALANCE.pyreDmg, { kind: "burn", label: { fr: "Brasier", en: "Pyre" } })
+  addStatus(c, u, "burn", BALANCE.pyreBurn)
+}
+
+function crossPyres(c: Ctx, u: Unit, cells: Hex[]): void {
+  for (const h of cells) {
+    if (u.hp <= 0) return
+    pyreAt(c, u, h)
+  }
+}
+
 function tickStatuses(c: Ctx, u: Unit): void {
   if (u.bleed && u.bleed > 0) u.bleed -= 1
   if (u.corrode && u.corrode > 0) u.corrode -= 1
   const cell = cellAt(c.cs, u.pos)
-  if (cell?.t === "ember" && !hasTrait(c.cs, u, "flying")) addStatus(c, u, "burn", 2)
+  if (cell?.t === "ember") pyreAt(c, u, u.pos)
   if (u.burn > 0) {
     const n = u.burn
     u.burn -= 1
@@ -2114,6 +2132,7 @@ function planAndMove(c: Ctx, u: Unit): void {
     const cell = cellAt(c.cs, u.pos)
     if (cell?.t === "rift") enterRift(c, u)
     if (u.bleed && u.hp > 0) damage(c, u, u.bleed, { kind: "burn", label: { fr: "Saignement", en: "Bleed" } })
+    crossPyres(c, u, plan.path.slice(1))
     for (const h of plan.path.slice(1)) {
       if (u.hp <= 0 || cellAt(c.cs, h)?.t !== "trap") continue
       const at = u.pos

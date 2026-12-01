@@ -300,6 +300,23 @@ describe("zone and tank perks", () => {
   })
 })
 
+describe("pyres", () => {
+  it("crossing or being pushed onto a pyre deals damage and burn", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 2, r: 1 })].t = "ember"
+    playCard(cs, run, card([{ k: "push", n: 2 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(18)
+    expect(cs.enemies[0].burn).toBe(2)
+    cs.cells[key({ q: 0, r: 2 })].t = "ember"
+    cs.hero.pos = { q: 0, r: 1 }
+    cs.freeMoves = 1
+    freeMove(cs, run, { q: 0, r: 2 })
+    expect(cs.hero.hp).toBe(38)
+    expect(cs.hero.burn).toBe(2)
+  })
+})
+
 describe("bosses", () => {
   it("are tenacious after a stun, never fall into the void and grow a carapace", () => {
     const run = setup()

@@ -10,6 +10,8 @@ export const BALANCE = {
   seedGrowth: 3,
   surge: 4,
   bribe: 20,
+  pyreDmg: 2,
+  pyreBurn: 2,
   retargetEvery: 3,
   quintessence: 5,
   trap: 6,
