@@ -1306,6 +1306,14 @@ export class CombatScene extends Scene {
     if (u) this.inspectHex(h)
   }
 
+  onInventoryChanged(): void {
+    this.selectedCons = null
+    this.preview = null
+    this.drawHud()
+    this.drawOverlays()
+    this.drawBar()
+  }
+
   private async tryPlay(card: Card, target: Hex | null): Promise<void> {
     const cs = this.cs
     const cons = this.selectedCons && this.selectedCons.card === card ? this.selectedCons : null

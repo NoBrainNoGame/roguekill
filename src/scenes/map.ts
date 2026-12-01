@@ -9,8 +9,7 @@ import { getLang, loc, t, type UiKey } from "../engine/i18n"
 import { Scene, press, triggerGlitch } from "../engine/pixi"
 import { G, W, persist } from "../engine/services"
 import { computeMods } from "../game/mods"
-import {
-  advance,
+import {  advance,
   applyPick,
   buyShopItem,
   enterDoor,
@@ -23,18 +22,21 @@ import {
   takeGold,
   takeRewardCard,
   takeRewardConsumable,
-  takeRewardRelic,
-} from "../game/run"
+  takeRewardRelic, discardConsumable } from "../game/run"
 import { cardDiff, cardText, relicText } from "../game/text"
 import type { Card, Consumable, PickPurpose, Relic } from "../game/types"
 import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { doorTexture, glyphTexture, potionTex, relicTex, relicTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, relicStrip, showDeck, showMenu } from "../ui/hud"
-import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, rarityColor, sprite, toast, txt } from "../ui/kit"
+import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
 
 abstract class MapScene extends Scene {
+  onInventoryChanged(): void {
+    this.rebuild()
+  }
+
   protected header(): number {
     const run = G.run!
     applyRunAccent()
@@ -79,8 +81,26 @@ function topBar2(run: NonNullable<typeof G.run>, hp: number | undefined, maxHp: 
   return topBar(run, onMenu, hp ?? run.hp, maxHp ?? run.maxHp, block)
 }
 
-export function inspectConsumable(k: Consumable): void {
-  inspect(k.name[getLang()], [cardText(k.card, getLang()), { text: t("consumable"), color: 0xa9a59b, size: 15 }], { icon: potionTex(k) })
+export function inspectConsumable(k: Consumable, confirm = false, after?: () => void): void {
+  const run = G.run
+  const owned = !!run?.consumables.some((x) => x.uid === k.uid)
+  const lines: InspectLine[] = [{ text: cardText(k.card, getLang()) }, { text: t("consumable"), color: 0xa9a59b, size: 15 }]
+  if (owned && run) {
+    lines.push(
+      confirm
+        ? { text: t("discardSure"), color: palette.accent, size: 16, chips: [{ label: t("discardYes"), act: () => {
+            closeInspector()
+            if (!discardConsumable(run, k.uid)) return
+            audio.play("ui")
+            persist()
+            ;(G.scene as { onInventoryChanged?: () => void } | null)?.onInventoryChanged?.()
+            after?.()
+            toast(t("discarded", { n: k.name[getLang()] }), 70)
+          } }, { label: t("cancel"), act: () => inspectConsumable(k, false, after) }] }
+        : { text: "", chips: [{ label: t("throwAway"), act: () => inspectConsumable(k, true, after) }] },
+    )
+  }
+  inspect(k.name[getLang()], lines, { icon: potionTex(k) })
 }
 
 function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabled = false): void {

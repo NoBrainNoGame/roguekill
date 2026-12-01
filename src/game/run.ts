@@ -304,6 +304,14 @@ export function takeRewardConsumable(run: RunState): boolean {
   return true
 }
 
+export function discardConsumable(run: RunState, uid: string): boolean {
+  const i = run.consumables.findIndex((k) => k.uid === uid)
+  if (i < 0) return false
+  const [k] = run.consumables.splice(i, 1)
+  journal(run, "heart", "info", (l) => (l === "fr" ? `Jette ${k.name.fr}.` : `Throws away ${k.name.en}.`))
+  return true
+}
+
 export function freeRewardsLeft(run: RunState): number {
   const r = run.reward
   if (!r) return 0
