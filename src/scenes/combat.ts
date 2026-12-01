@@ -3,7 +3,7 @@ import { type Chip, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@gho
 import { Container, type FederatedPointerEvent, Graphics, Rectangle, Sprite, type Text } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
 import { buzz } from "../engine/haptics"
-import { type Hex, axialToOffset, dist, eq, key } from "../engine/hex"
+import { type Hex, axialToOffset, dist, eq, key, neighbors } from "../engine/hex"
 import { getLang, loc, t } from "../engine/i18n"
 import { Scene, press, toLocal, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { G, W, persist } from "../engine/services"
@@ -33,12 +33,14 @@ import {
   moonPhase,
   mirrorReflecting,
   focusThreshold,
+  surgeReady,
   type Snap,
 } from "../game/combat"
 import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
 import { hybridPerks, hybridText } from "../game/hybrid"
+import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
 import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, statText, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
@@ -461,9 +463,9 @@ export class CombatScene extends Scene {
     if (u.mark) mid.push(["eye", u.mark, true])
     if (u.side === "hero") {
       const cs = this.cs
-      if (cs.charge) mid.push(["energy", cs.charge, true])
+      if (cs.charge) mid.push(["spark", cs.charge, true])
       if (cs.veil) mid.push(["veiled", 1, true])
-      if (cs.runes?.length) mid.push(["spark", cs.runes.length, true])
+      if (cs.runes?.length) mid.push(["crystal", cs.runes.length, true])
       if (cs.loaded) mid.push(["gold", 1, true])
       if (cs.moonOff !== undefined) mid.push(["moon", moonPhase(cs), moonPhase(cs) === 2])
     }
@@ -613,7 +615,9 @@ export class CombatScene extends Scene {
         const valid = validTargets(cs, card)
         for (const h of valid) put(h, "target")
         if (this.preview) {
-          for (const h of affectedCells(cs, card, this.preview)) put(h, "affect")
+          const cells = affectedCells(cs, card, this.preview)
+          for (const h of cells) put(h, "affect")
+          if (surgeReady(cs, card)) for (const h of cells) if (unitAt(cs, h) && cs.enemies.includes(unitAt(cs, h)!)) for (const n of neighbors(h)) if (unitAt(cs, n) && cs.enemies.includes(unitAt(cs, n)!)) put(n, "affect")
           put(this.preview, "select")
         } else if (card.target.kind === "nova" || card.target.kind === "self") {
           for (const h of affectedCells(cs, card, null)) put(h, "affect")
@@ -801,7 +805,15 @@ export class CombatScene extends Scene {
     this.info.addChild(desc)
     const tgtNow = card.target.kind === "self" || card.target.kind === "nova" ? null : this.preview
     const reacts = tgtNow || card.target.kind === "self" || card.target.kind === "nova" ? predictReactions(this.cs, card, tgtNow) : []
-    const h = txt(reacts.length ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !" : hint, { size: 15, color: reacts.length ? palette.accent : affordable && valid.length ? PAPER : 0x9a6a6a, ay: 1 })
+    const thunder = cardHasAspect(card, "thunder")
+    const ch = this.cs.charge ?? 0
+    const chargeLine = !thunder
+      ? ""
+      : surgeReady(this.cs, card)
+        ? lang === "fr" ? `⚡ Surcharge : ${BALANCE.surge} aux ennemis collés aux cibles` : `⚡ Overcharge: ${BALANCE.surge} to enemies next to targets`
+        : lang === "fr" ? `⚡ Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Surcharge à 3)` : `⚡ Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Overcharge at 3)`
+    const hintText = reacts.length ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !" : chargeLine && affordable && valid.length ? chargeLine : hint
+    const h = txt(hintText, { size: 15, color: reacts.length || (chargeLine && hintText === chargeLine) ? palette.accent : affordable && valid.length ? PAPER : 0x9a6a6a, ay: 1 })
     h.position.set(16, this.infoY + this.infoH - 3)
     if (24 + desc.height + 16 <= this.infoH) this.info.addChild(h)
     else h.destroy()
@@ -2248,7 +2260,7 @@ export class CombatScene extends Scene {
     }
 
     const res: string[] = []
-    if (cs.charge) res.push(fr ? `Charges : ${cs.charge} (Surcharge à 3).` : `Charges: ${cs.charge} (Overcharge at 3).`)
+    if (cs.charge) res.push(fr ? `Charges : ${cs.charge}/3. Chaque carte Tonnerre en ajoute 1 ; à 3, une attaque Tonnerre qui touche déclenche une Surcharge (${BALANCE.surge} dégâts aux ennemis collés à ses cibles) et consomme 3 Charges.` : `Charges: ${cs.charge}/3. Every Thunder card adds 1; at 3, a Thunder attack that hits triggers an Overcharge (${BALANCE.surge} damage to enemies next to its targets) and spends 3 Charges.`)
     if (cs.runes?.length) res.push(fr ? `Runes : ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} élément(s) ce tour.` : `Runes: ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} element(s) this turn.`)
     if (cs.loaded) res.push(fr ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
     if (cs.veil) res.push(fr ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")

@@ -897,6 +897,12 @@ function heroMoved(c: Ctx): void {
   fillGauge(c, 1)
 }
 
+export function surgeReady(cs: CombatState, card: Card): boolean {
+  if (!cardHasAspect(card, "thunder") || !card.effects.some((e) => DAMAGING.has(e.k))) return false
+  const extra = card.effects.reduce((n, e) => n + (e.k === "static" ? 1 : e.k === "overload" ? Math.max(1, cs.charge ?? 0) : 0), 0)
+  return (cs.charge ?? 0) + 1 + extra >= 3 && !card.effects.some((e) => e.k === "discharge")
+}
+
 export function timing(cs: CombatState): number {
   return (cs.moveCount ?? 0) % retargetEvery(cs)
 }
