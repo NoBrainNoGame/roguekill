@@ -485,6 +485,7 @@ export class HeroSelectScene extends Scene {
   }
 
   protected _onTick(): void {
+    setRainbow(this.spinning)
     if (!this.spinning) return
     const now = performance.now() - this.start
     let ticked = false
@@ -533,10 +534,13 @@ function groupDeck(deck: Card[]): { card: Card; count: number }[] {
 }
 
 export class EndScene extends Scene {
+  protected rainbowWanted(): boolean {
+    return G.run?.screen === "victory" || !!this.roulette
+  }
+
   build(): void {
     const run = G.run!
     const won = run.screen === "victory"
-    if (won) setRainbow(true)
     if (!run.ended) {
       run.newUnlocks = recordRun(G.meta, run, won)
       run.ended = true

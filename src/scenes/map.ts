@@ -31,7 +31,6 @@ import { doorTexture, glyphTexture, potionTex, relicTex, relicTexture } from "..
 import { abandonRun, inspectRelic, relicStrip, showDeck, showMenu } from "../ui/hud"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
-import { setRainbow } from "../ui/screenfx"
 
 abstract class MapScene extends Scene {
   onInventoryChanged(): void {
@@ -313,7 +312,6 @@ export interface TrackHost {
 
 export class RewardScene extends MapScene {
   build(): void {
-    setRainbow(true)
     const run = G.run!
     const r = run.reward
     if (!r) {

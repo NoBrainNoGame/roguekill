@@ -245,8 +245,13 @@ export abstract class Scene extends Composite {
 
   abstract build(): void
 
+  protected rainbowWanted(): boolean {
+    return !!this.roulette
+  }
+
   protected _onTick(): void {
     this.roulette?.tick()
+    setRainbow(this.rainbowWanted())
   }
 
   startRoulette(key: string, onDone?: () => void): Roulette | null {
