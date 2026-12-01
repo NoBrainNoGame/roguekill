@@ -73,6 +73,8 @@ export interface Ctx {
   enemyTurn?: boolean
   cause?: Loc
   reacting?: boolean
+  hit?: { total: number; base: number; parts: Loc[] }
+  fxNote?: Loc
 }
 
 export interface Snap {
@@ -612,28 +614,63 @@ export function shieldApplies(cs: CombatState, target: Unit, from: Hex | undefin
 export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): number {
   if (target.hp <= 0 || amount <= 0) return 0
   let n = amount
-  if (src.kind === "normal" || src.kind === "bump") n += target.fracture
+  const parts: Loc[] = []
+  const P = (fr: string, en: string) => parts.push({ fr, en })
+  if (src.unit === c.cs.hero && c.hit && (amount === c.hit.total || c.fxNote)) {
+    P(`base ${c.hit.base}`, `base ${c.hit.base}`)
+    parts.push(...c.hit.parts)
+  } else P(`base ${amount}`, `base ${amount}`)
+  if (src.unit === c.cs.hero && c.fxNote) parts.push(c.fxNote)
+  if ((src.kind === "normal" || src.kind === "bump") && target.fracture) {
+    n += target.fracture
+    P(`+${target.fracture} Fracture`, `+${target.fracture} Fracture`)
+  }
   if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && c.mods.backstabBonus && !src.indirect && isBehind(target, src.from ?? c.cs.hero.pos)) {
     n += c.mods.backstabBonus
+    P(`+${c.mods.backstabBonus} dans le dos`, `+${c.mods.backstabBonus} backstab`)
     c.ev.push({ t: "text", at: target.pos, text: { fr: "Dans le dos !", en: "Backstab!" } })
   }
-  if (src.kind === "normal" && target.mark) n += target.mark
+  if (src.kind === "normal" && target.mark) {
+    n += target.mark
+    P(`+${target.mark} Proie`, `+${target.mark} Prey`)
+  }
   if (src.kind === "normal" && target.mark && src.unit === c.cs.hero && (c.cs.veil ?? 0) > 0 && target.side === "enemy") {
     n += 3
+    P("+3 Traqueur", "+3 Stalker")
     react(c, "stalker", target.pos)
   }
-  if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && hasPerk(c.cs, "aim") && dist(target.pos, c.cs.hero.pos) > 3) n += dist(target.pos, c.cs.hero.pos) - 3
-  if (src.kind === "normal" && onWater(c.cs, target) && !(target === c.cs.hero && hasPerk(c.cs, "tide"))) n += 1
+  if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && hasPerk(c.cs, "aim") && dist(target.pos, c.cs.hero.pos) > 3) {
+    const d = dist(target.pos, c.cs.hero.pos) - 3
+    n += d
+    P(`+${d} Œil de lynx`, `+${d} Hawkeye`)
+  }
+  if (src.kind === "normal" && onWater(c.cs, target) && !(target === c.cs.hero && hasPerk(c.cs, "tide"))) {
+    n += 1
+    P("+1 dans l'eau", "+1 in water")
+  }
   if (src.kind === "normal" && !src.indirect && shieldApplies(c.cs, target, src.from ?? src.unit?.pos)) {
     n = Math.floor(n / 2)
+    P("÷2 bouclier (coup de face)", "÷2 shield (frontal hit)")
     c.ev.push({ t: "text", at: target.pos, text: TXT.blocked })
   }
-  if (src.unit?.illusion) n = 0
+  if (src.unit?.illusion) {
+    n = 0
+    P("illusion : aucun dégât", "illusion: no damage")
+  }
   if (target.side === "enemy" && !src.bypass) {
     const sp = speciesOf(c.cs, target)
-    if (sp?.tier === "boss" && sp.mech) n = bossGuard(c, target, sp.mech, n, src)
-    if (n <= 0) return 0
+    if (sp?.tier === "boss" && sp.mech) {
+      const before = n
+      n = bossGuard(c, target, sp.mech, n, src)
+      if (n !== before) P(`énigme ${before} → ${n}`, `puzzle ${before} → ${n}`)
+    }
+    if (n <= 0) {
+      const who = (l: Lang) => (src.label ? src.label[l] : src.unit ? unitName(c.cs, src.unit, l) : KIND_LABEL[src.kind][l])
+      clog(c, "info", (l) => `${who(l)} → ${unitName(c.cs, target, l)} : 0 ${l === "fr" ? "dégât" : "damage"} [${parts.map((p) => p[l]).join(" · ")}]`)
+      return 0
+    }
   }
+  if (src.pierce) P("perce l'Armure", "pierces Block")
   let blocked = 0
   if (src.kind !== "self" && src.kind !== "fall" && !src.pierce) {
     blocked = Math.min(target.block, n)
@@ -655,7 +692,9 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     clog(c, toneFor(c.cs, target, false), (l) => (target === c.cs.hero ? (l === "fr" ? `Tu frôles le vide : −${dealt} PV` : `You teeter over the void: −${dealt} HP`) : l === "fr" ? `${unitName(c.cs, target, l)} tombe dans le vide` : `${unitName(c.cs, target, l)} falls into the void`))
   } else if (dealt + blocked > 0) {
     const who = (l: Lang) => (src.label ? src.label[l] : src.unit ? unitName(c.cs, src.unit, l) : c.cause ? c.cause[l] : KIND_LABEL[src.kind][l])
-    clog(c, toneFor(c.cs, target, false), (l) => `${who(l)} → ${unitName(c.cs, target, l)} : ${dealt} ${l === "fr" ? "dégât" : "damage"}${l === "fr" && dealt > 1 ? "s" : ""}${blocked ? (l === "fr" ? ` (${blocked} bloqué${blocked > 1 ? "s" : ""})` : ` (${blocked} blocked)`) : ""}${target.hp <= 0 ? "" : ` · ${Math.max(0, target.hp)}/${target.maxHp}`}`)
+    if (blocked) P(`−${blocked} absorbé${blocked > 1 ? "s" : ""} par l'Armure`, `−${blocked} absorbed by Block`)
+    const detail = (l: Lang) => (parts.length > 1 ? ` [${parts.map((p) => p[l]).join(" · ")}]` : "")
+    clog(c, toneFor(c.cs, target, false), (l) => `${who(l)} → ${unitName(c.cs, target, l)} : ${dealt} ${l === "fr" ? "dégât" : "damage"}${l === "fr" && dealt > 1 ? "s" : ""}${detail(l)}${target.hp <= 0 ? "" : ` · ${Math.max(0, target.hp)}/${target.maxHp} ${l === "fr" ? "PV" : "HP"}`}`)
   }
   if (target === c.cs.hero && dealt > 0) {
     c.cs.lastHit = src.unit?.species ?? (src.unit?.auto ? "normal" : src.kind)
@@ -897,6 +936,19 @@ function heroMoved(c: Ctx): void {
   fillGauge(c, 1)
 }
 
+export function surgeVictims(cs: CombatState, targets: Unit[]): Unit[] {
+  const out: Unit[] = []
+  const add = (v: Unit) => {
+    if (v.hp > 0 && cs.enemies.includes(v) && !out.includes(v)) out.push(v)
+  }
+  for (const u of targets) {
+    if (u.hp > 0 && cs.enemies.includes(u)) add(u)
+    for (const v of cs.enemies) if (dist(v.pos, u.pos) === 1) add(v)
+  }
+  for (const v of cs.enemies) if (dist(v.pos, cs.hero.pos) === 1) add(v)
+  return out
+}
+
 export function surgeReady(cs: CombatState, card: Card): boolean {
   if (!card.effects.some((e) => DAMAGING.has(e.k)) || card.effects.some((e) => e.k === "discharge")) return false
   const extra = card.effects.reduce((n, e) => n + (e.k === "static" ? 1 : e.k === "overload" ? Math.max(1, cs.charge ?? 0) : 0), 0)
@@ -959,7 +1011,16 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   if (power) cs.empower = 0
   const atk = attackBonusNow(cs, run, c.mods) + ((cs.veil ?? 0) > 0 && hasPerk(cs, "shadow") ? 3 : 0)
   let zone = 0
-  const hitN = (n: number) => n + atk + bonus + power + zone
+  const hitN = (n: number) => {
+    const parts: Loc[] = []
+    if (atk) parts.push({ fr: `+${atk} bonus d'attaque`, en: `+${atk} attack bonus` })
+    if (bonus) parts.push({ fr: `+${bonus} Chaîne (cartes déjà jouées)`, en: `+${bonus} Chain (cards played)` })
+    if (power) parts.push({ fr: `+${power} Puissance`, en: `+${power} Power` })
+    if (zone) parts.push({ fr: `+${zone} Épicentre`, en: `+${zone} Epicenter` })
+    const total = n + atk + bonus + power + zone
+    c.hit = { total, base: n, parts }
+    return total
+  }
 
   if (card.target.kind === "blink" && tgt) {
     const from = hero.pos
@@ -1017,6 +1078,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   const selfBlast = card.target.kind === "cell" && !!card.target.radius && cells.some((h) => eq(h, hero.pos))
   const ghosts: Card[] = []
   for (const e of card.effects) {
+    c.fxNote = undefined
+    c.hit = undefined
     const alive = units.filter((u) => u.hp > 0 && cs.enemies.includes(u))
     const movable = units.filter((u) => u.hp > 0 && (cs.enemies.includes(u) || (cs.allies ?? []).includes(u)))
     switch (e.k) {
@@ -1163,7 +1226,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         triggerRelics(c, "terrainMade")
         break
       case "drown":
-        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) * (onWater(cs, u) ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        for (const u of alive) {
+          c.fxNote = onWater(cs, u) ? { fr: "×2 Noyade (cible dans l'eau)", en: "×2 Drown (target in water)" } : { fr: "Noyade : cible hors de l'eau, pas de bonus", en: "Drown: target not in water, no bonus" }
+          dealtTotal += damage(c, u, hitN(e.n) * (onWater(cs, u) ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        }
         break
       case "undertow":
         for (const u of [...cs.enemies].sort((a, b) => dist(a.pos, hero.pos) - dist(b.pos, hero.pos))) {
@@ -1195,7 +1261,11 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) afflict(c, u, "bleed", e.n)
         break
       case "frenzy":
-        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + Math.floor((hero.maxHp - hero.hp) / 5), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        for (const u of alive) {
+          const fz = Math.floor((hero.maxHp - hero.hp) / 5)
+          c.fxNote = { fr: `+${fz} Frénésie (${hero.maxHp - hero.hp} PV manquants)`, en: `+${fz} Frenzy (${hero.maxHp - hero.hp} HP missing)` }
+          dealtTotal += damage(c, u, hitN(e.n) + fz, { kind: "normal", from: attackFrom, unit: hero, indirect })
+        }
         break
       case "transfuse":
         if (hero.block > 0) {
@@ -1241,9 +1311,11 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         clog(c, "good", (l) => (l === "fr" ? "Tu te fonds dans l'ombre : les ennemis visent ta dernière position connue." : "You melt into shadow: enemies aim at your last known position."))
         break
       case "ambush":
+        c.fxNote = (cs.veil ?? 0) > 0 ? { fr: "×2 Embuscade (tu es Voilé)", en: "×2 Ambush (you are Veiled)" } : { fr: "Embuscade : pas Voilé, pas de bonus", en: "Ambush: not Veiled, no bonus" }
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) * ((cs.veil ?? 0) > 0 ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       case "resonance":
+        c.fxNote = { fr: `+${2 * timing(cs)} jauge de timing (${timing(cs)} case(s))`, en: `+${2 * timing(cs)} timing gauge (${timing(cs)} cell(s))` }
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + 2 * timing(cs), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       case "chord":
@@ -1258,6 +1330,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         cs.moveCount = 0
         break
       case "silver":
+        c.fxNote = moonPhase(cs) === 2 ? { fr: "×2 pleine lune", en: "×2 full moon" } : { fr: "Argent : pas la pleine lune, pas de bonus", en: "Silver: not full moon, no bonus" }
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) * (moonPhase(cs) === 2 ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       case "moontide": {
@@ -1275,6 +1348,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "coin": {
         const win = flipCoin(c)
+        c.fxNote = win ? { fr: "×2 pile", en: "×2 heads" } : { fr: "÷2 face", en: "÷2 tails" }
         for (const u of alive) dealtTotal += damage(c, u, win ? hitN(e.n) * 2 : Math.floor(hitN(e.n) / 2), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       }
@@ -1300,7 +1374,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         c.ev.push({ t: "text", at: hero.pos, text: { fr: "Pièce truquée", en: "Loaded coin" } })
         break
       case "snipe":
-        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + dist(u.pos, hero.pos), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        for (const u of alive) {
+          c.fxNote = { fr: `+${dist(u.pos, hero.pos)} distance`, en: `+${dist(u.pos, hero.pos)} distance` }
+          dealtTotal += damage(c, u, hitN(e.n) + dist(u.pos, hero.pos), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        }
         break
       case "recoil":
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
@@ -1347,6 +1424,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "wrath": {
         const extra = 3 * (cs.wrath ?? 0)
+        c.fxNote = { fr: `+${extra} Colère (${cs.wrath ?? 0} déjà jouée(s))`, en: `+${extra} Wrath (${cs.wrath ?? 0} already played)` }
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + extra, { kind: "normal", from: attackFrom, unit: hero, indirect })
         cs.wrath = (cs.wrath ?? 0) + 1
         break
@@ -1386,6 +1464,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       }
       case "waltz": {
         waltz(c)
+        c.fxNote = { fr: `+${2 * timing(cs)} jauge de timing`, en: `+${2 * timing(cs)} timing gauge` }
         for (const u of [...cs.enemies]) if (u.hp > 0 && dist(u.pos, hero.pos) === 1) dealtTotal += damage(c, u, hitN(e.n) + 2 * timing(cs), { kind: "normal", unit: hero, indirect: true })
         break
       }
@@ -1427,6 +1506,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           const alone = !cs.enemies.some((v) => v !== u && v.hp > 0 && dist(v.pos, u.pos) === 1)
           if (alone) c.ev.push({ t: "text", at: u.pos, text: { fr: "Isolé ×2", en: "Isolated ×2" } })
           clog(c, "info", (l) => (alone ? (l === "fr" ? `Traque : ${unitName(cs, u, l)} est isolé, dégâts doublés${shieldApplies(cs, u, attackFrom) && !indirect ? " (puis divisés par 2 par son bouclier : frappe-le de dos ou de côté)" : ""}.` : `Hunt: ${unitName(cs, u, l)} is isolated, damage doubled${shieldApplies(cs, u, attackFrom) && !indirect ? " (then halved by its shield: hit it from behind or the side)" : ""}.`) : l === "fr" ? `Traque : ${unitName(cs, u, l)} n'est pas isolé, pas de bonus.` : `Hunt: ${unitName(cs, u, l)} is not isolated, no bonus.`))
+          c.fxNote = alone ? { fr: "×2 Traque (cible isolée)", en: "×2 Hunt (isolated target)" } : { fr: "Traque : cible pas isolée, pas de bonus", en: "Hunt: target not isolated, no bonus" }
           dealtTotal += damage(c, u, hitN(e.n) * (alone ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         }
         break
@@ -1585,8 +1665,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (cardHasAspect(card, "thunder")) addCharge(c, 1)
     if ((cs.charge ?? 0) >= 3 && dealtTotal > 0) {
       cs.charge! -= 3
-      clog(c, "good", (l) => (l === "fr" ? "Surcharge : l'éclair saute aux ennemis voisins." : "Overcharge: lightning jumps to nearby enemies."))
-      for (const u of units) for (const v of [...cs.enemies]) if (v !== u && v.hp > 0 && dist(v.pos, u.pos) === 1) damage(c, v, BALANCE.surge, { kind: "normal", unit: hero, indirect: true, el: "shock", label: { fr: "Surcharge", en: "Overcharge" } })
+      const victims = surgeVictims(cs, units)
+      clog(c, "good", (l) => (l === "fr" ? `Surcharge (3 Charges consommées) : ${BALANCE.surge} dégâts à la cible, aux ennemis collés à elle et aux ennemis collés à toi (${victims.length} touché${victims.length > 1 ? "s" : ""}).` : `Overcharge (3 Charges spent): ${BALANCE.surge} damage to the target, enemies next to it and enemies next to you (${victims.length} hit).`))
+      c.ev.push({ t: "blast", cells: victims.map((v) => ({ ...v.pos })) })
+      for (const v of victims) if (v.hp > 0) damage(c, v, BALANCE.surge, { kind: "normal", unit: hero, indirect: true, el: "shock", label: { fr: "Surcharge", en: "Overcharge" } })
     }
     if (cs.cardsThisTurn === 3 && !card.ghost && hasPerk(cs, "echo") && cs.hand.length < 10) {
       const copy = ghostOf(cs, card)

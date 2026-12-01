@@ -3,7 +3,7 @@ import { type Chip, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@gho
 import { Container, type FederatedPointerEvent, Graphics, Rectangle, Sprite, type Text } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
 import { buzz } from "../engine/haptics"
-import { type Hex, axialToOffset, dist, eq, key, neighbors } from "../engine/hex"
+import { type Hex, axialToOffset, dist, eq, key } from "../engine/hex"
 import { getLang, loc, t } from "../engine/i18n"
 import { Scene, press, toLocal, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { G, W, persist } from "../engine/services"
@@ -34,6 +34,7 @@ import {
   mirrorReflecting,
   focusThreshold,
   surgeReady,
+  surgeVictims,
   type Snap,
 } from "../game/combat"
 import { BALANCE, retargetEvery } from "../game/balance"
@@ -617,7 +618,7 @@ export class CombatScene extends Scene {
         if (this.preview) {
           const cells = affectedCells(cs, card, this.preview)
           for (const h of cells) put(h, "affect")
-          if (surgeReady(cs, card)) for (const h of cells) if (unitAt(cs, h) && cs.enemies.includes(unitAt(cs, h)!)) for (const n of neighbors(h)) if (unitAt(cs, n) && cs.enemies.includes(unitAt(cs, n)!)) put(n, "affect")
+          if (surgeReady(cs, card)) for (const v of surgeVictims(cs, cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u))) put(v.pos, "affect")
           put(this.preview, "select")
         } else if (card.target.kind === "nova" || card.target.kind === "self") {
           for (const h of affectedCells(cs, card, null)) put(h, "affect")
@@ -810,7 +811,7 @@ export class CombatScene extends Scene {
     const chargeLine = !thunder && !surgeReady(this.cs, card)
       ? ""
       : surgeReady(this.cs, card)
-        ? lang === "fr" ? `⚡ Surcharge : ${BALANCE.surge} aux ennemis collés aux cibles` : `⚡ Overcharge: ${BALANCE.surge} to enemies next to targets`
+        ? lang === "fr" ? `⚡ Surcharge : ${BALANCE.surge} à la cible et autour (toi et elle)` : `⚡ Overcharge: ${BALANCE.surge} to target and around (it and you)`
         : lang === "fr" ? `⚡ Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Surcharge à 3)` : `⚡ Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Overcharge at 3)`
     const hintText = reacts.length ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !" : chargeLine && affordable && valid.length ? chargeLine : hint
     const h = txt(hintText, { size: 15, color: reacts.length || (chargeLine && hintText === chargeLine) ? palette.accent : affordable && valid.length ? PAPER : 0x9a6a6a, ay: 1 })
@@ -2261,7 +2262,7 @@ export class CombatScene extends Scene {
     }
 
     const res: string[] = []
-    if (cs.charge) res.push(fr ? `Charges : ${cs.charge}/3. Chaque carte Tonnerre en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (${BALANCE.surge} dégâts aux ennemis collés à ses cibles) et consomme 3 Charges.` : `Charges: ${cs.charge}/3. Every Thunder card adds 1; at 3, any attack that hits triggers an Overcharge (${BALANCE.surge} damage to enemies next to its targets) and spends 3 Charges.`)
+    if (cs.charge) res.push(fr ? `Charges : ${cs.charge}/3. Chaque carte Tonnerre en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (${BALANCE.surge} dégâts à ses cibles, aux ennemis collés à elles et aux ennemis collés à toi) et consomme 3 Charges.` : `Charges: ${cs.charge}/3. Every Thunder card adds 1; at 3, any attack that hits triggers an Overcharge (${BALANCE.surge} damage to its targets, enemies next to them and enemies next to you) and spends 3 Charges.`)
     if (cs.runes?.length) res.push(fr ? `Runes : ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} élément(s) ce tour.` : `Runes: ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} element(s) this turn.`)
     if (cs.loaded) res.push(fr ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
     if (cs.veil) res.push(fr ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")

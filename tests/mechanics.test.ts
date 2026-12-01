@@ -741,5 +741,21 @@ describe("overcharge", () => {
     playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
     expect(cs.charge).toBe(0)
     expect(cs.enemies[1].hp).toBe(16)
+    expect(cs.enemies[0].hp).toBe(20 - 1 - 1 - 4)
+  })
+
+  it("the log details every damage modifier", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].fracture = 2
+    cs.enemies[0].block = 3
+    cs.empower = 2
+    playCard(cs, run, card([{ k: "hunt", n: 4 }]), { q: 1, r: 1 })
+    const line = cs.log!.map((x) => x.text.fr).find((t) => t.includes("dégât") && t.includes("base"))!
+    expect(line).toContain("base 4")
+    expect(line).toContain("+2 Puissance")
+    expect(line).toContain("×2 Traque")
+    expect(line).toContain("+2 Fracture")
+    expect(line).toContain("absorbés par l'Armure")
   })
 })
