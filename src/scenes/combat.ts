@@ -295,7 +295,7 @@ export class CombatScene extends Scene {
     const list = new Container()
     list.position.set(24, band.y + half + 26)
     layer.addChild(list)
-    this.root.addChild(layer)
+    G.overlay.addChild(layer)
     const close = () => {
       if (closed) return
       closed = true
@@ -1706,7 +1706,7 @@ export class CombatScene extends Scene {
     c.addChild(bg, sh, tt)
     c.position.set(W / 2, this.boardY + (big ? 72 : 48))
     c.rotation = (Math.random() - 0.5) * 0.12
-    this.root.addChild(c)
+    G.overlay.addChild(c)
     this.spawn(
       new Sequence([
         tween(140, (k) => !c.destroyed && c.scale.set(0.4 + k * 0.8), easeOutQuad),
@@ -1798,7 +1798,7 @@ export class CombatScene extends Scene {
     g.rect(-W / 2, 22, W, 2).fill({ color: palette.accent })
     c.addChild(g, tt)
     c.position.set(W / 2, this.boardY + 160)
-    this.root.addChild(c)
+    G.overlay.addChild(c)
     this.spawn(
       new Sequence([
         tween(160, (k) => !c.destroyed && (c.scale.y = k)),
