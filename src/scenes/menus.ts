@@ -18,7 +18,6 @@ import type { Aspect, Card, HeroDef, Legacy, Loc } from "../game/types"
 import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
 import { heroTexture, potionTex, relicTex, speciesTexture } from "../gfx/sprites"
-import { enemyName } from "../gen/lexicon"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
@@ -40,22 +39,19 @@ function starfield(root: Container, n = 50): void {
 const PARADE_BEH = ["brute", "archer", "mortar", "charger", "hexer", "summoner", "guardian", "kamikaze", "harpooner", "shover", "leech", "blinker", "pyro", "healer"]
 const PARADE_TR = ["shielded", "veiled", "flying", "mirage", "thorns", "heavy", "swift", "explosive", "regen", "splitting", "berserk", "pyrophore"]
 
-interface ParadeSlot {
-  c: Container
-  body: Sprite
-  label: ReturnType<typeof txt>
-  x: number
-  y: number
-  phase: "in" | "idle" | "out" | "wait"
-  t0: number
-  dur: number
-  from: number
+interface Drifter {
+  s: Sprite
+  vx: number
+  vy: number
+  spin: number
+  base: number
+  fg: boolean
+  spec: { sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }
   glitchUntil: number
   nextGlitch: number
-  spec: { sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }
 }
 
-function rollSpec(rng: Rng): ParadeSlot["spec"] {
+function rollSpec(rng: Rng): Drifter["spec"] {
   const r = rng.next()
   const tier = r < 0.12 ? "boss" : r < 0.35 ? "elite" : r < 0.45 ? "minion" : "normal"
   const behaviors = [rng.pick(PARADE_BEH)]
@@ -67,39 +63,19 @@ function rollSpec(rng: Rng): ParadeSlot["spec"] {
 
 export class TitleScene extends Scene {
   private armed = false
-  private floaters: Sprite[] = []
-  private parade: ParadeSlot[] = []
+  private drifters: Drifter[] = []
+  private back!: Container
+  private front!: Container
+  private lastTick = 0
   private paradeRng = new Rng(Math.floor(Math.random() * 2 ** 31))
 
   build(): void {
     setAccentHue((Date.now() / 60000) % 1)
     starfield(this.root, 70)
-    this.floaters = []
-    for (let i = 0; i < 4; i++) {
-      const s = sprite(speciesTexture(rollSpec(this.paradeRng)), 3)
-      s.anchor.set(0.5)
-      s.alpha = 0.1
-      s.position.set(30 + i * 100, G.H * 0.08 + (i % 2) * G.H * 0.62)
-      this.root.addChild(s)
-      this.floaters.push(s)
-    }
-    this.parade = []
-    const subY = G.H * 0.2 + 56
-    const lane = subY + (G.H * 0.46 - subY) * 0.7
-    const scale = Math.max(2, Math.min(4, (lane - subY - 26) / 22))
-    const n = 3
-    for (let i = 0; i < n; i++) {
-      const c = new Container()
-      const body = sprite(speciesTexture(rollSpec(this.paradeRng)), scale)
-      body.anchor.set(0.5, 1)
-      const label = txt("", { size: 13, ax: 0.5, color: 0x77746c, wrap: W / 3 - 8, align: "center" })
-      label.position.set(0, 4)
-      c.addChild(body, label)
-      c.visible = false
-      this.root.addChild(c)
-      const x = (W / (n + 1)) * (i + 1)
-      this.parade.push({ c, body, label, x, y: lane, phase: "wait", t0: performance.now() + 300 + i * 650, dur: 0, from: 0, glitchUntil: 0, nextGlitch: 0, spec: rollSpec(this.paradeRng) })
-    }
+    this.back = new Container()
+    this.root.addChild(this.back)
+    this.drifters = []
+    for (let i = 0; i < 7; i++) this.spawnDrifter(false, true)
     const title = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: PAPER })
     title.position.set(W / 2, G.H * 0.2)
     this.root.addChild(title)
@@ -138,80 +114,90 @@ export class TitleScene extends Scene {
     const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 16, ax: 0.5, color: 0x77746c })
     foot.position.set(W / 2, G.H - 28)
     this.root.addChild(foot)
+    this.front = new Container()
+    this.front.eventMode = "none"
+    this.root.addChild(this.front)
+  }
+
+  private spawnDrifter(fg: boolean, anywhere = false): void {
+    const rng = this.paradeRng
+    const spec = rollSpec(rng)
+    const depth = fg ? 1 : rng.float(0.15, 0.75)
+    const s = sprite(speciesTexture(spec), fg ? 4.5 : 1.5 + depth * 2.5)
+    s.anchor.set(0.5)
+    s.eventMode = "none"
+    const speed = fg ? rng.float(70, 110) : 8 + depth * 26
+    const ang = rng.float(0, Math.PI * 2)
+    let vx = Math.cos(ang) * speed
+    let vy = Math.sin(ang) * speed * 0.6
+    const m = 60
+    if (anywhere) s.position.set(rng.float(0, W), rng.float(0, G.H))
+    else {
+      const side = rng.int(0, 3)
+      if (fg) {
+        const fromLeft = rng.chance(0.5)
+        s.position.set(fromLeft ? -m : W + m, rng.float(G.H * 0.45, G.H * 0.85))
+        vx = (fromLeft ? 1 : -1) * speed
+        vy = rng.float(-12, 12)
+      } else if (side === 0) {
+        s.position.set(-m, rng.float(0, G.H))
+        vx = Math.abs(vx)
+      } else if (side === 1) {
+        s.position.set(W + m, rng.float(0, G.H))
+        vx = -Math.abs(vx)
+      } else if (side === 2) {
+        s.position.set(rng.float(0, W), -m)
+        vy = Math.abs(vy) + 6
+      } else {
+        s.position.set(rng.float(0, W), G.H + m)
+        vy = -Math.abs(vy) - 6
+      }
+    }
+    const base = fg ? 0.95 : 0.06 + depth * 0.28
+    s.alpha = base
+    if (vx < 0) s.scale.x *= -1
+    ;(fg ? this.front : this.back).addChild(s)
+    this.drifters.push({ s, vx, vy, spin: fg ? 0 : rng.float(-0.15, 0.15), base, fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
   }
 
   protected _onTick(): void {
     super._onTick()
     const now = performance.now()
-    const tm = now / 1000
-    this.floaters.forEach((s, i) => {
-      if (s.destroyed) return
-      s.y += Math.sin(tm * 0.6 + i) * 0.15
-      s.x += Math.cos(tm * 0.3 + i * 2) * 0.1
-    })
-    for (const p of this.parade) if (!p.c.destroyed) this.tickParade(p, now)
-  }
-
-  private tickParade(p: ParadeSlot, now: number): void {
+    const dt = Math.min(0.05, this.lastTick ? (now - this.lastTick) / 1000 : 0)
+    this.lastTick = now
     const rng = this.paradeRng
-    const k = p.dur ? Math.min(1, (now - p.t0) / p.dur) : 1
-    const ease = (x: number) => 1 - Math.pow(1 - x, 3)
-    const glitching = now < p.glitchUntil
-    p.body.tint = glitching && rng.chance(0.5) ? palette.accent : 0xffffff
-    p.body.skew.x = glitching ? rng.float(-0.35, 0.35) : 0
-    switch (p.phase) {
-      case "wait":
-        if (now < p.t0) return
-        p.spec = rollSpec(rng)
-        p.body.texture = speciesTexture(p.spec)
-        p.label.text = enemyName(p.spec.behaviors, p.spec.traits, p.spec.tier, rng)[getLang()]
-        p.label.style.fill = p.spec.tier === "boss" ? palette.accent : p.spec.tier === "elite" ? PAPER : 0x77746c
-        p.from = rng.chance(0.5) ? -60 : W + 60
-        p.phase = "in"
-        p.t0 = now
-        p.dur = 700
-        p.c.visible = true
-        p.c.alpha = 1
-        p.glitchUntil = now + 180
-        return
-      case "in":
-        p.c.position.set(p.from + (p.x - p.from) * ease(k), p.y)
-        if (k >= 1) {
-          p.phase = "idle"
-          p.t0 = now
-          p.dur = rng.int(2200, 4200)
-          p.nextGlitch = now + rng.int(500, 1400)
+    const m = 90
+    for (const d of [...this.drifters]) {
+      if (d.s.destroyed) continue
+      d.s.x += d.vx * dt
+      d.s.y += d.vy * dt + Math.sin(now / 700 + d.base * 40) * 0.08
+      d.s.rotation += d.spin * dt
+      const glitching = now < d.glitchUntil
+      if (now > d.nextGlitch) {
+        d.glitchUntil = now + rng.int(80, 260)
+        d.nextGlitch = now + rng.int(d.fg ? 400 : 1500, d.fg ? 1200 : 5000)
+        if (rng.chance(0.45)) {
+          d.spec = rollSpec(rng)
+          d.s.texture = speciesTexture(d.spec)
         }
-        return
-      case "idle": {
-        const bob = Math.sin(now / 260 + p.x) * 2
-        p.c.position.set(p.x + (glitching ? rng.int(-3, 3) : 0), p.y + bob)
-        p.c.alpha = glitching && rng.chance(0.3) ? 0.4 : 1
-        if (now > p.nextGlitch) {
-          p.glitchUntil = now + rng.int(70, 220)
-          p.nextGlitch = now + rng.int(700, 1800)
-          if (rng.chance(0.35)) p.body.texture = speciesTexture(rollSpec(rng))
-        } else if (!glitching && p.body.texture !== speciesTexture(p.spec)) p.body.texture = speciesTexture(p.spec)
-        if (k >= 1) {
-          p.phase = "out"
-          p.t0 = now
-          p.dur = 520
-          p.glitchUntil = now + 520
-          p.from = rng.chance(0.5) ? -80 : W + 80
-        }
-        return
       }
-      case "out": {
-        const e = k * k
-        p.c.position.set(p.x + (p.from - p.x) * e + rng.int(-4, 4), p.y)
-        p.c.alpha = 1 - k
-        if (rng.chance(0.4)) p.body.texture = speciesTexture(rollSpec(rng))
-        if (k >= 1) {
-          p.c.visible = false
-          p.phase = "wait"
-          p.t0 = now + rng.int(150, 700)
-        }
-        return
+      if (glitching) {
+        d.s.tint = rng.chance(0.5) ? palette.accent : 0xffffff
+        d.s.skew.x = rng.float(-0.4, 0.4)
+        d.s.alpha = rng.chance(0.3) ? d.base * 0.3 : d.base
+        d.s.x += rng.int(-3, 3)
+        if (rng.chance(0.25)) d.s.texture = speciesTexture(rollSpec(rng))
+      } else {
+        d.s.tint = 0xffffff
+        d.s.skew.x = 0
+        d.s.alpha = d.base
+        if (d.s.texture !== speciesTexture(d.spec)) d.s.texture = speciesTexture(d.spec)
+      }
+      if (d.s.x < -m || d.s.x > W + m || d.s.y < -m || d.s.y > G.H + m) {
+        d.s.destroy()
+        this.drifters.splice(this.drifters.indexOf(d), 1)
+        const hasFg = this.drifters.some((x) => x.fg)
+        this.spawnDrifter(!d.fg && !hasFg && rng.chance(0.08))
       }
     }
   }
