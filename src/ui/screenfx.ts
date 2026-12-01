@@ -175,7 +175,7 @@ void main(){
   float core = smoothstep(2.4, 0.0, length(dp));
   float cross = smoothstep(0.9, 0.0, min(dp.x, dp.y)) * smoothstep(7.0, 0.0, max(dp.x, dp.y));
   float halo = smoothstep(5.0, 0.0, length(dp)) * 0.25;
-  float spark = r > 0.78 ? tw * clamp(core + cross + halo, 0.0, 1.0) * 1.8 : 0.0;
+  float spark = r > 0.9 ? tw * clamp(core + cross + halo, 0.0, 1.0) * 1.8 : 0.0;
   vec3 sparkc = mix(vec3(1.0), hsv(r, 0.5, 1.0), 0.5);
   float a = max(c.a, max(glow, spark * s));
   vec3 outc = col * c.a + rb * glow * (1.0 - c.a) + sparkc * spark * s;

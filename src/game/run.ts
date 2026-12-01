@@ -77,6 +77,7 @@ export function rollHero(run: RunState): HeroDef {
 
 export function rerollHero(run: RunState): HeroDef {
   run.heroRoll = (run.heroRoll ?? 0) + 1
+  run.hue = (run.hue + 0.2 + Math.random() * 0.6) % 1
   const h = rollHero(run)
   run.heroChoices = [h]
   return h

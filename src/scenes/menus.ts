@@ -2,7 +2,7 @@ import { showCombatLog, showVessel } from "../ui/vessel"
 import { itemLabel, scrollPanel, showCodex } from "../ui/codex"
 import { allPacks, nextPack, type Pack, revealCost } from "../game/unlocks"
 import { DEPTH_MODS, depthLines, MAX_DEPTH } from "../game/depth"
-import { BlurFilter, Container, Graphics, Rectangle, Sprite } from "pixi.js"
+import { BlurFilter, ColorMatrixFilter, Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang, loc, t, tFor } from "../engine/i18n"
 import { Sequence, Wait } from "@ghom/booyah"
@@ -484,8 +484,28 @@ export class HeroSelectScene extends Scene {
     for (const s of this.slots) if (!s.locked) s.lockAt = Math.min(s.lockAt, now)
   }
 
+  private hueFx: ColorMatrixFilter | null = null
+
+  private tickHue(): void {
+    const total = Math.max(1, ...this.slots.map((s) => s.lockAt))
+    const k = Math.min(1, (performance.now() - this.start) / total)
+    if (!this.spinning || k >= 1) {
+      if (this.hueFx) {
+        this.root.filters = null
+        this.hueFx = null
+      }
+      return
+    }
+    if (!this.hueFx) {
+      this.hueFx = new ColorMatrixFilter()
+      this.root.filters = [this.hueFx]
+    }
+    this.hueFx.hue((1 - k) * (1 - k) * 720, false)
+  }
+
   protected _onTick(): void {
     setRainbow(this.spinning)
+    if (!this.root.destroyed) this.tickHue()
     if (!this.spinning) return
     const now = performance.now() - this.start
     let ticked = false
