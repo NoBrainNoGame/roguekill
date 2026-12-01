@@ -35,14 +35,14 @@ import {
 import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
-import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT } from "../game/text"
+import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, statText, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
-import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, toast, txt } from "../ui/kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, toast, txt, type InspectLine, inspectAspect } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
 import { pixelLine, quip, type QuipKind } from "../game/quips"
 import { creatureSprite } from "../gfx/pixcore"
@@ -2184,6 +2184,97 @@ export class CombatScene extends Scene {
     )
   }
 
+  private inspectHero(u: Unit): void {
+    const cs = this.cs
+    const run = this.run
+    const lang = getLang()
+    const fr = lang === "fr"
+    const mods = computeMods(run)
+    const GREYC = 0xa9a59b
+    const lines: InspectLine[] = []
+    const head = (t2: string) => lines.push({ text: t2, color: palette.accent, size: 15 })
+    const row = (t2: string, color = PAPER, size = 16) => lines.push({ text: t2, color, size })
+
+    const maxE = 3 + mods.maxEnergy
+    row(`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆ ${u.block}` : ""} · ⚡ ${cs.energy}/${maxE} · ${fr ? "Déplacements" : "Moves"} ${cs.freeMoves}${run.corruption ? ` · ${fr ? "Corruption" : "Corruption"} ${run.corruption}` : ""}`, PAPER, 17)
+
+    let incoming = 0
+    for (const e of cs.enemies) {
+      if (e.stun > 0 || isVeiled(cs, e)) continue
+      for (const it of e.intents) {
+        if (it.k === "curse" && it.target === cs.hero.id) incoming += it.dmg
+        else if ("dmg" in it && it.k !== "curse" && intentArea(cs, e, it).cells.some((c) => c.q === u.pos.q && c.r === u.pos.r)) incoming += intentArea(cs, e, it).dmg
+      }
+    }
+    if (incoming > 0) row(fr ? `Dégâts annoncés sur ta case : ${incoming}${u.block ? ` (Armure ${u.block})` : ""}` : `Incoming damage on your cell: ${incoming}${u.block ? ` (Block ${u.block})` : ""}`, 0xff6a6a)
+    else row(fr ? "Aucune attaque annoncée sur ta case." : "No attack aimed at your cell.", GREYC, 15)
+
+    const status: string[] = []
+    if (u.burn) status.push(fr ? `Brûlure ${u.burn} : ${u.burn} dégâts à la fin de ton tour, puis -1.` : `Burn ${u.burn}: ${u.burn} damage at the end of your turn, then -1.`)
+    if (u.fracture) status.push(fr ? `Fracture ${u.fracture} : +${u.fracture} dégâts sur chaque coup reçu.` : `Fracture ${u.fracture}: +${u.fracture} damage from every hit taken.`)
+    if (u.stun) status.push(fr ? `Étourdi (${u.stun})` : `Stunned (${u.stun})`)
+    if (cs.spikes) status.push(fr ? `Épines ${cs.spikes} : chaque ennemi qui te frappe subit ${cs.spikes}.` : `Spikes ${cs.spikes}: every enemy that hits you takes ${cs.spikes}.`)
+    if (status.length) {
+      head(fr ? "Statuts" : "Statuses")
+      for (const x of status) row(x, PAPER, 15)
+    }
+
+    const buffs: string[] = []
+    if (cs.empower) buffs.push(fr ? `Puissance ${cs.empower} : +${cs.empower} sur ta prochaine carte de dégâts ou d'Armure.` : `Power ${cs.empower}: +${cs.empower} on your next damage or Block card.`)
+    if (cs.feast) buffs.push(fr ? `Festin ${cs.feast} : +${cs.feast} dégâts sur toutes tes attaques ce combat.` : `Feast ${cs.feast}: +${cs.feast} damage on all your attacks this combat.`)
+    if (cs.wrath) buffs.push(fr ? `Colère : prochaine Colère +${3 * cs.wrath}.` : `Wrath: next Wrath +${3 * cs.wrath}.`)
+    if (cs.keepBlock) buffs.push(fr ? "Rempart : ton Armure sera conservée au prochain tour." : "Bulwark: your Block will be kept next turn.")
+    if (mods.lowHpAttack && u.hp <= u.maxHp / 2) buffs.push(fr ? `Rage : +${mods.lowHpAttack} dégâts par coup (PV sous la moitié).` : `Rage: +${mods.lowHpAttack} damage per hit (below half HP).`)
+    if (buffs.length) {
+      head(fr ? "Bonus de ce combat" : "This combat's bonuses")
+      for (const x of buffs) row(x, PAPER, 15)
+    }
+
+    const res: string[] = []
+    if (cs.charge) res.push(fr ? `Charges : ${cs.charge} (Surcharge à 3).` : `Charges: ${cs.charge} (Overcharge at 3).`)
+    if (cs.tempo) res.push(fr ? `Tempo : ${cs.tempo}.` : `Tempo: ${cs.tempo}.`)
+    if (cs.runes?.length) res.push(fr ? `Runes : ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} élément(s) ce tour.` : `Runes: ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} element(s) this turn.`)
+    if (cs.loaded) res.push(fr ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
+    if (cs.veil) res.push(fr ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")
+    if (cs.moonOff !== undefined) res.push((fr ? ["Nouvelle lune", "Lune croissante", "Pleine lune", "Lune décroissante"] : ["New moon", "Waxing moon", "Full moon", "Waning moon"])[moonPhase(cs)])
+    if (res.length) {
+      head(fr ? "Ressources de lignée" : "Lineage resources")
+      for (const x of res) row(x, PAPER, 15)
+    }
+
+    const next: string[] = []
+    if (cs.storedEnergy) next.push(fr ? `+${cs.storedEnergy} Énergie` : `+${cs.storedEnergy} Energy`)
+    if (cs.bonusDraw) next.push(fr ? `pioche +${cs.bonusDraw}` : `draw +${cs.bonusDraw}`)
+    if (cs.storedMoves) next.push(fr ? `+${cs.storedMoves} déplacement(s)` : `+${cs.storedMoves} move(s)`)
+    if (next.length) row((fr ? "Prochain tour : " : "Next turn: ") + next.join(", "), PAPER, 15)
+    const every = retargetEvery(cs)
+    row(fr ? `Réajustement ennemi : ${(cs.moveCount ?? 0) % every}/${every} déplacements.` : `Enemy re-aim: ${(cs.moveCount ?? 0) % every}/${every} moves.`, GREYC, 14)
+
+    if (run.aspects.length) {
+      lines.push({ text: fr ? "Lignées :" : "Lineages:", color: palette.accent, size: 15, chips: run.aspects.map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) })
+      for (const a of run.aspects) if (ASPECT_PERK[a]) row(ASPECT_PERK[a][lang], PAPER, 14)
+    }
+
+    const statLines = (Object.keys(mods) as (keyof typeof mods)[]).filter((k) => mods[k] && k !== "freeMoves" && k !== "maxEnergy").map((k) => statText({ stat: k, n: mods[k] }, lang))
+    if (mods.maxEnergy) statLines.unshift(statText({ stat: "maxEnergy", n: mods.maxEnergy }, lang))
+    if (mods.freeMoves) statLines.unshift(statText({ stat: "freeMoves", n: mods.freeMoves }, lang))
+    if (statLines.length) {
+      head(fr ? "Bonus et malus permanents" : "Permanent modifiers")
+      for (const x of statLines) row("• " + x, PAPER, 14)
+    }
+    if (run.mutations?.length) {
+      head(fr ? `Mutations (${run.mutations.length})` : `Mutations (${run.mutations.length})`)
+      for (const m of run.mutations) row(`• ${m.name[lang]} : ${mutationText(m, lang).join(" / ")}`, PAPER, 14)
+    }
+
+    head(fr ? "Cartes" : "Cards")
+    row(fr ? `Main ${cs.hand.length} · Pioche ${cs.draw.length} · Défausse ${cs.discard.length} · Épuisées ${cs.exhausted.length} · Jouées ce tour ${cs.cardsThisTurn}` : `Hand ${cs.hand.length} · Draw ${cs.draw.length} · Discard ${cs.discard.length} · Exhausted ${cs.exhausted.length} · Played this turn ${cs.cardsThisTurn}`, PAPER, 14)
+    row(fr ? `Reliques : ${run.relics.length} · Consommables : ${run.consumables.length}/3 · Éclats : ${run.gold}` : `Relics: ${run.relics.length} · Consumables: ${run.consumables.length}/3 · Shards: ${run.gold}`, PAPER, 14)
+    if (mods.backstabBonus) row(fr ? "Le petit arc blanc d'un ennemi montre où il regarde : frappe-le de l'autre côté." : "An enemy's small white arc shows where it faces: hit it from the other side.", GREYC, 14)
+    row(t("freeMove"), GREYC, 14)
+    inspect(loc(run.heroName), lines, { icon: heroTexture(run.heroSprite, run.aspects) })
+  }
+
   private inspectHex(h: Hex | null): void {
     if (!h) return
     const cs = this.cs
@@ -2196,24 +2287,7 @@ export class CombatScene extends Scene {
       return
     }
     if (u && u.side === "hero") {
-      const lines = [`${t("hp")} ${u.hp}/${u.maxHp}`]
-      if (u.block) lines.push(KEYWORDS.block[lang] + ` (${u.block})`)
-      if (u.burn) lines.push(KEYWORDS.burn[lang] + ` (${u.burn})`)
-      if (u.fracture) lines.push(KEYWORDS.fracture[lang] + ` (${u.fracture})`)
-      if (cs.empower) lines.push(KEYWORDS.empower[lang] + ` (${cs.empower})`)
-      if (cs.feast) lines.push(lang === "fr" ? `Festin ${cs.feast} : +${cs.feast} dégâts sur toutes tes attaques ce combat.` : `Feast ${cs.feast}: +${cs.feast} damage on all your attacks this combat.`)
-      if (cs.charge) lines.push(lang === "fr" ? `Charges : ${cs.charge} (Surcharge à 3).` : `Charges: ${cs.charge} (Overcharge at 3).`)
-      if (cs.runes?.length) lines.push(lang === "fr" ? `Runes : ${cs.runes.length} élément(s) ce tour.` : `Runes: ${cs.runes.length} element(s) this turn.`)
-      if (cs.loaded) lines.push(lang === "fr" ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
-      if (cs.keepBlock) lines.push(lang === "fr" ? "Rempart : ton Armure sera conservée." : "Bulwark: your Block will be kept.")
-      if (cs.tempo) lines.push(lang === "fr" ? `Tempo : ${cs.tempo}.` : `Tempo: ${cs.tempo}.`)
-      if (cs.veil) lines.push(lang === "fr" ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")
-      if (cs.moonOff !== undefined) lines.push((lang === "fr" ? ["Nouvelle lune", "Lune croissante", "Pleine lune", "Lune décroissante"] : ["New moon", "Waxing moon", "Full moon", "Waning moon"])[moonPhase(cs)])
-      if (cs.storedEnergy) lines.push(lang === "fr" ? `+${cs.storedEnergy} Énergie au prochain tour.` : `+${cs.storedEnergy} Energy next turn.`)
-      if (cs.bonusDraw) lines.push(lang === "fr" ? `Pioche ${cs.bonusDraw} de plus au prochain tour.` : `Draw ${cs.bonusDraw} more next turn.`)
-      if (computeMods(this.run).backstabBonus) lines.push(lang === "fr" ? "Le petit arc blanc d'un ennemi montre où il regarde : frappe-le de l'autre côté." : "An enemy's small white arc shows where it faces: hit it from the other side.")
-      lines.push(t("freeMove"))
-      inspect(loc(this.run.heroName), lines, { icon: heroTexture(this.run.heroSprite, this.run.aspects) })
+      this.inspectHero(u)
       return
     }
     if (u) {
