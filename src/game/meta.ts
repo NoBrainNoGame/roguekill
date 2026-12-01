@@ -41,7 +41,7 @@ export const UNLOCKS: Unlock[] = [
   },
   {
     id: "door:rift",
-    name: { fr: "Portes Portail", en: "Portal doors" },
+    name: { fr: "Portails", en: "Portals" },
     cond: { fr: "Précipiter 3 ennemis dans le vide en une run.", en: "Hurl 3 enemies into the void in one run." },
     check: (r) => r.stats.voidKills >= 3,
   },
