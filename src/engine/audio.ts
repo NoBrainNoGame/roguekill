@@ -42,8 +42,8 @@ class Synth {
   private beatTimer = 0
   private nextStep = 0
   private step = 0
-  private section: { kind: "chop" | "bass" | "drums" | "full"; start: number; end: number } | null = null
-  private nextSection = 0
+  private startedAt = 0
+  private layers = new Set<string>()
   enabled = true
 
   unlock(): void {
@@ -264,20 +264,49 @@ class Synth {
     this.combat = on
     if (!this.ctx) return
     if (on) {
-      this.section = null
-      this.nextSection = this.ctx.currentTime + 14 + Math.random() * 16
+      const now = this.ctx.currentTime
+      this.startedAt = now
+      this.step = 0
+      this.nextStep = now + 0.1
+      this.layers = new Set(["chop"])
+      this.beatBus?.gain.cancelScheduledValues(now)
+      this.beatBus?.gain.setValueAtTime(0, now)
+      this.beatBus?.gain.setTargetAtTime(1, now, 3)
       if (!this.beatTimer) this.beatTimer = window.setInterval(() => this.schedule(), 60)
-    } else this.endSection()
+    } else this.stopBeat()
   }
 
-  private endSection(): void {
+  private stopBeat(): void {
     const ctx = this.ctx
     if (!ctx) return
     const t = ctx.currentTime
-    this.section = null
+    this.beatBus?.gain.cancelScheduledValues(t)
     this.beatBus?.gain.setTargetAtTime(0, t, 0.8)
     this.droneBus?.gain.cancelScheduledValues(t)
     this.droneBus?.gain.setTargetAtTime(0.09, t, 0.6)
+  }
+
+  private evolve(bar: number): void {
+    const L = this.layers
+    if (bar === 2) L.add("kick")
+    if (bar === 4) L.add("hats")
+    if (bar === 6) L.add("bass")
+    if (bar === 8) L.add("snare")
+    if (bar < 12 || bar % 4 !== 0) return
+    const optional = ["bass", "hats", "ghost", "roll", "ride", "stab"]
+    const core = ["kick", "snare", "chop"]
+    if (Math.random() < 0.6) {
+      const off = optional.filter((x) => !L.has(x))
+      if (off.length) L.add(off[Math.floor(Math.random() * off.length)])
+    }
+    if (Math.random() < 0.5) {
+      const on = optional.filter((x) => L.has(x))
+      if (on.length > 2) L.delete(on[Math.floor(Math.random() * on.length)])
+    }
+    if (bar % 16 === 0 && Math.random() < 0.35) {
+      const c = core[Math.floor(Math.random() * core.length)]
+      if (L.has(c)) L.delete(c)
+    } else for (const c of core) L.add(c)
   }
 
   private schedule(): void {
@@ -290,31 +319,20 @@ class Synth {
     }
     const now = ctx.currentTime
     const sixteenth = 60 / 172 / 4
-    if (!this.section && now >= this.nextSection) {
-      const kinds = ["chop", "chop", "bass", "drums", "full"] as const
-      const kind = kinds[Math.floor(Math.random() * kinds.length)]
-      const bars = Math.random() < 0.5 ? 8 : 12
-      this.section = { kind, start: now, end: now + bars * 16 * sixteenth }
+    if (this.nextStep < now - 0.5) {
       this.nextStep = now + 0.05
-      this.step = 0
-      this.beatBus.gain.setTargetAtTime(1, now, 2.2)
     }
-    const sec = this.section
-    if (!sec) return
-    if (now > sec.end) {
-      this.endSection()
-      this.nextSection = now + 25 + Math.random() * 35
-      return
-    }
-    const fadeOut = Math.max(0, Math.min(1, (sec.end - now) / 4))
     while (this.nextStep < now + 0.25) {
       const t = this.nextStep
       const st = this.step % 16
       const bar = Math.floor(this.step / 16)
-      const amt = Math.min(1, (t - sec.start) / 4) * fadeOut
-      if (sec.kind !== "drums") this.chopStep(t, st, sixteenth, amt)
-      if (sec.kind === "bass" || sec.kind === "full") this.bassStep(t, st, bar, sixteenth, amt)
-      if (sec.kind === "drums" || sec.kind === "full") this.drumStep(t, st, bar, sixteenth, amt)
+      if (st === 0) this.evolve(bar)
+      const amt = Math.min(1, (t - this.startedAt) / 6)
+      const L = this.layers
+      if (L.has("chop")) this.chopStep(t, st, sixteenth, amt)
+      else if (st === 0) this.droneBus.gain.setTargetAtTime(0.09, t, 0.2)
+      if (L.has("bass")) this.bassStep(t, st, bar, sixteenth, amt)
+      this.drumStep(t, st, bar, sixteenth, amt, L)
       this.nextStep += sixteenth
       this.step++
     }
@@ -347,26 +365,42 @@ class Synth {
     o.stop(t + len * 3)
   }
 
-  private drumStep(t: number, st: number, bar: number, len: number, amt: number): void {
+  private drumStep(t: number, st: number, bar: number, len: number, amt: number, L: Set<string>): void {
     const ctx = this.ctx!
-    if (st === 0 || st === 10) {
+    if (L.has("kick") && (st === 0 || st === 10 || (bar % 4 === 3 && st === 6))) {
       const o = ctx.createOscillator()
       o.frequency.setValueAtTime(110, t)
       o.frequency.exponentialRampToValueAtTime(42, t + 0.12)
       const g = ctx.createGain()
-      g.gain.setValueAtTime(0.09 * amt, t)
+      g.gain.setValueAtTime(0.085 * amt, t)
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
       o.connect(g).connect(this.beatBus!)
       o.start(t)
       o.stop(t + 0.2)
     }
-    const snare = st === 4 || st === 12
-    const ghost = st === 7 || (st === 15 && bar % 2 === 1)
-    if (snare || ghost) this.noiseHit(t, "bandpass", 1700, snare ? 0.022 * amt : 0.007 * amt, snare ? 0.09 : 0.04)
-    if (st % 2 === 0) this.noiseHit(t, "highpass", 7000, 0.006 * amt, 0.02)
-    if (bar % 4 === 3 && st >= 12) {
-      this.noiseHit(t + len / 2, "highpass", 7500, 0.004 * amt, 0.015)
-      if (Math.random() < 0.5) this.noiseHit(t + len / 4, "bandpass", 2200, 0.005 * amt, 0.02)
+    if (L.has("snare") && (st === 4 || st === 12)) this.noiseHit(t, "bandpass", 1700, 0.02 * amt, 0.09)
+    if (L.has("ghost") && (st === 7 || st === 9 || (st === 15 && bar % 2 === 1))) this.noiseHit(t, "bandpass", 1900, 0.006 * amt, 0.04)
+    if (L.has("hats") && st % 2 === 0) this.noiseHit(t, "highpass", 7000, (st % 4 === 2 ? 0.006 : 0.0035) * amt, 0.02)
+    if (L.has("ride") && st % 4 === 2) this.noiseHit(t, "bandpass", 5200, 0.004 * amt, 0.12)
+    if (L.has("roll") && bar % 4 === 3 && st >= 12) {
+      this.noiseHit(t, "highpass", 7500, 0.0045 * amt, 0.015)
+      this.noiseHit(t + len / 2, "highpass", 7500, 0.0045 * amt, 0.015)
+      if (st >= 14) this.noiseHit(t + len / 4, "bandpass", 2100, 0.006 * amt, 0.02)
+    }
+    if (L.has("stab") && bar % 2 === 1 && st === 6) {
+      const base = ([55, 49, 41.2][Math.min(2, this.droneTarget.act - 1)] ?? 55) * 4
+      for (const m of [1, 1.19, 1.5]) {
+        const o = ctx.createOscillator()
+        o.type = "triangle"
+        o.frequency.value = base * m
+        const g = ctx.createGain()
+        g.gain.setValueAtTime(0, t)
+        g.gain.linearRampToValueAtTime(0.008 * amt, t + 0.02)
+        g.gain.setTargetAtTime(0, t + 0.08, 0.12)
+        o.connect(g).connect(this.beatBus!)
+        o.start(t)
+        o.stop(t + 0.7)
+      }
     }
   }
 

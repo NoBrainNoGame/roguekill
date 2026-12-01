@@ -75,6 +75,20 @@ const Q: Record<QuipKind, [string, string][]> = {
   ],
 }
 
+const PIXEL_LINES: [string, string][] = [
+  ["Constitué de {n} pixels. Même pas en 3D. Prends-le au sérieux quand même.", "Made of {n} pixels. Not even 3D. Take it seriously anyway."],
+  ["{n} pixels de pure menace. Zéro polygone. Tremble.", "{n} pixels of pure menace. Zero polygons. Tremble."],
+  ["Résolution : {w}×{h}. Charisme : illimité.", "Resolution: {w}×{h}. Charisma: unlimited."],
+  ["Pas de 3D, pas de shaders, juste {n} pixels de haine.", "No 3D, no shaders, just {n} pixels of hate."],
+  ["Il a fallu {n} pixels pour dessiner ce cauchemar. Respecte-les.", "It took {n} pixels to draw this nightmare. Respect them."],
+  ["Budget animation : 0 €. Budget terreur : {n} pixels.", "Animation budget: $0. Terror budget: {n} pixels."],
+]
+
+export function pixelLine(lang: Lang, n: number, w: number, h: number): string {
+  const [fr, en] = PIXEL_LINES[Math.floor(Math.random() * PIXEL_LINES.length)]
+  return (lang === "fr" ? fr : en).replace("{n}", String(n)).replace("{w}", String(w)).replace("{h}", String(h))
+}
+
 export function quip(kind: QuipKind, lang: Lang, roll = Math.random()): string {
   const pool = Q[kind]
   const [fr, en] = pool[Math.floor(roll * pool.length) % pool.length]

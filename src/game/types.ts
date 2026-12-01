@@ -395,6 +395,7 @@ export interface CombatState {
   cardsThisTurn: number
   rng: number
   resetAvailable: boolean
+  bossIntro?: boolean
   snapshot: string | null
   phase: "player" | "won" | "lost"
   relicCounters: Record<string, number>

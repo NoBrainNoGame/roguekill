@@ -44,7 +44,8 @@ import { relicStrip } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, toast, txt } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
-import { quip, type QuipKind } from "../game/quips"
+import { pixelLine, quip, type QuipKind } from "../game/quips"
+import { creatureSprite } from "../gfx/pixcore"
 import { burnFx, damageFlash, healFx, rainbowPulse } from "../ui/screenfx"
 import { applyRunAccent } from "./menus"
 
@@ -182,8 +183,12 @@ export class CombatScene extends Scene {
       this.intentsReady = true
       this.applyLabels()
       this.refresh()
+      this.bossIntro()
     })
-    if (!roll) return
+    if (!roll) {
+      this.bossIntro()
+      return
+    }
     this.overlays.visible = false
     this.intentsReady = false
     this.intents.visible = false
@@ -222,6 +227,112 @@ export class CombatScene extends Scene {
         },
       )
     })
+  }
+
+  private bossIntro(): void {
+    const cs = this.cs
+    if (cs.kind !== "boss" || cs.bossIntro) return
+    const boss = cs.enemies.find((u) => speciesOf(cs, u)?.tier === "boss")
+    const sp = boss ? speciesOf(cs, boss) : undefined
+    const v = boss ? this.views.get(boss.id) : undefined
+    if (!boss || !sp || !v) return
+    cs.bossIntro = true
+    persist()
+    const lang = getLang()
+    const pix = creatureSprite({ seed: sp.sprite, body: sp.body, tier: "boss", behaviors: sp.behaviors, traits: sp.traits })
+    let n = 0
+    for (const c of pix.data) if (c && c !== 1) n++
+    const lines: { text: string; color: number }[] = [
+      ...sp.behaviors.map((b) => ({ text: "▸ " + BEHAVIOR[b][lang].split(/ ?: /)[0], color: PAPER })),
+      ...sp.traits.map((tr) => ({ text: "▸ " + TRAIT[tr].name[lang], color: PAPER })),
+      { text: lang === "fr" ? `▸ Carapace ${BALANCE.bossCarapace[this.run.act] ?? 0} · Tenace · Phase 2 · Furie` : `▸ Carapace ${BALANCE.bossCarapace[this.run.act] ?? 0} · Tenacious · Phase 2 · Fury`, color: palette.accent },
+      { text: `${boss.maxHp} ${lang === "fr" ? "PV" : "HP"}`, color: 0xa9a59b },
+    ]
+    G.lock += 1
+    let closed = false
+    const layer = new Container()
+    const dim = new Graphics()
+    dim.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.45 })
+    layer.addChild(dim)
+    const band = new Container()
+    band.rotation = -0.07
+    const title = sp.name[lang].toUpperCase()
+    const nsize = title.length > 26 ? 20 : title.length > 16 ? 24 : 30
+    const sub = txt(lang === "fr" ? `GARDIEN DE L'ACTE ${"I".repeat(this.run.act)}` : `ACT ${"I".repeat(this.run.act)} GUARDIAN`, { size: 14, ax: 0.5, ay: 0, color: palette.accent, title: true })
+    const name = txt(title, { size: nsize, ax: 0.5, ay: 0, color: PAPER, title: true, wrap: W - 40, align: "center" })
+    const nameSh = txt(title, { size: nsize, ax: 0.5, ay: 0, color: palette.accent, title: true, wrap: W - 40, align: "center" })
+    const quipT = txt(pixelLine(lang, n, pix.w, pix.h), { size: 15, ax: 0.5, ay: 0, color: 0xa9a59b, wrap: W - 60, align: "center" })
+    let yy = 0
+    sub.position.set(0, yy)
+    yy += sub.height + 6
+    name.position.set(0, yy)
+    nameSh.position.set(3, yy + 3)
+    yy += name.height + 8
+    quipT.position.set(0, yy)
+    yy += quipT.height
+    for (const o of [sub, name, nameSh, quipT]) o.y -= yy / 2
+    const half = yy / 2 + 14
+    const slab = new Graphics()
+    slab.rect(-W, -half, W * 2, half * 2).fill({ color: INK, alpha: 0.92 })
+    slab.rect(-W, -half, W * 2, 4).fill({ color: palette.accent })
+    slab.rect(-W, half - 4, W * 2, 4).fill({ color: palette.accent })
+    band.addChild(slab, sub, nameSh, name, quipT)
+    band.position.set(W / 2, this.boardY + 200 + half)
+    layer.addChild(band)
+    const list = new Container()
+    list.position.set(24, band.y + half + 26)
+    layer.addChild(list)
+    this.root.addChild(layer)
+    const close = () => {
+      if (closed) return
+      closed = true
+      G.lock = Math.max(0, G.lock - 1)
+      if (!layer.destroyed) layer.destroy({ children: true })
+      const b = this.board
+      if (!b.destroyed) {
+        b.scale.set(1)
+        b.position.set(Math.floor((W - BOARD_W) / 2), this.boardY)
+      }
+    }
+    dim.eventMode = "static"
+    press(dim, { tap: close, allowWhenLocked: true })
+    press(band, { tap: close, allowWhenLocked: true })
+    const focus = { x: v.c.x, y: v.c.y }
+    audio.play("glitch")
+    triggerGlitch(0.9, 300)
+    this.shake(8)
+    buzz([40, 30, 80])
+    this.spawn(this.zoomTo(() => focus, 1.7, 260, 3300, 380))
+    band.x = -W
+    let li = 0
+    this.spawn(
+      new Sequence([
+        tween(240, (k) => !band.destroyed && (band.x = -W + (W / 2 + W) * k), easeOutQuad),
+        safeLambda(() => !band.destroyed && this.shake(5)),
+        ...lines.map((l) =>
+          new Sequence([
+            new Wait(110),
+            safeLambda(() => {
+              if (list.destroyed) return
+              const tt = txt(l.text, { size: 17, color: l.color })
+              tt.position.set(-40, li * 20)
+              tt.alpha = 0
+              list.addChild(tt)
+              li++
+              audio.play("ui")
+              this.spawn(tween(140, (k) => {
+                if (tt.destroyed) return
+                tt.x = -40 + 40 * k
+                tt.alpha = k
+              }, easeOutQuad))
+            }),
+          ]),
+        ),
+        new Wait(2600),
+        tween(260, (k) => !layer.destroyed && (layer.alpha = 1 - k)),
+        safeLambda(close),
+      ]),
+    )
   }
 
   private px(h: Hex): { x: number; y: number } {
