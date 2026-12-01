@@ -23,6 +23,7 @@ const EFFECT_NOUNS: Record<string, Loc[]> = {
   nextDraw: [L("Signet", "Signet"), L("Sablier", "Hourglass")],
   gold: [L("Bourse", "Purse"), L("Pièce", "Coin"), L("Balance", "Scales")],
   summonAuto: [L("Rouage", "Cog"), L("Boulon", "Bolt"), L("Plan d'atelier", "Blueprint")],
+  afflict: [L("Aiguillon", "Goad"), L("Croc", "Barb")],
 }
 
 const STAT_NOUNS: Record<string, Loc[]> = {
@@ -58,6 +59,8 @@ const TRIGGER_GEN: Partial<Record<Trigger, Loc[]>> = {
   crystalBreak: [L("des Éclats", "of Shards")],
   terrainMade: [L("du Géomètre", "of the Surveyor")],
   voidFall: [L("de la Chute", "of the Fall")],
+  displaced: [L("de l'Élan", "of Momentum")],
+  reaction: [L("de l'Alchimie", "of Alchemy")],
   illusion: [L("des Mirages", "of Mirages")],
   summoned: [L("de l'Atelier", "of the Workshop")],
   contagion: [L("de la Contagion", "of Contagion")],

@@ -38,7 +38,9 @@ import {
 import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
-import { aspectName, BEHAVIOR, BOSS_MECH, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, statText, mutationText } from "../game/text"
+import { hybridPerks, hybridText } from "../game/hybrid"
+import { predictReactions } from "../game/reactions"
+import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, statText, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, tileTexture, speciesTexture } from "../gfx/sprites"
@@ -796,7 +798,9 @@ export class CombatScene extends Scene {
     const desc = txt(cardTextShort(card, mods), { size: 17, wrap: W - 34, lineHeight: 15 })
     desc.position.set(16, this.infoY + 24)
     this.info.addChild(desc)
-    const h = txt(hint, { size: 15, color: affordable && valid.length ? PAPER : 0x9a6a6a, ay: 1 })
+    const tgtNow = card.target.kind === "self" || card.target.kind === "nova" ? null : this.preview
+    const reacts = tgtNow || card.target.kind === "self" || card.target.kind === "nova" ? predictReactions(this.cs, card, tgtNow) : []
+    const h = txt(reacts.length ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !" : hint, { size: 15, color: reacts.length ? palette.accent : affordable && valid.length ? PAPER : 0x9a6a6a, ay: 1 })
     h.position.set(16, this.infoY + this.infoH - 3)
     if (24 + desc.height + 16 <= this.infoH) this.info.addChild(h)
     else h.destroy()
@@ -2263,7 +2267,12 @@ export class CombatScene extends Scene {
     if (run.aspects.length) {
       lines.push({ text: fr ? "Lignées :" : "Lineages:", color: palette.accent, size: 15, chips: run.aspects.map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) })
       for (const a of run.aspects) if (ASPECT_PERK[a]) row(ASPECT_PERK[a][lang], PAPER, 14)
+      for (const h of hybridPerks(run.aspects)) row(hybridText(h, (a) => aspectName(a, lang), lang), palette.accent, 14)
     }
+    const chainN = cs.chainSet?.length ?? 0
+    row(fr ? `Chaîne ce tour : ×${chainN} (3 : +1 Puissance · 5 : pioche 1 · 7 : +1 Énergie).` : `Chain this turn: ×${chainN} (3: +1 Power · 5: draw 1 · 7: +1 Energy).`, GREYC, 14)
+    const asp = Object.keys(cs.turnAspects ?? {})
+    row(fr ? `Lignées jouées ce tour : ${asp.length ? asp.map((a) => aspectName(a, lang)).join(", ") : "aucune"}${cs.harmony ? " · Harmonie ✓" : ""}${cs.devotion ? " · Dévotion ✓" : ""}.` : `Lineages played this turn: ${asp.length ? asp.map((a) => aspectName(a, lang)).join(", ") : "none"}${cs.harmony ? " · Harmony ✓" : ""}${cs.devotion ? " · Devotion ✓" : ""}.`, GREYC, 14)
 
     const statLines = (Object.keys(mods) as (keyof typeof mods)[]).filter((k) => mods[k] && k !== "freeMoves" && k !== "maxEnergy").map((k) => statText({ stat: k, n: mods[k] }, lang))
     if (mods.maxEnergy) statLines.unshift(statText({ stat: "maxEnergy", n: mods.maxEnergy }, lang))

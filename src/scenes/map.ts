@@ -24,11 +24,13 @@ import {  advance,
   takeRewardConsumable,
   takeRewardRelic, discardConsumable } from "../game/run"
 import { cardDiff, cardText, relicText } from "../game/text"
-import type { Card, Consumable, PickPurpose, Relic } from "../game/types"
+import type { Card, Consumable, PickPurpose, Relic, RunState } from "../game/types"
 import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { doorTexture, glyphTexture, potionTex, relicTex, relicTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, relicStrip, showDeck, showMenu } from "../ui/hud"
+import { deckReactions } from "../game/reactions"
+import { REACTION } from "../game/text"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
 import { wavePulse } from "../ui/screenfx"
@@ -311,6 +313,15 @@ export interface TrackHost {
   root: Container
 }
 
+function linkLabel(card: Card, run: RunState): string | null {
+  const lang = getLang()
+  const r = deckReactions(card, run.deck)
+  if (r.length) return "⛓ " + r.slice(0, 2).map((id) => REACTION[id].name[lang]).join(", ")
+  if (card.aspects && card.aspects.length > 1) return lang === "fr" ? "✦ Multi-lignée" : "✦ Multi-lineage"
+  if (card.aspect !== "neutral" && !run.aspects.includes(card.aspect)) return lang === "fr" ? "Autre lignée" : "Other lineage"
+  return null
+}
+
 export class RewardScene extends MapScene {
   build(): void {
     const run = G.run!
@@ -474,8 +485,14 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       })
       scene.root.addChild(cv)
       roll?.wrap(cv, 450 + (slot + i) * 380, () => cardView(fakes.card(), { mods }))
+      const link = linkLabel(card, run)
+      if (link) {
+        const lt = txt(link, { size: 13, ax: 0.5, color: palette.accent, wrap: CARD_W + gap - 4, align: "center" })
+        lt.position.set(gap + i * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 2)
+        scene.root.addChild(lt)
+      }
     })
-    y += CARD_H + 10
+    y += CARD_H + (r.cards.some((cd) => linkLabel(cd, run)) ? 34 : 10)
   }
   if (freeRewardsLeft(run) > 0) {
     const all = button(t("takeAll"), 200, 42, () => {
@@ -561,8 +578,14 @@ export class ShopScene extends MapScene {
       const p = txt(it.sold ? t("sold") : String(it.price), { size: 18, ax: 0.5, color: it.sold ? SHADOW : run.gold >= it.price ? PAPER : 0x8a5555 })
       p.position.set(gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 2)
       this.root.addChild(p)
+      const link = it.sold ? null : linkLabel(it.card!, run)
+      if (link) {
+        const lt = txt(link, { size: 13, ax: 0.5, color: palette.accent, wrap: CARD_W + gap - 4, align: "center" })
+        lt.position.set(gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 22)
+        this.root.addChild(lt)
+      }
     })
-    y += CARD_H + 30
+    y += CARD_H + (cards.some(({ it }) => !it.sold && linkLabel(it.card!, run)) ? 50 : 30)
     for (const { it, i } of items.map((it, i) => ({ it, i })).filter((x) => x.it.kind !== "card")) {
       const c = new Container()
       const affordable = run.gold >= it.price && !it.sold

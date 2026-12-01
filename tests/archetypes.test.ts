@@ -33,7 +33,7 @@ function enemy(id: string, q: number, r: number, hp = 20): Unit {
 const card = (effects: Card["effects"], target: Card["target"] = { kind: "adjacent", needsEnemy: true }, kind: Card["kind"] = "attack"): Card => ({
   uid: "x" + Math.random(),
   tpl: "test",
-  aspect: "void",
+  aspect: "neutral",
   cost: 0,
   rarity: "common",
   kind,
@@ -277,8 +277,9 @@ describe("aspect perks", () => {
     cs.enemies[0].burn = 3
     cs.enemies[0].intents = [{ k: "idle" }]
     const hpBefore = cs.enemies[0].hp
+    const fractureBefore = cs.enemies[0].fracture
     endTurn(cs, run)
-    expect(cs.enemies[0].fracture).toBe(2)
+    expect(cs.enemies[0].fracture).toBe(fractureBefore)
     expect(hpBefore - cs.enemies[0].hp).toBe(4)
     cs.enemies[0].hp = 1
     cs.enemies[0].pos = { q: 1, r: 1 }

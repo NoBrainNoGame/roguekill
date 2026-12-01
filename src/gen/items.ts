@@ -184,6 +184,8 @@ const TRIGGERS: Partial<Record<Trigger, TrigInfo>> = {
   disintegrate: { mult: 1.3, aspect: "entropy" },
   riftUsed: { mult: 0.9, aspect: "rift" },
   ghostPlayed: { mult: 0.7, aspect: "echo" },
+  displaced: { mult: 0.6 },
+  reaction: { mult: 1.3 },
   charmed: { mult: 1.4, aspect: "eye" },
 }
 
@@ -213,6 +215,7 @@ const PAYLOADS: Partial<Record<RelicEffect["k"], PayInfo>> = {
   feast: { unit: 6, aspect: "hunger", max: 1 },
   gold: { unit: 0.25 },
   summonAuto: { unit: 3, aspect: "forge", max: 3 },
+  afflict: { unit: 1.3, triggers: ["displaced", "bump"], max: 3 },
 }
 
 const AUTOS_BASE = ["turret", "drone", "decoy"] as const
@@ -250,7 +253,7 @@ function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: A
   if (pi.max) n = Math.min(pi.max, n)
   if (every === 1) every = undefined
   const aspect = trigger === "aspectPlayed" ? rng.pick(opts.aspects) : ti.aspect ?? pi.aspect
-  const effect: RelicEffect = k === "summonAuto" ? { k: "summonAuto", auto: rng.pick([...AUTOS_BASE]), n } : ({ k, n } as RelicEffect)
+  const effect: RelicEffect = k === "summonAuto" ? { k: "summonAuto", auto: rng.pick([...AUTOS_BASE]), n } : k === "afflict" ? { k: "afflict", status: rng.pick(["burn", "fracture", "bleed", "corrode", "mark"] as const), n } : ({ k, n } as RelicEffect)
   const name = relicName(rng, { trigger, effect, aspect })
   return { uid: opts.uid, name, trigger, aspect, every, effect, rarity, icon: Math.floor(rng.next() * 2 ** 31), family: ti.aspect ?? "core" }
 }

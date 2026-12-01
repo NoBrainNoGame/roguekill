@@ -175,6 +175,8 @@ export type StatKey =
   | "automatonPower"
 
 export type Trigger =
+  | "displaced"
+  | "reaction"
   | "combatStart"
   | "turnStart"
   | "aspectPlayed"
@@ -225,6 +227,7 @@ export type RelicEffect =
   | { k: "gold"; n: number }
   | { k: "fractureRandom"; n: number }
   | { k: "summonAuto"; auto: AutoKind; n: number }
+  | { k: "afflict"; status: "burn" | "fracture" | "bleed" | "corrode" | "mark"; n: number }
   | { k: "stat"; stat: StatKey; n: number }
 
 export interface Relic {
@@ -291,6 +294,8 @@ export type Trait =
   | "pyrophore"
 
 export type Tier = "minion" | "normal" | "elite" | "boss"
+export const REACTION_IDS = ["electrocute", "steam", "wildfire", "prism", "cauterize", "collapse", "mine", "moltenglass", "mangrove", "stalker"] as const
+export type ReactionId = (typeof REACTION_IDS)[number]
 export type BossMech = "cores" | "mirror" | "back" | "cataclysm"
 export const BOSS_MECHS: BossMech[] = ["cores", "mirror", "back", "cataclysm"]
 
@@ -336,6 +341,7 @@ export interface Unit {
   species?: string
   core?: boolean
   cata?: number
+  collapsed?: boolean
   pos: Hex
   hp: number
   maxHp: number
@@ -442,6 +448,12 @@ export interface CombatState {
   storedMoves?: number
   turnPos?: Hex
   bossBurst?: number
+  chainSet?: string[]
+  chainTier?: number
+  turnAspects?: Record<string, number>
+  harmony?: boolean
+  devotion?: boolean
+  accords?: string[]
   log?: CombatLogEntry[]
   lastHit?: string
   portals?: string[]

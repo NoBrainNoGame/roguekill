@@ -669,6 +669,8 @@ export const TRIG: Record<string, Loc> = {
   terrainMade: L("Tu modifies le terrain", "You reshape the terrain"),
   terrainMadeEvery: L("Toutes les {e} modifications du terrain", "Every {e} terrain changes"),
   voidFall: L("Un ennemi tombe dans le vide", "An enemy falls into the void"),
+  displaced: L("Tu déplaces un ennemi de force", "You forcibly move an enemy"),
+  reaction: L("Une réaction se déclenche", "A reaction triggers"),
   illusion: L("Tu dissipes une illusion", "You dispel an illusion"),
   summoned: L("Tu invoques un automate", "You summon an automaton"),
   summonedEvery: L("Tous les {e} automates invoqués", "Every {e} automatons summoned"),
@@ -696,6 +698,7 @@ const RFX: Record<string, Loc> = {
   nextDraw: L("pioche {n} de plus au prochain tour", "draw {n} more next turn"),
   gold: L("+{n} éclats", "+{n} shards"),
   fractureRandom: L("Fracture {n} à un ennemi au hasard", "Fracture {n} to a random enemy"),
+  afflict: L("statut {n} à cet ennemi", "status {n} to that enemy"),
   feast: L("+{n} Festin (dégâts de tes attaques ce combat)", "+{n} Feast (your attack damage this combat)"),
   moves: L("+{n} Déplacement ce tour", "+{n} Move this turn"),
 }
@@ -734,6 +737,10 @@ export function relicText(r: Relic, lang: Lang): string {
   if (r.cond) trig += `, ${tr(COND[r.cond], lang)}`
   const n = "n" in r.effect ? r.effect.n : 0
   let eff: string
+  if (r.effect.k === "afflict") {
+    const st = { burn: L("Brûlure", "Burn"), fracture: L("Fracture", "Fracture"), bleed: L("Saignement", "Bleed"), corrode: L("Corrosion", "Corrode"), mark: L("Proie", "Prey") }[r.effect.status]
+    return `${trig}${lang === "fr" ? " : " : ": "}${st[lang]} ${r.effect.n} ${lang === "fr" ? "à cet ennemi" : "to that enemy"}.`
+  }
   if (r.effect.k === "summonAuto") {
     const e = r.effect
     return `${trig}${lang === "fr" ? " : " : ": "}${lang === "fr" ? "invoque" : "summon"} ${autoName(e.auto, lang)} (${autoStat(e.auto, e.n, lang)}).`
@@ -791,6 +798,25 @@ const ZONE_TEXT: Record<string, Loc> = {
   cone: L("Souffle : {n} dégâts sur tout le cône devant lui.", "Breath: {n} damage on the whole cone in front of it."),
   rain: L("Déluge : {n} dégâts sur les zones marquées.", "Barrage: {n} damage on the marked areas."),
 }
+
+export const REACTION: Record<string, { name: Loc; desc: Loc }> = {
+  electrocute: { name: L("Électrocution", "Electrocution"), desc: L("Électricité + eau : tous les ennemis dans l'eau reliée sont étourdis.", "Electricity + water: every enemy in the connected water is stunned.") },
+  steam: { name: L("Vapeur", "Steam"), desc: L("Feu + eau : le feu s'éteint en un nuage brûlant (3 dégâts autour) qui te Voile si tu es à 2 cases ou moins.", "Fire + water: the fire dies in a scalding cloud (3 damage around) that Veils you if you are within 2 cells.") },
+  wildfire: { name: L("Feu de broussaille", "Wildfire"), desc: L("Feu + graine : une graine qui éclot près d'un Brasier ou d'un ennemi en feu inflige +3 et Brûlure 2.", "Fire + seed: a seed blooming next to a Pyre or a burning enemy deals +3 and Burn 2.") },
+  prism: { name: L("Prisme", "Prism"), desc: L("Électricité + cristal : chaque cristal voisin de la cible renvoie l'éclair, 3 dégâts aux ennemis autour de lui.", "Electricity + crystal: every crystal next to the target bounces the bolt, 3 damage to enemies around it.") },
+  cauterize: { name: L("Cautérisation", "Cauterize"), desc: L("Brûlure + Saignement sur un même ennemi : les deux explosent en dégâts immédiats.", "Burn + Bleed on the same enemy: both burst into immediate damage.") },
+  collapse: { name: L("Effondrement", "Collapse"), desc: L("Fracture + Corrosion : l'ennemi ne peut plus jamais gagner d'Armure ni être soigné, et sa Fracture augmente de 2.", "Fracture + Corrode: the enemy can never gain Block or heal again, and its Fracture rises by 2.") },
+  mine: { name: L("Mine", "Mine"), desc: L("Piège + bombe : un piège déclenché fait exploser aussitôt les bombes voisines.", "Trap + bomb: a sprung trap instantly detonates nearby bombs.") },
+  moltenglass: { name: L("Verre en fusion", "Molten glass"), desc: L("Cristal + feu : un cristal qui éclate près d'un Brasier projette des éclats brûlants (Brûlure 2).", "Crystal + fire: a crystal bursting next to a Pyre sprays burning shards (Burn 2).") },
+  mangrove: { name: L("Mangrove", "Mangrove"), desc: L("Racines + eau : un ennemi enraciné dans l'eau le reste 2 tours.", "Roots + water: an enemy rooted in water stays rooted for 2 turns.") },
+  stalker: { name: L("Traqueur", "Stalker"), desc: L("Voile + Proie : tant que tu es Voilé, tes coups sur une Proie infligent +3.", "Veil + Prey: while you are Veiled, your hits on Prey deal +3.") },
+}
+
+export const SYNERGY_RULES: Loc[] = [
+  L("Chaîne : chaque mécanique différente déclenchée dans ton tour (poussée, collision, chute, brasier, piège, saignement, mort, éclosion, réaction…) fait monter la Chaîne. 3 : +1 Puissance. 5 : pioche 1. 7 : +1 Énergie au prochain tour.", "Chain: every different mechanic triggered during your turn (push, collision, fall, pyre, trap, bleed, kill, bloom, reaction…) raises the Chain. 3: +1 Power. 5: draw 1. 7: +1 Energy next turn."),
+  L("Harmonie : jouer des cartes de 3 lignées différentes dans un tour pioche 1 carte et donne 3 Armure.", "Harmony: playing cards of 3 different lineages in a turn draws 1 card and grants 3 Block."),
+  L("Dévotion : jouer 3 cartes d'une même lignée dans un tour donne +2 Puissance.", "Devotion: playing 3 cards of the same lineage in a turn grants +2 Power."),
+]
 
 export const BOSS_MECH: Record<string, { name: Loc; desc: Loc }> = {
   cores: { name: L("Noyaux", "Cores"), desc: L("Noyaux : invulnérable tant qu'un de ses Noyaux tient debout. Chaque Noyau détruit l'étourdit (même Tenace) et lui arrache 15 % de ses PV. Ses Rayons blessent aussi les Noyaux, au double.", "Cores: invulnerable while any of its Cores stands. Each Core destroyed stuns it (even when Tenacious) and tears off 15% of its HP. Its Rays also hit the Cores, for double.") },

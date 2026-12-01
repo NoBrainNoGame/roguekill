@@ -3,8 +3,8 @@ import { getLang, t } from "../engine/i18n"
 import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { UNLOCKS } from "../game/meta"
-import { aspectName, ASPECT_DESC, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, TERRAIN, TRAIT, TRIG } from "../game/text"
-import { ALL_ASPECTS, type Behavior, type Lang, type Legacy, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
+import { aspectName, ASPECT_DESC, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, REACTION, SYNERGY_RULES, TERRAIN, TRAIT, TRIG } from "../game/text"
+import { ALL_ASPECTS, REACTION_IDS, type Behavior, type Lang, type Legacy, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
 import {
   ADV_BEHAVIORS,
   ADV_TERRAINS,
@@ -349,6 +349,18 @@ function glossaryTab(c: Container): number {
     const ok = aspectUnlockedIn(u, a)
     const [name, ...rest] = ASPECT_DESC[a][lang].split(":")
     y = entry(c, y, ok, name, rest.join(":").trim() + "\n" + ASPECT_PERK[a][lang])
+  }
+  const all = [...u, ...(G.run?.unlocked ?? [])]
+  const found = REACTION_IDS.filter((id) => all.includes(`react:${id}`))
+  y = section(c, y + 4, lang === "fr" ? "Réactions" : "Reactions", [found.length, REACTION_IDS.length])
+  for (const id of REACTION_IDS) {
+    const ok = found.includes(id)
+    y = entry(c, y, ok, ok ? REACTION[id].name[lang] : "???", ok ? REACTION[id].desc[lang] : lang === "fr" ? "Mélange les mécaniques de plusieurs lignées pour la découvrir." : "Mix the mechanics of several lineages to discover it.")
+  }
+  y = section(c, y + 4, lang === "fr" ? "Synergies" : "Synergies")
+  for (const r of SYNERGY_RULES) {
+    const [name, ...rest] = r[lang].split(":")
+    y = entry(c, y, true, name, rest.join(":").trim())
   }
   y = section(c, y + 4, t("cxStatuses"))
   for (const s of STATUSES) {

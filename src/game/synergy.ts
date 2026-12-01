@@ -63,6 +63,7 @@ const RELIC_NEEDS: Partial<Record<Relic["trigger"], Need>> = {
   push: "push",
   bump: "push",
   voidFall: "push",
+  displaced: "push",
   terrainMade: "terrain",
   stunned: "stun",
   charmed: "charm",

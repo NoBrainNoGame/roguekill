@@ -36,7 +36,7 @@ const card = (effects: Card["effects"], target: Card["target"] = { kind: "adjace
   uid: "x" + Math.random(),
   tpl: "test",
   name: { fr: "t", en: "t" },
-  aspect: "void",
+  aspect: "neutral",
   cost: 0,
   rarity: "common",
   kind: "attack",
@@ -624,5 +624,79 @@ describe("puzzle bosses", () => {
         expect(["player", "lost", "won"]).toContain(cs.phase)
       }
     }
+  })
+})
+
+describe("synergy dimension", () => {
+  it("electrocution stuns every enemy in connected water and is discovered", () => {
+    const run = setup()
+    const cs = run.combat!
+    for (const q of [1, 2, 3]) cs.cells[key({ q, r: 1 })].t = "water"
+    cs.enemies.push(enemy("e2", 3, 1))
+    playCard(cs, run, card([{ k: "zap", n: 2 }]), { q: 1, r: 1 })
+    expect(cs.enemies.every((e) => e.stun === 1)).toBe(true)
+    expect(run.unlocked).toContain("react:electrocute")
+  })
+
+  it("steam douses pyres and veils the hero; cauterize bursts burn + bleed", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 2, r: 1 })].t = "ember"
+    playCard(cs, run, card([{ k: "flood" }], { kind: "cell", range: 3, radius: 1 }), { q: 2, r: 1 })
+    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
+    expect(cs.veil).toBe(1)
+    cs.enemies[0].hp = 20
+    cs.enemies[0].bleed = 2
+    playCard(cs, run, card([{ k: "burn", n: 3 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].burn).toBe(0)
+    expect(cs.enemies[0].hp).toBe(9)
+  })
+
+  it("collapse, mangrove and mine", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].fracture = 1
+    playCard(cs, run, card([{ k: "acid", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].corrode).toBe(99)
+    expect(cs.enemies[0].fracture).toBe(3)
+    cs.cells[key({ q: 1, r: 1 })].t = "water"
+    playCard(cs, run, card([{ k: "root" }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].root).toBe(2)
+    cs.cells[key({ q: 3, r: 1 })].t = "trap"
+    cs.cells[key({ q: 4, r: 1 })].t = "bomb"
+    cs.cells[key({ q: 1, r: 1 })].t = "floor"
+    cs.enemies[0].pos = { q: 2, r: 1 }
+    cs.enemies[0].root = 0
+    playCard(cs, run, card([{ k: "push", n: 1 }], { kind: "line", range: 3, needsEnemy: true }), { q: 2, r: 1 })
+    expect(cs.cells[key({ q: 4, r: 1 })].t).toBe("floor")
+  })
+
+  it("the chain rewards different mechanics in a turn", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.chainSet = ["kill", "bloom"]
+    cs.empower = 0
+    cs.enemies[0].bleed = 1
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.chainSet.length).toBeGreaterThanOrEqual(4)
+    expect(cs.chainTier).toBe(1)
+    expect(cs.empower).toBe(1)
+  })
+
+  it("harmony, devotion and dual perks", () => {
+    const run = setup()
+    const cs = run.combat!
+    const of = (a: Card["aspect"]) => ({ ...card([{ k: "block", n: 1 }], { kind: "self" }), aspect: a })
+    playCard(cs, run, of("ember"), null)
+    playCard(cs, run, of("tide"), null)
+    playCard(cs, run, of("sap"), null)
+    expect(cs.harmony).toBe(true)
+    playCard(cs, run, of("sap"), null)
+    playCard(cs, run, of("sap"), null)
+    expect(cs.devotion).toBe(true)
+    cs.perks = ["void", "blood"]
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].bleed).toBe(1)
+    expect(cs.enemies[0].pos).toEqual({ q: 3, r: 1 })
   })
 })

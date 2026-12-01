@@ -300,6 +300,8 @@ const TRIGGER_FRAME: Record<string, string> = {
   cardsPlayed: "square",
   aspectPlayed: "square",
   ghostPlayed: "square",
+  displaced: "chevron",
+  reaction: "gem",
   zeroCost: "square",
   passive: "gem",
 }
@@ -353,6 +355,7 @@ export function relicPayloadShape(k: string, stat?: string): string {
     moves: "wing",
     gold: "coin",
     summonAuto: "gear",
+    afflict: "spikes",
   }
   return m[k] ?? "star"
 }

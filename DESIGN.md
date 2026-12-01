@@ -179,6 +179,18 @@ Ajouts de l'audit :
 | Rune | terrain élémentaire | Braise, Marée, Tonnerre, Sève, Gravité, Bastion |
 | Séisme | zones | Gravité, Tonnerre, Fêlure, Braise, Sève, Emprise, Marée |
 
+## Dimension synergie
+
+- **Réactions élémentaires** (`src/game/reactions.ts`, `combat.ts`) : Électrocution (électricité + eau), Vapeur (feu + eau, aussi déclenchée par les ennemis en feu qui entrent dans l'eau ou les bombes incendiaires sur l'eau), Feu de broussaille (graine + feu), Prisme (électricité + cristal), Cautérisation (Brûlure + Saignement), Effondrement (Fracture + Corrosion), Mine (piège + bombe), Verre en fusion (cristal + brasier), Mangrove (racines + eau), Traqueur (Voile + Proie).
+- **Codex des réactions** : chaque réaction est découverte à sa première apparition (`react:<id>` dans les débloqués) et listée dans le Codex (glossaire), x/10.
+- **Chaîne** : chaque mécanique différente déclenchée pendant ton tour compte (poussée, collision, chute, brasier, piège, saignement, mort, désintégration, contagion, cristal, éclosion, réaction). 3 → +1 Puissance, 5 → pioche 1, 7 → +1 Énergie au prochain tour.
+- **Harmonie / Dévotion** : 3 lignées différentes dans un tour → pioche 1 + 3 Armure ; 3 cartes d'une même lignée → +2 Puissance.
+- **Atouts doubles** (`src/game/hybrid.ts`) : pour chaque paire de lignées du héros, Élan (déplaceur + lignée à statut : chaque ennemi déplacé de force reçoit ce statut), Alliage (deux lignées à statut : le premier applique aussi le second) ou Accord (sinon : une carte de chaque lignée dans le tour → 4 Armure + 1 Puissance).
+- **Cartes multi-lignées** : 2 ou 3 lignées fusionnées, effets de chacune.
+- **Reliques passerelles** : déclencheurs « ennemi déplacé de force » et « réaction », effet « statut à cet ennemi ».
+- **Indicateurs** : badge sous les cartes proposées (réaction possible avec ton deck, multi-lignée, autre lignée) ; pendant le ciblage, la réaction prévue s'affiche dans le bandeau de la carte.
+- **Récompenses** : 50 % neutre ; sinon 70 % ta lignée, 15 % une autre lignée, 15 % multi-lignée.
+
 ## Boss énigmes
 
 Chaque gardien a une **énigme** tirée parmi quatre, affichée dans sa présentation et son panneau. Foncer et taper ne suffit jamais : il faut trouver l'une des deux stratégies.
