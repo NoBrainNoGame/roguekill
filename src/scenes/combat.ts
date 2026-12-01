@@ -815,7 +815,7 @@ export class CombatScene extends Scene {
     const chargeLine = !thunder && !surgeReady(this.cs, card)
       ? ""
       : surgeReady(this.cs, card)
-        ? lang === "fr" ? `⚡ Surcharge : ${BALANCE.surge} à la cible et autour (toi et elle)` : `⚡ Overcharge: ${BALANCE.surge} to target and around (it and you)`
+        ? lang === "fr" ? `⚡ Surcharge : ${BALANCE.surge} en chaîne d'ennemi en ennemi` : `⚡ Overcharge: ${BALANCE.surge} chaining enemy to enemy`
         : lang === "fr" ? `⚡ Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Surcharge à 3)` : `⚡ Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Overcharge at 3)`
     const hintText = reacts.length ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !" : chargeLine && affordable && valid.length ? chargeLine : hint
     const h = txt(hintText, { size: 15, color: reacts.length || (chargeLine && hintText === chargeLine) ? palette.accent : affordable && valid.length ? PAPER : 0x9a6a6a, ay: 1 })
@@ -2071,6 +2071,48 @@ export class CombatScene extends Scene {
           }),
         ])
       }
+      case "bolt": {
+        const a = this.px(e.from)
+        const b = this.px(e.to)
+        const g = new Graphics()
+        const draw = () => {
+          g.clear()
+          const segs = Math.max(4, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 10))
+          const pts: number[] = []
+          for (let i = 0; i <= segs; i++) {
+            const k = i / segs
+            const j = i === 0 || i === segs ? 0 : (Math.random() - 0.5) * 14
+            const nx = -(b.y - a.y)
+            const ny = b.x - a.x
+            const len = Math.hypot(nx, ny) || 1
+            pts.push(a.x + (b.x - a.x) * k + (nx / len) * j, a.y - 6 + (b.y - a.y) * k + (ny / len) * j)
+          }
+          g.poly(pts, false).stroke({ width: 6, color: palette.accent, alpha: 0.45 })
+          g.poly(pts, false).stroke({ width: 2, color: PAPER })
+        }
+        const flash = new Graphics()
+        flash.circle(0, 0, 18).fill({ color: PAPER, alpha: 0.5 })
+        flash.position.set(b.x, b.y - 6)
+        return new Sequence([
+          safeLambda(() => {
+            audio.play("zap")
+            draw()
+            this.fx.addChild(g, flash)
+          }),
+          tween(70, () => !g.destroyed && draw()),
+          tween(110, (k) => {
+            if (g.destroyed) return
+            draw()
+            g.alpha = 1 - k
+            flash.alpha = 1 - k
+            flash.scale.set(1 + k)
+          }),
+          safeLambda(() => {
+            g.destroy()
+            flash.destroy()
+          }),
+        ])
+      }
       case "projectile": {
         const a = this.px(e.from)
         const b = this.px(e.to)
@@ -2275,7 +2317,7 @@ export class CombatScene extends Scene {
     }
 
     const res: string[] = []
-    if (cs.charge) res.push(fr ? `Charges : ${cs.charge}/3. Chaque carte Tonnerre en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (${BALANCE.surge} dégâts à ses cibles, aux ennemis collés à elles et aux ennemis collés à toi) et consomme 3 Charges.` : `Charges: ${cs.charge}/3. Every Thunder card adds 1; at 3, any attack that hits triggers an Overcharge (${BALANCE.surge} damage to its targets, enemies next to them and enemies next to you) and spends 3 Charges.`)
+    if (cs.charge) res.push(fr ? `Charges : ${cs.charge}/3. Chaque carte Tonnerre en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (${BALANCE.surge} dégâts à ses cibles et aux ennemis collés à toi, puis en chaîne à chaque ennemi collé à un ennemi touché) et consomme 3 Charges.` : `Charges: ${cs.charge}/3. Every Thunder card adds 1; at 3, any attack that hits triggers an Overcharge (${BALANCE.surge} damage to its targets and enemies next to you, then chaining to every enemy next to a hit enemy) and spends 3 Charges.`)
     if (cs.runes?.length) res.push(fr ? `Runes : ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} élément(s) ce tour.` : `Runes: ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} element(s) this turn.`)
     if (cs.loaded) res.push(fr ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
     if (cs.veil) res.push(fr ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")

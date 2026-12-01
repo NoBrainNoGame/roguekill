@@ -733,6 +733,15 @@ describe("tempo lineage", () => {
 })
 
 describe("overcharge", () => {
+  it("chains through a line of enemies", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies.push(enemy("e2", 2, 1), enemy("e3", 3, 1), enemy("e4", 4, 1), enemy("e5", 6, 1))
+    cs.charge = 3
+    playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies.map((e) => e.hp)).toEqual([15, 16, 16, 16, 20])
+  })
+
   it("any damaging card releases 3 charges, only thunder cards add charges", () => {
     const run = setup()
     const cs = run.combat!

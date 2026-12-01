@@ -28,6 +28,7 @@ export type Sfx =
   | "relic"
   | "exhaust"
   | "gulp"
+  | "zap"
 
 const DRONE_IDLE = 0.045
 const DRONE_COMBAT = 0.035
@@ -149,6 +150,11 @@ class Synth {
     if (!this.ctx || !this.enabled) return
     if (JINGLES.has(name)) this.drumBreak()
     switch (name) {
+      case "zap":
+        this.burst(0.08, 5200, 2, 0.16, "highpass")
+        this.tone("square", 1400, 300, 0.07, 0.08)
+        this.tone("sawtooth", 2200, 600, 0.05, 0.05, 0.03)
+        break
       case "gulp":
         this.tone("sine", 420, 150, 0.09, 0.22)
         this.tone("sine", 360, 130, 0.09, 0.2, 0.16)

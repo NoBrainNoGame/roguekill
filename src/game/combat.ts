@@ -27,6 +27,7 @@ export type GameEvent =
   | { t: "death"; id: string; illusion?: boolean }
   | { t: "attack"; id: string; dir: number }
   | { t: "projectile"; from: Hex; to: Hex; enemy: boolean }
+  | { t: "bolt"; from: Hex; to: Hex }
   | { t: "lob"; from: Hex; to: Hex }
   | { t: "blast"; cells: Hex[] }
   | { t: "terrain"; at: Hex; terrain: Terrain }
@@ -965,17 +966,22 @@ export function arcReach(card: Card): number {
   return 1 + Math.min(3, arc)
 }
 
-export function surgeVictims(cs: CombatState, targets: Unit[], reach = 1): Unit[] {
-  const out: Unit[] = []
-  const add = (v: Unit) => {
-    if (v.hp > 0 && cs.enemies.includes(v) && !out.includes(v)) out.push(v)
+export function surgeChain(cs: CombatState, targets: Unit[], reach = 1): { u: Unit; from: Hex }[] {
+  const out: { u: Unit; from: Hex }[] = []
+  const add = (v: Unit, from: Hex) => {
+    if (v.hp > 0 && cs.enemies.includes(v) && !out.some((o) => o.u === v)) out.push({ u: v, from })
   }
-  for (const u of targets) {
-    if (u.hp > 0 && cs.enemies.includes(u)) add(u)
-    for (const v of cs.enemies) if (dist(v.pos, u.pos) <= reach) add(v)
+  for (const u of targets) add(u, cs.hero.pos)
+  for (const v of cs.enemies) if (dist(v.pos, cs.hero.pos) <= reach) add(v, cs.hero.pos)
+  for (let i = 0; i < out.length; i++) {
+    const src = out[i].u
+    for (const v of [...cs.enemies].sort((a, b) => dist(a.pos, src.pos) - dist(b.pos, src.pos))) if (dist(v.pos, src.pos) <= reach) add(v, src.pos)
   }
-  for (const v of cs.enemies) if (dist(v.pos, cs.hero.pos) <= reach) add(v)
   return out
+}
+
+export function surgeVictims(cs: CombatState, targets: Unit[], reach = 1): Unit[] {
+  return surgeChain(cs, targets, reach).map((x) => x.u)
 }
 
 export function surgeReady(cs: CombatState, card: Card): boolean {
@@ -1688,11 +1694,14 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (cardHasAspect(card, "thunder")) addCharge(c, 1)
     if ((cs.charge ?? 0) >= 3 && dealtTotal > 0) {
       cs.charge! -= 3
-      const victims = surgeVictims(cs, units, arcReach(card))
+      const chain = surgeChain(cs, units, arcReach(card))
+      const victims = chain.map((x) => x.u)
       const reach = arcReach(card)
-      clog(c, "good", (l) => (l === "fr" ? `Surcharge (3 Charges consommées) : ${BALANCE.surge} dégâts à la cible et aux ennemis à ${reach} case${reach > 1 ? "s" : ""} ou moins d'elle ou de toi${reach > 1 ? " (Arc électrique)" : ""} — ${victims.length} touché${victims.length > 1 ? "s" : ""}.` : `Overcharge (3 Charges spent): ${BALANCE.surge} damage to the target and enemies within ${reach} cell${reach > 1 ? "s" : ""} of it or you${reach > 1 ? " (Arc)" : ""} — ${victims.length} hit.`))
-      c.ev.push({ t: "blast", cells: victims.map((v) => ({ ...v.pos })) })
-      for (const v of victims) if (v.hp > 0) damage(c, v, BALANCE.surge, { kind: "normal", unit: hero, indirect: true, el: "shock", label: { fr: "Surcharge", en: "Overcharge" } })
+      clog(c, "good", (l) => (l === "fr" ? `Surcharge (3 Charges consommées) : l'éclair part de la cible et de toi, puis saute en chaîne d'ennemi en ennemi (sauts de ${reach} case${reach > 1 ? "s" : ""}${reach > 1 ? ", Arc électrique" : ""}) : ${BALANCE.surge} dégâts à chacun — ${victims.length} touché${victims.length > 1 ? "s" : ""}.` : `Overcharge (3 Charges spent): lightning starts from the target and you, then chains from enemy to enemy (${reach}-cell jumps${reach > 1 ? ", Arc" : ""}): ${BALANCE.surge} damage each — ${victims.length} hit.`))
+      for (const { u: v, from } of chain) {
+        c.ev.push({ t: "bolt", from: { ...from }, to: { ...v.pos } })
+        if (v.hp > 0) damage(c, v, BALANCE.surge, { kind: "normal", unit: hero, indirect: true, el: "shock", label: { fr: "Surcharge", en: "Overcharge" } })
+      }
     }
     if (cs.cardsThisTurn === 3 && !card.ghost && hasPerk(cs, "echo") && cs.hand.length < 10) {
       const copy = ghostOf(cs, card)
@@ -3156,11 +3165,11 @@ function alliesAct(c: Ctx, only?: Unit): void {
       case "coil": {
         const e = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) <= 3)
         if (!e) break
-        c.ev.push({ t: "projectile", from: a.pos, to: e.pos, enemy: false })
+        c.ev.push({ t: "bolt", from: { ...a.pos }, to: { ...e.pos } })
         damage(c, e, p, { kind: "normal", unit: a, indirect: true, el: "shock" })
         const jump = nearestEnemy(cs, e.pos, (x) => x !== e && dist(x.pos, e.pos) <= 2)
         if (jump) {
-          c.ev.push({ t: "projectile", from: e.pos, to: jump.pos, enemy: false })
+          c.ev.push({ t: "bolt", from: { ...e.pos }, to: { ...jump.pos } })
           damage(c, jump, p, { kind: "normal", unit: a, indirect: true, el: "shock" })
         }
         break
