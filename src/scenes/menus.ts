@@ -2,7 +2,7 @@ import { showCombatLog, showVessel } from "../ui/vessel"
 import { itemLabel, scrollPanel, showCodex } from "../ui/codex"
 import { allPacks, nextPack, type Pack, revealCost } from "../game/unlocks"
 import { DEPTH_MODS, depthLines, MAX_DEPTH } from "../game/depth"
-import { Container, Graphics, Rectangle, Sprite } from "pixi.js"
+import { BlurFilter, Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang, loc, t, tFor } from "../engine/i18n"
 import { Sequence, Wait } from "@ghom/booyah"
@@ -123,9 +123,10 @@ export class TitleScene extends Scene {
     const rng = this.driftRng
     const spec = rollSpec(rng)
     const depth = fg ? 1 : rng.float(0.15, 0.75)
-    const s = sprite(speciesTexture(spec), fg ? 4.5 : 1.5 + depth * 2.5)
+    const s = sprite(speciesTexture(spec), fg ? 8 : 1.5 + depth * 2.5)
     s.anchor.set(0.5)
     s.eventMode = "none"
+    if (fg) s.filters = [new BlurFilter({ strength: 5, quality: 3 })]
     const speed = fg ? rng.float(70, 110) : 8 + depth * 26
     const ang = rng.float(0, Math.PI * 2)
     let vx = Math.cos(ang) * speed
@@ -153,7 +154,7 @@ export class TitleScene extends Scene {
         vy = -Math.abs(vy) - 6
       }
     }
-    const base = fg ? 0.95 : 0.06 + depth * 0.28
+    const base = fg ? 0.85 : 0.06 + depth * 0.28
     s.alpha = base
     if (vx < 0) s.scale.x *= -1
     ;(fg ? this.front : this.back).addChild(s)
