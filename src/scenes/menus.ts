@@ -269,6 +269,7 @@ export class HeroSelectScene extends Scene {
     this.slots = []
     this.start = performance.now()
     this.spinning = true
+    this.lastTick = 0
 
     const head = txt(t("yourVessel"), { size: 24, title: true, ax: 0.5, color: palette.accent, align: "center", wrap: W - 20 })
     head.position.set(W / 2, 10)
