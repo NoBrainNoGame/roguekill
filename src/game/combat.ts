@@ -1426,6 +1426,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) {
           const alone = !cs.enemies.some((v) => v !== u && v.hp > 0 && dist(v.pos, u.pos) === 1)
           if (alone) c.ev.push({ t: "text", at: u.pos, text: { fr: "Isolé ×2", en: "Isolated ×2" } })
+          clog(c, "info", (l) => (alone ? (l === "fr" ? `Traque : ${unitName(cs, u, l)} est isolé, dégâts doublés${shieldApplies(cs, u, attackFrom) && !indirect ? " (puis divisés par 2 par son bouclier : frappe-le de dos ou de côté)" : ""}.` : `Hunt: ${unitName(cs, u, l)} is isolated, damage doubled${shieldApplies(cs, u, attackFrom) && !indirect ? " (then halved by its shield: hit it from behind or the side)" : ""}.`) : l === "fr" ? `Traque : ${unitName(cs, u, l)} n'est pas isolé, pas de bonus.` : `Hunt: ${unitName(cs, u, l)} is not isolated, no bonus.`))
           dealtTotal += damage(c, u, hitN(e.n) * (alone ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         }
         break
