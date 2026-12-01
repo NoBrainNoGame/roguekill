@@ -1,3 +1,4 @@
+import { applyRunAccent } from "../scenes/menus"
 import { Container, Graphics, Rectangle } from "pixi.js"
 import { audio } from "../engine/audio"
 import { setHaptics } from "../engine/haptics"
@@ -183,12 +184,14 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
   const head = txt(t("menu"), { size: 26, title: true, ax: 0.5, color: palette.accent })
   head.position.set(W / 2, 22)
   layer.addChild(head)
-  let y = 76
+  let y = 70
+  const count = 8 + (run && run.deck.length ? 1 : 0) + (run ? 2 : 0)
+  const step = Math.max(34, Math.min(50, Math.floor((G.H - 110 - y) / count)))
   const add = (label: string, fn: () => void, accent = false) => {
-    const b = button(label, 240, 42, fn, { accent })
+    const b = button(label, 240, step - 8, fn, { accent, size: step < 44 ? 17 : undefined })
     b.position.set(W / 2 - 120, y)
     layer.addChild(b)
-    y += 50
+    y += step
   }
   add(t("resume"), close, true)
   if (run && run.deck.length)
@@ -229,6 +232,19 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     close()
     applyLayout()
     window.dispatchEvent(new Event("resize"))
+    extra?.()
+    showMenu(onTitle, onAbandon, extra)
+  })
+  const HUES: [number | null, string, string][] = [
+    [null, "Auto", "Auto"], [0, "Rouge", "Red"], [0.07, "Orange", "Orange"], [0.14, "Jaune", "Yellow"], [0.3, "Vert", "Green"],
+    [0.47, "Turquoise", "Teal"], [0.58, "Bleu", "Blue"], [0.72, "Violet", "Purple"], [0.88, "Rose", "Pink"],
+  ]
+  const hi = Math.max(0, HUES.findIndex(([h]) => h === (G.settings.hue ?? null)))
+  add(t("accentColor", { v: HUES[hi][getLang() === "fr" ? 1 : 2] }), () => {
+    G.settings.hue = HUES[(hi + 1) % HUES.length][0]
+    persist()
+    close()
+    applyRunAccent()
     extra?.()
     showMenu(onTitle, onAbandon, extra)
   })

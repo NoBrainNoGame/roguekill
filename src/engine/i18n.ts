@@ -104,6 +104,7 @@ const UI = {
   discardSure: { fr: "Jeter ce consommable ?", en: "Throw this consumable away?" },
   discardYes: { fr: "Oui, jeter", en: "Yes, throw it" },
   discarded: { fr: "{n} jeté", en: "{n} thrown away" },
+  accentColor: { fr: "Couleur : {v}", en: "Color: {v}" },
   reloadGame: { fr: "Actualiser le jeu", en: "Reload the game" },
   moves: { fr: "Déplacements", en: "Moves" },
   energy: { fr: "Énergie", en: "Energy" },

@@ -1,6 +1,7 @@
 import { Composite, Lambda, Signal, Tween, type Chip, easeOutQuad } from "@ghom/booyah"
 import { Application, Container, Filter, type FederatedPointerEvent, GlProgram, Rectangle, TextureStyle } from "pixi.js"
 import { INK } from "../gfx/palette"
+import { setRainbow } from "../ui/screenfx"
 import { G, W, locked, persist, screenFor } from "./services"
 import { firstTime, Roulette } from "./roulette"
 
@@ -219,6 +220,7 @@ export abstract class Scene extends Composite {
     G.scenes.addChild(this.root)
     this._builtH = G.H
     G.scene = this
+    setRainbow(false)
     this.build()
   }
 

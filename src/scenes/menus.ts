@@ -21,9 +21,10 @@ import { heroTexture, potionTex, relicTex, speciesTexture } from "../gfx/sprites
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
+import { setRainbow } from "../ui/screenfx"
 
 export function applyRunAccent(): void {
-  if (G.run && G.run.screen !== "heroSelect") setAccentHue(accentHue(G.run))
+  if (G.run && G.run.screen !== "heroSelect") setAccentHue(G.settings.hue ?? accentHue(G.run))
 }
 
 function starfield(root: Container, n = 50): void {
@@ -255,7 +256,7 @@ export class HeroSelectScene extends Scene {
 
   build(): void {
     const run = G.run!
-    setAccentHue(run.hue)
+    setAccentHue(G.settings.hue ?? run.hue)
     starfield(this.root, 30)
     const lang = getLang()
     const hero = run.heroChoices![0]
@@ -535,6 +536,7 @@ export class EndScene extends Scene {
   build(): void {
     const run = G.run!
     const won = run.screen === "victory"
+    if (won) setRainbow(true)
     if (!run.ended) {
       run.newUnlocks = recordRun(G.meta, run, won)
       run.ended = true

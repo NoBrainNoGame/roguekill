@@ -13,6 +13,7 @@ import { DoorsScene, EventScene, PickScene, RestScene, RewardScene, ShopScene } 
 import { EndScene, HeroSelectScene, RevealScene, TitleScene } from "./scenes/menus"
 import * as runlib from "./game/run"
 import * as combatlib from "./game/combat"
+import * as fx from "./ui/screenfx"
 
 async function boot(): Promise<void> {
   await Promise.all([document.fonts.load("16px VT323"), document.fonts.load("16px Silkscreen")]).catch(() => undefined)
@@ -59,7 +60,7 @@ async function boot(): Promise<void> {
   runner.start()
   void screenFor
   document.getElementById("boot")?.remove()
-  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib } })
+  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx } })
 }
 
 registerSW({ immediate: true })

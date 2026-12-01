@@ -44,6 +44,7 @@ import { relicStrip } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, toast, txt } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
+import { burnFx, damageFlash, healFx, rainbowPulse } from "../ui/screenfx"
 import { applyRunAccent } from "./menus"
 
 const CW = 44
@@ -1493,6 +1494,7 @@ export class CombatScene extends Scene {
     if (this.ending) return
     this.ending = true
     const won = this.cs.phase === "won"
+    if (won) rainbowPulse(1800)
     this.banner(won ? t("victoryCombat") : t("gameOver"))
     audio.play(won ? "reward" : "death")
     if (!won) {
@@ -1686,6 +1688,8 @@ export class CombatScene extends Scene {
           safeLambda(() => {
             audio.play(e.kind === "burn" ? "burn" : hero ? "heroHit" : "hit")
             if (hero && e.amount > 0) {
+              if (e.kind === "burn") burnFx(e.amount)
+              else damageFlash(e.amount)
               buzz(e.amount >= 8 ? [40, 30, 60] : 35)
               triggerGlitch(Math.min(1, 0.2 + e.amount / 15), 140)
               this.shake(e.amount >= 6 ? 5 : 3)
@@ -1714,6 +1718,7 @@ export class CombatScene extends Scene {
           audio.play("heal")
           v.hpVal += e.amount
           this.showLive(e.id, v, e.snap)
+          if (e.id === "hero") healFx(e.amount)
           this.floatText({ x: v.c.x, y: v.c.y }, `+${e.amount}`, palette.accent)
         })
       }
@@ -1738,6 +1743,7 @@ export class CombatScene extends Scene {
           safeLambda(() => {
             this.floatText({ x: v.c.x, y: v.c.y - 8 }, `${names[e.status][lang]} ${e.status === "stun" ? "" : e.n}`, PAPER, 13)
             this.showLive(e.id, v, e.snap)
+            if (e.id === "hero" && e.status === "burn") burnFx(e.n)
           }),
           new Wait(70),
         ])

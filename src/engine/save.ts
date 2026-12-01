@@ -7,6 +7,7 @@ export interface Settings {
   haptics: boolean
   extraTop: number
   showStats: boolean
+  hue?: number | null
 }
 
 const K_RUN = "roguekill.run.v1"
