@@ -314,14 +314,16 @@ export function inspectAspect(aspect: Aspect | "neutral"): void {
   inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : [])], { stack: true, icon: cardIconTexture(7, aspect), iconScale: 2 })
 }
 
-export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; at?: "top" | "bottom"; stack?: boolean } = {}): void {
+export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; at?: "top" | "bottom"; stack?: boolean; top?: number } = {}): number {
   if (!o.stack) closeInspector()
   audio.play("ui")
   const layer = new Container()
   const catcher = new Graphics()
-  catcher.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.55 })
+  const linked = o.stack && o.top !== undefined
+  catcher.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: linked ? 0.001 : 0.55 })
   layer.addChild(catcher)
-  press(catcher, { tap: () => closeLayer(layer), allowWhenLocked: true })
+  const closeIt = () => (linked ? closeInspector() : closeLayer(layer))
+  press(catcher, { tap: closeIt, allowWhenLocked: true })
   const panel = new Container()
   const pad = 10
   const inner = new Container()
@@ -371,11 +373,12 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
   panel.addChild(bg)
   inner.position.set(pad, pad)
   panel.addChild(inner)
-  panel.position.set(8, o.at === "bottom" ? G.H - bh - 10 : 10)
+  panel.position.set(8, o.top ?? (o.at === "bottom" ? G.H - bh - 10 : 10))
   layer.addChild(panel)
-  press(panel, { tap: () => closeLayer(layer), allowWhenLocked: true })
+  press(panel, { tap: closeIt, allowWhenLocked: true })
   G.overlay.addChild(layer)
   inspectorStack.push(layer)
+  return panel.y + bh
 }
 
 export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []): void {

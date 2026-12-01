@@ -2283,7 +2283,8 @@ export class CombatScene extends Scene {
     const cell = cellAt(cs, h)
     if (u && u.side === "ally" && u.auto) {
       const p = (u.power ?? 0) + computeMods(this.run).automatonPower
-      inspect(AUTO[u.auto].name[lang], [`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}`, { text: autoDesc(u.auto, p, lang), color: palette.accent }, { text: KEYWORDS.automaton[lang], color: 0xa9a59b, size: 15 }], { icon: automatonTexture(u.auto), iconScale: 3 })
+      const bottom = inspect(AUTO[u.auto].name[lang], [`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}`, { text: autoDesc(u.auto, p, lang), color: palette.accent }, { text: KEYWORDS.automaton[lang], color: 0xa9a59b, size: 15 }], { icon: automatonTexture(u.auto), iconScale: 3 })
+      this.inspectCell(h, bottom + 6)
       return
     }
     if (u && u.side === "hero") {
@@ -2308,17 +2309,26 @@ export class CombatScene extends Scene {
         if (u.stunGuard) lines.push({ text: lang === "fr" ? `Tenace : immunisé à l'étourdissement (${u.stunGuard} tours).` : `Tenacious: immune to stun (${u.stunGuard} turns).`, size: 15, color: palette.accent })
         if (u.fury) lines.push({ text: lang === "fr" ? `Furie : attaques +${u.fury}.` : `Fury: attacks +${u.fury}.`, size: 15, color: palette.accent })
       }
-      inspect(sp.name[lang], lines, { icon: speciesTexture(sp) })
+      const bottom = inspect(sp.name[lang], lines, { icon: speciesTexture(sp) })
+      this.inspectCell(h, bottom + 6)
       return
     }
-    if (cell) {
-      const tr = TERRAIN[cell.t]
-      const danger = dangerMap(cs).get(key(h))
-      const lines = [tr.desc[lang]]
-      if (cell.t === "crystal") lines.unshift(`${t("hp")} ${crystalHp(cs, h)}/${BALANCE.crystalHp}`)
-      if (danger) lines.push(getLang() === "fr" ? `Menacée : ${danger.dmg} dégâts.` : `Threatened: ${danger.dmg} damage.`)
-      inspect(tr.name[lang], lines, { icon: tileTexture(cell.t, cell.deco), iconScale: 2 })
-    }
+    if (cell) this.inspectCell(h)
+  }
+
+  private inspectCell(h: Hex, top?: number): void {
+    const cs = this.cs
+    const lang = getLang()
+    const cell = cellAt(cs, h)
+    if (!cell) return
+    const tr = TERRAIN[cell.t]
+    const danger = dangerMap(cs).get(key(h))
+    const lines = [tr.desc[lang]]
+    if (cell.t === "crystal") lines.unshift(`${t("hp")} ${crystalHp(cs, h)}/${BALANCE.crystalHp}`)
+    if (cell.t === "seed") lines.unshift(lang === "fr" ? `Croissance ${(cell.g ?? 0) + 1}/${BALANCE.seedGrowth}` : `Growth ${(cell.g ?? 0) + 1}/${BALANCE.seedGrowth}`)
+    if (cell.t === "bomb") lines.unshift(lang === "fr" ? `Explose dans ${2 - (cell.g ?? 0)} tour(s)` : `Explodes in ${2 - (cell.g ?? 0)} turn(s)`)
+    if (danger) lines.push(lang === "fr" ? `Menacée : ${danger.dmg} dégâts.` : `Threatened: ${danger.dmg} damage.`)
+    inspect(tr.name[lang], lines, { icon: tileTexture(cell.t, cell.deco), iconScale: 2, stack: top !== undefined, top })
   }
 }
 
