@@ -3,7 +3,7 @@ import { key } from "../src/engine/hex"
 import { freeMove, playCard } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
-it("portal", () => {
+it("a portal opened under the hero is used at once and is not a move", () => {
   const run = newRun(777, newMeta())
   chooseHero(run, run.heroChoices![0])
   run.relics = []
@@ -19,10 +19,10 @@ it("portal", () => {
   cs.energy = 9
   const card: any = { uid: "p", tpl: "t", aspect: "rift", cost: 0, rarity: "common", kind: "skill", target: { kind: "cell", range: 4, needsEmpty: true }, effects: [{ k: "portal" }], icon: 1 }
   playCard(cs, run, card, { q: 4, r: 1 })
-  expect(cs.cells[key({ q: 0, r: 1 })].t).toBe("floor")
-  const home = cs.portals!.map((k) => cs.cells[k]).find((c) => !(c.q === 4 && c.r === 1))!
-  cs.freeMoves = 1
-  freeMove(cs, run, { q: home.q, r: home.r })
+  expect(cs.cells[key({ q: 0, r: 1 })].t).toBe("rift")
   expect(cs.hero.pos).toEqual({ q: 4, r: 1 })
-  expect(cs.moveCount).toBe(2)
+  expect(cs.moveCount ?? 0).toBe(0)
+  cs.freeMoves = 1
+  freeMove(cs, run, { q: 5, r: 1 })
+  expect(cs.moveCount).toBe(1)
 })
