@@ -7,7 +7,7 @@ const Q: Record<QuipKind, [string, string][]> = {
     ["QUELLE MANDALE !", "WHAT A WALLOP!"],
     ["Ça, c'est de la physique.", "That's just physics."],
     ["Il a senti passer celle-là.", "He felt that one."],
-    ["Coup critique émotionnel.", "Emotional critical hit."],
+    ["EMOTIONAL DAMAGE !", "EMOTIONAL DAMAGE!"],
     ["Recalculé.", "Recalculated."],
     ["Démoli.", "Demolished."],
   ],
