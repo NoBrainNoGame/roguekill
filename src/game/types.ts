@@ -291,6 +291,8 @@ export type Trait =
   | "pyrophore"
 
 export type Tier = "minion" | "normal" | "elite" | "boss"
+export type BossMech = "cores" | "mirror" | "back" | "cataclysm"
+export const BOSS_MECHS: BossMech[] = ["cores", "mirror", "back", "cataclysm"]
 
 export interface Species {
   id: string
@@ -304,6 +306,7 @@ export interface Species {
   tier: Tier
   sprite: number
   body: number
+  mech?: BossMech
 }
 
 export type Intent =
@@ -321,6 +324,8 @@ export type Intent =
   | { k: "blink"; cell: Hex }
   | { k: "firebomb"; cell: Hex; dmg: number; burn: number }
   | { k: "heal"; target: string; n: number }
+  | { k: "zone"; cells: Hex[]; dmg: number; pattern: "rays" | "ring" | "cone" | "rain" }
+  | { k: "cataclysm"; n: number; dmg: number }
   | { k: "idle" }
 
 export interface Unit {
@@ -329,6 +334,8 @@ export interface Unit {
   auto?: AutoKind
   power?: number
   species?: string
+  core?: boolean
+  cata?: number
   pos: Hex
   hp: number
   maxHp: number
@@ -434,6 +441,7 @@ export interface CombatState {
   perks?: Aspect[]
   storedMoves?: number
   turnPos?: Hex
+  bossBurst?: number
   log?: CombatLogEntry[]
   lastHit?: string
   portals?: string[]

@@ -9,7 +9,7 @@ import { cardHasTag } from "./tags"
 import { MAX_ALLIES, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
 import { cardText, relicEffectShort } from "./text"
-import type { Aspect, AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit, Cell } from "./types"
+import type { Aspect, BossMech, AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit, Cell } from "./types"
 
 export type GameEvent =
   | { t: "move"; id: string; path: Hex[] }
@@ -592,6 +592,7 @@ interface DmgSource {
   indirect?: boolean
   label?: Loc
   pierce?: boolean
+  bypass?: boolean
 }
 
 export function shieldApplies(cs: CombatState, target: Unit, from: Hex | undefined): boolean {
@@ -617,6 +618,11 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     c.ev.push({ t: "text", at: target.pos, text: TXT.blocked })
   }
   if (src.unit?.illusion) n = 0
+  if (target.side === "enemy" && !src.bypass) {
+    const sp = speciesOf(c.cs, target)
+    if (sp?.tier === "boss" && sp.mech) n = bossGuard(c, target, sp.mech, n, src)
+    if (n <= 0) return 0
+  }
   let blocked = 0
   if (src.kind !== "self" && src.kind !== "fall" && !src.pierce) {
     blocked = Math.min(target.block, n)
@@ -624,6 +630,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   }
   const dealt = n - blocked
   target.hp -= dealt
+  if (dealt > 0 && target.side === "enemy" && !c.enemyTurn && speciesOf(c.cs, target)?.mech === "cataclysm") breakFocus(c, target, dealt)
   if (blocked > 0 && target.side === "enemy" && src.unit === c.cs.hero && hasPerk(c.cs, "rust")) gainBlock(c, c.cs.hero, blocked)
   if (target === c.cs.hero && dealt > 0 && !c.enemyTurn && hasPerk(c.cs, "blood") && (c.cs.bloodGuard ?? 0) < 6) {
     const g = Math.min(dealt, 6 - (c.cs.bloodGuard ?? 0))
@@ -671,6 +678,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
   if (idx < 0) return
   c.cs.enemies.splice(idx, 1)
   c.ev.push({ t: "death", id: u.id, illusion: u.illusion })
+  if (u.core) coreBroken(c)
   if (u.illusion) {
     c.ev.push({ t: "text", at: u.pos, text: TXT.illusion })
     triggerRelics(c, "illusion")
@@ -1710,6 +1718,10 @@ export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
       return { cells: [], path: [it.cell], dmg: 0 }
     case "firebomb":
       return { cells: spiral(it.cell, 1).filter((h) => cellAt(cs, h)), path: [], dmg: it.dmg }
+    case "zone":
+      return { cells: it.cells, path: [], dmg: it.dmg }
+    case "cataclysm":
+      return it.n <= 1 ? { cells: Object.values(cs.cells).filter((cl) => cl.t !== "sanctum").map((cl) => ({ q: cl.q, r: cl.r })), path: [], dmg: it.dmg } : { cells: [], path: [], dmg: 0 }
     default:
       return { cells: [], path: [], dmg: 0 }
   }
@@ -1874,6 +1886,20 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       c.ev.push({ t: "teleport", id: u.id, from, to: u.pos })
       break
     }
+    case "zone": {
+      c.ev.push({ t: "blast", cells: it.cells })
+      for (const h of it.cells) {
+        const v = unitAt(cs, h)
+        if (v && v !== u) damage(c, v, v.core ? it.dmg * 2 : it.dmg, { kind: "normal", unit: u, indirect: true, label: ZONE_LABEL[it.pattern] })
+        else if (!v && isCrystalAt(cs, h)) damageCrystal(c, h, it.dmg)
+        if (cs.hero.hp <= 0) break
+      }
+      break
+    }
+    case "cataclysm":
+      if (it.n <= 1) fireCataclysm(c, u, it.dmg)
+      else u.cata = it.n - 1
+      break
     case "firebomb": {
       const cells = spiral(it.cell, 1).filter((h) => cellAt(cs, h))
       c.ev.push({ t: "lob", from: u.pos, to: it.cell })
@@ -1933,6 +1959,145 @@ export function breakCrystal(c: Ctx, h: Hex, bonus = 0, hpBefore?: number): void
   else gainBlock(c, c.cs.hero, power)
   c.cause = prev
   triggerRelics(c, "crystalBreak")
+}
+
+const ZONE_LABEL: Record<string, Loc> = { rays: { fr: "Rayons", en: "Rays" }, ring: { fr: "Onde", en: "Shockwave" }, cone: { fr: "Souffle", en: "Breath" }, rain: { fr: "Déluge", en: "Barrage" } }
+
+export function mirrorReflecting(cs: CombatState): boolean {
+  return cs.turn % 2 === 1
+}
+
+function bossGuard(c: Ctx, boss: Unit, mech: BossMech, n: number, src: DmgSource): number {
+  const cs = c.cs
+  if (src.kind === "fall" || src.kind === "self") return n
+  switch (mech) {
+    case "cores":
+      if (cs.enemies.some((e) => e.core && e.hp > 0)) {
+        c.ev.push({ t: "text", at: boss.pos, text: { fr: "Invulnérable", en: "Invulnerable" } })
+        return 0
+      }
+      return n
+    case "mirror":
+      if (src.unit !== cs.hero || src.indirect || src.kind !== "normal" || c.enemyTurn) return mirrorReflecting(cs) ? n : Math.ceil(n * 1.5)
+      if (mirrorReflecting(cs)) {
+        c.ev.push({ t: "text", at: boss.pos, text: { fr: "Reflet !", en: "Reflected!" } })
+        clog(c, "bad", (l) => (l === "fr" ? `Le Miroir te renvoie ${n} dégâts.` : `The Mirror sends ${n} damage back at you.`))
+        damage(c, cs.hero, n, { kind: "normal", unit: boss, indirect: true, label: { fr: "Reflet", en: "Reflection" } })
+        return 0
+      }
+      return Math.ceil(n * 1.5)
+    case "back": {
+      if (src.kind !== "normal") return n
+      if (src.indirect || !src.from || eq(src.from, boss.pos)) return Math.ceil(n / 2)
+      const d = dirTo(boss.pos, src.from)
+      const off = Math.min(mod6(d - boss.facing), mod6(boss.facing - d))
+      if (off <= 1) {
+        c.ev.push({ t: "text", at: boss.pos, text: { fr: "Carapace", en: "Carapace" } })
+        return 0
+      }
+      if (off === 3) {
+        c.ev.push({ t: "text", at: boss.pos, text: { fr: "Point faible !", en: "Weak spot!" } })
+        return n * 2
+      }
+      return n
+    }
+    case "cataclysm":
+      return n
+  }
+}
+
+export function focusThreshold(boss: Unit): number {
+  return Math.ceil(boss.maxHp * 0.15)
+}
+
+function breakFocus(c: Ctx, boss: Unit, dealt: number): void {
+  const cs = c.cs
+  cs.bossBurst = (cs.bossBurst ?? 0) + dealt
+  if (cs.bossBurst < focusThreshold(boss) || (boss.cata ?? 3) >= 3) return
+  cs.bossBurst = 0
+  boss.cata = 3
+  boss.stun = Math.max(boss.stun, 1)
+  c.ev.push({ t: "text", at: boss.pos, text: { fr: "Concentration brisée !", en: "Focus broken!" } })
+  clog(c, "good", (l) => (l === "fr" ? "Tu brises sa concentration : le Cataclysme repart de zéro et il est étourdi." : "You break its focus: the Cataclysm resets and it is stunned."))
+  retarget(cs, boss)
+}
+
+function coreBroken(c: Ctx): void {
+  const cs = c.cs
+  const boss = cs.enemies.find((e) => speciesOf(cs, e)?.tier === "boss")
+  if (!boss) return
+  const left = cs.enemies.filter((e) => e.core && e.hp > 0).length
+  boss.stun = Math.max(boss.stun, 1)
+  c.ev.push({ t: "text", at: boss.pos, text: left ? { fr: `Noyau brisé (${left} restant${left > 1 ? "s" : ""})`, en: `Core broken (${left} left)` } : { fr: "Plus aucun noyau !", en: "No cores left!" } })
+  clog(c, "good", (l) => (l === "fr" ? `Un Noyau éclate : le gardien chancelle et perd ${Math.ceil(boss.maxHp * 0.15)} PV.` : `A Core bursts: the guardian staggers and loses ${Math.ceil(boss.maxHp * 0.15)} HP.`))
+  damage(c, boss, Math.ceil(boss.maxHp * 0.15), { kind: "normal", indirect: true, pierce: true, bypass: true, label: { fr: "Noyau", en: "Core" } })
+  retarget(cs, boss)
+}
+
+const CORE_SPECIES = (act: number): Species => ({ id: "core", name: { fr: "Noyau", en: "Core" }, behaviors: [], traits: ["heavy"], hp: 8 + act * 5, dmg: 0, range: 0, move: 0, tier: "minion", sprite: 7177, body: 3 })
+
+function setupBossMech(c: Ctx, rng: Rng): void {
+  const cs = c.cs
+  const boss = cs.enemies.find((e) => speciesOf(cs, e)?.tier === "boss")
+  const mech = boss && speciesOf(cs, boss)?.mech
+  if (!boss || !mech) return
+  const free = Object.values(cs.cells)
+    .filter((cl) => cl.t === "floor" && !unitAt(cs, cl) && dist(cl, cs.hero.pos) >= 2)
+    .map((cl) => ({ q: cl.q, r: cl.r }))
+  const spread = (n: number, avoid: Hex[]): Hex[] => {
+    const out: Hex[] = []
+    for (let i = 0; i < n; i++) {
+      const pool = free.filter((h) => !out.some((o) => eq(o, h)) && !avoid.some((o) => eq(o, h)))
+      if (!pool.length) break
+      const score = (h: Hex) => Math.min(...[...out, ...avoid].map((o) => dist(o, h)), 9) + rng.next()
+      out.push(pool.sort((a, b) => score(b) - score(a))[0])
+    }
+    return out
+  }
+  if (mech === "cores") {
+    const sp = CORE_SPECIES(c.run.act)
+    cs.species.core = sp
+    for (const h of spread(3, [boss.pos, cs.hero.pos])) {
+      const u = spawnUnit(cs, sp, h, c.run)
+      u.core = true
+      u.block = 0
+      u.intents = [{ k: "idle" }]
+    }
+  }
+  if (mech === "cataclysm") {
+    boss.cata = 3
+    placeSanctums(c, rng)
+  }
+}
+
+function placeSanctums(c: Ctx, rng: Rng): void {
+  const cs = c.cs
+  for (const cl of Object.values(cs.cells)) if (cl.t === "sanctum") {
+    cl.t = "floor"
+    c.ev.push({ t: "terrain", at: cl, terrain: "floor" })
+  }
+  const pool = Object.values(cs.cells).filter((cl) => cl.t === "floor" && dist(cl, cs.hero.pos) >= 2)
+  const picked: Cell[] = []
+  for (let i = 0; i < 3 && pool.length; i++) {
+    const cand = pool.filter((p) => !picked.includes(p) && picked.every((o) => dist(o, p) >= 3))
+    const cl = rng.pick(cand.length ? cand : pool.filter((p) => !picked.includes(p)))
+    if (!cl) break
+    picked.push(cl)
+  }
+  for (const cl of picked) {
+    cl.t = "sanctum"
+    c.ev.push({ t: "terrain", at: cl, terrain: "sanctum" })
+  }
+}
+
+function fireCataclysm(c: Ctx, boss: Unit, dmg: number): void {
+  const cs = c.cs
+  const cells = Object.values(cs.cells).filter((cl) => cl.t !== "sanctum").map((cl) => ({ q: cl.q, r: cl.r }))
+  c.ev.push({ t: "blast", cells })
+  clog(c, "bad", (l) => (l === "fr" ? `CATACLYSME : ${dmg} dégâts partout hors des Sanctuaires.` : `CATACLYSM: ${dmg} damage everywhere outside the Sanctums.`))
+  for (const u of [cs.hero, ...(cs.allies ?? [])]) if (cellAt(cs, u.pos)?.t !== "sanctum") damage(c, u, dmg, { kind: "normal", unit: boss, indirect: true, label: { fr: "Cataclysme", en: "Cataclysm" } })
+  boss.cata = 3
+  placeSanctums(c, c.rng)
 }
 
 export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState): Unit {
@@ -2264,6 +2429,7 @@ function startPlayerTurn(c: Ctx): void {
   clog(c, "info", (l) => (l === "fr" ? `— Tour ${cs.turn} —` : `— Turn ${cs.turn} —`))
   cs.cardsThisTurn = 0
   cs.turnPos = { ...cs.hero.pos }
+  cs.bossBurst = 0
   cs.lastPlayed = undefined
   cs.lastCost = undefined
   cs.bloodGuard = 0
@@ -2456,6 +2622,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   if (hasPerk(cs, "thunder")) cs.charge = 2
   if (run.aspects.includes("moon")) cs.moonOff = hasPerk(cs, "moon") ? 1 : rng.int(0, 3)
   if (mods.corruptionPerCombat) addCorruption(run, mods.corruptionPerCombat)
+  setupBossMech(c, rng)
   for (const u of [...cs.enemies]) planAndMove(c, u)
   c.ev = trackEvents(cs, [])
   if (mods.startBlock) gainBlock(c, hero, mods.startBlock)

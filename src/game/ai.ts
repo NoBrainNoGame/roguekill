@@ -1,4 +1,4 @@
-import { type Hex, axisDir, dirTo, dist, eq, key, neighbor, neighbors } from "../engine/hex"
+import { type Hex, axisDir, dirTo, dist, eq, key, mod6, neighbor, neighbors, spiral } from "../engine/hex"
 import type { Rng } from "../engine/rng"
 import { canStand, cellAt, dangerMap, hasTrait, isBlockingTerrain, speciesOf, unitAt } from "./combat"
 import { rageBonus } from "./balance"
@@ -275,8 +275,40 @@ function intentsFrom(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Uni
     if (charmed && (it.k === "heal" || it.k === "guard" || it.k === "summon")) return { k: "idle" }
     return it
   })
+  if (sp.tier === "boss" && !charmed) {
+    const boss = bossIntent(cs, u, sp, at, target)
+    if (boss) intents.push(boss)
+  }
   const filtered = intents.filter((i) => i.k !== "idle")
   return filtered.length ? filtered : [{ k: "idle" }]
+}
+
+function bossIntent(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit): Intent | null {
+  const dmg = sp.dmg + 3 + rageBonus(cs.turn + 1, cs.depth) + (u.phase2 ? 2 : 0) + (u.fury ?? 0)
+  if (sp.mech === "cataclysm") return { k: "cataclysm", n: u.cata ?? 3, dmg: sp.dmg * 2 + 6 }
+  if (!u.phase2 && cs.turn % 2 === 1) return null
+  const inBoard = (h: Hex) => !!cellAt(cs, h)
+  const toward = dirTo(at, target.pos)
+  if (sp.mech === "cores") {
+    const start = toward % 2
+    const cells: Hex[] = []
+    for (const d of [start, start + 2, start + 4]) {
+      let h = at
+      for (let i = 0; i < 9; i++) {
+        h = neighbor(h, d)
+        const cl = cellAt(cs, h)
+        if (!cl || cl.t === "rock") break
+        cells.push(h)
+      }
+    }
+    return { k: "zone", pattern: "rays", cells, dmg }
+  }
+  if (sp.mech === "mirror") return { k: "zone", pattern: "ring", cells: spiral(at, 3).filter((h) => inBoard(h) && dist(h, at) >= 2), dmg }
+  if (sp.mech === "back") {
+    const cells = spiral(at, 3).filter((h) => inBoard(h) && !eq(h, at) && Math.min(mod6(dirTo(at, h) - toward), mod6(toward - dirTo(at, h))) <= 1)
+    return { k: "zone", pattern: "cone", cells, dmg }
+  }
+  return null
 }
 
 export function retarget(cs: CombatState, u: Unit): void {

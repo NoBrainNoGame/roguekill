@@ -541,3 +541,88 @@ describe("reward odds", () => {
     expect(made).toBeGreaterThan(20)
   })
 })
+
+describe("puzzle bosses", () => {
+  const boss = (mech: "cores" | "mirror" | "back" | "cataclysm") => {
+    const run = setup()
+    const cs = run.combat!
+    cs.species.t.tier = "boss"
+    cs.species.t.mech = mech
+    cs.turn = 2
+    return { run, cs }
+  }
+
+  it("cores: invulnerable until every core is broken; a broken core stuns and hurts", () => {
+    const { run, cs } = boss("cores")
+    const core = enemy("c1", 1, 0)
+    core.core = true
+    core.species = "core"
+    cs.species.core = { ...cs.species.t, id: "core", tier: "minion", mech: undefined }
+    core.hp = core.maxHp = 5
+    cs.enemies.push(core)
+    playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(20)
+    playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 0 })
+    expect(cs.enemies.length).toBe(1)
+    expect(cs.enemies[0].stun).toBe(1)
+    expect(cs.enemies[0].hp).toBe(17)
+    playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(11)
+  })
+
+  it("mirror: direct hits come back on reflect turns, indirect damage passes", () => {
+    const { run, cs } = boss("mirror")
+    cs.turn = 3
+    playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(20)
+    expect(cs.hero.hp).toBe(34)
+    playCard(cs, run, card([{ k: "dmg", n: 6 }], { kind: "cell", range: 3, radius: 1 }), { q: 2, r: 1 })
+    expect(cs.enemies[0].hp).toBeLessThan(20)
+    cs.turn = 4
+    const before = cs.enemies[0].hp
+    playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(before - 9)
+  })
+
+  it("back: immune from the front, double in the back", () => {
+    const { run, cs } = boss("back")
+    cs.enemies[0].facing = 3
+    playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(20)
+    cs.enemies[0].facing = 0
+    playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(8)
+  })
+
+  it("cataclysm: bursting the boss resets the countdown and stuns it", () => {
+    const { run, cs } = boss("cataclysm")
+    cs.enemies[0].cata = 1
+    cs.enemies[0].maxHp = 40
+    playCard(cs, run, card([{ k: "dmg", n: 7 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].cata).toBe(3)
+    expect(cs.enemies[0].stun).toBe(1)
+  })
+
+  it("every boss mechanic survives a few full turns", () => {
+    for (const mech of ["cores", "mirror", "back", "cataclysm"] as const) {
+      for (let seed = 1; seed < 6; seed++) {
+        const run = newRun(seed * 31, newMeta())
+        chooseHero(run, run.heroChoices![0])
+        run.act = 1
+        enterDoor(run, 0)
+        const cs = run.combat!
+        const b = Object.values(cs.species)[0]
+        expect(b).toBeDefined()
+        for (const sp of Object.values(cs.species)) if (sp.tier === "normal") {
+          sp.tier = "boss"
+          sp.mech = mech
+        }
+        for (let t = 0; t < 6 && cs.phase === "player"; t++) {
+          cs.hand = []
+          endTurn(cs, run)
+        }
+        expect(["player", "lost", "won"]).toContain(cs.phase)
+      }
+    }
+  })
+})

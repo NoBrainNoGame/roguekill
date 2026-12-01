@@ -785,8 +785,28 @@ export const BEHAVIOR: Record<Behavior, Loc> = {
   healer: L("Guérisseur : soigne l'allié le plus blessé à portée.", "Healer: heals the most wounded ally in range."),
 }
 
+const ZONE_TEXT: Record<string, Loc> = {
+  rays: L("Rayons : {n} dégâts sur les 3 lignes marquées (les Noyaux en subissent le double).", "Rays: {n} damage on the 3 marked lines (Cores take double)."),
+  ring: L("Onde : {n} dégâts sur l'anneau marqué autour de lui.", "Shockwave: {n} damage on the marked ring around it."),
+  cone: L("Souffle : {n} dégâts sur tout le cône devant lui.", "Breath: {n} damage on the whole cone in front of it."),
+  rain: L("Déluge : {n} dégâts sur les zones marquées.", "Barrage: {n} damage on the marked areas."),
+}
+
+export const BOSS_MECH: Record<string, { name: Loc; desc: Loc }> = {
+  cores: { name: L("Noyaux", "Cores"), desc: L("Noyaux : invulnérable tant qu'un de ses Noyaux tient debout. Chaque Noyau détruit l'étourdit (même Tenace) et lui arrache 15 % de ses PV. Ses Rayons blessent aussi les Noyaux, au double.", "Cores: invulnerable while any of its Cores stands. Each Core destroyed stuns it (even when Tenacious) and tears off 15% of its HP. Its Rays also hit the Cores, for double.") },
+  mirror: { name: L("Miroir", "Mirror"), desc: L("Miroir : un tour sur deux il est en Reflet, et tes coups directs te sont renvoyés. Les dégâts indirects passent (zones ciblées, statuts, collisions, terrain, automates). Hors Reflet, il subit +50 %.", "Mirror: every other turn it Reflects, and your direct hits come back at you. Indirect damage gets through (targeted areas, statuses, collisions, terrain, automatons). Outside Reflect, it takes +50%.") },
+  back: { name: L("Carapace frontale", "Front carapace"), desc: L("Carapace frontale : immunisé aux coups venant de devant (3 côtés), double dégâts pile dans le dos, moitié pour les dégâts indirects. Il se tourne vers sa cible : un leurre ou un clone le détourne. Son Souffle couvre tout le cône devant lui.", "Front carapace: immune to hits from the front (3 sides), double damage straight in the back, half for indirect damage. It turns toward its target: a decoy or a clone turns it away. Its Breath covers the whole cone in front of it.") },
+  cataclysm: { name: L("Cataclysme", "Cataclysm"), desc: L("Cataclysme : compte à rebours de 3 tours, puis dégâts énormes partout sauf sur les Sanctuaires (qui changent de place ensuite). Lui infliger 15 % de ses PV en un seul de tes tours brise sa concentration : compte remis à 3 et étourdi.", "Cataclysm: a 3-turn countdown, then huge damage everywhere except on Sanctums (which move afterwards). Dealing 15% of its HP in a single turn of yours breaks its focus: countdown back to 3 and stunned.") },
+}
+
 export function intentText(it: Intent, lang: Lang): string {
   switch (it.k) {
+    case "zone":
+      return tr(ZONE_TEXT[it.pattern], lang, { n: it.dmg })
+    case "cataclysm":
+      return it.n <= 1
+        ? tr(L("CATACLYSME : {n} dégâts partout sauf sur les Sanctuaires, à son prochain tour !", "CATACLYSM: {n} damage everywhere except on Sanctums, on its next turn!"), lang, { n: it.dmg })
+        : tr(L("Cataclysme dans {t} tours : {n} dégâts partout sauf sur les Sanctuaires.", "Cataclysm in {t} turns: {n} damage everywhere except on Sanctums."), lang, { n: it.dmg, t: it.n })
     case "strike":
       return it.wide
         ? tr(L("Frappe large : {n} dégâts sur les 3 cases marquées.", "Sweep: {n} damage on the 3 marked cells."), lang, { n: it.dmg })

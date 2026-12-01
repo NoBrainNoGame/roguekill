@@ -1,5 +1,5 @@
 import { Rng } from "../engine/rng"
-import type { Behavior, Bestiary, Species, Trait } from "../game/types"
+import { BOSS_MECHS, type BossMech, type Behavior, type Bestiary, type Species, type Trait } from "../game/types"
 import { BALANCE } from "../game/balance"
 import { enemyName } from "./lexicon"
 import { behaviorUnlocked, traitUnlocked } from "../game/unlocks"
@@ -145,6 +145,7 @@ function generateBestiaryInner(rng: Rng, act: number, unlocked?: string[]): Best
   if (act >= 2) bossTraits.push(rng.pick(tf(["shielded", "regen", "thorns"])))
   if (act >= 3) bossTraits.push(rng.pick(tf(["veiled", "swift"])))
   boss.traits = bossTraits
+  boss.mech = rng.pick(act === 1 ? (["cores", "back", "mirror"] as BossMech[]) : BOSS_MECHS)
   return { species, minion, boss }
 }
 

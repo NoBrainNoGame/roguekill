@@ -31,12 +31,14 @@ import {
   useConsumable,
   validTargets,
   moonPhase,
+  mirrorReflecting,
+  focusThreshold,
   type Snap,
 } from "../game/combat"
 import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
-import { aspectName, BEHAVIOR, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, statText, mutationText } from "../game/text"
+import { aspectName, BEHAVIOR, BOSS_MECH, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, statText, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, tileTexture, speciesTexture } from "../gfx/sprites"
@@ -247,6 +249,7 @@ export class CombatScene extends Scene {
       ...sp.behaviors.map((b) => ({ text: "▸ " + BEHAVIOR[b][lang].split(/ ?: /)[0], color: PAPER })),
       ...sp.traits.map((tr) => ({ text: "▸ " + TRAIT[tr].name[lang], color: PAPER })),
       { text: lang === "fr" ? `▸ Carapace ${BALANCE.bossCarapace[this.run.act] ?? 0} · Tenace · Phase 2 · Furie` : `▸ Carapace ${BALANCE.bossCarapace[this.run.act] ?? 0} · Tenacious · Phase 2 · Fury`, color: palette.accent },
+      ...(sp.mech ? [{ text: (lang === "fr" ? "▸ Énigme : " : "▸ Puzzle: ") + BOSS_MECH[sp.mech].name[lang], color: palette.accent }] : []),
       { text: `${boss.maxHp} ${lang === "fr" ? "PV" : "HP"}`, color: 0xa9a59b },
     ]
     G.lock += 1
@@ -661,17 +664,19 @@ export class CombatScene extends Scene {
           x += tt.width + 3
         }
       }
+      if (speciesOf(this.cs, u)?.mech === "mirror" && mirrorReflecting(this.cs)) addIcon("charm")
       if (u.stun > 0) addIcon("stun")
       else if (veiled) addIcon("veiled")
       else
         for (const it of its) {
-          const ICON: Record<string, string> = { strike: "strike", shoot: "shoot", lob: "lob", charge: "charge", curse: "curse", summon: "summon", guard: "guard", explode: "boom", hook: "hook", shove: "pushg", drain: "fang", blink: "blink", firebomb: "fire", heal: "heart", idle: "idle" }
+          const ICON: Record<string, string> = { strike: "strike", shoot: "shoot", lob: "lob", charge: "charge", curse: "curse", summon: "summon", guard: "guard", explode: "boom", hook: "hook", shove: "pushg", drain: "fang", blink: "blink", firebomb: "fire", heal: "heart", idle: "idle", zone: "boom", cataclysm: "skull" }
           const name = ICON[it.k] ?? "idle"
           addIcon(name)
           if ("dmg" in it) addIcon("dmg", it.dmg, "paper")
           else if (it.k === "guard") addIcon("block", it.n, "paper")
           else if (it.k === "heal") addIcon("heart", it.n, "paper")
           if (it.k === "firebomb") addIcon("burn", it.burn, "paper")
+          if (it.k === "cataclysm") addIcon("reset", it.n, "paper")
           if (it.k === "curse" && it.status && it.n) addIcon(it.status, it.n, "paper")
         }
       const ord = txt(String(idx + 1), { size: 11, ay: 0.5, color: 0x8a877f })
@@ -2310,6 +2315,18 @@ export class CombatScene extends Scene {
       for (const tr of sp.traits) lines.push({ text: `${TRAIT[tr].name[lang]} : ${TRAIT[tr].desc[lang]}`, size: 15 })
       if (sp.traits.includes("mirage")) lines.push({ text: t("illusionHint"), size: 14, color: 0xa9a59b })
       if (sp.tier === "boss") {
+        if (sp.mech) {
+          lines.push({ text: (lang === "fr" ? "Énigme — " : "Puzzle — ") + BOSS_MECH[sp.mech].desc[lang], size: 15, color: palette.accent })
+          const state =
+            sp.mech === "cores"
+              ? (lang === "fr" ? `Noyaux restants : ${cs.enemies.filter((e) => e.core).length}` : `Cores left: ${cs.enemies.filter((e) => e.core).length}`)
+              : sp.mech === "mirror"
+                ? mirrorReflecting(cs) ? (lang === "fr" ? "Reflet actif ce tour." : "Reflecting this turn.") : lang === "fr" ? "Ouvert ce tour : +50 % de dégâts." : "Open this turn: +50% damage."
+                : sp.mech === "cataclysm"
+                  ? (lang === "fr" ? `Cataclysme dans ${u.cata ?? 3} tour(s). Concentration : ${cs.bossBurst ?? 0}/${focusThreshold(u)} dégâts ce tour.` : `Cataclysm in ${u.cata ?? 3} turn(s). Focus: ${cs.bossBurst ?? 0}/${focusThreshold(u)} damage this turn.`)
+                  : ""
+          if (state) lines.push({ text: state, size: 15, color: palette.accent })
+        }
         lines.push({ text: KEYWORDS.bossKit[lang].replace("{c}", String(BALANCE.bossCarapace[this.run.act] ?? 0)), size: 15 })
         if (u.stunGuard) lines.push({ text: lang === "fr" ? `Tenace : immunisé à l'étourdissement (${u.stunGuard} tours).` : `Tenacious: immune to stun (${u.stunGuard} turns).`, size: 15, color: palette.accent })
         if (u.fury) lines.push({ text: lang === "fr" ? `Furie : attaques +${u.fury}.` : `Fury: attacks +${u.fury}.`, size: 15, color: palette.accent })

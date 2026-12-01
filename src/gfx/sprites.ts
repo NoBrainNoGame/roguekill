@@ -273,7 +273,8 @@ export function heroTexture(seed: number, aspects: string[]): Texture {
   return cached(`hero:${seed}:${aspects.join(",")}`, () => heroPix(seed, aspects))
 }
 
-export function speciesTexture(sp: { sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }): Texture {
+export function speciesTexture(sp: { id?: string; sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }): Texture {
+  if (sp.id === "core") return automatonTexture("core")
   return cached(`sp:${sp.sprite}:${sp.body}:${sp.tier}:${sp.behaviors.join(",")}:${sp.traits.join(",")}`, () => creatureSprite({ seed: sp.sprite, body: sp.body, tier: sp.tier as "normal", behaviors: sp.behaviors, traits: sp.traits }))
 }
 
@@ -686,6 +687,7 @@ const AUTO_ART: Record<string, string[]> = {
   coil: ["..#....#..", "...#..#...", "..######..", "..#aaaa#..", "..######..", "..#aaaa#..", "..######..", "..#aaaa#..", "..######..", ".########."],
   shade: ["...####...", "..#aaaa#..", ".#a#aa#a#.", ".#aaaaaa#.", ".#a####a#.", ".#aaaaaa#.", ".#a#a#a##.", "#.#.#.#.#.", "..........", ".........."],
   singularity: ["..#....#..", "...#..#...", "#..####..#", ".##aaaa##.", "..#a##a#..", "..#a##a#..", ".##aaaa##.", "#..####..#", "...#..#...", "..#....#.."],
+  core: ["....##....", "...#aa#...", "..#a##a#..", ".#a#aa#a#.", "#a#aaaa#a#", "#a#aaaa#a#", ".#a#aa#a#.", "..#a##a#..", "...#aa#...", "....##...."],
   totem: ["..######..", "..#a##a#..", "..#aaaa#..", "..######..", "..#a##a#..", "..#aaaa#..", "..######..", "..#aaaa#..", "#.######.#", "##########"],
 }
 

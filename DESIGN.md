@@ -179,6 +179,19 @@ Ajouts de l'audit :
 | Rune | terrain élémentaire | Braise, Marée, Tonnerre, Sève, Gravité, Bastion |
 | Séisme | zones | Gravité, Tonnerre, Fêlure, Braise, Sève, Emprise, Marée |
 
+## Boss énigmes
+
+Chaque gardien a une **énigme** tirée parmi quatre, affichée dans sa présentation et son panneau. Foncer et taper ne suffit jamais : il faut trouver l'une des deux stratégies.
+
+| Énigme | Règle | Stratégies | Attaque de zone |
+|---|---|---|---|
+| Noyaux | invulnérable tant qu'un des 3 Noyaux tient ; chaque Noyau brisé l'étourdit (même Tenace) et lui retire 15 % de ses PV | aller briser les Noyaux dispersés · se placer derrière un Noyau pour que ses Rayons le détruisent (double dégâts aux Noyaux) | Rayons : 3 lignes depuis le boss |
+| Miroir | un tour sur deux, Reflet : tes coups directs te reviennent ; sinon +50 % | dégâts indirects pendant le Reflet (zones ciblées, statuts, collisions, terrain, invocations) · tout garder pour les tours ouverts | Onde : anneau à 2-3 cases |
+| Carapace frontale | immunisé de face, ×2 pile dans le dos, ½ en indirect ; se tourne vers sa cible | le contourner (déplacements, portails, échange) · le détourner avec un leurre ou un clone | Souffle : cône de 3 cases devant lui |
+| Cataclysme | compte à rebours de 3 tours puis dégâts énormes hors des 3 Sanctuaires, qui changent ensuite de place | rejoindre un Sanctuaire à temps · lui infliger 15 % de ses PV en un tour pour briser sa concentration (compte remis à 3 + étourdi) | le Cataclysme lui-même |
+
+Les attaques de zone tombent un tour sur deux, puis à chaque tour en phase 2, en plus des attaques de ses comportements. L'acte 1 ne tire pas le Cataclysme.
+
 ## Ennemis
 
 - **Gardiens (boss)** : Carapace (Armure à chaque fin de tour ennemi, 4/6/8 selon l'acte), Tenace (après un étourdissement, immunisé 3 tours), se rattrape au bord du vide (collision ×2 au lieu de tomber), phase 2 sous 50 % PV (+2 attaques, 2 renforts), Furie quand il est seul (+1 attaque par tour, cumulatif).
