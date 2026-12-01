@@ -232,6 +232,12 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     extra?.()
     showMenu(onTitle, onAbandon, extra)
   })
+  add(t("reloadGame"), () => {
+    persist()
+    const idle = (window as unknown as { __rkIdle?: { reload: () => void } }).__rkIdle
+    if (idle) idle.reload()
+    else location.reload()
+  })
   if (run) {
     add(t("backToTitle"), () => {
       close()

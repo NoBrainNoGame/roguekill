@@ -39,6 +39,7 @@
       (function () {
         var IDLE_MS = 120000
         var last = Date.now()
+        var dismissed = false
         var el = document.getElementById("idle")
         var lang = "fr"
         try {
@@ -55,15 +56,14 @@
         ["pointerdown", "touchstart", "keydown", "wheel"].forEach(function (n) { window.addEventListener(n, poke, { capture: true, passive: true }) })
         document.addEventListener("visibilitychange", function () { if (!document.hidden) poke() })
         setInterval(function () {
-          if (!document.hidden && !el.classList.contains("on") && Date.now() - last > IDLE_MS) el.classList.add("on")
+          if (!dismissed && !document.hidden && !el.classList.contains("on") && Date.now() - last > IDLE_MS) el.classList.add("on")
         }, 5000)
         document.getElementById("idle-ok").addEventListener("click", function () {
           el.classList.remove("on")
           last = Date.now()
+          dismissed = true
         })
-        document.getElementById("idle-reload").addEventListener("click", function () {
-          var b = this
-          b.disabled = true
+        function hardReload() {
           var jobs = []
           if (navigator.onLine) {
             if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister() })) }))
@@ -72,8 +72,12 @@
           var go = function () { location.reload() }
           Promise.all(jobs).then(go, go)
           setTimeout(go, 3000)
+        }
+        document.getElementById("idle-reload").addEventListener("click", function () {
+          this.disabled = true
+          hardReload()
         })
-        window.__rkIdle = { show: function () { el.classList.add("on") }, ms: function (v) { IDLE_MS = v } }
+        window.__rkIdle = { show: function () { el.classList.add("on") }, ms: function (v) { IDLE_MS = v }, reload: hardReload }
       })()
     </script>
     <script type="module" src="/src/main.ts"></script>
