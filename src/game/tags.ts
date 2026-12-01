@@ -18,7 +18,7 @@ const FX_TAGS: Record<string, Loc> = {
   shatter: L("Éclats", "Shards"),
   combust: L("Combustion", "Combust"),
   move: L("Déplacement", "Move"),
-  portal: L("Faille", "Rift"),
+  portal: L("Portail", "Portal"),
   impact: L("Impact", "Impact"),
   echo: L("Réplique", "Replica"),
   charm: L("Envoûtement", "Thrall"),
