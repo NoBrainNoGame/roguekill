@@ -552,6 +552,8 @@ export class CombatScene extends Scene {
 
   protected _onTick(): void {
     super._onTick()
+    const hero = this.cs.hero
+    if (!this.ending && hero.maxHp > 0) audio.setDanger(1 - Math.max(0, hero.hp) / hero.maxHp)
     for (const v of this.views.values()) {
       if (v.c.destroyed || v.hud.destroyed) continue
       v.hud.position.set(v.c.x, v.c.y)
@@ -1701,6 +1703,7 @@ export class CombatScene extends Scene {
         this.lastQuip = performance.now()
         if (strong || kind === "bigHit" || kind === "combo" || kind === "synergy") rainbowPulse(strong ? 1600 : 1000)
         this.quipText(quip(kind, getLang()), strong ? 900 : 700)
+        if (strong) audio.drumBreak()
         this.shake(strong ? 7 : 4)
         triggerGlitch(strong ? 0.5 : 0.25, 160)
         buzz(strong ? [30, 20, 50] : 25)
@@ -1746,6 +1749,7 @@ export class CombatScene extends Scene {
     if (focus) this.spawn(this.zoomTo(() => focus, won ? 1.25 : 1.35, 220, won ? 900 : 1300, 400))
     if (won) rainbowPulse(boss ? 3200 : 1800)
     this.banner(won ? t("victoryCombat") : t("gameOver"))
+    audio.combatEnd(won)
     audio.play(won ? "reward" : "death")
     if (!won) {
       buzz([60, 40, 120])

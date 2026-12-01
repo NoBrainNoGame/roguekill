@@ -28,6 +28,12 @@ export type Sfx =
   | "relic"
   | "exhaust"
 
+const DRONE_IDLE = 0.045
+const DRONE_COMBAT = 0.035
+const AMB_IDLE = 0.5
+const AMB_COMBAT = 0.22
+const JINGLES = new Set<Sfx>(["reward", "relic", "create", "door"])
+
 class Synth {
   private ctx: AudioContext | null = null
   private master: GainNode | null = null
@@ -44,6 +50,17 @@ class Synth {
   private step = 0
   private startedAt = 0
   private layers = new Set<string>()
+  private ambBus: GainNode | null = null
+  private nextPad = 0
+  private nextBell = 0
+  private beatFilter: BiquadFilterNode | null = null
+  private outroBus: GainNode | null = null
+  private danger = 0
+  private drumVar = 0
+  private bassVar = 0
+  private arpOn = false
+  private breakUntil = -1
+  private breakFrom = -1
   enabled = true
 
   unlock(): void {
@@ -67,10 +84,15 @@ class Synth {
       this.startDrone()
       const lp = this.ctx.createBiquadFilter()
       lp.type = "lowpass"
-      lp.frequency.value = 4200
+      lp.frequency.value = 2600
+      this.beatFilter = lp
       this.beatBus = this.ctx.createGain()
       this.beatBus.gain.value = 0
       this.beatBus.connect(lp).connect(this.master)
+      this.outroBus = this.ctx.createGain()
+      this.outroBus.gain.value = 1
+      this.outroBus.connect(this.master)
+      this.startAmbient()
       if (this.combat) {
         this.combat = false
         this.setCombat(true)
@@ -124,6 +146,7 @@ class Synth {
 
   play(name: Sfx): void {
     if (!this.ctx || !this.enabled) return
+    if (JINGLES.has(name)) this.drumBreak()
     switch (name) {
       case "ui":
         this.tone("square", 880, 660, 0.04, 0.12)
@@ -255,7 +278,7 @@ class Synth {
       return o
     })
     filter.connect(this.droneBus!)
-    this.droneBus!.gain.setTargetAtTime(0.09, ctx.currentTime, 2)
+    this.droneBus!.gain.setTargetAtTime(DRONE_IDLE, ctx.currentTime, 2)
     this.applyDrone()
   }
 
@@ -263,17 +286,106 @@ class Synth {
     if (this.combat === on) return
     this.combat = on
     if (!this.ctx) return
+    const now = this.ctx.currentTime
+    this.ambBus?.gain.setTargetAtTime(on ? AMB_COMBAT : AMB_IDLE, now, 1.5)
     if (on) {
-      const now = this.ctx.currentTime
       this.startedAt = now
       this.step = 0
       this.nextStep = now + 0.1
       this.layers = new Set(["chop"])
+      this.drumVar = 0
+      this.bassVar = 0
+      this.arpOn = false
+      this.breakUntil = -1
       this.beatBus?.gain.cancelScheduledValues(now)
       this.beatBus?.gain.setValueAtTime(0, now)
       this.beatBus?.gain.setTargetAtTime(1, now, 3)
       if (!this.beatTimer) this.beatTimer = window.setInterval(() => this.schedule(), 60)
     } else this.stopBeat()
+  }
+
+  setDanger(d: number): void {
+    const v = Math.max(0, Math.min(1, d))
+    if (Math.abs(v - this.danger) < 0.02) return
+    this.danger = v
+    if (this.ctx && this.beatFilter) this.beatFilter.frequency.setTargetAtTime(2600 + v * v * 6500, this.ctx.currentTime, 0.8)
+  }
+
+  drumBreak(): void {
+    if (!this.combat || !this.ctx) return
+    if (this.step < this.breakUntil) return
+    this.breakFrom = this.step + 1
+    this.breakUntil = this.step + 13
+  }
+
+  combatEnd(won: boolean): void {
+    if (!this.ctx || !this.outroBus) return
+    const ctx = this.ctx
+    const t = ctx.currentTime + 0.05
+    this.combat = false
+    this.stopBeat()
+    const root = ([55, 49, 41.2][Math.min(2, this.droneTarget.act - 1)] ?? 55) * 4
+    const bus = this.outroBus
+    const note = (type: OscillatorType, f: number, at: number, dur: number, peak: number, glideTo?: number) => {
+      const o = ctx.createOscillator()
+      o.type = type
+      o.frequency.setValueAtTime(f, at)
+      if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, at + dur)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(peak, at + 0.02)
+      g.gain.setTargetAtTime(0, at + dur * 0.6, dur * 0.3)
+      o.connect(g).connect(bus)
+      o.start(at)
+      o.stop(at + dur * 2 + 0.2)
+    }
+    const kick = (at: number, peak = 0.12) => {
+      const o = ctx.createOscillator()
+      o.frequency.setValueAtTime(120, at)
+      o.frequency.exponentialRampToValueAtTime(40, at + 0.14)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(peak, at)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.25)
+      o.connect(g).connect(bus)
+      o.start(at)
+      o.stop(at + 0.3)
+    }
+    const hit = (at: number, type: BiquadFilterType, f: number, peak: number, dur: number) => {
+      if (!this.noise) return
+      const src = ctx.createBufferSource()
+      src.buffer = this.noise
+      const fl = ctx.createBiquadFilter()
+      fl.type = type
+      fl.frequency.value = f
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(peak, at)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+      src.connect(fl).connect(g).connect(bus)
+      src.start(at, Math.random() * 0.5)
+      src.stop(at + dur + 0.02)
+    }
+    const s16 = 60 / 172 / 4
+    if (won) {
+      const up = [1, 1.26, 1.5, 2, 2.52, 3, 4]
+      up.forEach((m, i) => note("triangle", root * m, t + i * s16, s16 * 2, 0.05))
+      for (let i = 0; i < 8; i++) hit(t + i * s16, "bandpass", 1800 + i * 150, 0.012 + i * 0.003, 0.06)
+      const at = t + 8 * s16
+      kick(at, 0.14)
+      hit(at, "highpass", 6000, 0.05, 1.2)
+      for (const m of [2, 2.52, 3, 4]) note("sawtooth", root * m * 0.5, at, 1.6, 0.018)
+      note("sine", root / 2, at, 1.4, 0.08)
+      kick(at + 8 * s16, 0.1)
+      hit(at + 12 * s16, "bandpass", 1700, 0.03, 0.1)
+      kick(at + 16 * s16, 0.12)
+      hit(at + 16 * s16, "highpass", 6500, 0.035, 1.6)
+    } else {
+      note("sawtooth", root / 2, t, 2.2, 0.04, root / 4)
+      note("sawtooth", root / 2 * 1.02, t, 2.2, 0.03, root / 4.2)
+      note("sine", root / 4, t, 2.6, 0.08, root / 8)
+      ;[0, 0.55, 1.1, 1.9].forEach((d, i) => kick(t + d, 0.13 - i * 0.02))
+      hit(t + 0.55, "bandpass", 900, 0.03, 0.3)
+      hit(t + 1.1, "lowpass", 600, 0.05, 1.8)
+    }
   }
 
   private stopBeat(): void {
@@ -283,7 +395,8 @@ class Synth {
     this.beatBus?.gain.cancelScheduledValues(t)
     this.beatBus?.gain.setTargetAtTime(0, t, 0.8)
     this.droneBus?.gain.cancelScheduledValues(t)
-    this.droneBus?.gain.setTargetAtTime(0.09, t, 0.6)
+    this.droneBus?.gain.setTargetAtTime(DRONE_IDLE, t, 0.6)
+    this.ambBus?.gain.setTargetAtTime(AMB_IDLE, t, 1.5)
   }
 
   private evolve(bar: number): void {
@@ -292,8 +405,25 @@ class Synth {
     if (bar === 4) L.add("hats")
     if (bar === 6) L.add("bass")
     if (bar === 8) L.add("snare")
+    if (bar >= 8 && bar % 8 === 0) {
+      const d = this.danger
+      const weights = [1.2 - d, 0.4 + d, 0.5 - d * 0.3, 0.3 + d]
+      let r = Math.random() * weights.reduce((a, b) => a + Math.max(0.05, b), 0)
+      let pick = 0
+      for (let i = 0; i < weights.length; i++) {
+        r -= Math.max(0.05, weights[i])
+        if (r <= 0) {
+          pick = i
+          break
+        }
+      }
+      if (pick === this.drumVar && Math.random() < 0.6) pick = (pick + 1 + Math.floor(Math.random() * 3)) % 4
+      this.drumVar = pick
+      this.bassVar = d > 0.55 ? 2 : Math.floor(Math.random() * 2)
+      this.arpOn = d > 0.35 || Math.random() < 0.45
+    }
     if (bar < 12 || bar % 4 !== 0) return
-    const optional = ["bass", "hats", "ghost", "roll", "ride", "stab"]
+    const optional = ["bass", "hats", "ghost", "roll", "ride", "stab", "pad"]
     const core = ["kick", "snare", "chop"]
     if (Math.random() < 0.6) {
       const off = optional.filter((x) => !L.has(x))
@@ -318,7 +448,7 @@ class Synth {
       return
     }
     const now = ctx.currentTime
-    const sixteenth = 60 / 172 / 4
+    const sixteenth = 60 / (172 + Math.round(this.danger * 6)) / 4
     if (this.nextStep < now - 0.5) {
       this.nextStep = now + 0.05
     }
@@ -329,45 +459,132 @@ class Synth {
       if (st === 0) this.evolve(bar)
       const amt = Math.min(1, (t - this.startedAt) / 6)
       const L = this.layers
+      const inBreak = this.step >= this.breakFrom && this.step < this.breakUntil
       if (L.has("chop")) this.chopStep(t, st, sixteenth, amt)
-      else if (st === 0) this.droneBus.gain.setTargetAtTime(0.09, t, 0.2)
-      if (L.has("bass")) this.bassStep(t, st, bar, sixteenth, amt)
-      this.drumStep(t, st, bar, sixteenth, amt, L)
+      else if (st === 0) this.droneBus.gain.setTargetAtTime(DRONE_COMBAT, t, 0.2)
+      if (inBreak) this.breakStep(t, this.breakUntil - this.step, sixteenth, amt)
+      else {
+        if (this.step === this.breakUntil) this.noiseHit(t, "highpass", 6000, 0.03 * amt, 0.9)
+        if (L.has("bass")) this.bassStep(t, st, bar, sixteenth, amt)
+        this.drumStep(t, st, bar, sixteenth, amt, L)
+      }
+      if (this.arpOn) this.arpStep(t, st, bar, sixteenth, amt * (inBreak ? 1.4 : 1))
+      if (L.has("pad") && st === 0 && bar % 2 === 0) this.padChord(t, bar, sixteenth * 32, amt)
       this.nextStep += sixteenth
       this.step++
     }
   }
 
+  private root(): number {
+    return [55, 49, 41.2][Math.min(2, this.droneTarget.act - 1)] ?? 55
+  }
+
+  private breakStep(t: number, left: number, len: number, amt: number): void {
+    if (left <= 4) {
+      this.noiseHit(t, "bandpass", 1600 + (4 - left) * 250, (0.012 + (4 - left) * 0.004) * amt, 0.06)
+      this.noiseHit(t + len / 2, "bandpass", 1800 + (4 - left) * 250, (0.01 + (4 - left) * 0.004) * amt, 0.05)
+    } else if (left % 4 === 0) this.noiseHit(t, "highpass", 7000, 0.004 * amt, 0.03)
+  }
+
   private chopStep(t: number, st: number, len: number, amt: number): void {
     const pattern = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0]
     const g = this.droneBus!.gain
-    const hi = 0.09
-    const lo = 0.09 * (1 - 0.65 * amt)
+    const hi = DRONE_COMBAT
+    const lo = DRONE_COMBAT * (1 - 0.7 * amt)
     g.setValueAtTime(pattern[st] ? hi : lo, t)
     if (pattern[st]) g.setTargetAtTime(lo, t + len * 0.4, len * 0.6)
   }
 
   private bassStep(t: number, st: number, bar: number, len: number, amt: number): void {
-    const hits: Record<number, number> = { 0: 1, 3: 1, 6: 1.5, 10: 1, 13: bar % 2 ? 1.335 : 1 }
-    const m = hits[st]
+    const PATTERNS: Record<number, number>[] = [
+      { 0: 1, 3: 1, 6: 1.5, 10: 1, 13: bar % 2 ? 1.335 : 1 },
+      { 0: 1, 6: 1.189, 8: 1, 11: 0.891, 14: bar % 2 ? 1.5 : 1.335 },
+      { 0: 1, 2: 1, 4: 1.189, 7: 1, 10: 1.335, 12: 1, 14: 1.5 },
+    ]
+    const m = PATTERNS[this.bassVar][st]
     if (!m) return
     const ctx = this.ctx!
-    const base = ([55, 49, 41.2][Math.min(2, this.droneTarget.act - 1)] ?? 55) * m
+    const base = this.root() * m
+    const reese = this.bassVar === 2
+    for (const det of reese ? [-9, 9] : [0]) {
+      const o = ctx.createOscillator()
+      o.type = reese ? "sawtooth" : "sine"
+      o.frequency.setValueAtTime(base, t)
+      o.detune.value = det
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, t)
+      g.gain.linearRampToValueAtTime((reese ? 0.035 : 0.11) * amt, t + 0.01)
+      g.gain.setTargetAtTime(0, t + len * 1.4, 0.05)
+      if (reese) {
+        const f = ctx.createBiquadFilter()
+        f.type = "lowpass"
+        f.frequency.setValueAtTime(220, t)
+        f.frequency.linearRampToValueAtTime(700, t + len * 1.2)
+        o.connect(f).connect(g).connect(this.beatBus!)
+      } else o.connect(g).connect(this.beatBus!)
+      o.start(t)
+      o.stop(t + len * 3)
+    }
+  }
+
+  private arpStep(t: number, st: number, bar: number, len: number, amt: number): void {
+    const fast = this.danger > 0.6
+    if (!fast && st % 2 === 1) return
+    const seqs = [
+      [1, 1.189, 1.5, 2, 1.5, 1.189, 1, 0.891],
+      [1, 1.5, 2, 2.378, 2, 1.5, 1.189, 1.5],
+      [2, 1.782, 1.5, 1.189, 1, 1.189, 1.5, 1.782],
+    ]
+    const seq = seqs[(bar >> 2) % seqs.length]
+    const m = seq[(fast ? st : st >> 1) % seq.length]
+    const ctx = this.ctx!
     const o = ctx.createOscillator()
-    o.type = "sine"
-    o.frequency.setValueAtTime(base, t)
+    o.type = "triangle"
+    o.frequency.value = this.root() * 8 * m * (this.danger > 0.8 && st % 4 === 3 ? 1.06 : 1)
     const g = ctx.createGain()
     g.gain.setValueAtTime(0, t)
-    g.gain.linearRampToValueAtTime(0.11 * amt, t + 0.01)
-    g.gain.setTargetAtTime(0, t + len * 1.4, 0.05)
+    g.gain.linearRampToValueAtTime(0.0055 * amt * (st % 4 === 0 ? 1.4 : 1), t + 0.005)
+    g.gain.setTargetAtTime(0, t + len * 0.5, 0.04)
     o.connect(g).connect(this.beatBus!)
     o.start(t)
-    o.stop(t + len * 3)
+    o.stop(t + len * 2)
+  }
+
+  private padChord(t: number, bar: number, dur: number, amt: number): void {
+    const ctx = this.ctx!
+    const chords = [
+      [1, 1.189, 1.5],
+      [0.891, 1.122, 1.335],
+      [0.794, 1, 1.189],
+      [0.891, 1.189, 1.335],
+    ]
+    const ch = chords[(bar >> 1) % chords.length]
+    for (const m of ch) {
+      const o = ctx.createOscillator()
+      o.type = "sawtooth"
+      o.frequency.value = this.root() * 4 * m
+      o.detune.value = (Math.random() - 0.5) * 12
+      const f = ctx.createBiquadFilter()
+      f.type = "lowpass"
+      f.frequency.value = 900 + this.danger * 1200
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, t)
+      g.gain.linearRampToValueAtTime(0.006 * amt, t + dur * 0.3)
+      g.gain.setTargetAtTime(0, t + dur * 0.7, dur * 0.15)
+      o.connect(f).connect(g).connect(this.beatBus!)
+      o.start(t)
+      o.stop(t + dur * 1.3)
+    }
   }
 
   private drumStep(t: number, st: number, bar: number, len: number, amt: number, L: Set<string>): void {
     const ctx = this.ctx!
-    if (L.has("kick") && (st === 0 || st === 10 || (bar % 4 === 3 && st === 6))) {
+    const KICKS = [[0, 10], [0, 2, 10, 11], [0, 11], [0, 6, 10]]
+    const SNARES = [[4, 12], [4, 7, 12, 15], [8], [4, 12]]
+    const GHOSTS = [[7, 9], [9, 14], [3, 13], [7, 9, 15]]
+    const v = this.drumVar
+    const kickHere = KICKS[v].includes(st) || (bar % 4 === 3 && st === 6) || (v === 3 && bar % 2 === 1 && st === 14)
+    if (L.has("kick") && kickHere) {
       const o = ctx.createOscillator()
       o.frequency.setValueAtTime(110, t)
       o.frequency.exponentialRampToValueAtTime(42, t + 0.12)
@@ -378,9 +595,10 @@ class Synth {
       o.start(t)
       o.stop(t + 0.2)
     }
-    if (L.has("snare") && (st === 4 || st === 12)) this.noiseHit(t, "bandpass", 1700, 0.02 * amt, 0.09)
-    if (L.has("ghost") && (st === 7 || st === 9 || (st === 15 && bar % 2 === 1))) this.noiseHit(t, "bandpass", 1900, 0.006 * amt, 0.04)
-    if (L.has("hats") && st % 2 === 0) this.noiseHit(t, "highpass", 7000, (st % 4 === 2 ? 0.006 : 0.0035) * amt, 0.02)
+    if (L.has("snare") && SNARES[v].includes(st)) this.noiseHit(t, "bandpass", 1700, (st === 7 || st === 15 ? 0.012 : 0.02) * amt, 0.09)
+    if (L.has("ghost") && (GHOSTS[v].includes(st) || (st === 15 && bar % 2 === 1))) this.noiseHit(t, "bandpass", 1900, 0.006 * amt, 0.04)
+    const hat16 = this.danger > 0.5
+    if (L.has("hats") && (hat16 || st % 2 === 0)) this.noiseHit(t, "highpass", 7000, (st % 4 === 2 ? 0.006 : 0.0035) * amt, 0.02)
     if (L.has("ride") && st % 4 === 2) this.noiseHit(t, "bandpass", 5200, 0.004 * amt, 0.12)
     if (L.has("roll") && bar % 4 === 3 && st >= 12) {
       this.noiseHit(t, "highpass", 7500, 0.0045 * amt, 0.015)
@@ -388,7 +606,7 @@ class Synth {
       if (st >= 14) this.noiseHit(t + len / 4, "bandpass", 2100, 0.006 * amt, 0.02)
     }
     if (L.has("stab") && bar % 2 === 1 && st === 6) {
-      const base = ([55, 49, 41.2][Math.min(2, this.droneTarget.act - 1)] ?? 55) * 4
+      const base = this.root() * 4
       for (const m of [1, 1.19, 1.5]) {
         const o = ctx.createOscillator()
         o.type = "triangle"
@@ -401,6 +619,100 @@ class Synth {
         o.start(t)
         o.stop(t + 0.7)
       }
+    }
+    if (this.danger > 0.75 && st === 0 && bar % 2 === 0) {
+      const o = ctx.createOscillator()
+      o.type = "square"
+      o.frequency.setValueAtTime(this.root() * 16, t)
+      o.frequency.setValueAtTime(this.root() * 16 * 1.06, t + len * 4)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, t)
+      g.gain.linearRampToValueAtTime(0.0025 * amt, t + 0.02)
+      g.gain.setTargetAtTime(0, t + len * 7, 0.05)
+      o.connect(g).connect(this.beatBus!)
+      o.start(t)
+      o.stop(t + len * 9)
+    }
+  }
+
+  private startAmbient(): void {
+    const ctx = this.ctx!
+    this.ambBus = ctx.createGain()
+    this.ambBus.gain.value = 0
+    const delay = ctx.createDelay(1.5)
+    delay.delayTime.value = 0.42
+    const fb = ctx.createGain()
+    fb.gain.value = 0.38
+    const wet = ctx.createGain()
+    wet.gain.value = 0.5
+    this.ambBus.connect(this.master!)
+    this.ambBus.connect(delay)
+    delay.connect(fb).connect(delay)
+    delay.connect(wet).connect(this.master!)
+    if (this.noise) {
+      const src = ctx.createBufferSource()
+      src.buffer = this.noise
+      src.loop = true
+      const f = ctx.createBiquadFilter()
+      f.type = "bandpass"
+      f.frequency.value = 500
+      f.Q.value = 0.8
+      const lfo = ctx.createOscillator()
+      lfo.frequency.value = 0.05
+      const lg = ctx.createGain()
+      lg.gain.value = 300
+      lfo.connect(lg).connect(f.frequency)
+      lfo.start()
+      const g = ctx.createGain()
+      g.gain.value = 0.05
+      src.connect(f).connect(g).connect(this.ambBus)
+      src.start()
+    }
+    this.ambBus.gain.setTargetAtTime(this.combat ? AMB_COMBAT : AMB_IDLE, ctx.currentTime, 2)
+    window.setInterval(() => this.ambientTick(), 250)
+  }
+
+  private ambientTick(): void {
+    const ctx = this.ctx
+    if (!ctx || !this.ambBus) return
+    const now = ctx.currentTime
+    const root = this.root() * 4
+    const sour = Math.min(1, this.droneTarget.corruption / 30)
+    if (now >= this.nextPad) {
+      this.nextPad = now + 6 + Math.random() * 4
+      const chords = [[1, 1.5, 2.378], [0.891, 1.335, 2], [1.122, 1.5, 2.244], [0.794, 1.189, 1.782]]
+      const ch = chords[Math.floor(Math.random() * chords.length)]
+      for (const m of ch) {
+        const o = ctx.createOscillator()
+        o.type = "triangle"
+        o.frequency.value = root * m
+        o.detune.value = (Math.random() - 0.5) * (8 + sour * 40)
+        const f = ctx.createBiquadFilter()
+        f.type = "lowpass"
+        f.frequency.value = 1100
+        const g = ctx.createGain()
+        g.gain.setValueAtTime(0, now)
+        g.gain.linearRampToValueAtTime(0.05, now + 2.5)
+        g.gain.setTargetAtTime(0, now + 5, 1.6)
+        o.connect(f).connect(g).connect(this.ambBus)
+        o.start(now)
+        o.stop(now + 11)
+      }
+    }
+    if (now >= this.nextBell) {
+      this.nextBell = now + 1.6 + Math.random() * 3.2
+      const penta = [1, 1.122, 1.335, 1.5, 1.782, 2, 2.244, 2.67]
+      const m = penta[Math.floor(Math.random() * penta.length)]
+      const o = ctx.createOscillator()
+      o.type = "sine"
+      o.frequency.value = root * 4 * m * (sour > 0.3 && Math.random() < sour ? 1.06 : 1)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, now)
+      g.gain.linearRampToValueAtTime(0.04, now + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6)
+      o.connect(g).connect(this.ambBus)
+      o.start(now)
+      o.stop(now + 2.7)
     }
   }
 
