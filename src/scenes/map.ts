@@ -124,7 +124,10 @@ function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabl
   kw.position.set(W / 2, 260)
   layer.addChild(kw)
   void lang
-  const close = () => layer.destroy({ children: true })
+  const close = () => {
+    if (!layer.destroyed) layer.destroy({ children: true })
+  }
+  press(bg, { tap: close, allowWhenLocked: true })
   const take = button(takeLabel, 200, 46, () => {
     close()
     onTake()
