@@ -12,7 +12,7 @@ L'app Android est une **Trusted Web Activity** (TWA) générée avec Bubblewrap 
 npm i -g @bubblewrap/cli
 cd twa
 bubblewrap init --manifest https://roguekill.nobrainnogame.ghom.fr/manifest.webmanifest
-# accepter les valeurs de twa-manifest.json (package fr.ghom.roguekill), créer la clé d'upload
+# accepter les valeurs de twa-manifest.json (package fr.nobrainnogame.roguekill), créer la clé d'upload
 bubblewrap build          # produit app-release-bundle.aab et app-release-signed.apk
 ```
 
@@ -35,6 +35,7 @@ Dans Play Console > Intégrité de l'application > Signature d'application, copi
 | Champ | Valeur |
 |---|---|
 | Titre | RogueKill |
+| Développeur (nom affiché) | NoBrainNoGame |
 | Catégorie | Jeux > Stratégie |
 | Contact | camille.abella@proton.me |
 | Confidentialité | https://roguekill.nobrainnogame.ghom.fr/legal/privacy.html |

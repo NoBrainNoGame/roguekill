@@ -31,4 +31,4 @@ TypeScript, [@ghom/booyah](https://github.com/GhomKrosmonaute/booyah) (scènes, 
 
 ## Licence
 
-© 2026 Camille Abella (Ghom). Distribué sous licence [GNU GPL v3](LICENSE) ou ultérieure.
+© 2026 NoBrainNoGame (Ghom). Distribué sous licence [GNU GPL v3](LICENSE) ou ultérieure.

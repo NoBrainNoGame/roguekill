@@ -359,6 +359,7 @@ export function showCredits(back: () => void): void {
   head.position.set(W / 2, 22)
   layer.addChild(head)
   const lines = [
+    fr ? "Studio : NoBrainNoGame" : "Studio: NoBrainNoGame",
     fr ? "Développeur : Ghom" : "Developer: Ghom",
     fr ? "Graphismes, musiques et sons générés procéduralement." : "Graphics, music and sounds generated procedurally.",
     "",
@@ -368,7 +369,7 @@ export function showCredits(back: () => void): void {
     "VT323 · SIL OFL 1.1",
     "Silkscreen · SIL OFL 1.1",
     "",
-    `v${BUILD}  ·  © 2026 Ghom · GPL-3.0`,
+    `v${BUILD}  ·  © 2026 NoBrainNoGame · GPL-3.0`,
   ]
   const body = txt(lines.join("\n"), { size: 18, ax: 0.5, align: "center", color: PAPER, wrap: W - 40 })
   body.position.set(W / 2, 64)
