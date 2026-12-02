@@ -146,6 +146,68 @@ class Synth {
     s.stop(t + dur + 0.05)
   }
 
+  private pad(type: OscillatorType, f: number, dur: number, peak: number, attack: number, delay = 0, detune = 0, f1 = f): void {
+    const ctx = this.ctx!
+    const t = ctx.currentTime + delay
+    const o = ctx.createOscillator()
+    const g = ctx.createGain()
+    o.type = type
+    o.detune.value = detune
+    o.frequency.setValueAtTime(f, t)
+    if (f1 !== f) o.frequency.exponentialRampToValueAtTime(f1, t + dur)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(peak, t + attack)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    o.connect(g).connect(this.sfxBus!)
+    o.start(t)
+    o.stop(t + dur + 0.05)
+  }
+
+  chest(kind: "rattle" | "rise" | "open" | "sparkle" | "zoom" | "land", tier = 1, k = 1): void {
+    if (!this.ctx || !this.enabled) return
+    switch (kind) {
+      case "rattle":
+        this.burst(0.04, 500 + Math.random() * 400, 3, 0.1 * k, "bandpass")
+        this.tone("triangle", 160 + Math.random() * 40, 90, 0.05, 0.09 * k)
+        break
+      case "rise":
+        this.burst(0.7, 250, 3, 0.12, "bandpass", 0, 3500 + tier * 1000)
+        this.pad("sawtooth", 70, 0.7, 0.05, 0.6, 0, 0, 260 + tier * 60)
+        this.pad("sine", 220, 0.7, 0.05, 0.6, 0, 0, 880)
+        break
+      case "open": {
+        this.tone("sine", 110, 40, 0.35, 0.4)
+        this.burst(0.1, 1800, 1, 0.35)
+        this.tone("sawtooth", 260, 150, 0.22, 0.07, 0.02)
+        this.burst(0.6 + tier * 0.15, 700, 2, 0.18, "bandpass", 0.03, 7000)
+        const root = [523.25, 587.33, 659.25][tier]
+        const chord = [1, 1.25, 1.5, 2, 2.5, 3, 4]
+        const n = 4 + tier
+        for (let i = 0; i < n; i++) this.tone("sine", root * chord[i % chord.length], root * chord[i % chord.length], 0.35, 0.09, 0.08 + i * 0.055)
+        for (let i = 0; i < 3; i++) this.pad("triangle", root * [0.5, 0.75, 1][i], 1.6 + tier * 0.4, 0.05, 0.25, 0.1, (i - 1) * 8)
+        if (tier === 2) {
+          this.pad("sawtooth", root / 4, 1.8, 0.04, 0.05, 0.05, 6)
+          this.tone("sine", 55, 30, 0.6, 0.35, 0.02)
+        }
+        break
+      }
+      case "sparkle": {
+        const f = 2200 + Math.random() * 2200
+        this.tone("sine", f, f * 1.02, 0.12, 0.025 * k)
+        break
+      }
+      case "zoom": {
+        this.burst(0.9, 400, 1.5, 0.18, "bandpass", 0, 9000)
+        const root = [523.25, 587.33, 659.25][tier]
+        for (const [i, m] of [1, 1.5, 2, 3].entries()) this.pad("sine", root * m, 1.2, 0.06, 0.8, 0, i * 5)
+        break
+      }
+      case "land":
+        ;[1, 1.5, 2].forEach((m, i) => this.pad("triangle", 1046.5 * m, 0.9, 0.04, 0.01, i * 0.04))
+        break
+    }
+  }
+
   play(name: Sfx): void {
     if (!this.ctx || !this.enabled) return
     if (JINGLES.has(name)) this.drumBreak()

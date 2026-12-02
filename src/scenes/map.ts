@@ -754,6 +754,7 @@ export class RewardScene extends MapScene {
     let opening = 0
     const t0 = performance.now()
     let lastMote = 0
+    let lastClack = 0
     this.anim = (now) => {
       if (opening) return false
       const k = (now - t0) / 1000
@@ -761,6 +762,10 @@ export class RewardScene extends MapScene {
       const rattle = Math.max(0, Math.sin(k * 1.3)) ** 4
       lid.rotation = Math.sin(k * 26) * 0.04 * rattle
       lid.y = S - rattle * 2 * Math.abs(Math.sin(k * 13))
+      if (rattle > 0.3 && now - lastClack > 140) {
+        lastClack = now
+        audio.chest("rattle", tier, rattle * 0.5)
+      }
       seam.alpha = tier * 0.12 + rattle * 0.5
       seam.tint = hueHex((k * 0.3) % 1, 0.75)
       hint.alpha = 0.55 + 0.45 * Math.sin(k * 3)
@@ -778,7 +783,7 @@ export class RewardScene extends MapScene {
       G.lock++
       hint.visible = false
       label.visible = false
-      audio.play("windup")
+      audio.chest("rise", tier)
       buzz(20)
       const fade = new Graphics()
       fade.rect(-20, -20, W + 40, G.H + 40).fill({ color: 0xffffff })
@@ -802,6 +807,10 @@ export class RewardScene extends MapScene {
           chest.rotation = (Math.random() - 0.5) * 0.03 * a
           chest.scale.set(1 + 0.1 * a, 1 - 0.12 * a)
           lid.y = S - Math.abs(Math.sin(e / 30)) * 3 * a
+          if (now - lastClack > 150 - 90 * a) {
+            lastClack = now
+            audio.chest("rattle", tier, 0.5 + a)
+          }
           seam.alpha = 0.3 + 0.7 * a
           seam.tint = hueHex((e / 400) % 1, 0.75)
           if (Math.random() < a * 0.6) emit(1, false)
@@ -812,7 +821,7 @@ export class RewardScene extends MapScene {
           chest.x = W / 2
           chest.rotation = 0
           this.chestRainbow = true
-          audio.play("reward")
+          audio.chest("open", tier)
           buzz([30, 30, 80])
           screenFlash(0xffffff, 0.35 + tier * 0.1, 420)
           emit(18 + tier * 14, true)
@@ -850,9 +859,16 @@ export class RewardScene extends MapScene {
         bloom.scale.set((0.32 + tier * 0.08) * bl * (1 + 0.08 * Math.sin(now / 90)))
         bloom.tint = hueHex((hue * 1.3) % 1, 0.85)
         if (Math.random() < 0.5 + tier * 0.2) emit(1, false)
+        if (now - lastClack > 120 && Math.random() < 0.25) {
+          lastClack = now
+          audio.chest("sparkle", tier)
+        }
         if (eb < BURST + HOLD) return true
         const z = Math.min(1, (eb - BURST - HOLD) / ZOOM)
-        if (chest.getChildIndex(bloom) !== chest.children.length - 1) chest.setChildIndex(bloom, chest.children.length - 1)
+        if (chest.getChildIndex(bloom) !== chest.children.length - 1) {
+          chest.setChildIndex(bloom, chest.children.length - 1)
+          audio.chest("zoom", tier)
+        }
         const zk = z * z * (3 - 2 * z) * z
         const s = 1 + zk * 26
         const tx = P.x + (W / 2 - P.x) * z
@@ -873,6 +889,7 @@ export class RewardScene extends MapScene {
           this.rebuild()
           this.chestRainbow = false
           rainbowPulse(900)
+          audio.chest("land", tier)
           const f0 = performance.now()
           this.anim = (n2) => {
             if (fade.destroyed) return false
