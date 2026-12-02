@@ -708,6 +708,8 @@ const AUTO_ART: Record<string, string[]> = {
 }
 
 const ITEM_ART: Record<string, string[]> = {
+  chestLid: ["..############..", ".#aaaaaaaaaaaa#.", "#aaaaaaaaaaaaaa#", "#aaaaaa##aaaaaa#", "################"],
+  chestBase: ["################", "#aaaaaa##aaaaaa#", "#aaaaa#..#aaaaa#", "#aaaaaa##aaaaaa#", "#aaaaaaaaaaaaaa#", "#a############a#", "#aaaaaaaaaaaaaa#", "################"],
   bag: ["...####...", "..#....#..", "..#....#..", ".########.", "#aaaaaaaa#", "#aa####aa#", "#aaa##aaa#", "#aaaaaaaa#", "#aaaaaaaa#", ".########."],
   key: ["...aaa....", "..a...a...", "..a...a...", "...aaa....", "....#.....", "....#.....", "....###...", "....#.....", "....##....", "....#....."],
   lantern: ["...####...", "....##....", "..######..", "..#aaaa#..", ".##aaaa##.", ".##aaaa##.", "..#aaaa#..", "..######..", "...####...", ".........."],

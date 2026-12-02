@@ -239,6 +239,8 @@ export function winCombat(run: RunState): void {
     reward.relics = [newRelic(run, rng, rng.chance(0.4) ? "rare" : "common")]
   } else {
     run.stats.bossesKilled += 1
+    const mech = Object.values(cs.species).find((s) => s.tier === "boss" && s.mech)?.mech
+    if (mech) (run.stats.bossMechs ??= []).push(mech)
     reward.gold = rng.int(50, 60) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3, true, "rare")
     reward.relics = [newRelic(run, rng.fork("b1"), "epic"), newRelic(run, rng.fork("b2"), "rare")]
@@ -262,6 +264,10 @@ export function winCombat(run: RunState): void {
     reward.loot = loot
     journal(run, "gold", "good", (l) => `${l === "fr" ? "Butin" : "Loot"} : ${[resText(loot.res, l), ...loot.keys.map((k) => KEYS[k].name[l])].filter(Boolean).join(", ")}`)
   }
+  const slain = Object.entries(cs.slain ?? {}).filter(([id]) => cs.species[id]).map(([id, n]) => ({ sp: cs.species[id], n }))
+  const tierRank = { boss: 0, elite: 1, normal: 2, minion: 3 } as Record<string, number>
+  reward.slain = slain.sort((a, b) => (tierRank[a.sp.tier] ?? 4) - (tierRank[b.sp.tier] ?? 4) || b.n - a.n)
+  reward.chest = true
   run.reward = reward
   delete run.combat
   run.screen = "reward"

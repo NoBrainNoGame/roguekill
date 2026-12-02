@@ -276,3 +276,12 @@ Le jeu commence volontairement simple et s'enrichit en jouant (`src/game/unlocks
 - `src/game` : logique pure (combat, run, méta), testée avec Vitest.
 - `src/scenes` + `src/ui` : vues booyah/Pixi.
 - Garde-fou d'inactivité (script inline dans `index.html`, indépendant du bundle) : après 2 min sans aucune entrée, une fenêtre « Un problème avec le jeu ? » propose d'actualiser (désinscrit le service worker et vide ses caches si en ligne, puis recharge). La sauvegarde automatique est conservée.
+
+## Boss archetypes in the meta progression
+- Each boss defeated records its archetype (mech) in the run; at the end of the run, `meta.bossWins[mech]` is incremented.
+- Insight: +6 the first time an archetype is ever defeated, +2 for each later win. Shown in the end-of-run breakdown.
+- Codex → Progress lists the 12 archetypes with their win count (tap for the description).
+
+## Combat loot screen
+- After a won combat, before the rewards: list of slain enemies (by species, count) and recovered items, above a closed chest.
+- Tapping the chest or Continue shakes it, blows the lid off, releases a rotating rainbow glow, then zooms into the glow until the screen is white and fades into the rewards screen.

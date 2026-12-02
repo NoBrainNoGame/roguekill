@@ -15,6 +15,7 @@ export interface MetaState {
   pantheon?: import("./types").PantheonEntry[]
   depth?: number
   victories?: number
+  bossWins?: Record<string, number>
 }
 
 export const BASE_ASPECTS: Aspect[] = BASE_ASPECT_LIST
@@ -107,7 +108,9 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
       fresh.push(`depth:${d + 1}`)
     }
   }
-  const gained = runInsight(run, won)
+  const gained = runInsight(run, won, meta.bossWins)
+  meta.bossWins ??= {}
+  for (const m of run.stats.bossMechs ?? []) meta.bossWins[m] = (meta.bossWins[m] ?? 0) + 1
   run.insight = gained
   const packs = applyInsight(meta, gained.total)
   return [...fresh, ...packs.map((p) => p.id)]

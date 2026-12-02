@@ -3,14 +3,16 @@ import { getLang, t } from "../engine/i18n"
 import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { UNLOCKS } from "../game/meta"
-import { aspectName, ASPECT_DESC, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, REACTION, SYNERGY_RULES, TERRAIN, TRAIT, TRIG } from "../game/text"
-import { ALL_ASPECTS, REACTION_IDS, type Behavior, type Lang, type Legacy, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
+import { aspectName, ASPECT_DESC, BOSS_MECH, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, REACTION, SYNERGY_RULES, TERRAIN, TRAIT, TRIG } from "../game/text"
+import { ALL_ASPECTS, BOSS_MECHS, REACTION_IDS, type Behavior, type Lang, type Legacy, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
 import {
   ADV_BEHAVIORS,
   ADV_TERRAINS,
   ADV_TRAITS,
   ADV_TRIGGERS,
   aspectKillThreshold,
+  BOSS_FIRST_INSIGHT,
+  BOSS_REPEAT_INSIGHT,
   aspectUnlockedIn,
   ASPECT_ORDER,
   BASE_BEHAVIORS,
@@ -191,6 +193,28 @@ function progressTab(c: Container): number {
   } else y = para(c, y, t("cxAllAspects"), { color: palette.accent })
   y = para(c, y, t("cxHowKills"), { color: GREY, size: 14 })
   y += 14
+
+  const wins = meta.bossWins ?? {}
+  y = section(c, y, t("cxBosses"), [BOSS_MECHS.filter((m) => (wins[m] ?? 0) > 0).length, BOSS_MECHS.length])
+  y = para(c, y, t("cxBossHint", { a: BOSS_FIRST_INSIGHT, b: BOSS_REPEAT_INSIGHT }), { color: GREY, size: 14 })
+  const bw = Math.floor((W - 24 - 6) / 2)
+  BOSS_MECHS.forEach((m, i) => {
+    const n = wins[m] ?? 0
+    const cell = new Container()
+    cell.addChild(box(bw, 40, { border: n ? palette.accent : SHADOW }))
+    const name = txt(BOSS_MECH[m].name[lang], { size: 15, color: n ? PAPER : DIM })
+    name.position.set(8, 4)
+    const sub = txt(n ? `× ${n}` : t("cxBossNever"), { size: 12, color: n ? palette.accent : GREY })
+    sub.position.set(8, 22)
+    const ic = sprite(glyphTexture("skull", n ? "accent" : "paper"), 2, 1, 0.5)
+    ic.position.set(bw - 6, 20)
+    if (!n) ic.alpha = 0.3
+    cell.addChild(name, sub, ic)
+    cell.position.set(12 + (i % 2) * (bw + 6), y + Math.floor(i / 2) * 46)
+    press(cell, { tap: () => inspect(BOSS_MECH[m].name[lang], [BOSS_MECH[m].desc[lang], n ? `× ${n}` : t("cxBossNever")]) })
+    c.addChild(cell)
+  })
+  y += Math.ceil(BOSS_MECHS.length / 2) * 46 + 14
 
   const vDone = VICTORY_PACKS.filter((p) => packDone(u, p)).length
   y = section(c, y, t("cxTrophies"), [vDone, VICTORY_PACKS.length])

@@ -1,3 +1,4 @@
+import { BOSS_MECH } from "./text"
 import type { Aspect, Behavior, Loc, RunState, Terrain, Trait, Trigger } from "./types"
 
 const L = (fr: string, en: string): Loc => ({ fr, en })
@@ -154,13 +155,27 @@ export interface InsightBreakdown {
   parts: { label: Loc; n: number }[]
 }
 
-export function runInsight(run: RunState, won: boolean): InsightBreakdown {
+export const BOSS_FIRST_INSIGHT = 6
+export const BOSS_REPEAT_INSIGHT = 2
+
+export function runInsight(run: RunState, won: boolean, bossWins: Record<string, number> = {}): InsightBreakdown {
   const steps = (run.act - 1) * 7 + run.step
   const parts: { label: Loc; n: number }[] = []
   if (steps) parts.push({ label: L("Salles traversées", "Rooms cleared"), n: steps })
   const elites = run.stats.elitesKilled ?? 0
   if (elites) parts.push({ label: L("Élites vaincues", "Elites defeated"), n: elites * 2 })
   if (run.stats.bossesKilled) parts.push({ label: L("Gardiens vaincus", "Guardians defeated"), n: run.stats.bossesKilled * 3 })
+  const seen = new Set(Object.keys(bossWins).filter((m) => bossWins[m] > 0))
+  let repeats = 0
+  for (const m of run.stats.bossMechs ?? []) {
+    if (seen.has(m)) repeats++
+    else {
+      seen.add(m)
+      const nm = BOSS_MECH[m]?.name ?? L(m, m)
+      parts.push({ label: L(`Nouvel archétype de boss : ${nm.fr}`, `New boss archetype: ${nm.en}`), n: BOSS_FIRST_INSIGHT })
+    }
+  }
+  if (repeats) parts.push({ label: L("Archétypes de boss déjà vaincus", "Boss archetypes defeated again"), n: repeats * BOSS_REPEAT_INSIGHT })
   if (won) parts.push({ label: L("Victoire", "Victory"), n: 6 + 2 * (run.depth ?? 0) })
   if (!parts.length) parts.push({ label: L("Premier pas", "First step"), n: 1 })
   return { total: parts.reduce((s, p) => s + p.n, 0), parts }

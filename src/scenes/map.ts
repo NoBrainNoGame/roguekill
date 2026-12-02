@@ -2,7 +2,7 @@ import { BALANCE, relicCount, threatHpMult, threatTraits } from "../game/balance
 import type { Roulette } from "../engine/roulette"
 import { Fakes } from "./fakes"
 import { showVessel } from "../ui/vessel"
-import { ColorMatrixFilter, Container, Graphics } from "pixi.js"
+import { ColorMatrixFilter, Container, Graphics, Rectangle } from "pixi.js"
 import { audio } from "../engine/audio"
 import { buzz } from "../engine/haptics"
 import { getLang, loc, t, type UiKey } from "../engine/i18n"
@@ -27,7 +27,7 @@ import { aspectName, cardDiff, cardText, FX_NAME, relicText } from "../game/text
 import type { Aspect, AutoKind, Card, Consumable, Loc, PickPurpose, Relic, RunState } from "../game/types"
 import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { doorTexture, glyphTexture, potionTex, relicTex, relicTexture } from "../gfx/sprites"
+import { doorTexture, glyphTexture, potionTex, relicTex, relicTexture, speciesTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, relicStrip, showDeck, showMenu } from "../ui/hud"
 import { deckReactions } from "../game/reactions"
 import { keyEventFor } from "../gen/events"
@@ -37,12 +37,12 @@ import { fxUnlocked } from "../game/unlocks"
 import { unlockedAspects } from "../game/meta"
 import { Rng, seedFrom } from "../engine/rng"
 import { finishEngraving } from "../game/run"
-import { inventory, KEYS, resText } from "../game/inventory"
+import { inventory, KEYS, RESOURCES, resText, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
-import { grossWords, wavePulse } from "../ui/screenfx"
+import { grossWords, rainbowPulse, wavePulse } from "../ui/screenfx"
 
 abstract class MapScene extends Scene {
   onInventoryChanged(): void {
@@ -478,7 +478,190 @@ function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: number, onD
   render()
 }
 
+const hueHex = (h: number, l = 0.6): number => {
+  const f = (n: number) => {
+    const k = (n + h * 12) % 12
+    const a = Math.min(l, 1 - l)
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+  }
+  return (f(0) << 16) | (f(8) << 8) | f(4)
+}
+
 export class RewardScene extends MapScene {
+  private anim: ((now: number) => boolean) | null = null
+
+  protected _onTick(): void {
+    super._onTick()
+    if (this.anim && !this.anim(performance.now())) this.anim = null
+  }
+
+  protected _onTerminate(): void {
+    this.anim = null
+    super._onTerminate()
+  }
+
+  private lootScreen(): void {
+    const run = G.run!
+    const r = run.reward!
+    const lang = getLang()
+    let y = this.header()
+    const head = txt(t("lootTitle"), { size: 28, title: true, ax: 0.5, color: palette.accent })
+    head.position.set(W / 2, y)
+    this.root.addChild(head)
+    y += 44
+    const cw = Math.floor((W - 48) / 2)
+    const grid = (label: string, rows: { tex: ReturnType<typeof glyphTexture>; name: string; n: number; hi: boolean; tap?: () => void }[]) => {
+      const lt = txt(label, { size: 16, color: 0xa9a59b })
+      lt.position.set(20, y)
+      this.root.addChild(lt)
+      y += 24
+      rows.forEach((row, i) => {
+        const cell = new Container()
+        cell.addChild(box(cw, 40, { border: row.hi ? palette.accent : SHADOW }))
+        const ic = sprite(row.tex, 1, 0.5, 0.5)
+        ic.scale.set(Math.min(2.5, 30 / Math.max(row.tex.width, row.tex.height)))
+        ic.position.set(22, 20)
+        const nm = txt(row.name, { size: 14, color: PAPER, wrap: cw - 84, lineHeight: 13 })
+        nm.position.set(42, 20 - nm.height / 2)
+        const nn = txt(`× ${row.n}`, { size: 16, ax: 1, ay: 0.5, color: palette.accent })
+        nn.position.set(cw - 8, 20)
+        cell.addChild(ic, nm, nn)
+        cell.position.set(20 + (i % 2) * (cw + 8), y + Math.floor(i / 2) * 46)
+        if (row.tap) press(cell, { tap: row.tap })
+        this.root.addChild(cell)
+      })
+      y += Math.ceil(rows.length / 2) * 46 + 8
+    }
+    const slain = r.slain ?? []
+    if (slain.length) grid(t("lootSlain"), slain.map((s) => ({ tex: speciesTexture(s.sp), name: s.sp.name[lang], n: s.n, hi: s.sp.tier === "boss" || s.sp.tier === "elite" })))
+    const items = [
+      ...(Object.entries(r.loot?.res ?? {}) as [ResourceId, number][]).filter(([, n]) => n > 0).map(([id, n]) => ({ tex: itemTexture(id), name: RESOURCES[id].name[lang], n, hi: false, tap: () => showVessel("bag") })),
+      ...(r.loot?.keys ?? []).map((k) => ({ tex: itemTexture(k), name: KEYS[k].name[lang], n: 1, hi: true, tap: () => showVessel("bag") })),
+    ]
+    if (items.length) grid(t("lootRes"), items)
+    else {
+      const none = txt(t("lootNone"), { size: 15, color: 0xa9a59b, ax: 0.5 })
+      none.position.set(W / 2, y)
+      this.root.addChild(none)
+      y += 28
+    }
+
+    const S = 6
+    const cy = Math.max(y + 70, Math.min(G.H - 150, (y + G.H - 62) / 2 + 20))
+    const chest = new Container()
+    chest.position.set(W / 2, cy)
+    const glow = new Container()
+    const rays = new Graphics()
+    for (let i = 0; i < 14; i++) {
+      const a0 = (i / 14) * Math.PI * 2
+      const a1 = a0 + Math.PI / 14
+      rays.poly([0, 0, Math.cos(a0) * 220, Math.sin(a0) * 220, Math.cos(a1) * 220, Math.sin(a1) * 220]).fill({ color: hueHex(i / 14), alpha: 0.75 })
+    }
+    const halo = new Graphics()
+    for (let i = 8; i >= 1; i--) halo.circle(0, 0, i * 9).fill({ color: hueHex(i / 8, 0.75), alpha: 0.22 })
+    const core = new Graphics()
+    core.circle(0, 0, 16).fill({ color: 0xffffff })
+    glow.addChild(rays, halo, core)
+    glow.scale.set(0)
+    glow.position.set(0, 2)
+    const base = sprite(itemTexture("chestBase"), S, 0.5, 0)
+    const lid = sprite(itemTexture("chestLid"), S, 0.5, 1)
+    lid.position.set(0, S)
+    chest.addChild(glow, base, lid)
+    chest.hitArea = new Rectangle(-70, -60, 140, 120)
+    this.root.addChild(chest)
+    const hint = txt(t("lootOpen"), { size: 14, ax: 0.5, color: palette.accent })
+    hint.position.set(W / 2, cy + 8 * S + 18)
+    this.root.addChild(hint)
+
+    let opening = 0
+    const t0 = performance.now()
+    this.anim = (now) => {
+      if (opening) return false
+      const k = (now - t0) / 1000
+      chest.y = cy + Math.sin(k * 2.4) * 3
+      lid.rotation = Math.sin(k * 9) * 0.03 * Math.max(0, Math.sin(k * 1.3))
+      hint.alpha = 0.55 + 0.45 * Math.sin(k * 3)
+      return true
+    }
+    const open = () => {
+      if (opening) return
+      opening = performance.now()
+      G.lock++
+      hint.visible = false
+      audio.play("ui")
+      buzz(20)
+      const fade = new Graphics()
+      fade.rect(-20, -20, W + 40, G.H + 40).fill({ color: 0xffffff })
+      fade.alpha = 0
+      G.overlay.addChild(fade)
+      const P = { x: W / 2, y: chest.y + 2 }
+      let popped = false
+      let swapped = false
+      this.anim = (now) => {
+        const e = now - opening
+        if (e < 420) {
+          const a = e / 420
+          chest.x = W / 2 + (Math.random() - 0.5) * 8 * a
+          chest.rotation = (Math.random() - 0.5) * 0.06 * a
+          return true
+        }
+        chest.x = W / 2
+        chest.rotation = 0
+        if (!popped) {
+          popped = true
+          audio.play("reward")
+          buzz([30, 30, 60])
+          rainbowPulse(1600)
+        }
+        const lo = Math.min(1, (e - 420) / 260)
+        lid.y = S - lo * 46
+        lid.x = -lo * 18
+        lid.rotation = -lo * 0.55
+        const gk = Math.min(1, (e - 420) / 800)
+        glow.scale.set(gk * (1 + 0.06 * Math.sin(e / 70)))
+        rays.rotation = e / 900
+        halo.rotation = -e / 1300
+        if (e < 1350) return true
+        const z = Math.min(1, (e - 1350) / 850)
+        const zk = z * z * z
+        const s = 1 + zk * 22
+        const tx = P.x + (W / 2 - P.x) * z
+        const ty = P.y + (G.H / 2 - P.y) * z
+        this.root.scale.set(s)
+        this.root.position.set(tx - P.x * s, ty - P.y * s)
+        fade.alpha = Math.max(0, Math.min(1, (z - 0.35) / 0.6))
+        if (z < 1) return true
+        if (!swapped) {
+          swapped = true
+          r.chest = false
+          persist()
+          G.lock = Math.max(0, G.lock - 1)
+          this.root.scale.set(1)
+          this.root.position.set(0, 0)
+          this.rebuild()
+          const f0 = performance.now()
+          this.anim = (n2) => {
+            if (fade.destroyed) return false
+            const f = Math.min(1, (n2 - f0) / 650)
+            fade.alpha = 1 - f * f
+            if (f >= 1) {
+              fade.destroy()
+              return false
+            }
+            return true
+          }
+          return true
+        }
+        return false
+      }
+    }
+    press(chest, { tap: open })
+    const next = button(t("next"), 200, 46, open, { accent: true })
+    next.position.set(W / 2 - 100, G.H - 62)
+    this.root.addChild(next)
+  }
+
   build(): void {
     const run = G.run!
     const r = run.reward
@@ -487,6 +670,7 @@ export class RewardScene extends MapScene {
       this.go()
       return
     }
+    if (r.chest && run.screen === "reward") return this.lootScreen()
     let y = this.header()
     const isTreasure = run.screen === "treasure"
     const isEvent = run.screen === "event"

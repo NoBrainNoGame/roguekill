@@ -466,6 +466,7 @@ export interface CombatState {
   tyrant?: string
   aspectCounts?: Record<string, number>
   swarmKill?: number
+  slain?: Record<string, number>
   loot?: Partial<Record<import("./inventory").ResourceId, number>>
   chainSet?: string[]
   chainTier?: number
@@ -537,6 +538,8 @@ export interface RewardState {
   cardTaken?: boolean
   consumable?: Consumable | null
   consumableTaken?: boolean
+  slain?: { sp: Species; n: number }[]
+  chest?: boolean
 }
 
 export type Screen =
@@ -561,6 +564,7 @@ export interface RunStats {
   consumablesUsed: number
   bossesKilled: number
   elitesKilled?: number
+  bossMechs?: string[]
   damageTaken: number
   turns: number
 }

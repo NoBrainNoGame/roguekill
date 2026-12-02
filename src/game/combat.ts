@@ -776,6 +776,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     triggerRelics(c, "illusion")
   } else {
     if (!u.core) dropLoot(c, u)
+    if (u.species) (c.cs.slain ??= {})[u.species] = (c.cs.slain[u.species] ?? 0) + 1
     c.run.stats.kills += 1
     if (src.kind === "fall") {
       c.run.stats.voidKills += 1
