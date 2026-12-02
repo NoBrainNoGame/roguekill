@@ -58,7 +58,6 @@ interface Drifter {
   target: number
   mode: "cruise" | "dash" | "turn" | "stop" | "aim"
   modeUntil: number
-  face: number
   sx: number
   base: number
   dieAt: number
@@ -199,12 +198,10 @@ export class TitleScene extends Scene {
     const base = fg ? 1 : 0.06 + depth * 0.28
     s.alpha = base
     const sx = Math.abs(s.scale.x)
-    const face = vx < 0 ? -1 : 1
-    s.scale.x = sx * face
-    s.rotation = Math.atan2(vy, Math.abs(vx)) * face
+    s.rotation = Math.atan2(vy, vx) + Math.PI / 2
     ;(fg ? this.front : this.back).addChild(s)
     const cruise = Math.hypot(vx, vy)
-    this.drifters.push({ s, vx, vy, spin: 0, turn: 0, speed: cruise, head: Math.atan2(vy, vx), cruise, target: cruise, mode: "cruise", modeUntil: performance.now() + rng.int(1200, 3500), face, sx, base, dieAt: performance.now() + (fg ? 14000 : 70000), fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
+    this.drifters.push({ s, vx, vy, spin: 0, turn: 0, speed: cruise, head: Math.atan2(vy, vx), cruise, target: cruise, mode: "cruise", modeUntil: performance.now() + rng.int(1200, 3500), sx, base, dieAt: performance.now() + (fg ? 14000 : 70000), fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
   }
 
   protected _onTick(): void {
@@ -307,15 +304,12 @@ export class TitleScene extends Scene {
     const ang = d.head
     d.vx = Math.cos(ang) * d.speed
     d.vy = Math.sin(ang) * d.speed
-    const hx = Math.cos(ang)
-    if (Math.abs(hx) > 0.25 && Math.sign(hx) !== d.face) d.face = Math.sign(hx)
-    const want = Math.atan2(Math.sin(ang), Math.abs(hx)) * d.face
     const aiming = d.mode === "aim" ? Math.sin(now / 30) * 0.06 : 0
-    d.s.rotation += (want + aiming - d.s.rotation) * Math.min(1, dt * 8)
-    const squash = d.mode === "dash" ? 1.12 : d.mode === "stop" || d.mode === "aim" ? 0.94 : 1
-    const sy = Math.abs(d.s.scale.y)
-    d.s.scale.x = d.sx * squash * d.face
-    d.s.scale.y = sy
+    const want = ang + Math.PI / 2 + aiming
+    const diff = Math.atan2(Math.sin(want - d.s.rotation), Math.cos(want - d.s.rotation))
+    d.s.rotation += diff * Math.min(1, dt * 8)
+    const stretch = d.mode === "dash" ? 1.12 : d.mode === "stop" || d.mode === "aim" ? 0.94 : 1
+    d.s.scale.set(d.sx / Math.sqrt(stretch), d.sx * stretch)
   }
 
   private fire(d: Drifter): void {
@@ -324,7 +318,7 @@ export class TitleScene extends Scene {
     const g = new Graphics()
     g.moveTo(0, 0).lineTo(len, 0).stroke({ color: palette.accent, width: d.fg ? 4 : 1.5 })
     g.rotation = ang
-    const off = d.s.width * 0.5
+    const off = d.s.texture.height * d.sx * 0.5
     g.position.set(d.s.x + Math.cos(ang) * off, d.s.y + Math.sin(ang) * off)
     g.alpha = d.fg ? 1 : Math.min(1, d.base * 2)
     ;(d.fg ? this.front : this.back).addChild(g)
