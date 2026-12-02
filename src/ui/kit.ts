@@ -9,7 +9,7 @@ import { autoDesc } from "../game/automata"
 import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { cardIcon, cardIconTexture, glyphTexture } from "../gfx/sprites"
+import { aspectTexture, cardIcon, cardIconTexture, glyphTexture } from "../gfx/sprites"
 
 export const FONT = "VT323"
 export const TITLE_FONT = "Silkscreen"
@@ -164,11 +164,19 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const half = w / 2 - m
   if (area.width > half) area.scale.set(half / area.width)
   area.position.set(Math.round(w - m - area.width), h - m + (o.big ? 1 : 0))
+  const areaW = o.hide?.target ? 0 : area.width
   if (!o.hide?.target) c.addChild(area)
   else area.destroy()
+  const asp = aspectBadges(card, o.big ? 3 : 2, playable)
+  if (asp.width) {
+    const avail = w - 2 * m - areaW - 4
+    if (asp.width > avail) asp.scale.set(Math.max(0.5, avail / asp.width))
+    asp.position.set(m - 3, Math.round(h - m + (o.big ? 4 : 3) - asp.height))
+    c.addChild(asp)
+  } else asp.destroy()
   if (o.hide?.text) return c
   const mv = mainValue(card, o.mods)
-  const room = h - top - (o.big ? 30 : 16)
+  const room = h - top - Math.max(o.big ? 30 : 16, asp.destroyed ? 0 : asp.height + 2)
   const lines = cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
   const tfr = targetFooter(card.target).range
   const kw0 = targetKeyword(card, getLang())
@@ -196,6 +204,20 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   desc.position.set(Math.round(w / 2 - desc.width / 2), top + Math.max(0, Math.floor((room - desc.height) / 2)))
   c.addChild(desc)
   return c
+}
+
+export function aspectBadges(card: Card, scale: number, playable = true): Container {
+  const row = new Container()
+  let x = 0
+  for (const a of cardAspects(card)) {
+    const tex = aspectTexture(a, !playable)
+    if (!tex) continue
+    const s = sprite(tex, scale, 0, 0)
+    s.x = x
+    row.addChild(s)
+    x += s.width - scale
+  }
+  return row
 }
 
 function linesBlock(lines: string[], size: number, maxW: number, playable: boolean, keyword: string[] = [], title: string | null = null, value: string | null = null): Container {
