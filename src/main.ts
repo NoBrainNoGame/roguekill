@@ -1,3 +1,4 @@
+import { cardView } from "./ui/kit"
 import "@fontsource/vt323"
 import "@fontsource/silkscreen"
 import { Runner, StateMachine } from "@ghom/booyah"
@@ -14,7 +15,7 @@ import { EndScene, HeroSelectScene, RevealScene, TitleScene } from "./scenes/men
 import * as runlib from "./game/run"
 import * as combatlib from "./game/combat"
 import * as fx from "./ui/screenfx"
-import { showColors, showMenu } from "./ui/hud"
+import { showColors, showDeck, showMenu } from "./ui/hud"
 import { showScales } from "./ui/scales"
 import { showVersionTag, watchUpdates } from "./engine/version"
 
@@ -64,7 +65,7 @@ async function boot(): Promise<void> {
   runner.start()
   void screenFor
   document.getElementById("boot")?.remove()
-  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx, audio, showMenu, showScales, showColors } })
+  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx, audio, showMenu, showScales, showColors, cardView, showDeck } })
 }
 
 registerSW({ immediate: true })

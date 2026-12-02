@@ -113,18 +113,19 @@ export function button(label: string, w: number, h: number, onTap: () => void, o
 }
 
 export const CARD_W = 64
-export const CARD_H = 92
+export const CARD_H = 108
+export const BIG_H = 240
 
 export function rarityColor(r: Card["rarity"]): number {
   return r === "common" ? PAPER : palette.accent
 }
 
-export const TALL_H = 124
+export const TALL_H = 140
 
 export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?: boolean; big?: boolean; tall?: boolean; hide?: { cost?: boolean; target?: boolean; text?: boolean } } = {}): Container {
   const c = new Container()
   const w = o.big ? 150 : CARD_W
-  const h = o.big ? 210 : o.tall ? TALL_H : CARD_H
+  const h = o.big ? BIG_H : o.tall ? TALL_H : CARD_H
   const playable = o.playable ?? true
   const border = playable ? rarityColor(card.rarity) : SHADOW
   c.addChild(box(w, h, { border, thick: card.rarity === "epic" ? 3 : 2 }))
@@ -160,23 +161,29 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const top = o.big ? 100 : 41
   const m = o.big ? 10 : 6
   const fcol = playable ? palette.accent : SHADOW
-  const area = targetIcons(card.target, o.big ? 18 : 12, o.big ? 3 : 2, fcol, playable, "area")
-  const half = w / 2 - m
-  if (area.width > half) area.scale.set(half / area.width)
-  area.position.set(Math.round(w - m - area.width), h - m + (o.big ? 1 : 0))
-  const areaW = o.hide?.target ? 0 : area.width
-  if (!o.hide?.target) c.addChild(area)
-  else area.destroy()
-  const asp = aspectBadges(card, o.big ? 3 : 2, playable)
-  if (asp.width) {
-    const avail = w - 2 * m - areaW - 4
-    if (asp.width > avail) asp.scale.set(Math.max(0.5, avail / asp.width))
-    asp.position.set(m - 3, Math.round(h - m + (o.big ? 4 : 3) - asp.height))
+  const gs = o.big ? 3 : 2
+  const footY = h - m - (o.big ? 8 : 6)
+  let footTop = h - (o.big ? 30 : 16)
+  const inner = w - 2 * m + 4
+  const asp = aspectBadges(card, gs, playable, inner)
+  const aspW = asp.children.length ? asp.width : 0
+  if (aspW) {
+    asp.position.set(m - 3, footY)
+    footTop = Math.min(footTop, footY + asp.getLocalBounds().y - 2)
     c.addChild(asp)
   } else asp.destroy()
+  const area = targetIcons(card.target, o.big ? 18 : 12, gs + 1, fcol, playable, "area")
+  if (!o.hide?.target && area.width) {
+    const bb = area.getLocalBounds()
+    const lift = aspW && aspW + 4 + bb.width > inner ? Math.ceil(bb.height) + 3 : 0
+    area.pivot.set(bb.x + bb.width, bb.y + bb.height / 2)
+    area.position.set(w - m + 2, footY - lift)
+    footTop = Math.min(footTop, footY - lift - bb.height / 2 - 2)
+    c.addChild(area)
+  } else area.destroy()
   if (o.hide?.text) return c
   const mv = mainValue(card, o.mods)
-  const room = h - top - Math.max(o.big ? 30 : 16, asp.destroyed ? 0 : asp.height + 2)
+  const room = footTop - top
   const lines = cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
   const tfr = targetFooter(card.target).range
   const kw0 = targetKeyword(card, getLang())
@@ -206,17 +213,19 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   return c
 }
 
-export function aspectBadges(card: Card, scale: number, playable = true): Container {
+export function aspectBadges(card: Card, scale: number, playable = true, maxW = Infinity): Container {
   const row = new Container()
-  let x = 0
-  for (const a of cardAspects(card)) {
-    const tex = aspectTexture(a, !playable)
-    if (!tex) continue
-    const s = sprite(tex, scale, 0, 0)
-    s.x = x
+  const texs = cardAspects(card).map((a) => aspectTexture(a, !playable)).filter((t): t is Texture => !!t)
+  if (!texs.length) return row
+  const iw = texs[0].width * scale
+  const ih = texs[0].height * scale
+  const step = iw - scale
+  const perRow = Math.max(1, Math.floor((maxW - iw) / step) + 1)
+  texs.forEach((tex, i) => {
+    const s = sprite(tex, scale, 0, 0.5)
+    s.position.set((i % perRow) * step, -Math.floor(i / perRow) * (ih - scale))
     row.addChild(s)
-    x += s.width - scale
-  }
+  })
   return row
 }
 

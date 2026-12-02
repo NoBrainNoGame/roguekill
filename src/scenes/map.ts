@@ -39,7 +39,7 @@ import { finishEngraving } from "../game/run"
 import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
-import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
+import { BIG_H, box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
 import { grossWords, rainbowPulse, screenFlash, type WaveCtx, wavePulse } from "../ui/screenfx"
 
@@ -152,7 +152,7 @@ function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabl
   press(big, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
   const lang = getLang()
   const kw = txt(t(card.rarity) + (card.upgraded ? " · " + t("upgraded") : ""), { size: 18, ax: 0.5, color: 0xa9a59b })
-  kw.position.set(W / 2, 260)
+  kw.position.set(W / 2, 50 + BIG_H)
   layer.addChild(kw)
   void lang
   const close = () => {
@@ -429,7 +429,7 @@ function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: number, onD
       big.position.set(W / 2 - 75, y)
       layer.addChild(big)
       if (st.main) press(big, { tap: () => inspectCard(card), long: () => inspectCard(card) })
-      y += 216
+      y += BIG_H + 6
       const blank = fr ? (st.aspect ? `${aspectName(st.aspect, lang)} · carte vierge` : "Carte vierge") : st.aspect ? `${aspectName(st.aspect, lang)} · blank card` : "Blank card"
       const ct = txt(st.main ? cardText(card, lang) : blank, { size: 15, ax: 0.5, align: "center", wrap: W - 40, color: st.main ? PAPER : 0xa9a59b })
       ct.position.set(W / 2, y)
@@ -1340,9 +1340,9 @@ export class EventScene extends MapScene {
       press(a, { tap: () => inspectCard(before, mods), long: () => inspectCard(before, mods) })
       press(b, { tap: () => inspectCard(after, mods), long: () => inspectCard(after, mods) })
       const arrow = txt("→", { size: 30, ax: 0.5, ay: 0.5, color: palette.accent })
-      arrow.position.set(W / 2, y + 105)
+      arrow.position.set(W / 2, y + BIG_H / 2)
       this.root.addChild(a, b, arrow)
-      y += 222
+      y += BIG_H + 12
       for (const line of cardDiff(before, after, getLang())) {
         const l = txt("◆ " + line, { size: 18, color: palette.accent, wrap: W - 48 })
         l.position.set(24, y)
@@ -1431,15 +1431,15 @@ function pickPreview(purpose: PickPurpose, card: Card, payload: Card | undefined
     press(a, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
     press(b, { tap: () => inspectCard(after, mods), long: () => inspectCard(after, mods) })
     const arrow = txt("→", { size: 30, ax: 0.5, ay: 0.5, color: palette.accent })
-    arrow.position.set(W / 2, y + 105)
+    arrow.position.set(W / 2, y + BIG_H / 2)
     layer.addChild(a, b, arrow)
-    y += 222
+    y += BIG_H + 12
   } else {
     const c = cardView(card, { big: true, mods })
     c.position.set(W / 2 - 75, y + 10)
     press(c, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
     layer.addChild(c)
-    y += 236
+    y += BIG_H + 26
   }
   if (purpose === "upgrade" && after) {
     const head = txt(t("changes"), { size: 19, color: 0xa9a59b })
