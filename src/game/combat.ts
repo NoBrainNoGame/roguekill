@@ -3305,11 +3305,10 @@ function tuneAllies(c: Ctx): void {
   for (const a of cs.allies ?? []) {
     if (a.hp <= 0 || !a.auto || dist(a.pos, cs.hero.pos) !== 1 || (a.lvl ?? 1) >= MAX_AUTO_LEVEL) continue
     a.lvl = (a.lvl ?? 1) + 1
-    const extra = a.auto === "decoy" ? 5 : 2
+    const extra = Math.max(1, Math.round(a.maxHp * 0.25))
     a.maxHp += extra
-    a.hp += extra
-    c.ev.push({ t: "text", at: a.pos, text: { fr: `Niveau ${a.lvl} !`, en: `Level ${a.lvl}!` } })
-    c.ev.push({ t: "heal", id: a.id, amount: extra })
+    a.hp = Math.min(a.maxHp, a.hp + extra)
+    c.ev.push({ t: "text", at: a.pos, text: { fr: `Niveau ${a.lvl} ! +${extra} PV max`, en: `Level ${a.lvl}! +${extra} max HP` } })
     const lv = a.lvl
     clog(c, "good", (l) => (l === "fr" ? `Accordage : ${unitName(cs, a, l)} passe niveau ${lv} (+1 puissance, +${extra} PV max, ${AUTO[a.auto!].up.fr}).` : `Tuning: ${unitName(cs, a, l)} reaches level ${lv} (+1 power, +${extra} max HP, ${AUTO[a.auto!].up.en}).`))
   }

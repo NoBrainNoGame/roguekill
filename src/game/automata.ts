@@ -192,7 +192,7 @@ export function autoDesc(k: AutoKind, n: number | string, lang: Lang, lvl = 1): 
   const base = AUTO[k].desc[lang].replace(/\{n\}/g, String(n))
   const up = AUTO[k].up[lang]
   const tune = lang === "fr"
-    ? ` Accordage : niveau ${lvl}/${MAX_AUTO_LEVEL}. Finis ton tour collé à lui pour monter d'un niveau (+1 puissance, +2 PV max, ${up}).`
-    : ` Tuning: level ${lvl}/${MAX_AUTO_LEVEL}. End your turn next to it to raise its level (+1 power, +2 max HP, ${up}).`
+    ? ` Accordage : niveau ${lvl}/${MAX_AUTO_LEVEL}. Finis ton tour collé à lui pour monter d'un niveau (+1 puissance, +25 % de PV max, ${up}).`
+    : ` Tuning: level ${lvl}/${MAX_AUTO_LEVEL}. End your turn next to it to raise its level (+1 power, +25% max HP, ${up}).`
   return base + tune
 }

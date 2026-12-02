@@ -298,7 +298,7 @@ Each act has a root (A, G, E) and a default scale (natural minor, Phrygian, Phry
 
 ## Automaton tuning (levels)
 
-At the end of the player's turn, every automaton next to the hero gains one level (max 3). Each level gives +1 power, +2 max HP (+5 for the decoy) and a kind-specific bonus (coil: +1 Arc on its Chain lightning, turret: +1 range, repulsor/golem: push 1 further, aegis/mender/totem: +1 radius, drone/salamander: +1 move, clone: hits a second enemy, shade: strikes twice, bramble/spring: reach 2 cells, singularity: +1 pull range, grapple: +1 range). The level shows as stars in the unit inspector.
+At the end of the player's turn, every automaton next to the hero gains one level (max 3). Each level gives +1 power, +25% max HP (at least 1; current HP rises by the same amount, no heal) and a kind-specific bonus (coil: +1 Arc on its Chain lightning, turret: +1 range, repulsor/golem: push 1 further, aegis/mender/totem: +1 radius, drone/salamander: +1 move, clone: hits a second enemy, shade: strikes twice, bramble/spring: reach 2 cells, singularity: +1 pull range, grapple: +1 range). The level shows as stars in the unit inspector.
 
 ## Diagonal aiming
 
