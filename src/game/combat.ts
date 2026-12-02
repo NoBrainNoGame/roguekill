@@ -579,7 +579,7 @@ function gainMoves(c: Ctx, n: number): void {
 }
 
 function gainBlock(c: Ctx, u: Unit, n: number): void {
-  if (n <= 0) return
+  if (n <= 0 || u.side === "ally") return
   if (u.side === "enemy" && (u.corrode ?? 0) > 0) {
     c.ev.push({ t: "text", at: u.pos, text: { fr: "Corrodé", en: "Corroded" } })
     return
@@ -3474,7 +3474,6 @@ function alliesAct(c: Ctx, only?: Unit): void {
       }
       case "aegis": {
         if (dist(cs.hero.pos, a.pos) <= 2 + lv) gainBlock(c, cs.hero, p)
-        for (const o of cs.allies ?? []) if (dist(o.pos, a.pos) <= 2 + lv) gainBlock(c, o, p)
         break
       }
       case "mender":

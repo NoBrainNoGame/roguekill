@@ -49,7 +49,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   aegis: {
     name: L("Égide", "Aegis"),
     stat: L("+{n} Armure", "+{n} Block"),
-    desc: L("Égide : à la fin de ton tour, donne {n} Armure à toi et aux automates à 2 cases ou moins.", "Aegis: at the end of your turn, gives {n} Block to you and to automatons within 2 cells."),
+    desc: L("Égide : à la fin de ton tour, te donne {n} Armure si tu es à 2 cases ou moins. Les mécanismes ne peuvent pas gagner d'Armure.", "Aegis: at the end of your turn, gives you {n} Block if you are within 2 cells. Mechanisms cannot gain Block."),
     hp: () => 8,
     base: 3,
     per: 1.6,
