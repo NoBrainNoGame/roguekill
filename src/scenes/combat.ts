@@ -861,21 +861,22 @@ export class CombatScene extends Scene {
         this.hud.addChild(tt)
       }
     })
-    let x = W - 8
-    for (const k of [...this.run.consumables].reverse()) {
-      x -= 26
+    const x0 = W - 8 - Math.min(3, this.run.consumables.length) * 26
+    this.run.consumables.forEach((k, i) => {
+      const x = x0 + (i % 3) * 26
+      const y = 34 + Math.floor(i / 3) * 26
       const sel = this.selectedCons?.uid === k.uid
       const s = sprite(potionTex(k), 2, 0, 0)
-      s.position.set(x, 34)
+      s.position.set(x, y)
       if (cs.phase === "player" && !validTargets(cs, k.card).length) s.alpha = 0.4
       if (sel) {
         const g = new Graphics()
-        g.rect(x - 2, 32, s.width + 4, s.height + 4).stroke({ color: palette.accent, width: 2 })
+        g.rect(x - 2, y - 2, s.width + 4, s.height + 4).stroke({ color: palette.accent, width: 2 })
         this.hud.addChild(g)
       }
       press(s, { tap: () => this.selectConsumable(k), long: () => inspectConsumable(k) })
       this.hud.addChild(s)
-    }
+    })
   }
 
   private drawLogFeed(): void {

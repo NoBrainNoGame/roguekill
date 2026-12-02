@@ -155,7 +155,7 @@ const UI = {
   relic: { fr: "Relique", en: "Relic" },
   relics: { fr: "Reliques", en: "Relics" },
   consumable: { fr: "Consommable", en: "Consumable" },
-  consumablesFull: { fr: "Sacoche pleine (3)", en: "Pouch full (3)" },
+  consumablesFull: { fr: "Sacoche pleine (6)", en: "Pouch full (6)" },
   mutations: { fr: "Mutations", en: "Mutations" },
   corruption: { fr: "Corruption", en: "Corruption" },
   rest: { fr: "Repos", en: "Rest" },

@@ -20,7 +20,7 @@ export const STEPS_PER_ACT = 6
 import { MAX_DECK } from "./balance"
 export { MAX_DECK }
 export const MIN_DECK = 5
-export const MAX_CONSUMABLES = 3
+export const MAX_CONSUMABLES = 6
 export const ACTS = 3
 
 export function newRun(seed: number, meta: MetaState, daily = false, legacy?: Legacy): RunState {
@@ -522,6 +522,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "pool:bathe": {
       const mu = generateMutation(rng, nextUid(run, "m"))
       applyMutation(run, mu)
+      e.resultMutation = mu.uid
       out = res("Tu ressors différent.", "You emerge different.")
       break
     }
@@ -722,7 +723,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       takeKey(run, "vial")
       run.hp = Math.min(run.maxHp, run.hp + 10)
       run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng.fork("a"), nextUid(run, "k")) }
-      if (run.consumables.length < 3) run.consumables.push(generateConsumable(rng.fork("b"), nextUid(run, "k")))
+      if (run.consumables.length < MAX_CONSUMABLES) run.consumables.push(generateConsumable(rng.fork("b"), nextUid(run, "k")))
       out = res("La fiole se remplit d'étoiles. (+10 PV)", "The vial fills with stars. (+10 HP)")
       break
     case "hermit:heart": {
@@ -789,7 +790,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "nest:yolk":
       takeKey(run, "vial")
       run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng.fork("a"), nextUid(run, "k")) }
-      if (run.consumables.length < 3) run.consumables.push(generateConsumable(rng.fork("b"), nextUid(run, "k")))
+      if (run.consumables.length < MAX_CONSUMABLES) run.consumables.push(generateConsumable(rng.fork("b"), nextUid(run, "k")))
       out = res("Le jaune luit dans la fiole.", "The yolk glows in the vial.")
       break
     case "rift:compass":

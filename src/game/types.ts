@@ -530,6 +530,7 @@ export interface EventState {
   seed: number
   result?: Loc
   resultCards?: [Card, Card]
+  resultMutation?: string
 }
 
 export type PickPurpose = "upgrade" | "remove" | "duplicate" | "replace"

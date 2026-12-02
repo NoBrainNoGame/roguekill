@@ -13,7 +13,6 @@ import {  advance,
   applyPick,
   buyShopItem,
   enterDoor,
-  MAX_CONSUMABLES,
   MIN_DECK,
   resolveEvent,
   restHeal,
@@ -23,11 +22,11 @@ import {  advance,
   takeRewardCard,
   takeRewardConsumable,
   takeRewardRelic, discardConsumable } from "../game/run"
-import { aspectName, cardDiff, cardText, FX_NAME, relicText } from "../game/text"
-import type { Aspect, AutoKind, Card, Consumable, Loc, PickPurpose, Relic, RunState } from "../game/types"
+import { aspectName, cardDiff, cardText, FX_NAME, mutationText, relicText } from "../game/text"
+import type { Aspect, AutoKind, Card, Consumable, Loc, Mutation, PickPurpose, Relic, RunState } from "../game/types"
 import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { doorTexture, glyphTexture, potionTex, relicTex, relicTexture, speciesTexture } from "../gfx/sprites"
+import { doorTexture, glyphTexture, mutationTexture, potionTex, relicTex, relicTexture, speciesTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, overlayBase, relicStrip, showDeck, showMenu } from "../ui/hud"
 import { deckReactions } from "../game/reactions"
 import { keyEventFor } from "../gen/events"
@@ -68,17 +67,17 @@ abstract class MapScene extends Scene {
     audio.setCombat(false)
     const bar = this.topBarFor()
     this.root.addChild(bar)
-    const strip = relicStrip(run, W - 60 - run.consumables.length * 24)
+    const cols = Math.min(3, run.consumables.length)
+    const strip = relicStrip(run, W - 60 - cols * 24)
     strip.position.set(10, 36)
     this.root.addChild(strip)
-    let x = W - 10
-    for (const k of [...run.consumables].reverse()) {
-      x -= 24
+    const x = W - 10 - cols * 24
+    run.consumables.forEach((k, i) => {
       const s = sprite(potionTex(k), 2, 0, 0)
-      s.position.set(x, 36)
+      s.position.set(x + (i % 3) * 24, 36 + Math.floor(i / 3) * 25)
       press(s, { tap: () => inspectConsumable(k), long: () => inspectConsumable(k) })
       this.root.addChild(s)
-    }
+    })
     const bag = sprite(itemTexture("bag"), 2, 0, 0)
     bag.position.set(x - 30, 36)
     press(bag, { tap: () => showVessel("bag"), long: () => showVessel("bag") })
@@ -90,7 +89,7 @@ abstract class MapScene extends Scene {
       this.root.addChild(badge)
     }
     this.craftReady = true
-    return 36 + Math.max(26, strip.height) + 8
+    return 36 + Math.max(run.consumables.length > 3 ? 50 : 26, strip.height) + 8
   }
 
   protected topBarFor(): Container {
@@ -1076,7 +1075,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
   if (r.consumable) {
     const k = r.consumable
     const taken = !!r.consumableTaken
-    row(potionTex(k), k.name[getLang()], run.consumables.length >= MAX_CONSUMABLES && !taken ? t("consumablesFull") : cardText(k.card, getLang()), taken, () => {
+    row(potionTex(k), k.name[getLang()], cardText(k.card, getLang()), taken, () => {
       if (taken) return
       if (takeRewardConsumable(run)) {
         audio.play("reward")
@@ -1309,7 +1308,10 @@ export class EventScene extends MapScene {
           }
           const waveCtx: Record<string, WaveCtx> = { "merchant:sell": "trade", "oracle:ask": "oracle", "oracle:stare": "oracle", "rift:enter": "rift", "rift:reach": "rift", "statue:graft": "graft" }
           if (k === "pool:drink") wavePulse("water", 3500)
-          else if (k === "pool:bathe") wavePulse("water", 3500, "water")
+          else if (k === "pool:bathe") {
+            wavePulse("water", 3500, "water")
+            mutationRevealAt = performance.now() + 3300
+          }
           else if (k === "nest:eat") wavePulse("trip", 4000)
           else if (waveCtx[k]) wavePulse("trip", 4000, waveCtx[k])
           persist()
@@ -1349,6 +1351,8 @@ export class EventScene extends MapScene {
       }
       y += 10
     }
+    const mu = e.resultMutation ? run.mutations.find((m) => m.uid === e.resultMutation) : undefined
+    if (mu) y = this.mutationReveal(mu, y)
     if (run.reward) y = renderRewardItems(this, y, this.startRoulette(`e:${run.seed}:${run.act}:${run.step}:${e.seed}`))
     const next = button(t("next"), 200, 46, () => {
       advance(run)
@@ -1357,7 +1361,48 @@ export class EventScene extends MapScene {
     next.position.set(W / 2 - 100, G.H - 62)
     this.root.addChild(next)
   }
+
+  private mutationReveal(m: Mutation, y: number): number {
+    const lang = getLang()
+    const c = new Container()
+    const ic = sprite(mutationTexture(m.icon), 6, 0.5, 0)
+    ic.position.set(0, 0)
+    const name = txt(m.name[lang], { size: 26, ax: 0.5, color: palette.accent, align: "center", wrap: W - 40 })
+    name.position.set(0, ic.height + 8)
+    c.addChild(ic, name)
+    let h = name.y + name.height + 6
+    for (const line of mutationText(m, lang)) {
+      const l = txt(line, { size: 18, ax: 0.5, align: "center", wrap: W - 50 })
+      l.position.set(0, h)
+      c.addChild(l)
+      h += l.height + 2
+    }
+    const space = G.H - 80 - y
+    c.position.set(W / 2, y + Math.max(0, (space - h) / 2))
+    this.root.addChild(c)
+    const wait = mutationRevealAt - performance.now()
+    if (wait > 0) {
+      c.alpha = 0
+      const start = mutationRevealAt
+      const tick = () => {
+        if (c.destroyed) return G.app.ticker.remove(tick)
+        const t2 = (performance.now() - start) / 500
+        if (t2 < 0) return
+        c.alpha = Math.min(1, t2)
+        c.scale.set(0.6 + 0.4 * Math.min(1, t2) + Math.sin(Math.min(1, t2) * Math.PI) * 0.12)
+        if (t2 >= 1) {
+          G.app.ticker.remove(tick)
+          audio.play("create")
+          screenFlash(palette.accent, 0.25)
+        }
+      }
+      G.app.ticker.add(tick)
+    }
+    return c.y + h + 10
+  }
 }
+
+let mutationRevealAt = 0
 
 function pickPreview(purpose: PickPurpose, card: Card, payload: Card | undefined, onConfirm: () => void, onCancel: () => void): void {
   closeInspector()

@@ -5,7 +5,7 @@ import { getLang, loc, t } from "../engine/i18n"
 import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { computeMods } from "../game/mods"
-import { MAX_DECK, STEPS_PER_ACT } from "../game/run"
+import { MAX_CONSUMABLES, MAX_DECK, STEPS_PER_ACT } from "../game/run"
 import { ASPECT_PERK, aspectName, cardText, mutationText, relicText } from "../game/text"
 import { ALL_ASPECTS, type Card, type CombatLogEntry, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
@@ -157,7 +157,7 @@ function vesselTab(run: RunState, c: Container): number {
     y += row.height + 8
   }
 
-  y = section(c, y, `${t("consumables")} ${run.consumables.length}/3`)
+  y = section(c, y, `${t("consumables")} ${run.consumables.length}/${MAX_CONSUMABLES}`)
   if (!run.consumables.length) y = para(c, y, t("noConsumable"), { color: GREY })
   for (const k of run.consumables) {
     const row = relicRow(k.icon, k.name[lang], cardText(k.card, lang), true)
