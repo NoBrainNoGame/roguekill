@@ -73,6 +73,7 @@ export class TitleScene extends Scene {
   private focus = 0
   private bgBlur = new BlurFilter({ strength: 0, quality: 3 })
   private fgBlur = new BlurFilter({ strength: 2, quality: 3 })
+  private fgSolid = new ColorMatrixFilter()
   private btnRect = new Rectangle()
   private driftRng = new Rng(Math.floor(Math.random() * 2 ** 31))
 
@@ -133,7 +134,7 @@ export class TitleScene extends Scene {
     this.root.addChild(scene)
     this.front = new Container()
     this.front.eventMode = "none"
-    this.front.filters = [this.fgBlur]
+    this.front.filters = [this.fgBlur, this.fgSolid]
     this.root.addChild(this.front)
   }
 
@@ -179,7 +180,7 @@ export class TitleScene extends Scene {
         vy = -Math.abs(vy) - 6
       }
     }
-    const base = fg ? 0.85 : 0.06 + depth * 0.28
+    const base = fg ? 1 : 0.06 + depth * 0.28
     s.alpha = base
     if (vx < 0) s.scale.x *= -1
     ;(fg ? this.front : this.back).addChild(s)
@@ -197,6 +198,9 @@ export class TitleScene extends Scene {
     this.focus = Math.max(0, Math.min(1, this.focus + (over ? 4 : -3) * dt))
     this.fgBlur.strength = 2 * (1 - this.focus)
     this.fgBlur.enabled = this.focus < 0.98
+    this.fgSolid.enabled = this.fgBlur.enabled
+    const k = 1 + 1.2 * (1 - this.focus)
+    this.fgSolid.matrix = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, k, 0]
     this.bgBlur.strength = 4 * this.focus
     this.bgBlur.enabled = this.focus > 0.02
     for (const d of [...this.drifters]) {
