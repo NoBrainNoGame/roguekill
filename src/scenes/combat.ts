@@ -42,6 +42,7 @@ import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
 import { hybridPerks, hybridText } from "../game/hybrid"
+import { KEYS } from "../game/inventory"
 import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
 import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, mutationText } from "../game/text"
@@ -612,6 +613,7 @@ export class CombatScene extends Scene {
       const [q, r] = k.split(",").map(Number)
       put({ q, r }, d.tracking ? "track" : "danger", 0.9)
     }
+    for (const u of cs.enemies) for (const it of u.intents) if (it.k === "devour") for (const h of it.cells) put(h, "fall")
     const card = this.activeCard()
     if (card) {
       const affordable = this.canAfford(card)
@@ -681,7 +683,7 @@ export class CombatScene extends Scene {
       else if (veiled) addIcon("veiled")
       else
         for (const it of its) {
-          const ICON: Record<string, string> = { strike: "strike", shoot: "shoot", lob: "lob", charge: "charge", curse: "curse", summon: "summon", guard: "guard", explode: "boom", hook: "hook", shove: "pushg", drain: "fang", blink: "blink", firebomb: "fire", heal: "heart", idle: "idle", zone: "boom", cataclysm: "skull" }
+          const ICON: Record<string, string> = { strike: "strike", shoot: "shoot", lob: "lob", charge: "charge", curse: "curse", summon: "summon", guard: "guard", explode: "boom", hook: "hook", shove: "pushg", drain: "fang", blink: "blink", firebomb: "fire", heal: "heart", idle: "idle", zone: "boom", cataclysm: "skull", devour: "skull", rewind: "reset" }
           const name = ICON[it.k] ?? "idle"
           addIcon(name)
           if ("dmg" in it) addIcon("dmg", it.dmg, "paper")
@@ -689,6 +691,7 @@ export class CombatScene extends Scene {
           else if (it.k === "heal") addIcon("heart", it.n, "paper")
           if (it.k === "firebomb") addIcon("burn", it.burn, "paper")
           if (it.k === "cataclysm") addIcon("reset", it.n, "paper")
+          if (it.k === "rewind") addIcon("idle", it.n, "paper")
           if (it.k === "curse" && it.status && it.n) addIcon(it.status, it.n, "paper")
         }
       const ord = txt(String(idx + 1), { size: 11, ay: 0.5, color: 0x8a877f })
@@ -2382,7 +2385,17 @@ export class CombatScene extends Scene {
                 ? mirrorReflecting(cs) ? (lang === "fr" ? "Reflet actif ce tour." : "Reflecting this turn.") : lang === "fr" ? "Ouvert ce tour : +50 % de dégâts." : "Open this turn: +50% damage."
                 : sp.mech === "cataclysm"
                   ? (lang === "fr" ? `Cataclysme dans ${u.cata ?? 3} tour(s). Concentration : ${cs.bossBurst ?? 0}/${focusThreshold(u)} dégâts ce tour.` : `Cataclysm in ${u.cata ?? 3} turn(s). Focus: ${cs.bossBurst ?? 0}/${focusThreshold(u)} damage this turn.`)
-                  : ""
+                  : sp.mech === "clockmaker"
+                    ? (lang === "fr" ? `Rembobinage à la fin du tour ${Math.ceil(cs.turn / 3) * 3}.` : `Rewind at the end of turn ${Math.ceil(cs.turn / 3) * 3}.`)
+                    : sp.mech === "swarm"
+                      ? (lang === "fr" ? `Fragments restants : ${cs.enemies.filter((e) => e.swarm).length}.` : `Fragments left: ${cs.enemies.filter((e) => e.swarm).length}.`)
+                      : sp.mech === "tyrant"
+                        ? cs.tyrant ? (lang === "fr" ? `Lignée opprimée : ${aspectName(cs.tyrant, lang)} (+1 coût).` : `Oppressed lineage: ${aspectName(cs.tyrant, lang)} (+1 cost).`) : (lang === "fr" ? "Aucune lignée opprimée pour l'instant." : "No lineage oppressed yet.")
+                        : sp.mech === "collector" && cs.stolen
+                          ? (lang === "fr" ? `A volé : ${cs.stolen.relic ? cs.stolen.relic.name.fr : KEYS[cs.stolen.key!].name.fr}. ${cs.turn <= 6 ? `Tue-le avant la fin du tour 6 (tour ${cs.turn}).` : "Trop tard : il la garde."}` : `Stole: ${cs.stolen.relic ? cs.stolen.relic.name.en : KEYS[cs.stolen.key!].name.en}. ${cs.turn <= 6 ? `Kill it before the end of turn 6 (turn ${cs.turn}).` : "Too late: it keeps it."}`)
+                          : sp.mech === "twins" && u.struck === cs.turn
+                            ? (lang === "fr" ? "Frappé ce tour : il n'attaquera pas." : "Hit this turn: it will not attack.")
+                            : ""
           if (state) lines.push({ text: state, size: 15, color: palette.accent })
         }
         lines.push({ text: KEYWORDS.bossKit[lang].replace("{c}", String(BALANCE.bossCarapace[this.run.act] ?? 0)), size: 15 })

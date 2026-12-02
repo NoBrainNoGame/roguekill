@@ -211,7 +211,16 @@ Chaque gardien a une **énigme** tirée parmi quatre, affichée dans sa présent
 | Carapace frontale | immunisé de face, ×2 pile dans le dos, ½ en indirect ; se tourne vers sa cible | le contourner (déplacements, portails, échange) · le détourner avec un leurre ou un clone | Souffle : cône de 3 cases devant lui |
 | Cataclysme | compte à rebours de 3 tours puis dégâts énormes hors des 3 Sanctuaires, qui changent ensuite de place | rejoindre un Sanctuaire à temps · lui infliger 15 % de ses PV en un tour pour briser sa concentration (compte remis à 3 + étourdi) | le Cataclysme lui-même |
 
-Les attaques de zone tombent un tour sur deux, puis à chaque tour en phase 2, en plus des attaques de ses comportements. L'acte 1 ne tire pas le Cataclysme.
+| Dévoreur | Mâchoires très puissantes sur les 6 cases autour de lui ; avale jusqu'à 4 cases du bord par tour (marquées un tour avant), les plus loin de lui et les plus près du héros, jusqu'à ce qu'il en reste une | rester à distance tout en évitant les cases marquées · pousser ses alliés sur les cases qui vont tomber | Mâchoires (anneau) |
+| Horloger | tous les 3 tours, récupère les PV perdus pendant les 2 tours précédents | tout garder pour le tour du rembobinage | Souffle |
+| Nuée | 4 fragments ; si un meurt sans les autres dans le même tour, les survivants grossissent de 50 % | les regrouper et frapper en zone | — |
+| Gardien des runes | sa Sentence couvre une zone autour du héros chaque tour ; les glyphes (Sanctuaires) absorbent une attaque | aller de glyphe en glyphe | Sentence (zone de rayon 2) |
+| Tyran des lignées | la lignée la plus jouée du combat coûte +1 | varier ses lignées | Rayons |
+| Collectionneur | vole une relique (ou un objet clé) au début du combat, rendue s'il meurt avant la fin du tour 6 | tout miser sur la vitesse | Onde |
+| Phare | deux faisceaux opposés qui tournent d'un cran par tour et rebondissent sur les cristaux et l'eau | rester hors de la lumière | Faisceau |
+| Jumeaux | deux gardiens à PV partagés ; celui frappé pendant ton tour n'attaque pas au suivant | choisir qui neutraliser | — |
+
+Les attaques de zone tombent un tour sur deux, puis à chaque tour en phase 2, en plus des attaques de ses comportements. L'acte 1 tire parmi Noyaux, Miroir, Carapace frontale, Dévoreur, Phare, Jumeaux et Collectionneur.
 
 ## Ennemis
 

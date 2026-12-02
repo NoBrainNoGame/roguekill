@@ -278,18 +278,77 @@ function intentsFrom(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Uni
   if (sp.tier === "boss" && !charmed) {
     const boss = bossIntent(cs, u, sp, at, target)
     if (boss) intents.push(boss)
+    intents.push(...bossExtras(cs, u, sp, at, target))
   }
   const filtered = intents.filter((i) => i.k !== "idle")
   return filtered.length ? filtered : [{ k: "idle" }]
 }
 
+export function edgeCells(cs: CombatState): Hex[] {
+  return Object.values(cs.cells)
+    .filter((cl) => cl.t !== "void" && neighbors(cl).some((n) => !cellAt(cs, n) || cellAt(cs, n)!.t === "void"))
+    .map((cl) => ({ q: cl.q, r: cl.r }))
+}
+
+export function devourPlan(cs: CombatState, boss: Hex): Hex[] {
+  const solid = Object.values(cs.cells).filter((cl) => cl.t !== "void").length
+  const room = Math.min(4, solid - 1)
+  if (room <= 0) return []
+  const hero = cs.hero.pos
+  const ok = edgeCells(cs).filter((h) => !eq(h, hero) && !eq(h, boss) && !cs.enemies.some((e) => eq(e.pos, h) && speciesOf(cs, e)?.tier === "boss"))
+  return ok.sort((a, b) => dist(b, boss) - dist(b, hero) - (dist(a, boss) - dist(a, hero))).slice(0, room)
+}
+
+function lighthouseBeam(cs: CombatState, from: Hex, d0: number): Hex[] {
+  const out: Hex[] = []
+  let h = from
+  let d = d0
+  let bounces = 0
+  for (let i = 0; i < 16; i++) {
+    const n = neighbor(h, d)
+    const cl = cellAt(cs, n)
+    if (!cl || cl.t === "rock") break
+    out.push(n)
+    h = n
+    if ((cl.t === "crystal" || cl.t === "water") && bounces < 3) {
+      d = mod6(d + 1)
+      bounces++
+    }
+  }
+  return out
+}
+
+function bossExtras(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit): Intent[] {
+  const dmg = sp.dmg + 3 + rageBonus(cs.turn + 1, cs.depth) + (u.phase2 ? 2 : 0) + (u.fury ?? 0)
+  const inBoard = (h: Hex) => !!cellAt(cs, h)
+  switch (sp.mech) {
+    case "devourer": {
+      const out: Intent[] = [{ k: "zone", pattern: "maw", cells: neighbors(at).filter(inBoard), dmg: sp.dmg * 2 + 6 + (u.fury ?? 0) }]
+      const cells = devourPlan(cs, at)
+      if (cells.length) out.push({ k: "devour", cells })
+      return out
+    }
+    case "clockmaker":
+      return [{ k: "rewind", n: 3 - (cs.turn % 3) }]
+    case "lighthouse": {
+      const d = mod6(cs.turn + (u.id.charCodeAt(1) ?? 0))
+      return [{ k: "zone", pattern: "beam", cells: [...lighthouseBeam(cs, at, d), ...lighthouseBeam(cs, at, mod6(d + 3))], dmg: dmg + 3 }]
+    }
+    case "runekeeper":
+      return [{ k: "zone", pattern: "area", cells: spiral(target.pos, 2).filter(inBoard), dmg }]
+    default:
+      return []
+  }
+}
+
 function bossIntent(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit): Intent | null {
   const dmg = sp.dmg + 3 + rageBonus(cs.turn + 1, cs.depth) + (u.phase2 ? 2 : 0) + (u.fury ?? 0)
+  if (sp.mech === "devourer" || sp.mech === "lighthouse" || sp.mech === "runekeeper" || sp.mech === "swarm" || sp.mech === "twins") return null
   if (sp.mech === "cataclysm") return { k: "cataclysm", n: u.cata ?? 3, dmg: sp.dmg * 2 + 6 }
   if (!u.phase2 && cs.turn % 2 === 1) return null
   const inBoard = (h: Hex) => !!cellAt(cs, h)
   const toward = dirTo(at, target.pos)
-  if (sp.mech === "cores") {
+  if (sp.mech === "cores" || sp.mech === "tyrant") {
     const start = toward % 2
     const cells: Hex[] = []
     for (const d of [start, start + 2, start + 4]) {
@@ -303,8 +362,8 @@ function bossIntent(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit
     }
     return { k: "zone", pattern: "rays", cells, dmg }
   }
-  if (sp.mech === "mirror") return { k: "zone", pattern: "ring", cells: spiral(at, 3).filter((h) => inBoard(h) && dist(h, at) >= 2), dmg }
-  if (sp.mech === "back") {
+  if (sp.mech === "mirror" || sp.mech === "collector") return { k: "zone", pattern: "ring", cells: spiral(at, 3).filter((h) => inBoard(h) && dist(h, at) >= 2), dmg }
+  if (sp.mech === "back" || sp.mech === "clockmaker") {
     const cells = spiral(at, 3).filter((h) => inBoard(h) && !eq(h, at) && Math.min(mod6(dirTo(at, h) - toward), mod6(toward - dirTo(at, h))) <= 1)
     return { k: "zone", pattern: "cone", cells, dmg }
   }

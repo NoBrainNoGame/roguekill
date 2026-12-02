@@ -544,7 +544,7 @@ export function tileTexture(t: Terrain, deco: number): Texture {
   })
 }
 
-export function overlayTexture(kind: "target" | "danger" | "select" | "path" | "rush" | "range" | "move" | "track" | "affect"): Texture {
+export function overlayTexture(kind: "target" | "danger" | "select" | "path" | "rush" | "range" | "move" | "track" | "affect" | "fall"): Texture {
   return cached(`ov:${kind}`, () => {
     const p = new Pix(HEX_W, HEX_H)
     for (let y = 0; y < HEX_H; y++)
@@ -571,6 +571,10 @@ export function overlayTexture(kind: "target" | "danger" | "select" | "path" | "
           case "danger":
             if (edge) p.set(x, y, C.PAPER)
             else if ((x + y) % 4 === 0 || (x + y) % 4 === 1) p.set(x, y, C.PAPER)
+            break
+          case "fall":
+            if (edge) p.set(x, y, (x + y) % 3 === 0 ? 0 : C.ACC)
+            else if ((x * 3 + y * 5) % 11 < 2 || Math.abs((x - HEX_W / 2) - (y - HEX_H / 2) * 0.6) < 1) p.set(x, y, C.ACC)
             break
           case "track":
             if (edge) p.set(x, y, C.PAPER)

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
-import { endTurn, freeMove, playCard, resetTurn } from "../src/game/combat"
+import { cardCost, createCombat, endTurn, freeMove, playCard, resetTurn } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
 import { generateCard, pickAspectForReward } from "../src/gen/cards"
-import { pickTarget } from "../src/game/ai"
+import { devourPlan, edgeCells, pickTarget, retarget } from "../src/game/ai"
 
 function setup(): RunState {
   const run = newRun(777, newMeta())
@@ -785,5 +785,113 @@ describe("loot", () => {
     cs.phase = "player"
     playCard(cs, run, card([{ k: "arsenal", n: 3 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].hp).toBe(20 - 3 - 4)
+  })
+})
+
+describe("new puzzle bosses", () => {
+  const boss = (mech: Species["mech"]) => {
+    const run = setup()
+    const cs = run.combat!
+    cs.species.t.tier = "boss"
+    cs.species.t.mech = mech
+    cs.turn = 2
+    return { run, cs }
+  }
+
+  it("devourer eats up to 4 edge cells, far from it and close to the hero, and stops at one cell", () => {
+    const { cs } = boss("devourer")
+    cs.enemies[0].pos = { q: 6, r: 1 }
+    const plan = devourPlan(cs, cs.enemies[0].pos)
+    expect(plan.length).toBe(4)
+    const edges = edgeCells(cs)
+    for (const h of plan) expect(edges.some((e) => e.q === h.q && e.r === h.r)).toBe(true)
+    expect(plan.every((h) => !(h.q === cs.hero.pos.q && h.r === cs.hero.pos.r))).toBe(true)
+    const avg = plan.reduce((s, h) => s + h.q, 0) / plan.length
+    expect(avg).toBeLessThan(2.5)
+    for (const k of Object.keys(cs.cells)) cs.cells[k].t = "void"
+    cs.cells[key(cs.hero.pos)].t = "floor"
+    cs.cells[key({ q: 6, r: 1 })].t = "floor"
+    expect(devourPlan(cs, { q: 6, r: 1 })).toEqual([])
+  })
+
+  it("devour intent drops units into the void and its maw hits all around", () => {
+    const { run, cs } = boss("devourer")
+    const b = cs.enemies[0]
+    b.pos = { q: 5, r: 1 }
+    retarget(cs, b)
+    expect(b.intents.some((i) => i.k === "devour")).toBe(true)
+    expect(b.intents.some((i) => i.k === "zone" && i.pattern === "maw")).toBe(true)
+    cs.hand = []
+    endTurn(cs, run)
+    expect(Object.values(cs.cells).filter((c) => c.t === "void").length).toBeGreaterThan(0)
+  })
+
+  it("clockmaker rewinds every 3 turns, keeping only the last turn's damage", () => {
+    const { run, cs } = boss("clockmaker")
+    const b = cs.enemies[0]
+    b.hp = b.maxHp = 100
+    b.hist = [100, 80, 60]
+    b.hp = 50
+    cs.turn = 3
+    cs.hand = []
+    b.intents = [{ k: "idle" }]
+    endTurn(cs, run)
+    expect(b.hp).toBe(90)
+  })
+
+  it("swarm fragments grow when one dies alone; twins share HP and the struck one is dazed", () => {
+    const { run, cs } = boss("swarm")
+    const a = cs.enemies[0]
+    a.swarm = true
+    const b2 = enemy("s2", 4, 1)
+    b2.swarm = true
+    cs.enemies.push(b2)
+    a.hp = 2
+    playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
+    cs.hand = []
+    b2.intents = [{ k: "idle" }]
+    endTurn(cs, run)
+    expect(b2.maxHp).toBe(30)
+    const t = boss("twins")
+    const x = t.cs.enemies[0]
+    const y = enemy("t2", 4, 1)
+    x.twin = y.id
+    y.twin = x.id
+    t.cs.enemies.push(y)
+    playCard(t.cs, t.run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
+    expect(y.hp).toBe(x.hp)
+    expect(x.struck).toBe(t.cs.turn)
+  })
+
+  it("tyrant taxes the most played lineage; collector steals and returns", () => {
+    const { run, cs } = boss("tyrant")
+    cs.tyrant = "ember"
+    const c = { ...card([{ k: "dmg", n: 1 }]), aspect: "ember" as const, cost: 1 }
+    expect(cardCost(cs, run, c)).toBe(2)
+    const run2 = newRun(11, newMeta())
+    chooseHero(run2, run2.heroChoices![0])
+    for (const b of run2.bestiary) b.boss.mech = "collector"
+    run2.relics.push({ ...run2.relics[0], uid: "stolen-me" })
+    const before = run2.relics.length
+    run2.combat = createCombat(run2, "boss", 5)
+    expect(run2.relics.length).toBe(before - 1)
+    expect(run2.combat.stolen?.relic).toBeDefined()
+  })
+
+  it("lighthouse beams bounce on crystals; runekeeper glyphs absorb a hit", () => {
+    const { cs } = boss("lighthouse")
+    const b = cs.enemies[0]
+    b.pos = { q: 3, r: 1 }
+    retarget(cs, b)
+    const z = b.intents.find((i) => i.k === "zone")
+    expect(z && z.k === "zone" && z.cells.length).toBeGreaterThan(2)
+    const r = boss("runekeeper")
+    r.cs.cells[key(r.cs.hero.pos)].t = "sanctum"
+    const k = r.cs.enemies[0]
+    k.intents = [{ k: "strike", dir: 3, dmg: 9 }]
+    r.cs.hand = []
+    const hp = r.cs.hero.hp
+    endTurn(r.cs, r.run)
+    expect(r.cs.hero.hp).toBe(hp)
   })
 })

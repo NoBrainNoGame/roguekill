@@ -8,7 +8,7 @@ import { BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery } from ".
 import { cardHasTag } from "./tags"
 import { MAX_ALLIES, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
-import { cardText, relicEffectShort, REACTION } from "./text"
+import { aspectName as aspectNameOf, cardText, relicEffectShort, REACTION } from "./text"
 import { hybridPerks, type Affliction } from "./hybrid"
 import { dropFor, inventory, RESOURCE_IDS, RESOURCES, type ResourceId } from "./inventory"
 import type { Aspect, BossMech, ReactionId, AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit, Cell } from "./types"
@@ -206,7 +206,8 @@ export function lineOfSight(cs: CombatState, a: Hex, b: Hex): boolean {
 
 export function cardCost(cs: CombatState, run: RunState, card: Card): number {
   const m = computeMods(run)
-  return Math.max(0, card.cost + (cs.cardsThisTurn === 0 && card.tpl !== "consumable" ? m.firstCardTax : 0))
+  const tyr = cs.tyrant && card.tpl !== "consumable" && cardHasAspect(card, cs.tyrant) && cs.enemies.some((e) => speciesOf(cs, e)?.mech === "tyrant") ? 1 : 0
+  return Math.max(0, card.cost + tyr + (cs.cardsThisTurn === 0 && card.tpl !== "consumable" ? m.firstCardTax : 0))
 }
 
 function trace(cs: CombatState, from: Hex, d: number, range: number, stopAtUnits = true): { path: Hex[]; impact?: Hex } {
@@ -677,6 +678,15 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     n = 0
     P("illusion : aucun dégât", "illusion: no damage")
   }
+  if (target === c.cs.hero && src.unit && speciesOf(c.cs, src.unit)?.mech === "runekeeper" && cellAt(c.cs, target.pos)?.t === "sanctum") {
+    const cl = cellAt(c.cs, target.pos)!
+    cl.t = "floor"
+    c.ev.push({ t: "terrain", at: { ...target.pos }, terrain: "floor" })
+    c.ev.push({ t: "text", at: target.pos, text: { fr: "Le glyphe te protège", en: "The glyph shields you" } })
+    clog(c, "good", (l) => (l === "fr" ? "Le glyphe absorbe l'attaque puis se brise." : "The glyph absorbs the attack, then breaks."))
+    if (!Object.values(c.cs.cells).some((x) => x.t === "sanctum")) placeSanctums(c, c.rng)
+    return 0
+  }
   if (target.side === "enemy" && !src.bypass) {
     const sp = speciesOf(c.cs, target)
     if (sp?.tier === "boss" && sp.mech) {
@@ -698,6 +708,15 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   }
   const dealt = n - blocked
   target.hp -= dealt
+  if (target.side === "enemy" && dealt > 0 && !c.enemyTurn) target.struck = c.cs.turn
+  if (target.twin) {
+    const tw = c.cs.enemies.find((e) => e.id === target.twin)
+    if (tw && tw.hp > 0) {
+      tw.hp = target.hp
+      if (dealt > 0) c.ev.push({ t: "damage", id: tw.id, amount: dealt, blocked: 0, kind: "normal" })
+      if (tw.hp <= 0) kill(c, tw, { kind: "normal", unit: src.unit })
+    }
+  }
   if (dealt > 0 && target.side === "enemy" && !c.enemyTurn && speciesOf(c.cs, target)?.mech === "cataclysm") breakFocus(c, target, dealt)
   if (src.el === "shock" && target.side === "enemy" && !c.reacting) shockReactions(c, target)
   if (blocked > 0 && target.side === "enemy" && src.unit === c.cs.hero && hasPerk(c.cs, "rust")) gainBlock(c, c.cs.hero, blocked)
@@ -751,6 +770,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
   c.ev.push({ t: "death", id: u.id, illusion: u.illusion })
   chainHook(c, "kill")
   if (u.core) coreBroken(c)
+  if (u.swarm && !c.enemyTurn) c.cs.swarmKill = c.cs.turn
   if (u.illusion) {
     c.ev.push({ t: "text", at: u.pos, text: TXT.illusion })
     triggerRelics(c, "illusion")
@@ -1904,6 +1924,8 @@ export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
       return { cells: spiral(it.cell, 1).filter((h) => cellAt(cs, h)), path: [], dmg: it.dmg }
     case "zone":
       return { cells: it.cells, path: [], dmg: it.dmg }
+    case "devour":
+      return { cells: it.cells, path: [], dmg: BALANCE.devourFall }
     case "cataclysm":
       return it.n <= 1 ? { cells: Object.values(cs.cells).filter((cl) => cl.t !== "sanctum").map((cl) => ({ q: cl.q, r: cl.r })), path: [], dmg: it.dmg } : { cells: [], path: [], dmg: 0 }
     default:
@@ -2084,6 +2106,11 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       if (it.n <= 1) fireCataclysm(c, u, it.dmg)
       else u.cata = it.n - 1
       break
+    case "devour":
+      devour(c, it.cells)
+      break
+    case "rewind":
+      break
     case "firebomb": {
       const cells = spiral(it.cell, 1).filter((h) => cellAt(cs, h))
       c.ev.push({ t: "lob", from: u.pos, to: it.cell })
@@ -2151,7 +2178,7 @@ export function breakCrystal(c: Ctx, h: Hex, bonus = 0, hpBefore?: number): void
   triggerRelics(c, "crystalBreak")
 }
 
-const ZONE_LABEL: Record<string, Loc> = { rays: { fr: "Rayons", en: "Rays" }, ring: { fr: "Onde", en: "Shockwave" }, cone: { fr: "Souffle", en: "Breath" }, rain: { fr: "Déluge", en: "Barrage" } }
+const ZONE_LABEL: Record<string, Loc> = { rays: { fr: "Rayons", en: "Rays" }, ring: { fr: "Onde", en: "Shockwave" }, cone: { fr: "Souffle", en: "Breath" }, rain: { fr: "Déluge", en: "Barrage" }, maw: { fr: "Mâchoires", en: "Maw" }, beam: { fr: "Faisceau", en: "Beam" }, area: { fr: "Sentence", en: "Sentence" } }
 
 export function mirrorReflecting(cs: CombatState): boolean {
   return cs.turn % 2 === 1
@@ -2191,7 +2218,7 @@ function bossGuard(c: Ctx, boss: Unit, mech: BossMech, n: number, src: DmgSource
       }
       return n
     }
-    case "cataclysm":
+    default:
       return n
   }
 }
@@ -2258,6 +2285,41 @@ function setupBossMech(c: Ctx, rng: Rng): void {
     boss.cata = 3
     placeSanctums(c, rng)
   }
+  if (mech === "runekeeper") placeSanctums(c, rng)
+  if (mech === "clockmaker") boss.hist = []
+  if (mech === "swarm" || mech === "twins") {
+    const sp = speciesOf(cs, boss)!
+    const copies = mech === "swarm" ? 3 : 1
+    const spots = spread(copies, [boss.pos, cs.hero.pos]).filter((h) => dist(h, cs.hero.pos) >= 2)
+    boss.leader = true
+    if (mech === "swarm") {
+      boss.swarm = true
+      boss.maxHp = boss.hp = Math.ceil(boss.maxHp / 4)
+    }
+    for (const h of spots) {
+      const u = spawnUnit(cs, sp, h, c.run)
+      u.maxHp = boss.maxHp
+      u.hp = boss.hp
+      if (mech === "swarm") u.swarm = true
+      else {
+        u.twin = boss.id
+        boss.twin = u.id
+      }
+    }
+  }
+  if (mech === "collector") {
+    const pool = c.run.relics.slice(1)
+    const keys = inventory(c.run).keys
+    if (pool.length) {
+      const r = rng.pick(pool)
+      c.run.relics.splice(c.run.relics.indexOf(r), 1)
+      cs.stolen = { relic: r }
+    } else if (keys.length) {
+      const k = rng.pick(keys)
+      keys.splice(keys.indexOf(k), 1)
+      cs.stolen = { key: k }
+    }
+  }
 }
 
 function placeSanctums(c: Ctx, rng: Rng): void {
@@ -2277,6 +2339,73 @@ function placeSanctums(c: Ctx, rng: Rng): void {
   for (const cl of picked) {
     cl.t = "sanctum"
     c.ev.push({ t: "terrain", at: cl, terrain: "sanctum" })
+  }
+}
+
+function devour(c: Ctx, cells: Hex[]): void {
+  const cs = c.cs
+  const solid = () => Object.values(cs.cells).filter((cl) => cl.t !== "void").length
+  const eaten: Hex[] = []
+  for (const h of cells) {
+    const cl = cellAt(cs, h)
+    if (!cl || cl.t === "void" || solid() <= 1) continue
+    cl.t = "void"
+    delete cl.hp
+    eaten.push({ ...h })
+    c.ev.push({ t: "terrain", at: { ...h }, terrain: "void" })
+    const v = unitAt(cs, h)
+    if (!v) continue
+    if (v === cs.hero) {
+      damage(c, v, BALANCE.devourFall, { kind: "fall" })
+      const spot = spiral(h, 4).filter((x) => canStand(cs, x)).sort((a, b) => dist(a, h) - dist(b, h))[0]
+      if (spot) {
+        c.ev.push({ t: "teleport", id: v.id, from: { ...v.pos }, to: spot })
+        v.pos = spot
+      }
+    } else if (!hasTrait(cs, v, "flying")) {
+      c.ev.push({ t: "fall", id: v.id, at: { ...h } })
+      damage(c, v, v.hp + v.block + 999, { kind: "fall" })
+    }
+  }
+  if (eaten.length) {
+    c.ev.push({ t: "blast", cells: eaten })
+    clog(c, "bad", (l) => (l === "fr" ? `Le Dévoreur avale ${eaten.length} case${eaten.length > 1 ? "s" : ""} du bord : le plateau rétrécit.` : `The Devourer swallows ${eaten.length} edge cell${eaten.length > 1 ? "s" : ""}: the board shrinks.`))
+  }
+}
+
+function bossTurnStart(c: Ctx): void {
+  const cs = c.cs
+  for (const u of [...cs.enemies]) {
+    const mech = speciesOf(cs, u)?.mech
+    if (mech === "clockmaker" && u.hist && cs.turn % 3 === 0 && u.hist.length >= 3) {
+      const back = u.hist[u.hist.length - 3]
+      const thisTurn = Math.max(0, u.hist[u.hist.length - 1] - u.hp)
+      const to = Math.min(u.maxHp, Math.max(u.hp, back - thisTurn))
+      if (to > u.hp) {
+        const gain = to - u.hp
+        u.hp = to
+        c.ev.push({ t: "text", at: u.pos, text: { fr: "Rembobinage !", en: "Rewind!" } })
+        c.ev.push({ t: "sync", id: u.id })
+        clog(c, "bad", (l) => (l === "fr" ? `L'Horloger rembobine : +${gain} PV. Seuls les dégâts de ce tour restent.` : `The Clockmaker rewinds: +${gain} HP. Only this turn's damage stays.`))
+      }
+    }
+  }
+  if (cs.swarmKill === cs.turn) {
+    const alive = cs.enemies.filter((e) => e.swarm && e.hp > 0)
+    for (const e of alive) {
+      const g = Math.ceil(e.maxHp * 0.5)
+      e.maxHp += g
+      e.hp += g
+      c.ev.push({ t: "text", at: e.pos, text: { fr: "La nuée se reforme", en: "The swarm reforms" } })
+      c.ev.push({ t: "sync", id: e.id })
+    }
+    if (alive.length) clog(c, "bad", (l) => (l === "fr" ? `Un fragment est tombé seul : les ${alive.length} autres grossissent de 50 %.` : `A fragment fell alone: the other ${alive.length} grow by 50%.`))
+  }
+  for (const u of cs.enemies) {
+    if (!u.twin || u.struck !== cs.turn) continue
+    u.intents = [{ k: "idle" }]
+    c.ev.push({ t: "text", at: u.pos, text: { fr: "Sonné", en: "Dazed" } })
+    clog(c, "good", (l) => (l === "fr" ? `${unitName(cs, u, l)} a été frappé ce tour : il ne peut pas attaquer.` : `${unitName(cs, u, l)} was hit this turn: it cannot attack.`))
   }
 }
 
@@ -2378,7 +2507,11 @@ export function chainHook(c: Ctx, kind: string): void {
 function lineageRhythm(c: Ctx, card: Card): void {
   const cs = c.cs
   cs.turnAspects ??= {}
-  for (const a of cardAspects(card)) if (a !== "neutral") cs.turnAspects[a] = (cs.turnAspects[a] ?? 0) + 1
+  cs.aspectCounts ??= {}
+  for (const a of cardAspects(card)) if (a !== "neutral") {
+    cs.turnAspects[a] = (cs.turnAspects[a] ?? 0) + 1
+    cs.aspectCounts[a] = (cs.aspectCounts[a] ?? 0) + 1
+  }
   const keys = Object.keys(cs.turnAspects)
   if (!cs.harmony && keys.length >= 3) {
     cs.harmony = true
@@ -2736,6 +2869,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   c.ev.push({ t: "phase", side: "enemy" })
   c.enemyTurn = true
   clog(c, "info", (l) => (l === "fr" ? "— Tour ennemi —" : "— Enemy turn —"))
+  bossTurnStart(c)
 
   for (const u of [...cs.enemies]) {
     u.block = 0
@@ -2769,7 +2903,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
     if (hasTrait(cs, u, "regen")) heal(c, u, 2 + c.run.act)
     if (u.summonCd && u.summonCd > 0) u.summonCd -= 1
     const sp = speciesOf(cs, u)!
-    if (sp.tier === "boss" && !u.phase2 && u.hp <= u.maxHp / 2) {
+    if (sp.tier === "boss" && !u.phase2 && u.hp <= u.maxHp / 2 && (u.leader || (!u.swarm && !u.twin))) {
       u.phase2 = true
       c.ev.push({ t: "text", at: u.pos, text: TXT.phase2 })
       clog(c, "bad", (l) => (l === "fr" ? `${unitName(cs, u, l)} entre en phase 2 : ses attaques gagnent +2.` : `${unitName(cs, u, l)} enters phase 2: its attacks gain +2.`))
@@ -2786,7 +2920,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   }
   for (const u of [...cs.enemies]) planAndMove(c, u)
   for (const u of cs.enemies) {
-    if (speciesOf(cs, u)?.tier !== "boss") continue
+    if (speciesOf(cs, u)?.tier !== "boss" || u.swarm) continue
     const n = BALANCE.bossCarapace[c.run.act] ?? 0
     if (n > 0) gainBlock(c, u, n)
   }
@@ -2838,6 +2972,14 @@ function startPlayerTurn(c: Ctx): void {
   cs.cardsThisTurn = 0
   cs.turnPos = { ...cs.hero.pos }
   cs.bossBurst = 0
+  for (const u of cs.enemies) if (u.hist) u.hist.push(u.hp)
+  if (cs.enemies.some((e) => speciesOf(cs, e)?.mech === "tyrant") && cs.aspectCounts) {
+    const top = Object.entries(cs.aspectCounts).sort((a, b) => b[1] - a[1])[0]
+    if (top && top[0] !== cs.tyrant) {
+      cs.tyrant = top[0]
+      clog(c, "bad", (l) => (l === "fr" ? `Le Tyran opprime la lignée ${aspectNameOf(top[0], l)} : ses cartes coûtent +1.` : `The Tyrant oppresses the ${aspectNameOf(top[0], l)} lineage: its cards cost +1.`))
+    }
+  }
   cs.chainSet = []
   cs.chainTier = 0
   cs.turnAspects = {}

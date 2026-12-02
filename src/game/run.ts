@@ -247,6 +247,13 @@ export function winCombat(run: RunState): void {
   }
   if (rng.chance(cs.kind === "normal" ? 0.25 : 0.5)) reward.consumable = generateConsumable(rng, nextUid(run, "k"))
   const loot = { res: { ...(cs.loot ?? {}) }, keys: [] as KeyId[] }
+  if (cs.stolen) {
+    if (cs.turn <= 6) {
+      if (cs.stolen.relic) run.relics.push(cs.stolen.relic)
+      if (cs.stolen.key) loot.keys.push(cs.stolen.key)
+      journal(run, "trophy", "good", (l) => (l === "fr" ? "Le Collectionneur rend ce qu'il avait volé." : "The Collector returns what it stole."))
+    } else journal(run, "skull", "bad", (l) => (l === "fr" ? "Le Collectionneur emporte son butin dans la mort." : "The Collector takes its loot to the grave."))
+  }
   if (cs.kind === "boss") loot.keys.push("seal")
   else if (cs.kind === "elite" && rng.chance(0.35)) loot.keys.push(rng.pick(CRAFTABLE))
   for (const r of Object.keys(loot.res) as ResourceId[]) addRes(run, r, loot.res[r] ?? 0)

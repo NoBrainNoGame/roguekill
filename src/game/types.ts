@@ -302,8 +302,9 @@ export type Trait =
 export type Tier = "minion" | "normal" | "elite" | "boss"
 export const REACTION_IDS = ["electrocute", "steam", "wildfire", "prism", "cauterize", "collapse", "mine", "moltenglass", "mangrove", "stalker"] as const
 export type ReactionId = (typeof REACTION_IDS)[number]
-export type BossMech = "cores" | "mirror" | "back" | "cataclysm"
-export const BOSS_MECHS: BossMech[] = ["cores", "mirror", "back", "cataclysm"]
+export type BossMech = "cores" | "mirror" | "back" | "cataclysm" | "devourer" | "clockmaker" | "swarm" | "runekeeper" | "tyrant" | "collector" | "lighthouse" | "twins"
+export const BOSS_MECHS: BossMech[] = ["cores", "mirror", "back", "cataclysm", "devourer", "clockmaker", "swarm", "runekeeper", "tyrant", "collector", "lighthouse", "twins"]
+export const BOSS_MECHS_ACT1: BossMech[] = ["cores", "mirror", "back", "devourer", "lighthouse", "twins", "collector"]
 
 export interface Species {
   id: string
@@ -335,8 +336,10 @@ export type Intent =
   | { k: "blink"; cell: Hex }
   | { k: "firebomb"; cell: Hex; dmg: number; burn: number }
   | { k: "heal"; target: string; n: number }
-  | { k: "zone"; cells: Hex[]; dmg: number; pattern: "rays" | "ring" | "cone" | "rain" }
+  | { k: "zone"; cells: Hex[]; dmg: number; pattern: "rays" | "ring" | "cone" | "rain" | "maw" | "beam" | "area" }
   | { k: "cataclysm"; n: number; dmg: number }
+  | { k: "devour"; cells: Hex[] }
+  | { k: "rewind"; n: number }
   | { k: "idle" }
 
 export interface Unit {
@@ -348,6 +351,11 @@ export interface Unit {
   core?: boolean
   cata?: number
   collapsed?: boolean
+  hist?: number[]
+  swarm?: boolean
+  twin?: string
+  struck?: number
+  leader?: boolean
   pos: Hex
   hp: number
   maxHp: number
@@ -454,6 +462,10 @@ export interface CombatState {
   storedMoves?: number
   turnPos?: Hex
   bossBurst?: number
+  stolen?: { relic?: Relic; key?: import("./inventory").KeyId }
+  tyrant?: string
+  aspectCounts?: Record<string, number>
+  swarmKill?: number
   loot?: Partial<Record<import("./inventory").ResourceId, number>>
   chainSet?: string[]
   chainTier?: number
