@@ -347,6 +347,7 @@ export interface Unit {
   side: "hero" | "enemy" | "ally"
   auto?: AutoKind
   power?: number
+  lvl?: number
   species?: string
   core?: boolean
   cata?: number

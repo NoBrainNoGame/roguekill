@@ -2507,8 +2507,8 @@ export class CombatScene extends Scene {
     const u = unitAt(cs, h)
     const cell = cellAt(cs, h)
     if (u && u.side === "ally" && u.auto) {
-      const p = (u.power ?? 0) + computeMods(this.run).automatonPower
-      const bottom = inspect(AUTO[u.auto].name[lang], [`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}`, { text: autoDesc(u.auto, p, lang), color: palette.accent }, { text: KEYWORDS.automaton[lang], color: 0xa9a59b, size: 15 }], { icon: automatonTexture(u.auto), iconScale: 3 })
+      const p = (u.power ?? 0) + computeMods(this.run).automatonPower + (u.lvl ?? 1) - 1
+      const bottom = inspect(`${AUTO[u.auto].name[lang]} ${"★".repeat(u.lvl ?? 1)}`, [`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}`, { text: autoDesc(u.auto, p, lang, u.lvl ?? 1), color: palette.accent }, { text: KEYWORDS.automaton[lang], color: 0xa9a59b, size: 15 }], { icon: automatonTexture(u.auto), iconScale: 3 })
       this.inspectCell(h, bottom + 6)
       return
     }

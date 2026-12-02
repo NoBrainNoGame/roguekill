@@ -10,6 +10,7 @@ export interface AutoDef {
   base: number
   per: number
   glyph: string
+  up: Loc
 }
 
 export const MAX_ALLIES = 4
@@ -23,6 +24,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 3,
     per: 2.4,
     glyph: "shoot",
+    up: L("+1 portée de tir", "+1 shot range"),
   },
   grapple: {
     name: L("Grappin", "Grapple"),
@@ -32,6 +34,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 3,
     per: 2,
     glyph: "pullg",
+    up: L("+1 portée", "+1 range"),
   },
   repulsor: {
     name: L("Répulseur", "Repulsor"),
@@ -41,6 +44,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 3,
     per: 2.2,
     glyph: "pushg",
+    up: L("repousse de 1 case de plus", "pushes 1 more cell"),
   },
   aegis: {
     name: L("Égide", "Aegis"),
@@ -50,6 +54,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 3,
     per: 1.6,
     glyph: "guard",
+    up: L("+1 rayon d'action", "+1 radius"),
   },
   mender: {
     name: L("Soigneur", "Mender"),
@@ -59,6 +64,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 3.5,
     per: 3,
     glyph: "heart",
+    up: L("+1 rayon d'action", "+1 radius"),
   },
   drone: {
     name: L("Drone", "Drone"),
@@ -68,6 +74,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 2,
     per: 2,
     glyph: "strike",
+    up: L("+1 déplacement", "+1 move"),
   },
   decoy: {
     name: L("Leurre", "Decoy"),
@@ -77,6 +84,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 1,
     per: 0.5,
     glyph: "lure",
+    up: L("+3 PV max de plus", "+3 more max HP"),
   },
   clone: {
     name: L("Clone", "Clone"),
@@ -86,6 +94,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 2.5,
     per: 2,
     glyph: "ghost",
+    up: L("frappe aussi un 2e ennemi au contact", "also hits a 2nd adjacent enemy"),
   },
   salamander: {
     name: L("Salamandre", "Salamander"),
@@ -95,6 +104,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 3,
     per: 2,
     glyph: "fire",
+    up: L("+1 déplacement", "+1 move"),
   },
   golem: {
     name: L("Golem de cristal", "Crystal golem"),
@@ -104,6 +114,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 4,
     per: 2.2,
     glyph: "crystal",
+    up: L("repousse de 1 case de plus", "pushes 1 more cell"),
   },
   bramble: {
     name: L("Ronce", "Bramble"),
@@ -113,6 +124,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 3.5,
     per: 2.2,
     glyph: "leaf",
+    up: L("touche aussi à 2 cases", "also reaches 2 cells"),
   },
   spring: {
     name: L("Source", "Spring"),
@@ -122,6 +134,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 3,
     per: 2.2,
     glyph: "drop",
+    up: L("inonde à 2 cases", "floods 2 cells around"),
   },
   coil: {
     name: L("Bobine", "Coil"),
@@ -131,6 +144,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 3.5,
     per: 2.6,
     glyph: "spark",
+    up: L("+1 Arc électrique à sa Chaîne d'éclairs", "+1 Arc to its Chain lightning"),
   },
   shade: {
     name: L("Ombre portée", "Shade"),
@@ -140,6 +154,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 3,
     per: 2.2,
     glyph: "blink",
+    up: L("frappe 2 fois", "strikes twice"),
   },
   singularity: {
     name: L("Singularité", "Singularity"),
@@ -149,6 +164,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 4,
     per: 2,
     glyph: "pullg",
+    up: L("+1 portée d'attraction", "+1 pull range"),
   },
   totem: {
     name: L("Totem sismique", "Quake totem"),
@@ -158,6 +174,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     base: 4,
     per: 3,
     glyph: "boom",
+    up: L("+1 rayon", "+1 radius"),
   },
 }
 
@@ -169,6 +186,13 @@ export function autoStat(k: AutoKind, n: number, lang: Lang): string {
   return AUTO[k].stat[lang].replace("{n}", String(n))
 }
 
-export function autoDesc(k: AutoKind, n: number | string, lang: Lang): string {
-  return AUTO[k].desc[lang].replace(/\{n\}/g, String(n))
+export const MAX_AUTO_LEVEL = 3
+
+export function autoDesc(k: AutoKind, n: number | string, lang: Lang, lvl = 1): string {
+  const base = AUTO[k].desc[lang].replace(/\{n\}/g, String(n))
+  const up = AUTO[k].up[lang]
+  const tune = lang === "fr"
+    ? ` Accordage : niveau ${lvl}/${MAX_AUTO_LEVEL}. Finis ton tour collé à lui pour monter d'un niveau (+1 puissance, +2 PV max, ${up}).`
+    : ` Tuning: level ${lvl}/${MAX_AUTO_LEVEL}. End your turn next to it to raise its level (+1 power, +2 max HP, ${up}).`
+  return base + tune
 }

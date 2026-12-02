@@ -295,3 +295,11 @@ Le jeu commence volontairement simple et s'enrichit en jouant (`src/game/unlocks
 ## Musical scale per act
 
 Each act has a root (A, G, E) and a default scale (natural minor, Phrygian, Phrygian dominant). From the menu, a piano screen lets the player pick any of 15 heptatonic scales per act. Every melodic part (background, combat, chests, jingles, outros, act sting) is expressed in scale degrees or remapped degree by degree from the default scale, so the whole act follows the choice. The choice is stored in the settings.
+
+## Automaton tuning (levels)
+
+At the end of the player's turn, every automaton next to the hero gains one level (max 3). Each level gives +1 power, +2 max HP (+5 for the decoy) and a kind-specific bonus (coil: +1 Arc on its Chain lightning, turret: +1 range, repulsor/golem: push 1 further, aegis/mender/totem: +1 radius, drone/salamander: +1 move, clone: hits a second enemy, shade: strikes twice, bramble/spring: reach 2 cells, singularity: +1 pull range, grapple: +1 range). The level shows as stars in the unit inspector.
+
+## Diagonal aiming
+
+Shot and beam cards can aim on the 6 half-directions between hex axes. A diagonal only contains the cells exactly on it (one every 2 cells of distance), never a zigzag.

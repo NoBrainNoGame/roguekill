@@ -6,7 +6,7 @@ import { generateArena, WALKABLE } from "../gen/terrain"
 import { planEnemy, retarget } from "./ai"
 import { BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery } from "./balance"
 import { cardHasTag } from "./tags"
-import { MAX_ALLIES, AUTO } from "./automata"
+import { MAX_ALLIES, MAX_AUTO_LEVEL, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
 import { aspectName as aspectNameOf, cardText, relicEffectShort, REACTION } from "./text"
 import { hybridPerks, type Affliction } from "./hybrid"
@@ -2940,6 +2940,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   if (cs.phase !== "player") return done(c)
   if (cs.allies?.length) {
     for (const a of [...cs.allies]) tickStatuses(c, a)
+    tuneAllies(c)
     alliesAct(c)
     if (cs.phase !== "player") return done(c)
   }
@@ -3298,14 +3299,30 @@ function nearestEnemy(cs: CombatState, from: Hex, filter: (e: Unit) => boolean =
     .sort((a, b) => dist(a.pos, from) - dist(b.pos, from) || a.hp - b.hp)[0]
 }
 
+function tuneAllies(c: Ctx): void {
+  const cs = c.cs
+  for (const a of cs.allies ?? []) {
+    if (a.hp <= 0 || !a.auto || dist(a.pos, cs.hero.pos) !== 1 || (a.lvl ?? 1) >= MAX_AUTO_LEVEL) continue
+    a.lvl = (a.lvl ?? 1) + 1
+    const extra = a.auto === "decoy" ? 5 : 2
+    a.maxHp += extra
+    a.hp += extra
+    c.ev.push({ t: "text", at: a.pos, text: { fr: `Niveau ${a.lvl} !`, en: `Level ${a.lvl}!` } })
+    c.ev.push({ t: "heal", id: a.id, amount: extra })
+    const lv = a.lvl
+    clog(c, "good", (l) => (l === "fr" ? `Accordage : ${unitName(cs, a, l)} passe niveau ${lv} (+1 puissance, +${extra} PV max, ${AUTO[a.auto!].up.fr}).` : `Tuning: ${unitName(cs, a, l)} reaches level ${lv} (+1 power, +${extra} max HP, ${AUTO[a.auto!].up.en}).`))
+  }
+}
+
 function alliesAct(c: Ctx, only?: Unit): void {
   const cs = c.cs
   for (const a of only ? [only] : [...(cs.allies ?? [])]) {
     if (a.hp <= 0 || !cs.allies!.includes(a) || cs.phase !== "player") continue
-    const p = (a.power ?? 0) + c.mods.automatonPower
+    const lv = (a.lvl ?? 1) - 1
+    const p = (a.power ?? 0) + c.mods.automatonPower + lv
     switch (a.auto) {
       case "turret": {
-        const e = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) <= 4 && lineOfSight(cs, a.pos, x.pos))
+        const e = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) <= 4 + lv && lineOfSight(cs, a.pos, x.pos))
         if (!e) break
         c.ev.push({ t: "projectile", from: a.pos, to: e.pos, enemy: false })
         damage(c, e, p, { kind: "normal", from: a.pos, unit: a })
@@ -3315,7 +3332,7 @@ function alliesAct(c: Ctx, only?: Unit): void {
         let best: { e: Unit; d: number } | null = null
         for (let d = 0; d < 6; d++) {
           let h = a.pos
-          for (let i = 0; i < 5; i++) {
+          for (let i = 0; i < 5 + lv; i++) {
             h = neighbor(h, d)
             const cell = cellAt(cs, h)
             if (!cell || isBlockingTerrain(cell.t)) break
@@ -3338,24 +3355,24 @@ function alliesAct(c: Ctx, only?: Unit): void {
         for (const e of adj) {
           const d = dirTo(a.pos, e.pos)
           damage(c, e, p, { kind: "normal", from: a.pos, unit: a })
-          if (e.hp > 0) pushUnit(c, e, d, 1)
+          if (e.hp > 0) pushUnit(c, e, d, 1 + lv)
         }
         break
       }
       case "aegis": {
-        if (dist(cs.hero.pos, a.pos) <= 2) gainBlock(c, cs.hero, p)
-        for (const o of cs.allies ?? []) if (dist(o.pos, a.pos) <= 2) gainBlock(c, o, p)
+        if (dist(cs.hero.pos, a.pos) <= 2 + lv) gainBlock(c, cs.hero, p)
+        for (const o of cs.allies ?? []) if (dist(o.pos, a.pos) <= 2 + lv) gainBlock(c, o, p)
         break
       }
       case "mender":
-        if (dist(cs.hero.pos, a.pos) <= 2) heal(c, cs.hero, p)
+        if (dist(cs.hero.pos, a.pos) <= 2 + lv) heal(c, cs.hero, p)
         break
       case "drone": {
         const target = nearestEnemy(cs, a.pos)
         if (!target) break
         let pos = a.pos
         const path: Hex[] = [pos]
-        for (let i = 0; i < 2 && dist(pos, target.pos) > 1; i++) {
+        for (let i = 0; i < 2 + lv && dist(pos, target.pos) > 1; i++) {
           const next = neighbors(pos)
             .filter((h) => canStand(cs, h))
             .sort((x, y) => dist(x, target.pos) - dist(y, target.pos))[0]
@@ -3377,16 +3394,18 @@ function alliesAct(c: Ctx, only?: Unit): void {
       case "decoy":
         break
       case "clone": {
-        const adj = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) === 1)
-        if (!adj) break
-        c.ev.push({ t: "attack", id: a.id, dir: dirTo(a.pos, adj.pos) })
-        damage(c, adj, p, { kind: "normal", from: a.pos, unit: a })
+        const adjs = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) === 1).slice(0, lv > 0 ? 2 : 1)
+        if (!adjs.length) break
+        c.ev.push({ t: "attack", id: a.id, dir: dirTo(a.pos, adjs[0].pos) })
+        grouped(c, () => {
+          for (const adj of adjs) damage(c, adj, p, { kind: "normal", from: a.pos, unit: a })
+        })
         break
       }
       case "salamander": {
         const target = nearestEnemy(cs, a.pos)
         if (!target) break
-        const path = allyStep(c, a, target.pos, 2)
+        const path = allyStep(c, a, target.pos, 2 + lv)
         for (const h of path.slice(0, -1)) {
           const cl = cellAt(cs, h)
           if (cl?.t === "floor" && !unitAt(cs, h)) {
@@ -3402,17 +3421,17 @@ function alliesAct(c: Ctx, only?: Unit): void {
         if (!adj) break
         c.ev.push({ t: "attack", id: a.id, dir: dirTo(a.pos, adj.pos) })
         damage(c, adj, p, { kind: "normal", from: a.pos, unit: a })
-        if (adj.hp > 0) pushUnit(c, adj, dirTo(a.pos, adj.pos), 1)
+        if (adj.hp > 0) pushUnit(c, adj, dirTo(a.pos, adj.pos), 1 + lv)
         break
       }
       case "bramble":
-        for (const e of cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) === 1)) {
+        for (const e of cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) <= (lv > 0 ? 2 : 1))) {
           damage(c, e, p, { kind: "normal", from: a.pos, unit: a })
           if (e.hp > 0) rootUnit(c, e)
         }
         break
       case "spring":
-        for (const h of neighbors(a.pos)) {
+        for (const h of spiral(a.pos, lv > 0 ? 2 : 1).filter((x) => !eq(x, a.pos))) {
           const cl = cellAt(cs, h)
           if (cl?.t === "ember") douse(c, h)
           else if (cl?.t === "floor") {
@@ -3426,9 +3445,18 @@ function alliesAct(c: Ctx, only?: Unit): void {
         const e = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) <= 3)
         if (!e) break
         const links: { u: Unit; from: Hex }[] = [{ u: e, from: { ...a.pos } }]
-        for (let i = 0; i < links.length; i++) {
-          const src = links[i].u
-          for (const v of cs.enemies) if (v.hp > 0 && dist(v.pos, src.pos) <= 1 && !links.some((l) => l.u === v)) links.push({ u: v, from: { ...src.pos } })
+        const reach = 1 + lv
+        for (;;) {
+          let best: { v: Unit; from: Unit; d: number } | null = null
+          for (const v of cs.enemies) {
+            if (v.hp <= 0 || links.some((l) => l.u === v)) continue
+            for (const l of links) {
+              const d = dist(v.pos, l.u.pos)
+              if (d <= reach && (!best || d < best.d)) best = { v, from: l.u, d }
+            }
+          }
+          if (!best) break
+          links.push({ u: best.v, from: { ...best.from.pos } })
         }
         chainStrike(c, links, p, { kind: "normal", unit: a, indirect: true, el: "shock", label: { fr: "Chaîne d'éclairs", en: "Chain lightning" } })
         break
@@ -3444,19 +3472,22 @@ function alliesAct(c: Ctx, only?: Unit): void {
         }
         c.ev.push({ t: "attack", id: a.id, dir: dirTo(a.pos, weak.pos) })
         damage(c, weak, p, { kind: "normal", from: a.pos, unit: a })
+        if (lv > 0 && weak.hp > 0) damage(c, weak, p, { kind: "normal", from: a.pos, unit: a })
         break
       }
       case "singularity": {
-        const far = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) >= 2 && dist(x.pos, a.pos) <= 3).sort((x, y) => dist(x.pos, a.pos) - dist(y.pos, a.pos))
+        const far = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) >= 2 && dist(x.pos, a.pos) <= 3 + lv).sort((x, y) => dist(x.pos, a.pos) - dist(y.pos, a.pos))
         for (const e of far) pushUnit(c, e, dirTo(e.pos, a.pos), 1, { pull: true, stopAt: a.pos })
         for (const e of cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) === 1)) damage(c, e, p, { kind: "normal", unit: a, indirect: true })
         break
       }
       case "totem": {
-        const near = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) <= 2)
+        const near = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) <= 2 + lv)
         if (!near.length) break
-        c.ev.push({ t: "blast", cells: spiral(a.pos, 2).filter((h) => cellAt(cs, h)) })
-        for (const e of near) damage(c, e, p, { kind: "normal", unit: a, indirect: true })
+        c.ev.push({ t: "blast", cells: spiral(a.pos, 2 + lv).filter((h) => cellAt(cs, h)) })
+        grouped(c, () => {
+          for (const e of near) damage(c, e, p, { kind: "normal", unit: a, indirect: true })
+        })
         break
       }
     }

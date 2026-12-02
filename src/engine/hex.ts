@@ -74,7 +74,7 @@ export function rayCells(from: Hex, d12: number, n: number): Hex[] {
     return out
   }
   const v = DIAGS[(d - 1) / 2]
-  for (let i = 1; i <= n; i++) out.push(cubeRound(from.q + (v.q * i) / 2 + 1e-6, from.r + (v.r * i) / 2 + 1e-6))
+  for (let i = 1; 2 * i <= n; i++) out.push({ q: from.q + v.q * i, r: from.r + v.r * i })
   return out
 }
 
@@ -82,8 +82,9 @@ export function rayDir(from: Hex, to: Hex): number | null {
   const n = dist(from, to)
   if (n === 0) return null
   for (const d of [0, 2, 4, 6, 8, 10, 1, 3, 5, 7, 9, 11]) {
-    const last = rayCells(from, d, n)[n - 1]
-    if (last.q === to.q && last.r === to.r) return d
+    const cells = rayCells(from, d, n)
+    const last = cells[cells.length - 1]
+    if (last && last.q === to.q && last.r === to.r) return d
   }
   return null
 }
