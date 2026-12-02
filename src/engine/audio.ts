@@ -36,11 +36,26 @@ const AMB_IDLE = 0.5
 const AMB_COMBAT = 0.22
 const ACT_BPM = [172, 182, 194]
 const AMB_BPM = [0, 84, 98]
-const ACT_SCALES = [
-  [1, 1.122, 1.189, 1.335, 1.5, 1.587, 1.782],
-  [1, 1.059, 1.189, 1.335, 1.5, 1.587, 1.782],
-  [1, 1.059, 1.26, 1.335, 1.5, 1.587, 1.782],
+export const SCALES: { id: string; fr: string; en: string; s: number[] }[] = [
+  { id: "major", fr: "Majeur", en: "Major", s: [0, 2, 4, 5, 7, 9, 11] },
+  { id: "aeolian", fr: "Mineur naturel", en: "Natural minor", s: [0, 2, 3, 5, 7, 8, 10] },
+  { id: "dorian", fr: "Dorien", en: "Dorian", s: [0, 2, 3, 5, 7, 9, 10] },
+  { id: "phrygian", fr: "Phrygien", en: "Phrygian", s: [0, 1, 3, 5, 7, 8, 10] },
+  { id: "lydian", fr: "Lydien", en: "Lydian", s: [0, 2, 4, 6, 7, 9, 11] },
+  { id: "mixolydian", fr: "Mixolydien", en: "Mixolydian", s: [0, 2, 4, 5, 7, 9, 10] },
+  { id: "locrian", fr: "Locrien", en: "Locrian", s: [0, 1, 3, 5, 6, 8, 10] },
+  { id: "harmonic", fr: "Mineur harmonique", en: "Harmonic minor", s: [0, 2, 3, 5, 7, 8, 11] },
+  { id: "melodic", fr: "Mineur mélodique", en: "Melodic minor", s: [0, 2, 3, 5, 7, 9, 11] },
+  { id: "phrygdom", fr: "Phrygien dominant", en: "Phrygian dominant", s: [0, 1, 4, 5, 7, 8, 10] },
+  { id: "lyddom", fr: "Lydien dominant", en: "Lydian dominant", s: [0, 2, 4, 6, 7, 9, 10] },
+  { id: "doubleharm", fr: "Double harmonique", en: "Double harmonic", s: [0, 1, 4, 5, 7, 8, 11] },
+  { id: "hungarian", fr: "Hongrois mineur", en: "Hungarian minor", s: [0, 2, 3, 6, 7, 8, 11] },
+  { id: "neapolitan", fr: "Napolitain mineur", en: "Neapolitan minor", s: [0, 1, 3, 5, 7, 8, 11] },
+  { id: "persian", fr: "Persan", en: "Persian", s: [0, 1, 4, 5, 6, 8, 11] },
 ]
+export const DEFAULT_SCALES = ["aeolian", "phrygian", "phrygdom"]
+export const ACT_ROOT_SEMI = [9, 7, 4]
+const scaleById = (id: string) => (SCALES.find((x) => x.id === id) ?? SCALES[1]).s
 const JINGLES = new Set<Sfx>(["reward", "relic", "create", "door"])
 
 class Synth {
@@ -74,6 +89,7 @@ class Synth {
   private nextAmbBeat = 0
   private ambBeat = 0
   enabled = true
+  private scaleIds: (string | null)[] = [null, null, null]
 
   unlock(): void {
     if (!this.ctx) {
@@ -620,10 +636,47 @@ class Synth {
     for (let i = 0; i < n; i++) this.voice(type, f, t + i * gap, dur, peak * Math.pow(0.42, i), { cutoff: cutoff * Math.pow(0.7, i), attack: 0.006 })
   }
 
+  setScales(ids: (string | null)[]): void {
+    this.scaleIds = [0, 1, 2].map((i) => ids[i] ?? null)
+  }
+
+  scaleOf(act: number): number[] {
+    return scaleById(this.scaleIds[act] ?? DEFAULT_SCALES[act])
+  }
+
+  currentAct(): number {
+    return this.actIdx()
+  }
+
+  previewScale(act: number, id: string): number {
+    if (!this.ctx || !this.enabled) return 0
+    const sc = scaleById(id)
+    const base = ([55, 49, 41.2][act] ?? 55) * 8
+    const gap = 0.16
+    for (let i = 0; i <= 7; i++) {
+      const semi = sc[i % 7] + (i === 7 ? 12 : 0)
+      this.pad("triangle", base * Math.pow(2, semi / 12), 0.45, 0.07, 0.01, i * gap)
+    }
+    ;[0, 2, 4].forEach((d, i) => this.pad("sine", base * Math.pow(2, sc[d] / 12) / 2, 1.4, 0.04, 0.05, 8 * gap + i * 0.02))
+    return gap
+  }
+
   private goaScale(deg: number, act = this.actIdx()): number {
-    const sc = ACT_SCALES[act]
+    const sc = this.scaleOf(act)
     const o = Math.floor(deg / 7)
-    return sc[((deg % 7) + 7) % 7] * Math.pow(2, o)
+    return Math.pow(2, o + sc[((deg % 7) + 7) % 7] / 12)
+  }
+
+  private fit(m: number, act = this.actIdx()): number {
+    const id = this.scaleIds[act]
+    if (!id || id === DEFAULT_SCALES[act]) return m
+    const semi = Math.round(12 * Math.log2(m))
+    const oct = Math.floor(semi / 12)
+    const pc = semi - oct * 12
+    const def = scaleById(DEFAULT_SCALES[act])
+    let idx = def.indexOf(pc)
+    if (idx < 0) idx = def.reduce((b, v, i) => (Math.abs(v - pc) < Math.abs(def[b] - pc) ? i : b), 0)
+    return Math.pow(2, oct + scaleById(id)[idx] / 12)
   }
 
   private n(deg: number, oct = 3): number {
@@ -655,7 +708,7 @@ class Synth {
     if (st % 4 === 0) return
     const ctx = this.ctx!
     const run = [[1, 1, 1], [1, 1, 1.059], [1, 1.26, 1], [1, 1, 2]][(bar + (st >> 2)) % 4]
-    const m = run[(st % 4) - 1]
+    const m = this.fit(run[(st % 4) - 1])
     const o = ctx.createOscillator()
     o.type = "sawtooth"
     o.frequency.setValueAtTime(this.root() * m, t)
@@ -693,7 +746,7 @@ class Synth {
     const accent = st % 4 === 0 || st === 7 || st === 13
     const o = ctx.createOscillator()
     o.type = "sawtooth"
-    o.frequency.setValueAtTime(this.root() * 4 * seq[st], t)
+    o.frequency.setValueAtTime(this.root() * 4 * this.fit(seq[st]), t)
     const f = ctx.createBiquadFilter()
     f.type = "lowpass"
     f.Q.value = 16
@@ -748,8 +801,9 @@ class Synth {
         { 0: 1, 2: 1.059, 4: 1, 6: 1.414, 8: 1, 10: 1.059, 12: 1.189, 14: 1.414 },
       ],
     ]
-    const m = BANKS[this.actIdx()][this.bassVar][st]
-    if (!m) return
+    const raw = BANKS[this.actIdx()][this.bassVar][st]
+    if (!raw) return
+    const m = this.fit(raw)
     const ctx = this.ctx!
     const base = this.root() * m
     const reese = this.bassVar === 2
@@ -797,7 +851,7 @@ class Synth {
       ],
     ][this.actIdx()]
     const seq = seqs[(bar >> 2) % seqs.length]
-    const m = seq[(fast ? st : st >> 1) % seq.length]
+    const m = this.fit(seq[(fast ? st : st >> 1) % seq.length])
     const ctx = this.ctx!
     const o = ctx.createOscillator()
     o.type = (["triangle", "square", "sawtooth"] as OscillatorType[])[this.actIdx()]
@@ -837,7 +891,7 @@ class Synth {
     for (const m of ch) {
       const o = ctx.createOscillator()
       o.type = "sawtooth"
-      o.frequency.value = this.root() * 4 * m
+      o.frequency.value = this.root() * 4 * this.fit(m)
       o.detune.value = (Math.random() - 0.5) * 12
       const f = ctx.createBiquadFilter()
       f.type = "lowpass"
@@ -927,7 +981,7 @@ class Synth {
       for (const m of [[1, 1.19, 1.5], [1, 1.335, 1.5], [1, 1.26, 1.5]][A]) {
         const o = ctx.createOscillator()
         o.type = "triangle"
-        o.frequency.value = base * m
+        o.frequency.value = base * this.fit(m)
         const g = ctx.createGain()
         g.gain.setValueAtTime(0, t)
         g.gain.linearRampToValueAtTime(0.008 * amt, t + 0.02)
@@ -1008,7 +1062,7 @@ class Synth {
       for (const m of ch) {
         const o = ctx.createOscillator()
         o.type = (["triangle", "sine", "sine"] as OscillatorType[])[A]
-        o.frequency.value = root * m
+        o.frequency.value = root * this.fit(m)
         o.detune.value = (Math.random() - 0.5) * (8 + sour * 40)
         const f = ctx.createBiquadFilter()
         f.type = "lowpass"
@@ -1025,7 +1079,7 @@ class Synth {
     if (A === 0 && now >= this.nextBell) {
       this.nextBell = now + 1.6 + Math.random() * 3.2
       const penta = [1, 1.122, 1.335, 1.5, 1.782, 2, 2.244, 2.67]
-      const m = penta[Math.floor(Math.random() * penta.length)]
+      const m = this.fit(penta[Math.floor(Math.random() * penta.length)])
       const o = ctx.createOscillator()
       o.type = "sine"
       o.frequency.value = root * 4 * m * (sour > 0.3 && Math.random() < sour ? 1.06 : 1)
@@ -1103,8 +1157,7 @@ class Synth {
       const st = i % 8
       const bar = Math.floor(i / 8)
       if (st === 0 || st === 4) this.ambNote("sine", this.root() * 2, t, 0.5, st === 0 ? 0.07 : 0.045, this.root() * 1.4)
-      const third = A === 2 ? 1.26 : 1.189
-      const arp = [[1, 1.5, 2, 1.059], [1.059, 1.587, 2.118, 1.5], [1, third, 1.5, 2], [0.891, 1.335, 1.782, 1.059]][bar % 4]
+      const arp = [[0, 4, 7, 1], [1, 5, 8, 4], [0, 2, 4, 7], [-1, 3, 6, 1]][bar % 4].map((d) => this.goaScale(d))
       if (A === 2) {
         if ([1, 0, 1, 1, 0, 1, 1, 1][st]) this.ambNote(st % 2 ? "sawtooth" : "triangle", root * 2 * arp[st % 4], t, eighth * 1.6, st % 2 ? 0.012 : 0.022)
       } else if ([1, 0, 1, 0, 1, 0, 0, 1][st]) this.ambNote("triangle", root * 2 * arp[st % 4], t, eighth * 2.2, 0.018)

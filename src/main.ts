@@ -14,6 +14,8 @@ import { EndScene, HeroSelectScene, RevealScene, TitleScene } from "./scenes/men
 import * as runlib from "./game/run"
 import * as combatlib from "./game/combat"
 import * as fx from "./ui/screenfx"
+import { showMenu } from "./ui/hud"
+import { showScales } from "./ui/scales"
 
 async function boot(): Promise<void> {
   await Promise.all([document.fonts.load("16px VT323"), document.fonts.load("16px Silkscreen")]).catch(() => undefined)
@@ -21,6 +23,7 @@ async function boot(): Promise<void> {
   G.settings = loadSettings()
   setLang(G.settings.lang ?? detectLang())
   audio.setEnabled(G.settings.sound)
+  audio.setScales(G.settings.scales ?? [])
   setHaptics(G.settings.haptics)
   const run = loadRun()
   if (run && run.version === 1 && !run.ended) G.run = run
@@ -60,7 +63,7 @@ async function boot(): Promise<void> {
   runner.start()
   void screenFor
   document.getElementById("boot")?.remove()
-  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx, audio } })
+  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx, audio, showMenu, showScales } })
 }
 
 registerSW({ immediate: true })

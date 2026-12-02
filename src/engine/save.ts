@@ -8,6 +8,7 @@ export interface Settings {
   extraTop: number
   showStats: boolean
   hue?: number | null
+  scales?: (string | null)[]
 }
 
 const K_RUN = "roguekill.run.v1"

@@ -291,3 +291,7 @@ Le jeu commence volontairement simple et s'enrichit en jouant (`src/game/unlocks
 ## Craft prompt
 - Whenever a map screen settles (no roll running, no overlay) and a key item becomes craftable, a modal shows the item, its recipe and owned amounts, with "Craft" and "Keep the resources".
 - Each item prompts once while it stays craftable (`run.craftAck`); it prompts again only after dropping below the recipe and reaching it again.
+
+## Musical scale per act
+
+Each act has a root (A, G, E) and a default scale (natural minor, Phrygian, Phrygian dominant). From the menu, a piano screen lets the player pick any of 15 heptatonic scales per act. Every melodic part (background, combat, chests, jingles, outros, act sting) is expressed in scale degrees or remapped degree by degree from the default scale, so the whole act follows the choice. The choice is stored in the settings.

@@ -14,6 +14,7 @@ import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { mutationTexture, potionTexture, relicTex } from "../gfx/sprites"
 import { showVessel } from "./vessel"
 import { showCodex } from "./codex"
+import { showScales } from "./scales"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, hpBar, inspect, inspectAspect, inspectCard, type InspectLine, sprite, txt } from "./kit"
 
 export function inspectRelic(r: RunState["relics"][number]): void {
@@ -185,7 +186,7 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
   head.position.set(W / 2, 22)
   layer.addChild(head)
   let y = 70
-  const count = 8 + (run && run.deck.length ? 1 : 0) + (run ? 2 : 0)
+  const count = 9 + (run && run.deck.length ? 1 : 0) + (run ? 2 : 0)
   const step = Math.max(34, Math.min(50, Math.floor((G.H - 110 - y) / count)))
   const add = (label: string, fn: () => void, accent = false, icon?: string) => {
     const b = button(label, 240, step - 8, fn, { accent, size: step < 44 ? 17 : undefined, icon })
@@ -217,6 +218,11 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     close()
     showMenu(onTitle, onAbandon, extra)
   }, false, G.settings.sound ? "note" : "mute")
+  const customScales = (G.settings.scales ?? []).some((x) => x)
+  add(t("scaleMenu", { v: customScales ? t("scaleCustom") : t("auto") }), () => {
+    close()
+    showScales(() => showMenu(onTitle, onAbandon, extra))
+  }, false, "piano")
   add(t("haptics", { v: G.settings.haptics ? t("on") : t("off") }), () => {
     G.settings.haptics = !G.settings.haptics
     setHaptics(G.settings.haptics)
