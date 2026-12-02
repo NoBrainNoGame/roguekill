@@ -1853,8 +1853,7 @@ export class CombatScene extends Scene {
     this.shake(won ? (boss ? 9 : 5) : 8)
     if (focus) this.spawn(this.zoomTo(() => focus, won ? 1.25 : 1.35, 220, won ? 900 : 1300, 400))
     if (won) rainbowPulse(boss ? 3200 : 1800)
-    const held = won ? this.heldBanner(t("victoryCombat")) : null
-    if (!won) this.banner(t("gameOver"), 2000)
+    const held = this.heldBanner(won ? t("victoryCombat") : t("gameOver"))
     this.sceneLog(`✦ ${won ? t("victoryCombat") : t("gameOver")} — ${why}`, won ? "good" : "bad")
     audio.combatEnd(won)
     audio.play(won ? "reward" : "death")
@@ -1863,7 +1862,7 @@ export class CombatScene extends Scene {
       triggerGlitch(1, 700)
     }
     await this.play(new Wait(won ? 900 : 1300))
-    if (held) await held()
+    await held()
     if (won) winCombat(this.run)
     else loseCombat(this.run)
     persist()
