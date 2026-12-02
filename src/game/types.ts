@@ -133,6 +133,9 @@ export type Effect =
   | { k: "rewind" }
   | { k: "breach"; n: number }
   | { k: "syncopate" }
+  | { k: "loot"; n: number }
+  | { k: "salvage"; n: number }
+  | { k: "arsenal"; n: number }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"
@@ -171,6 +174,7 @@ export type StatKey =
   | "healBonus"
   | "corruptionPerCombat"
   | "backstabBonus"
+  | "lootBonus"
   | "lowHpAttack"
   | "corruptionAttack"
   | "automatonPower"
@@ -449,6 +453,7 @@ export interface CombatState {
   storedMoves?: number
   turnPos?: Hex
   bossBurst?: number
+  loot?: Partial<Record<import("./inventory").ResourceId, number>>
   chainSet?: string[]
   chainTier?: number
   turnAspects?: Record<string, number>
@@ -493,6 +498,7 @@ export interface EventChoice {
   label: Loc
   hint: Loc
   disabled?: boolean
+  need?: import("./inventory").KeyId
 }
 
 export interface EventState {
@@ -508,6 +514,7 @@ export interface EventState {
 export type PickPurpose = "upgrade" | "remove" | "duplicate" | "replace"
 
 export interface RewardState {
+  loot?: { res: Partial<Record<import("./inventory").ResourceId, number>>; keys: import("./inventory").KeyId[] }
   cards: Card[]
   relics: Relic[]
   gold: number
@@ -591,5 +598,6 @@ export interface RunState {
   depth?: number
   legacy?: Legacy
   cardTpls?: import("../gen/cards").TplDesc[]
+  inventory?: import("./inventory").Inventory
   insight?: import("./unlocks").InsightBreakdown
 }

@@ -10,6 +10,7 @@ import { MAX_ALLIES, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
 import { cardText, relicEffectShort, REACTION } from "./text"
 import { hybridPerks, type Affliction } from "./hybrid"
+import { dropFor, inventory, RESOURCE_IDS, RESOURCES, type ResourceId } from "./inventory"
 import type { Aspect, BossMech, ReactionId, AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit, Cell } from "./types"
 
 export type GameEvent =
@@ -76,6 +77,7 @@ export interface Ctx {
   reacting?: boolean
   hit?: { total: number; base: number; parts: Loc[] }
   fxNote?: Loc
+  cardLoot?: number
 }
 
 export interface Snap {
@@ -223,12 +225,12 @@ function trace(cs: CombatState, from: Hex, d: number, range: number, stopAtUnits
 
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
-const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "fortune", "runeearth", "magnet", "ricochet", "hunt", "breach"].includes(e.k))
+const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "fortune", "runeearth", "magnet", "ricochet", "hunt", "breach", "arsenal"].includes(e.k))
 const isTargetAt = (cs: CombatState, card: Card, h: Hex) => isEnemyAt(cs, h) || (hurtsCrystals(card) && isCrystalAt(cs, h))
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
-const hasUnitEffect = (card: Card) => card.effects.some((e) => ["breach", "magnet", "ricochet", "dice", "hunt", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
+const hasUnitEffect = (card: Card) => card.effects.some((e) => ["arsenal", "breach", "magnet", "ricochet", "dice", "hunt", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
 
-const ENEMY_FX = new Set(["breach", "magnet", "ricochet", "dice", "hunt", "tremor", "aftershock", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "weaken", "inferno", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
+const ENEMY_FX = new Set(["arsenal", "breach", "magnet", "ricochet", "dice", "hunt", "tremor", "aftershock", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "weaken", "inferno", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
 const COST_FX = new Set(["selfdmg", "corrupt"])
 
 export function needsEnemyInArea(card: Card): boolean {
@@ -753,6 +755,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     c.ev.push({ t: "text", at: u.pos, text: TXT.illusion })
     triggerRelics(c, "illusion")
   } else {
+    if (!u.core) dropLoot(c, u)
     c.run.stats.kills += 1
     if (src.kind === "fall") {
       c.run.stats.voidKills += 1
@@ -1041,7 +1044,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   const chainBonus = cs.cardsThisTurn
   const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
   const bonus = chain ? chain.n * chainBonus : 0
-  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "chord", "moonward", "vanish", "waltz", "magnet", "ricochet", "hunt", "breach"].includes(e.k))
+  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "chord", "moonward", "vanish", "waltz", "magnet", "ricochet", "hunt", "breach", "arsenal"].includes(e.k))
   const power = usesPower ? (cs.empower ?? 0) : 0
   if (power) cs.empower = 0
   const atk = attackBonusNow(cs, run, c.mods) + ((cs.veil ?? 0) > 0 && hasPerk(cs, "shadow") ? 3 : 0)
@@ -1110,6 +1113,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   if (card.target.kind === "nova") c.ev.push({ t: "blast", cells })
 
   let dealtTotal = 0
+  c.cardLoot = card.effects.reduce((n, e) => n + (e.k === "loot" ? e.n : 0), 0) || undefined
   const selfBlast = card.target.kind === "cell" && !!card.target.radius && cells.some((h) => eq(h, hero.pos))
   const ghosts: Card[] = []
   for (const e of card.effects) {
@@ -1527,6 +1531,17 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           pushUnit(c, u, pushDir.get(u) ?? dirTo(hero.pos, u.pos), win ? e.n * 3 : e.n, { byHero: true })
         }
         break
+      case "loot":
+        break
+      case "salvage":
+        for (let i = 0; i < e.n; i++) gainLoot(c, c.rng.pick([...RESOURCE_IDS]), 1, hero.pos)
+        break
+      case "arsenal": {
+        const keys = inventory(c.run).keys.length
+        c.fxNote = { fr: `+${2 * keys} Arsenal (${keys} objet${keys > 1 ? "s" : ""} clé${keys > 1 ? "s" : ""})`, en: `+${2 * keys} Arsenal (${keys} key item${keys > 1 ? "s" : ""})` }
+        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + 2 * keys, { kind: "normal", from: attackFrom, unit: hero, indirect })
+        break
+      }
       case "breach":
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect, pierce: true, label: { fr: "Brèche", en: "Breach" } })
         break
@@ -1679,6 +1694,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       c.ev.push({ t: "draw", n: 1 })
     }
   }
+  c.cardLoot = undefined
   if (!card.effects.some((e) => e.k === "replay")) cs.lastPlayed = card
   if (!fromConsumable) {
     if (card.ghost) {
@@ -2291,7 +2307,7 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   return u
 }
 
-const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "frenzy", "ambush", "resonance", "silver", "discharge", "dissolve", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "tremor", "aftershock", "waltz", "magnet", "ricochet", "hunt", "breach"])
+const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "frenzy", "ambush", "resonance", "silver", "discharge", "dissolve", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "tremor", "aftershock", "waltz", "magnet", "ricochet", "hunt", "breach", "arsenal"])
 
 export function isAreaCard(card: Card): boolean {
   const k = card.target.kind
@@ -2492,6 +2508,24 @@ function enteredWater(c: Ctx, u: Unit): void {
   if (u.hp <= 0 || u.burn <= 0 || !onWater(c.cs, u)) return
   u.burn = 0
   steam(c, u.pos)
+}
+
+function gainLoot(c: Ctx, r: ResourceId, n: number, at: Hex): void {
+  const cs = c.cs
+  cs.loot ??= {}
+  cs.loot[r] = (cs.loot[r] ?? 0) + n
+  c.ev.push({ t: "text", at, text: { fr: `+${n} ${RESOURCES[r].name.fr}`, en: `+${n} ${RESOURCES[r].name.en}` } })
+}
+
+function dropLoot(c: Ctx, u: Unit): void {
+  const sp = speciesOf(c.cs, u)
+  if (!sp) return
+  const d = dropFor(sp.behaviors, sp.traits, sp.tier, c.rng.next())
+  const extra = (c.cardLoot ?? 0) + c.mods.lootBonus
+  if (!d && !extra) return
+  const res = d?.res ?? c.rng.pick([...RESOURCE_IDS])
+  gainLoot(c, res, (d?.n ?? 0) + extra, u.pos)
+  clog(c, "good", (l) => (l === "fr" ? `Butin : ${unitName(c.cs, u, l)} lâche ${(d?.n ?? 0) + extra} ${RESOURCES[res].name.fr}.` : `Loot: ${unitName(c.cs, u, l)} drops ${(d?.n ?? 0) + extra} ${RESOURCES[res].name.en}.`))
 }
 
 function setTerrainUnder(c: Ctx, h: Hex, t: Terrain): void {

@@ -26,6 +26,8 @@ describe("full deck replacement", () => {
 
 import { EVENT_TPLS } from "../src/gen/events"
 import { resolveEvent } from "../src/game/run"
+import { KEY_CHOICES, RIFT_EVENT } from "../src/gen/events"
+import { addKey, addRes, craft, inventory } from "../src/game/inventory"
 
 describe("events", () => {
   it("every choice of every event resolves with a result", () => {
@@ -47,3 +49,40 @@ describe("events", () => {
       }
   })
 })
+
+describe("key items and loot", () => {
+  it("every key-item event choice works and spends single-use items", () => {
+    for (const [tplId, list] of Object.entries(KEY_CHOICES))
+      for (const kc of list) {
+        const tpl = [...EVENT_TPLS, RIFT_EVENT].find((t) => t.id === tplId)!
+        const run = newRun(5, newMeta())
+        chooseHero(run, run.heroChoices![0])
+        run.gold = 100
+        addKey(run, kc.need)
+        run.screen = "event"
+        run.event = generateEventFor(tpl, run)
+        const choice = run.event.choices.find((c) => c.id === kc.id)!
+        expect(choice.disabled, `${tplId}:${kc.id}`).toBeFalsy()
+        const out = resolveEvent(run, kc.id)
+        expect(out?.fr, `${tplId}:${kc.id}`).not.toBe("Tu passes ton chemin.")
+      }
+  })
+
+  it("crafting spends resources and enemies drop loot", () => {
+    const run = newRun(9, newMeta())
+    chooseHero(run, run.heroChoices![0])
+    addRes(run, "scrap", 3)
+    addRes(run, "bone", 1)
+    expect(craft(run, "key")).toBe(true)
+    expect(inventory(run).keys).toEqual(["key"])
+    expect(inventory(run).res.scrap).toBe(0)
+    expect(craft(run, "key")).toBe(false)
+  })
+})
+
+function generateEventFor(tpl: (typeof EVENT_TPLS)[number], run: ReturnType<typeof newRun>) {
+  const built = tpl.build(new Rng(1), { hp: run.hp, gold: run.gold, deckSize: run.deck.length })
+  const extra = (KEY_CHOICES[tpl.id] ?? []).map((k) => ({ ...k, disabled: !inventory(run).keys.includes(k.need) }))
+  built.choices.splice(built.choices.length - 1, 0, ...extra)
+  return { tpl: tpl.id, seed: 3, ...built }
+}

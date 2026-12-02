@@ -36,6 +36,7 @@ const STAT_NOUNS: Record<string, Loc[]> = {
   burnBonus: [L("Soufflet", "Bellows"), L("Silex", "Flint")],
   startBlock: [L("Cuirasse", "Cuirass"), L("Carapace", "Carapace")],
   backstabBonus: [L("Stylet", "Stiletto"), L("Couteau", "Knife")],
+  lootBonus: [L("Besace", "Satchel"), L("Sac de pillard", "Looter's bag")],
   healBonus: [L("Baume", "Balm"), L("Herbier", "Herbarium")],
 }
 

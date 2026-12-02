@@ -1,3 +1,5 @@
+import { engraveCard, engraveOptions, ENGRAVE_STEPS, type EngraveState, type FxDef } from "../gen/cards"
+import { addKey, addRes, CRAFTABLE, inventory, KEYS, resText, takeKey, type KeyId, type ResourceId } from "./inventory"
 import { Rng, seedFrom } from "../engine/rng"
 import { composeTemplates, generateCard, pickAspectForReward, rollRarity, type TplDesc, upgradeCard } from "../gen/cards"
 import { generateBestiary } from "../gen/enemies"
@@ -8,7 +10,7 @@ import { BALANCE } from "./balance"
 import { cardSupported, relicSupported } from "./synergy"
 import { fxUnlocked } from "./unlocks"
 import { createCombat } from "./combat"
-import { aspectName, cardArchetype } from "./text"
+import { aspectName, cardArchetype, cardText } from "./text"
 import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
 import { type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
@@ -165,7 +167,7 @@ export function enterDoor(run: RunState, index: number): void {
       break
     case "event":
     case "rift":
-      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length }, d.type === "rift")
+      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys }, d.type === "rift")
       run.screen = "event"
       {
         const ev = run.event
@@ -239,6 +241,15 @@ export function winCombat(run: RunState): void {
     run.hp = Math.min(run.maxHp, run.hp + healAmt)
   }
   if (rng.chance(cs.kind === "normal" ? 0.25 : 0.5)) reward.consumable = generateConsumable(rng, nextUid(run, "k"))
+  const loot = { res: { ...(cs.loot ?? {}) }, keys: [] as KeyId[] }
+  if (cs.kind === "boss") loot.keys.push("seal")
+  else if (cs.kind === "elite" && rng.chance(0.35)) loot.keys.push(rng.pick(CRAFTABLE))
+  for (const r of Object.keys(loot.res) as ResourceId[]) addRes(run, r, loot.res[r] ?? 0)
+  for (const k of loot.keys) addKey(run, k)
+  if (Object.keys(loot.res).length || loot.keys.length) {
+    reward.loot = loot
+    journal(run, "gold", "good", (l) => `${l === "fr" ? "Butin" : "Loot"} : ${[resText(loot.res, l), ...loot.keys.map((k) => KEYS[k].name[l])].filter(Boolean).join(", ")}`)
+  }
   run.reward = reward
   delete run.combat
   run.screen = "reward"
@@ -450,6 +461,18 @@ export function buyShopItem(run: RunState, index: number): boolean {
   return true
 }
 
+export function finishEngraving(run: RunState, card: Card, choiceId: string): void {
+  const e = run.event
+  if (!e) return
+  if (choiceId === "carve") run.gold -= 30
+  card.uid = nextUid(run, "c")
+  run.deck.push(card)
+  const res: Loc = { fr: "Le graveur souffle sur la carte encore chaude. Elle est à toi.", en: "The engraver blows on the still-warm card. It is yours." }
+  journal(run, "deck", "good", (l) => `${l === "fr" ? "Carte gravée" : "Card engraved"} : ${cardText(card, l)}`)
+  e.result = res
+  e.choices = []
+}
+
 export function resolveEvent(run: RunState, choiceId: string): Loc | null {
   const e = run.event
   if (!e) return null
@@ -649,6 +672,108 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       out = res("Ton bras revient. Pas tout à fait le même.", "Your arm comes back. Not quite the same.")
       break
     }
+    case "engraver:carve":
+    case "engraver:master": {
+      const st: EngraveState = {}
+      const o = { heroAspects: run.aspects, unlocked: unlockedAspects(run.unlocked), fxOk: (d: FxDef) => fxUnlocked(run.unlocked, d.id, d.aspect) }
+      for (const step of ENGRAVE_STEPS) {
+        const opts = engraveOptions(rng.fork(step), step, st, o)
+        const v = opts[0]
+        if (v === undefined) continue
+        if (step === "cost") st.cost = Number(v)
+        else (st as Record<string, unknown>)[step] = v
+      }
+      const card = engraveCard(st, { uid: "tmp", rarity: choiceId === "master" ? "epic" : "rare", seed: e.seed })
+      if (card) {
+        finishEngraving(run, card, choiceId)
+        return e.result ?? null
+      }
+      out = res("Le burin glisse. Rien n'est gravé.", "The chisel slips. Nothing is engraved.")
+      break
+    }
+    case "altar:seal":
+      takeKey(run, "seal")
+      run.reward = { cards: [], relics: [newRelic(run, rng, "epic")], gold: 0 }
+      out = res("Le dieu reconnaît le sceau et s'incline.", "The god recognizes the seal and bows.")
+      break
+    case "pool:fill":
+      takeKey(run, "vial")
+      run.hp = Math.min(run.maxHp, run.hp + 10)
+      run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng.fork("a"), nextUid(run, "k")) }
+      if (run.consumables.length < 3) run.consumables.push(generateConsumable(rng.fork("b"), nextUid(run, "k")))
+      out = res("La fiole se remplit d'étoiles. (+10 PV)", "The vial fills with stars. (+10 HP)")
+      break
+    case "hermit:heart": {
+      takeKey(run, "heart")
+      run.maxHp += 6
+      run.hp += 6
+      for (let k = 0; k < 3; k++) {
+        const cands = run.deck.filter((c) => !c.upgraded)
+        if (!cands.length) break
+        const c = rng.pick(cands)
+        const i = run.deck.indexOf(c)
+        run.deck[i] = upgradeCard(c)
+        logUpgrade(run, c, run.deck[i])
+        if (k === 0) e.resultCards = [c, run.deck[i]]
+      }
+      out = res("Ses mains prennent le cœur et façonnent tes cartes. (+6 PV max)", "Its hands take the heart and shape your cards. (+6 max HP)")
+      break
+    }
+    case "merchant:trade":
+      takeKey(run, "heart")
+      run.gold += 90
+      run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
+      out = res("Ses yeux brillent. Marché conclu. (+90 éclats)", "Its eyes gleam. Deal. (+90 shards)")
+      break
+    case "mirror:light":
+    case "pilgrim:kin":
+      run.reward = { cards: rewardCards(run, rng, 3, true, "epic"), relics: [], gold: 0 }
+      out = choiceId === "light" ? res("La lumière révèle ce que le reflet cachait.", "The light reveals what the reflection hid.") : res("Il te prend pour l'un des siens et ouvre sa besace.", "He takes you for one of his own and opens his satchel.")
+      break
+    case "statue:mask":
+      run.hp = Math.min(run.maxHp, run.hp + 6)
+      run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+      out = res("La statue te reconnaît et te tend une offrande. (+6 PV)", "The statue recognizes you and holds out an offering. (+6 HP)")
+      break
+    case "dice:loaded":
+      run.gold += 80
+      run.reward = { cards: [], relics: [newRelic(run, rng)], gold: 0 }
+      out = res("Six. Évidemment. (+80 éclats)", "Six. Obviously. (+80 shards)")
+      break
+    case "chest:unlock":
+      takeKey(run, "key")
+      run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
+      out = res("La clé tourne en grinçant. Le coffre s'ouvre.", "The key turns with a creak. The chest opens.")
+      break
+    case "forge:seal": {
+      takeKey(run, "seal")
+      for (let k = 0; k < 4; k++) {
+        const cands = run.deck.filter((c) => !c.upgraded)
+        if (!cands.length) break
+        const c = rng.pick(cands)
+        const i = run.deck.indexOf(c)
+        run.deck[i] = upgradeCard(c)
+        logUpgrade(run, c, run.deck[i])
+        if (k === 0) e.resultCards = [c, run.deck[i]]
+      }
+      out = res("Le sceau fond dans la forge. Quatre cartes en ressortent plus fortes.", "The seal melts into the forge. Four cards come out stronger.")
+      break
+    }
+    case "oracle:lantern":
+      run.maxHp += 8
+      run.hp = run.maxHp
+      out = res("Sous la lumière, elle n'a plus rien à cacher. (+8 PV max, soin complet)", "Under the light, she has nothing left to hide. (+8 max HP, full heal)")
+      break
+    case "nest:yolk":
+      takeKey(run, "vial")
+      run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng.fork("a"), nextUid(run, "k")) }
+      if (run.consumables.length < 3) run.consumables.push(generateConsumable(rng.fork("b"), nextUid(run, "k")))
+      out = res("Le jaune luit dans la fiole.", "The yolk glows in the vial.")
+      break
+    case "rift:compass":
+      run.reward = { cards: [], relics: [newRelic(run, rng, "epic")], gold: 0 }
+      out = res("L'aiguille ne tremble pas. Tu ressors indemne, les mains pleines.", "The needle never trembles. You come out unharmed, hands full.")
+      break
     default:
       out = res("Tu passes ton chemin.", "You move on.")
   }

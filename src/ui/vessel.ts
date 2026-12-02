@@ -9,12 +9,16 @@ import { MAX_DECK, STEPS_PER_ACT } from "../game/run"
 import { ASPECT_PERK, aspectName, cardText, mutationText, relicText } from "../game/text"
 import { ALL_ASPECTS, type Card, type CombatLogEntry, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { glyphTexture, heroTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { glyphTexture, heroTexture, itemTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { canCraft, craft, CRAFTABLE, inventory, KEYS, RESOURCE_IDS, RESOURCES, type KeyId, type ResourceId } from "../game/inventory"
+import { audio } from "../engine/audio"
+import { persist } from "../engine/services"
+import type { Texture } from "pixi.js"
 import { inspectRelic, overlayBase } from "./hud"
 import { threatLabel } from "../scenes/map"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, hpBar, inspectCard, sprite, txt } from "./kit"
 
-export type VesselTab = "vessel" | "deck" | "relics" | "journal"
+export type VesselTab = "vessel" | "deck" | "relics" | "bag" | "journal"
 
 const GREY = 0xa9a59b
 
@@ -32,15 +36,16 @@ export function showVessel(tab: VesselTab = "vessel"): void {
     ["vessel", t("vessel")],
     ["deck", `${t("deck")} ${run.deck.length}`],
     ["relics", `${t("relics")} ${run.relics.length + run.mutations.length}`],
+    ["bag", getLang() === "fr" ? "Sac" : "Bag"],
     ["journal", t("journal")],
   ]
-  const tw = (W - 16 - 12) / 4
+  const tw = (W - 16 - 16) / 5
   tabs.forEach(([id, label], i) => {
     const b = button(label, tw, 36, () => {
       if (id === tab) return
       close()
       showVessel(id)
-    }, { accent: id === tab, size: 16 })
+    }, { accent: id === tab, size: 14 })
     b.position.set(8 + i * (tw + 4), 8)
     layer.addChild(b)
   })
@@ -61,6 +66,10 @@ export function showVessel(tab: VesselTab = "vessel"): void {
   if (tab === "vessel") h = vesselTab(run, content)
   else if (tab === "deck") h = deckTab(run, content)
   else if (tab === "journal") h = journalTab(run, content)
+  else if (tab === "bag") h = bagTab(run, content, () => {
+    close()
+    showVessel("bag")
+  })
   else h = relicsTab(run, content)
   content.hitArea = new Rectangle(0, 0, W, Math.max(viewH, h))
   let scrollY = 0
@@ -325,6 +334,52 @@ function journalTab(run: RunState, c: Container): number {
     }
     c.addChild(g, tt)
     y += tt.height + 6
+  }
+  return y + 10
+}
+
+function bagTab(run: RunState, c: Container, reopen: () => void): number {
+  const lang = getLang()
+  const fr = lang === "fr"
+  const inv = inventory(run)
+  let y = 4
+  const itemRow = (tex: Texture, name: string, desc: string, x0 = 12) => {
+    const s = sprite(tex, 3, 0, 0)
+    s.position.set(x0, y)
+    c.addChild(s)
+    const n = txt(name, { size: 17, color: PAPER })
+    n.position.set(x0 + 40, y)
+    c.addChild(n)
+    const d = txt(desc, { size: 14, color: GREY, wrap: W - x0 - 64, lineHeight: 13 })
+    d.position.set(x0 + 40, y + 18)
+    c.addChild(d)
+    y += Math.max(34, 20 + d.height) + 8
+  }
+  y = section(c, y, fr ? `Objets clés (${inv.keys.length})` : `Key items (${inv.keys.length})`)
+  if (!inv.keys.length) y = para(c, y, fr ? "Aucun. Fabrique-les à la table de craft, ou arrache-les aux élites et aux gardiens. Avec le bon objet, certains événements révèlent un choix plus profond." : "None. Craft them at the table below, or tear them from elites and guardians. With the right item, some events reveal a deeper choice.", { color: GREY, size: 15 }) + 6
+  const counts = new Map<KeyId, number>()
+  for (const k of inv.keys) counts.set(k, (counts.get(k) ?? 0) + 1)
+  for (const [k, n] of counts) itemRow(itemTexture(k), `${KEYS[k].name[lang]}${n > 1 ? ` ×${n}` : ""}`, KEYS[k].desc[lang])
+  y = section(c, y + 4, fr ? "Ressources" : "Resources")
+  y = para(c, y, fr ? "Les ennemis en lâchent en mourant, selon leur nature." : "Enemies drop them when they die, depending on their nature.", { color: GREY, size: 14 }) + 4
+  for (const r of RESOURCE_IDS) itemRow(itemTexture(r), `${RESOURCES[r].name[lang]} : ${inv.res[r] ?? 0}`, RESOURCES[r].desc[lang])
+  y = section(c, y + 4, fr ? "Table de craft" : "Crafting table")
+  const inCombat = !!run.combat
+  if (inCombat) y = para(c, y, fr ? "Impossible de fabriquer pendant un combat." : "You cannot craft during a combat.", { color: 0xff6a6a, size: 14 }) + 4
+  for (const k of CRAFTABLE) {
+    const rec = KEYS[k].recipe!
+    const cost = (Object.keys(rec) as ResourceId[]).map((r) => `${rec[r]} ${RESOURCES[r].name[lang]}`).join(" + ")
+    const ok = canCraft(run, k) && !inCombat
+    const y0 = y
+    itemRow(itemTexture(k), KEYS[k].name[lang], `${cost}\n${KEYS[k].desc[lang]}`)
+    const b = button(fr ? "Fabriquer" : "Craft", 96, 30, () => {
+      if (!craft(run, k)) return
+      audio.play("create")
+      persist()
+      reopen()
+    }, { size: 14, disabled: !ok })
+    b.position.set(W - 108, y0)
+    c.addChild(b)
   }
   return y + 10
 }

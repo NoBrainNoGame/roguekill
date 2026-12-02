@@ -65,6 +65,7 @@ type ScalKey =
   | "ricochet"
   | "hunt"
   | "breach"
+  | "arsenal"
 
 interface Scal {
   s: ScalKey
@@ -92,7 +93,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach"])
+const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach", "arsenal"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -184,6 +185,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   ricochet: 1.6,
   hunt: 1.4,
   breach: 1.3,
+  arsenal: 1.25,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -261,6 +263,10 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 3
     case "zap":
       return 1.6 * e.n
+    case "loot":
+      return 1.2 * e.n
+    case "salvage":
+      return 1.6 * e.n
     case "lifesteal":
       return 2
     case "push":
@@ -315,7 +321,7 @@ const TK_SPEC: Record<TK, TargetSpec> = {
 }
 const UNIT_TK = new Set<TK>(["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash"])
 
-interface FxDef {
+export interface FxDef {
   id: string
   aspect: Aspect | "neutral"
   kind: CardKind
@@ -364,6 +370,9 @@ export const FX_DEFS: FxDef[] = [
   ...([["clone", "echo"], ["salamander", "ember"], ["golem", "crystal"], ["bramble", "sap"], ["spring", "tide"], ["coil", "thunder"], ["shade", "shadow"], ["singularity", "void"], ["totem", "quake"]] as [AutoKind, Aspect][]).map(
     ([a, asp]): FxDef => ({ id: `summon:${a}`, aspect: asp, kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, 1)], costs: a === "golem" || a === "totem" || a === "singularity" ? [2] : [1, 2] } }),
   ),
+  { id: "loot", aspect: "neutral", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "loot", n: 1 }) } },
+  { id: "salvage", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: (r) => [F({ k: "salvage", n: r.int(1, 2) }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "arsenal", aspect: "neutral", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [S("arsenal", 1)] } },
   { id: "syncopate", aspect: "choir", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "syncopate" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
   { id: "breach", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("breach", 1)] }, rider: { needs: "dmg", spec: () => S("breach", 0.35, 1, 3) } },
   { id: "activate", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "activate" }), S("block", 1, 0)] } },
@@ -728,4 +737,77 @@ export function pickAspectForReward(rng: Rng, heroAspects: Aspect[], archetypes:
     return { aspect: first, aspects: [first, ...rest] }
   }
   return { aspect: own.length ? rng.pick(own) : rng.pick(unlocked) }
+}
+
+export interface EngraveState {
+  aspect?: Aspect | "neutral"
+  main?: string
+  tk?: string
+  rider?: string | null
+  cost?: number
+}
+
+export const ENGRAVE_STEPS = ["aspect", "main", "tk", "rider", "cost"] as const
+export type EngraveStep = (typeof ENGRAVE_STEPS)[number]
+
+export const TK_LABEL: Record<string, { fr: string; en: string }> = {
+  self: { fr: "Sur toi", en: "On yourself" },
+  adjacent: { fr: "Au contact", en: "Adjacent" },
+  line: { fr: "En ligne", en: "In a line" },
+  ranged: { fr: "À distance", en: "Ranged" },
+  arc: { fr: "En arc", en: "Arc" },
+  nova: { fr: "Nova autour de toi", en: "Nova around you" },
+  beam: { fr: "Rayon", en: "Beam" },
+  area: { fr: "Zone à distance", en: "Ranged area" },
+  dash: { fr: "Charge", en: "Dash" },
+  blink: { fr: "Saut", en: "Jump" },
+  empty: { fr: "Sur une case vide", en: "On an empty cell" },
+  portal: { fr: "Sur une case vide lointaine", en: "On a far empty cell" },
+}
+
+export function engraveOptions(rng: Rng, step: EngraveStep, st: EngraveState, o: { heroAspects: Aspect[]; unlocked: Aspect[]; fxOk: (d: FxDef) => boolean }): string[] {
+  const pick = <T,>(arr: T[], n: number): T[] => {
+    const pool = [...arr]
+    const out: T[] = []
+    while (pool.length && out.length < n) out.push(pool.splice(Math.floor(rng.next() * pool.length), 1)[0])
+    return out
+  }
+  if (step === "aspect") {
+    const own = o.heroAspects.filter((a) => o.unlocked.includes(a))
+    const others = pick(o.unlocked.filter((a) => !own.includes(a)), 3)
+    const list: string[] = [...own, ...others].slice(0, 3)
+    if (list.length < 3) list.push("neutral")
+    return list
+  }
+  const main = st.main ? FX_BY_ID[st.main] : undefined
+  if (step === "main") return pick(FX_DEFS.filter((d) => d.aspect === st.aspect && d.main && o.fxOk(d)).map((d) => d.id), 3)
+  if (step === "tk") return [...new Set(main?.main?.targets ?? ["self"])].slice(0, 3)
+  if (step === "rider") {
+    const unit = UNIT_TK.has(st.tk as TK)
+    const dmg = !!main && specHasDmg(main.main!.specs(new Rng(1)))
+    const ok = FX_DEFS.filter((d) => d.rider && d.id !== st.main && (d.aspect === st.aspect || d.aspect === "neutral") && o.fxOk(d) && (d.rider.needs === "any" || (d.rider.needs === "unit" && unit) || (d.rider.needs === "dmg" && unit && dmg)))
+    return [...pick(ok.map((d) => d.id), 3), "none"]
+  }
+  const costs = main?.main?.costs ?? [1, 2]
+  return [...new Set([...costs, Math.min(3, Math.max(...costs) + 1)])].sort().map(String)
+}
+
+export function engraveCard(st: EngraveState, o: { uid: string; rarity: Rarity; seed: number }): Card | null {
+  if (!st.aspect || !st.main) return null
+  const main = FX_BY_ID[st.main]
+  if (!main?.main) return null
+  const r = new Rng(o.seed)
+  const tk = (st.tk ?? main.main.targets[0]) as TK
+  const fx = main.main.specs(r)
+  if (st.rider && st.rider !== "none") {
+    const rd = FX_BY_ID[st.rider]
+    if (rd?.rider) fx.push(rd.rider.spec(r))
+  }
+  const cost = st.cost ?? (main.main.costs ?? [1])[0]
+  let kind: CardKind = main.kind
+  if (specHasDmg(fx) && kind === "skill") kind = "attack"
+  const desc: TplDesc = { id: `engraved:${o.uid}`, aspect: st.aspect, kind, costs: [cost], target: TK_SPEC[tk], fx, tk }
+  const card = generateCard(new Rng(o.seed + 7), { tpl: desc.id, tpls: [desc], rarity: o.rarity, cost, uid: o.uid })
+  card.icon = o.seed
+  return card
 }

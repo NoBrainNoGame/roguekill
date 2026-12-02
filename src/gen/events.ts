@@ -2,6 +2,7 @@ import { Rng } from "../engine/rng"
 import type { EventChoice, EventState, Loc } from "../game/types"
 import { cosmicName } from "./lexicon"
 import { MAX_DECK } from "../game/balance"
+import { KEYS, type KeyId } from "../game/inventory"
 
 export interface EventTpl {
   id: string
@@ -202,6 +203,24 @@ export const EVENT_TPLS: EventTpl[] = [
   },
 ]
 
+EVENT_TPLS.push({
+  id: "engraver",
+  build: (rng, ctx) => {
+    const who = cosmicName(rng, 2)
+    return {
+      title: { fr: `L'atelier de ${who}`, en: `${who}'s workshop` },
+      text: {
+        fr: `${who} grave des cartes dans la nuit. Il te tend un burin : « Dis-moi ce que tu veux, je le graverai. »`,
+        en: `${who} engraves cards into the night. He hands you a chisel: "Tell me what you want, I will engrave it."`,
+      },
+      choices: [
+        { id: "carve", label: { fr: "Graver une carte (30 éclats)", en: "Engrave a card (30 shards)" }, hint: { fr: "Compose ta propre carte rare, étape par étape.", en: "Compose your own rare card, step by step." }, disabled: ctx.gold < 30 || ctx.deckSize >= MAX_DECK },
+        leave(),
+      ],
+    }
+  },
+})
+
 export const RIFT_EVENT: EventTpl = {
   id: "rift",
   build: () => ({
@@ -218,10 +237,35 @@ export const RIFT_EVENT: EventTpl = {
   }),
 }
 
-export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number }, forceRift = false): EventState {
+const K = (id: string, need: KeyId, fr: string, en: string, hfr: string, hen: string) => ({ id, need, label: { fr, en }, hint: { fr: hfr, en: hen } })
+
+export const KEY_CHOICES: Record<string, { id: string; need: KeyId; label: Loc; hint: Loc }[]> = {
+  altar: [K("seal", "seal", "Poser le sceau", "Lay the seal", "Une relique épique, sans payer de sang. Le sceau est consommé.", "An epic relic, no blood paid. The seal is used up.")],
+  pool: [K("fill", "vial", "Remplir la fiole", "Fill the vial", "2 consommables et +10 PV. La fiole est consommée.", "2 consumables and +10 HP. The vial is used up.")],
+  hermit: [K("heart", "heart", "Offrir le cœur d'ichor", "Offer the ichor heart", "Améliore 3 cartes et +6 PV max. Le cœur est consommé.", "Upgrade 3 cards and +6 max HP. The heart is used up.")],
+  merchant: [K("trade", "heart", "Troquer le cœur d'ichor", "Trade the ichor heart", "+90 éclats et un consommable. Le cœur est consommé.", "+90 shards and a consumable. The heart is used up.")],
+  mirror: [K("light", "lantern", "Éclairer le reflet", "Light the reflection", "Choisis une carte épique. La lanterne reste.", "Pick an epic card. The lantern stays.")],
+  statue: [K("mask", "mask", "Porter le masque d'os", "Wear the bone mask", "Une relique rare et +6 PV. Le masque reste.", "A rare relic and +6 HP. The mask stays.")],
+  dice: [K("loaded", "die", "Jouer le dé pipé", "Play the loaded die", "Gagne à coup sûr : +80 éclats et une relique.", "Sure win: +80 shards and a relic.")],
+  chest: [K("unlock", "key", "Ouvrir avec la clé", "Open with the key", "Une relique rare et un consommable. La clé est consommée.", "A rare relic and a consumable. The key is used up.")],
+  forge: [K("seal", "seal", "Graver le sceau", "Engrave the seal", "Améliore 4 cartes. Le sceau est consommé.", "Upgrade 4 cards. The seal is used up.")],
+  oracle: [K("lantern", "lantern", "Éclairer son visage", "Light her face", "+8 PV max et soin complet. La lanterne reste.", "+8 max HP and a full heal. The lantern stays.")],
+  nest: [K("yolk", "vial", "Recueillir le jaune", "Collect the yolk", "2 consommables. La fiole est consommée.", "2 consumables. The vial is used up.")],
+  pilgrim: [K("kin", "mask", "Lui montrer le masque", "Show him the mask", "Il te confie une carte épique au choix. Le masque reste.", "He entrusts you with an epic card of your choice. The mask stays.")],
+  engraver: [K("master", "chisel", "Gravure de maître", "Master engraving", "Compose une carte épique, gratuitement. Le burin reste.", "Compose an epic card, for free. The chisel stays.")],
+  rift: [K("compass", "compass", "Suivre la boussole", "Follow the compass", "Une relique épique, sans risque. La boussole reste.", "An epic relic, no risk. The compass stays.")],
+}
+
+export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[] }, forceRift = false): EventState {
   const pool = EVENT_TPLS.filter((e) => !e.unlock || unlocked.includes(e.unlock))
   const tpl = forceRift ? RIFT_EVENT : rng.pick(pool)
   const seed = Math.floor(rng.next() * 2 ** 31)
   const built = tpl.build(rng, ctx)
+  const extra = (KEY_CHOICES[tpl.id] ?? []).map((k) => {
+    const has = (ctx.keys ?? []).includes(k.need)
+    return { ...k, hint: has ? k.hint : { fr: `Requiert : ${KEYS[k.need].name.fr}. ${k.hint.fr}`, en: `Requires: ${KEYS[k.need].name.en}. ${k.hint.en}` }, disabled: !has }
+  })
+  const li = built.choices.findIndex((c) => c.id === "leave")
+  if (extra.length) built.choices.splice(li < 0 ? built.choices.length : li, 0, ...extra)
   return { tpl: tpl.id, seed, ...built }
 }

@@ -191,6 +191,15 @@ Ajouts de l'audit :
 - **Indicateurs** : badge sous les cartes proposées (réaction possible avec ton deck, multi-lignée, autre lignée) ; pendant le ciblage, la réaction prévue s'affiche dans le bandeau de la carte.
 - **Récompenses** : 50 % neutre ; sinon 70 % ta lignée, 15 % une autre lignée, 15 % multi-lignée.
 
+## Butin, inventaire et craft
+
+- **Butin** : chaque ennemi tué peut lâcher une ressource selon sa nature (Os des brutes et chargeurs, Ferraille des tireurs et gardiens, Cendre des bombardiers et pyromanes, Ichor des sorciers et invocateurs, Poussière stellaire des volants et des rôdeurs). Sbires 35 %, ennemis 75 %, élites et boss toujours (×2 et ×3). Les élites ont 35 % de lâcher un objet clé, les boss lâchent toujours un Sceau du gardien.
+- **Inventaire** (onglet « Sac » du Vaisseau, icône de sac dans l'en-tête) : objets clés et ressources.
+- **Table de craft** (dans le Sac, hors combat) : Clé rouillée, Lanterne sourde, Fiole vide, Masque d'os, Boussole brisée, Cœur d'ichor, Dé pipé, Burin d'os.
+- **Événements profonds** : chaque événement a un choix supplémentaire qui demande un objet clé (grisé avec « Requiert : … » sinon). Certains objets sont consommés (clé, fiole, cœur, sceau), d'autres restent (lanterne, masque, boussole, dé, burin).
+- **Effets liés** : Butin +X (les ennemis tués par la carte lâchent X ressources de plus), Récupération X (gagne X ressources), Arsenal X (X dégâts +2 par objet clé), relique « Besace » (+1 ressource sur chaque butin).
+- **Atelier du graveur** : composer sa propre carte en 5 étapes (lignée, effet principal, ciblage, effet secondaire, coût), avec l'aperçu de la carte qui change à chaque choix. 30 éclats pour une carte rare ; avec le Burin d'os, une carte épique gratuite.
+
 ## Boss énigmes
 
 Chaque gardien a une **énigme** tirée parmi quatre, affichée dans sa présentation et son panneau. Foncer et taper ne suffit jamais : il faut trouver l'une des deux stratégies.

@@ -421,7 +421,7 @@ const NOUN_OBJ: [RegExp, string][] = [
   [/^(Jaw|Fang)/, "fang"],
   [/^(Gauntlet|Fist|Whetstone|Six-Fingered|Extra Hand)/, "gauntlet"],
   [/^(Boot|Sandal|Feather|Wings)/, "boot"],
-  [/^(Purse|Coffer|Scales)/, "purse"],
+  [/^(Purse|Coffer|Scales|Satchel|Looter)/, "purse"],
   [/^(Coin)/, "coin"],
   [/^(Cog|Bolt)/, "gear"],
   [/^(Talisman|Amulet|Fetish|Signet)/, "amulet"],

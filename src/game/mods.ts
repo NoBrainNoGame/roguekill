@@ -26,6 +26,7 @@ const ZERO: Mods = {
   lowHpAttack: 0,
   corruptionAttack: 0,
   automatonPower: 0,
+  lootBonus: 0,
 }
 
 export function computeMods(run: RunState): Mods {

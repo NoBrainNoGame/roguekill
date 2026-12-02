@@ -38,6 +38,7 @@ export const RELIC_TPLS: RelicTpl[] = [
   R("core", "rare", "cardsPlayed", (r) => ({ k: "dmgRandom", n: r.int(3, 5) }), { every: [3, 3] }),
   R("core", "rare", "passive", () => ({ k: "stat", stat: "freeMoves", n: 1 })),
   R("core", "rare", "passive", () => ({ k: "stat", stat: "blockBonus", n: 1 })),
+  R("core", "common", "passive", () => ({ k: "stat", stat: "lootBonus", n: 1 })),
   R("core", "common", "passive", (r) => ({ k: "stat", stat: "goldBonus", n: r.int(6, 10) })),
   R("core", "epic", "passive", () => ({ k: "stat", stat: "attackBonus", n: 1 })),
   R("core", "epic", "passive", () => ({ k: "stat", stat: "maxEnergy", n: 1 })),

@@ -23,13 +23,21 @@ import {  advance,
   takeRewardCard,
   takeRewardConsumable,
   takeRewardRelic, discardConsumable } from "../game/run"
-import { cardDiff, cardText, relicText } from "../game/text"
-import type { Card, Consumable, PickPurpose, Relic, RunState } from "../game/types"
+import { aspectName, cardDiff, cardText, FX_NAME, relicText } from "../game/text"
+import type { Aspect, AutoKind, Card, Consumable, Loc, PickPurpose, Relic, RunState } from "../game/types"
 import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { doorTexture, glyphTexture, potionTex, relicTex, relicTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, relicStrip, showDeck, showMenu } from "../ui/hud"
 import { deckReactions } from "../game/reactions"
+import { engraveCard, engraveOptions, ENGRAVE_STEPS, TK_LABEL, type EngraveState, type EngraveStep, type FxDef } from "../gen/cards"
+import { autoName } from "../game/automata"
+import { fxUnlocked } from "../game/unlocks"
+import { unlockedAspects } from "../game/meta"
+import { Rng, seedFrom } from "../engine/rng"
+import { finishEngraving } from "../game/run"
+import { inventory, KEYS, resText } from "../game/inventory"
+import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
@@ -47,7 +55,7 @@ abstract class MapScene extends Scene {
     audio.setCombat(false)
     const bar = this.topBarFor()
     this.root.addChild(bar)
-    const strip = relicStrip(run, W - 20)
+    const strip = relicStrip(run, W - 60 - run.consumables.length * 24)
     strip.position.set(10, 36)
     this.root.addChild(strip)
     let x = W - 10
@@ -57,6 +65,16 @@ abstract class MapScene extends Scene {
       s.position.set(x, 36)
       press(s, { tap: () => inspectConsumable(k), long: () => inspectConsumable(k) })
       this.root.addChild(s)
+    }
+    const bag = sprite(itemTexture("bag"), 2, 0, 0)
+    bag.position.set(x - 30, 36)
+    press(bag, { tap: () => showVessel("bag"), long: () => showVessel("bag") })
+    this.root.addChild(bag)
+    const nk = inventory(run).keys.length
+    if (nk) {
+      const badge = txt(String(nk), { size: 12, color: palette.accent, ax: 0.5 })
+      badge.position.set(x - 30 + 12, 58)
+      this.root.addChild(badge)
     }
     return 36 + Math.max(26, strip.height) + 8
   }
@@ -325,6 +343,129 @@ function linkLabel(card: Card, run: RunState): string | null {
   return null
 }
 
+function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: number, onDone: (card: Card) => void): void {
+  const lang = getLang()
+  const fr = lang === "fr"
+  const layer = new Container()
+  G.overlay.addChild(layer)
+  const st: EngraveState = {}
+  let stepIdx = 0
+  const uid = `c${run.uid + 1}`
+  const unlocked = unlockedAspects(run.unlocked)
+  const fxOk = (d: FxDef) => fxUnlocked(run.unlocked, d.id, d.aspect)
+  const STEP_TITLE: Record<EngraveStep, Loc> = {
+    aspect: { fr: "Choisis une lignée", en: "Pick a lineage" },
+    main: { fr: "Choisis l'effet principal", en: "Pick the main effect" },
+    tk: { fr: "Choisis le ciblage", en: "Pick the targeting" },
+    rider: { fr: "Ajoute un effet secondaire", en: "Add a secondary effect" },
+    cost: { fr: "Choisis le coût (+ cher = + fort)", en: "Pick the cost (pricier = stronger)" },
+  }
+  const fxLabel = (id: string): string => {
+    if (id === "none") return fr ? "Aucun" : "None"
+    if (id.startsWith("summon:")) return `${FX_NAME.summon?.[lang] ?? "Invocation"} : ${autoName(id.slice(7) as AutoKind, lang)}`
+    return FX_NAME[id]?.[lang] ?? id
+  }
+  const preview = (s: EngraveState) => engraveCard(s, { uid, rarity, seed: seed + 101 })
+  const render = () => {
+    for (const ch of layer.removeChildren()) ch.destroy({ children: true })
+    const bg = new Graphics()
+    bg.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.95 })
+    bg.eventMode = "static"
+    layer.addChild(bg)
+    const done = stepIdx >= ENGRAVE_STEPS.length
+    const step = ENGRAVE_STEPS[Math.min(stepIdx, ENGRAVE_STEPS.length - 1)]
+    const head = txt(done ? (fr ? "Ta carte est prête" : "Your card is ready") : `${stepIdx + 1}/${ENGRAVE_STEPS.length} · ${STEP_TITLE[step][lang]}`, { size: 20, ax: 0.5, color: palette.accent, align: "center", wrap: W - 30 })
+    head.position.set(W / 2, 14)
+    layer.addChild(head)
+    const opts = done ? [] : engraveOptions(new Rng(seedFrom(seed, step, JSON.stringify(st))), step, st, { heroAspects: run.aspects, unlocked, fxOk })
+    const pv: EngraveState = { ...st }
+    if (!done && step === "aspect" && !pv.aspect) pv.aspect = (opts[0] as Aspect) ?? "neutral"
+    if (!pv.main && pv.aspect) pv.main = st.main ?? (step === "main" ? opts[0] : engraveOptions(new Rng(seedFrom(seed, "main", JSON.stringify({ aspect: pv.aspect }))), "main", { aspect: pv.aspect }, { heroAspects: run.aspects, unlocked, fxOk })[0])
+    const card = preview(pv)
+    let y = 44
+    if (card) {
+      const big = cardView(card, { big: true })
+      big.position.set(W / 2 - 75, y)
+      if (!st.main) big.alpha = 0.5
+      layer.addChild(big)
+      press(big, { tap: () => inspectCard(card), long: () => inspectCard(card) })
+      y += 216
+      const ct = txt(cardText(card, lang), { size: 15, ax: 0.5, align: "center", wrap: W - 40, color: st.main ? PAPER : 0xa9a59b })
+      ct.position.set(W / 2, y)
+      layer.addChild(ct)
+      y += ct.height + 10
+    }
+    const bh = 54
+    for (const o of opts) {
+      let label = o
+      let sub = ""
+      let next: EngraveState = { ...st }
+      if (step === "aspect") {
+        label = aspectName(o, lang)
+        next = { aspect: o as Aspect }
+      } else if (step === "main") {
+        label = fxLabel(o)
+        next = { aspect: st.aspect, main: o }
+      } else if (step === "tk") {
+        label = TK_LABEL[o]?.[lang] ?? o
+        next = { ...st, tk: o }
+      } else if (step === "rider") {
+        label = fxLabel(o)
+        next = { ...st, rider: o }
+      } else {
+        label = t("cost", { n: o })
+        next = { ...st, cost: Number(o) }
+      }
+      if (step !== "aspect") {
+        const c2 = preview(next)
+        if (c2) sub = cardText(c2, lang)
+      }
+      const b = button(label, W - 40, sub ? bh : 42, () => {
+        Object.keys(st).forEach((k) => delete (st as Record<string, unknown>)[k])
+        Object.assign(st, next)
+        stepIdx += 1
+        audio.play("card")
+        render()
+      }, { sub: sub ? sub.slice(0, 70) : undefined, size: 17 })
+      b.position.set(20, y)
+      layer.addChild(b)
+      y += (sub ? bh : 42) + 6
+    }
+    if (done && card) {
+      const ok = button(fr ? "Graver" : "Engrave", W - 40, 48, () => {
+        if (!layer.destroyed) layer.destroy({ children: true })
+        onDone(card)
+      }, { accent: true, icon: "deck" })
+      ok.position.set(20, y)
+      layer.addChild(ok)
+      y += 54
+    }
+    const by = G.H - 56
+    if (stepIdx > 0) {
+      const back = button(fr ? "‹ Étape précédente" : "‹ Previous step", (W - 50) / 2, 42, () => {
+        stepIdx -= 1
+        const s = ENGRAVE_STEPS[stepIdx]
+        if (s === "aspect") Object.keys(st).forEach((k) => delete (st as Record<string, unknown>)[k])
+        else if (s === "main") {
+          delete st.main
+          delete st.tk
+          delete st.rider
+          delete st.cost
+        } else delete (st as Record<string, unknown>)[s]
+        render()
+      }, { size: 15 })
+      back.position.set(20, by)
+      layer.addChild(back)
+    }
+    const cancel = button(t("cancel"), (W - 50) / 2, 42, () => {
+      if (!layer.destroyed) layer.destroy({ children: true })
+    }, { size: 15 })
+    cancel.position.set(W / 2 + 5, by)
+    layer.addChild(cancel)
+  }
+  render()
+}
+
 export class RewardScene extends MapScene {
   build(): void {
     const run = G.run!
@@ -342,6 +483,17 @@ export class RewardScene extends MapScene {
       head.position.set(W / 2, y)
       this.root.addChild(head)
       y += 44
+    }
+    if (r.loot && !isEvent) {
+      const lang = getLang()
+      const parts = [resText(r.loot.res, lang), ...r.loot.keys.map((k) => KEYS[k].name[lang])].filter(Boolean)
+      if (parts.length) {
+        const lt = txt(`${lang === "fr" ? "Butin" : "Loot"} : ${parts.join(", ")}`, { size: 16, ax: 0.5, color: palette.accent, align: "center", wrap: W - 30 })
+        lt.position.set(W / 2, y - 8)
+        press(lt, { tap: () => showVessel("bag") })
+        this.root.addChild(lt)
+        y += lt.height + 6
+      }
     }
     const roll = this.startRoulette(`r:${run.seed}:${run.act}:${run.step}:${run.screen}:${run.currentDoor?.seed ?? 0}`)
     y = renderRewardItems(this, y, roll)
@@ -676,6 +828,15 @@ export class EventScene extends MapScene {
       for (const ch of e.choices) {
         const b = button(loc(ch.label), W - 60, 56, () => {
           audio.play("door")
+          if (e.tpl === "engraver" && (ch.id === "carve" || ch.id === "master")) {
+            engraveOverlay(run, ch.id === "master" ? "epic" : "rare", e.seed, (card) => {
+              finishEngraving(run, card, ch.id)
+              audio.play("create")
+              persist()
+              this.go()
+            })
+            return
+          }
           triggerGlitch(0.4, 160)
           resolveEvent(run, ch.id)
           const k = `${e.tpl}:${ch.id}`

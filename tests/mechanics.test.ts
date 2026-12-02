@@ -771,3 +771,19 @@ describe("overcharge", () => {
     expect(line).toContain("absorbés par l'Armure")
   })
 })
+
+describe("loot", () => {
+  it("killing enemies fills the combat loot, Loot cards add more, Arsenal scales with key items", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].hp = 3
+    playCard(cs, run, card([{ k: "dmg", n: 5 }, { k: "loot", n: 2 }]), { q: 1, r: 1 })
+    const total = Object.values(cs.loot ?? {}).reduce((a, b) => a + (b ?? 0), 0)
+    expect(total).toBeGreaterThanOrEqual(2)
+    run.inventory = { keys: ["key", "mask"], res: {} }
+    cs.enemies = [enemy("e2", 1, 1)]
+    cs.phase = "player"
+    playCard(cs, run, card([{ k: "arsenal", n: 3 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(20 - 3 - 4)
+  })
+})
