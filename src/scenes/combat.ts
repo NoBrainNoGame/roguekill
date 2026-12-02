@@ -297,27 +297,45 @@ export class CombatScene extends Scene {
     list.position.set(24, band.y + half + 26)
     layer.addChild(list)
     G.overlay.addChild(layer)
+    const focus = { x: v.c.x, y: v.c.y }
+    const b = this.board
+    const bx = Math.floor((W - BOARD_W) / 2)
+    const zoom = (s: number) => {
+      if (b.destroyed) return
+      b.scale.set(s)
+      b.position.set(bx + focus.x * (1 - s), this.boardY + focus.y * (1 - s))
+    }
     const close = () => {
       if (closed) return
       closed = true
-      G.lock = Math.max(0, G.lock - 1)
-      if (!layer.destroyed) layer.destroy({ children: true })
-      const b = this.board
-      if (!b.destroyed) {
-        b.scale.set(1)
-        b.position.set(Math.floor((W - BOARD_W) / 2), this.boardY)
-      }
+      audio.play("charge")
+      buzz(30)
+      this.spawn(
+        new Sequence([
+          tween(260, (k) => {
+            if (!layer.destroyed) layer.alpha = 1 - k
+            zoom(1.7 - 0.7 * k)
+          }, easeInQuad),
+          safeLambda(() => {
+            G.lock = Math.max(0, G.lock - 1)
+            if (!layer.destroyed) layer.destroy({ children: true })
+            zoom(1)
+          }),
+        ]),
+      )
     }
     dim.eventMode = "static"
-    press(dim, { tap: close, allowWhenLocked: true })
-    press(band, { tap: close, allowWhenLocked: true })
-    const focus = { x: v.c.x, y: v.c.y }
+    const fight = button(t("fight"), 220, 56, close, { accent: true, allowWhenLocked: true, size: 24, icon: "strike" })
+    fight.position.set(W / 2 - 110, G.H - 96)
+    fight.alpha = 0
+    fight.eventMode = "none"
+    layer.addChild(fight)
     audio.play("glitch")
     triggerGlitch(0.9, 300)
     rainbowPulse(3600)
     this.shake(8)
     buzz([40, 30, 80])
-    this.spawn(this.zoomTo(() => focus, 1.7, 260, 3300, 380))
+    this.spawn(tween(260, (k) => zoom(1 + 0.7 * k), easeOutQuad))
     band.x = -W
     let li = 0
     this.spawn(
@@ -343,9 +361,22 @@ export class CombatScene extends Scene {
             }),
           ]),
         ),
-        new Wait(2600),
-        tween(260, (k) => !layer.destroyed && (layer.alpha = 1 - k)),
-        safeLambda(close),
+        new Wait(250),
+        safeLambda(() => (fight.eventMode = "static")),
+        tween(220, (k) => {
+          if (fight.destroyed) return
+          fight.alpha = k
+          fight.y = G.H - 96 + 20 * (1 - k)
+        }, easeOutQuad),
+        safeLambda(() => {
+          const t0 = performance.now()
+          const pulse = () => {
+            if (fight.destroyed || closed) return G.app.ticker.remove(pulse)
+            fight.scale.set(1 + 0.04 * Math.sin((performance.now() - t0) / 160))
+            fight.x = W / 2 - 110 * fight.scale.x
+          }
+          G.app.ticker.add(pulse)
+        }),
       ]),
     )
   }
@@ -1777,7 +1808,8 @@ export class CombatScene extends Scene {
     this.shake(won ? (boss ? 9 : 5) : 8)
     if (focus) this.spawn(this.zoomTo(() => focus, won ? 1.25 : 1.35, 220, won ? 900 : 1300, 400))
     if (won) rainbowPulse(boss ? 3200 : 1800)
-    this.banner(won ? t("victoryCombat") : t("gameOver"), 2000)
+    const held = won ? this.heldBanner(t("victoryCombat")) : null
+    if (!won) this.banner(t("gameOver"), 2000)
     this.sceneLog(`✦ ${won ? t("victoryCombat") : t("gameOver")}`, won ? "good" : "bad")
     audio.combatEnd(won)
     audio.play(won ? "reward" : "death")
@@ -1786,10 +1818,54 @@ export class CombatScene extends Scene {
       triggerGlitch(1, 700)
     }
     await this.play(new Wait(won ? 900 : 1300))
+    if (held) await held()
     if (won) winCombat(this.run)
     else loseCombat(this.run)
     persist()
     this.go()
+  }
+
+  private heldBanner(text: string): () => Promise<void> {
+    const layer = new Container()
+    const c = new Container()
+    const tt = txt(text, { size: 28, title: true, ax: 0.5, ay: 0.5, color: PAPER })
+    const g = new Graphics()
+    g.rect(-W / 2, -24, W, 48).fill({ color: INK, alpha: 0.85 })
+    g.rect(-W / 2, -24, W, 2).fill({ color: palette.accent })
+    g.rect(-W / 2, 22, W, 2).fill({ color: palette.accent })
+    c.addChild(g, tt)
+    c.position.set(W / 2, this.boardY + 160)
+    c.scale.y = 0
+    layer.addChild(c)
+    G.overlay.addChild(layer)
+    this.spawn(tween(160, (k) => !c.destroyed && (c.scale.y = k)))
+    return () =>
+      new Promise<void>((resolve) => {
+        if (layer.destroyed) return resolve()
+        let done = false
+        const go = () => {
+          if (done) return
+          done = true
+          this.spawn(
+            new Sequence([
+              tween(200, (k) => !layer.destroyed && (layer.alpha = 1 - k)),
+              safeLambda(() => {
+                if (!layer.destroyed) layer.destroy({ children: true })
+                resolve()
+              }),
+            ]),
+          )
+        }
+        const btn = button(t("next"), 220, 52, go, { accent: true, allowWhenLocked: true, size: 22 })
+        btn.position.set(W / 2 - 110, G.H - 96)
+        btn.alpha = 0
+        layer.addChild(btn)
+        this.spawn(tween(220, (k) => {
+          if (btn.destroyed) return
+          btn.alpha = k
+          btn.y = G.H - 96 + 20 * (1 - k)
+        }, easeOutQuad))
+      })
   }
 
   private banner(text: string, hold = 500): void {

@@ -34,6 +34,7 @@ const UI = {
   craftDo: { fr: "Fabriquer", en: "Craft" },
   craftKeep: { fr: "Garder les ressources", en: "Keep the resources" },
   craftKeepHint: { fr: "Tu pourras toujours le fabriquer plus tard depuis le Sac.", en: "You can still craft it later from the Bag." },
+  fight: { fr: "Combattre !", en: "Fight!" },
   lootOpen: { fr: "Ouvrir le coffre", en: "Open the chest" },
   cxOk: { fr: "débloquée", en: "unlocked" },
   cxKillsAt: { fr: "{n} victimes", en: "{n} kills" },

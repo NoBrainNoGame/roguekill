@@ -72,6 +72,7 @@ export interface ButtonOpts {
   sub?: string
   long?: () => void
   icon?: string
+  allowWhenLocked?: boolean
 }
 
 export function button(label: string, w: number, h: number, onTap: () => void, o: ButtonOpts = {}): Container {
@@ -106,6 +107,7 @@ export function button(label: string, w: number, h: number, onTap: () => void, o
       onTap()
     },
     long: o.long,
+    allowWhenLocked: o.allowWhenLocked,
   })
   return c
 }
