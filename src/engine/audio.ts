@@ -540,7 +540,7 @@ class Synth {
       const bar = Math.floor(this.step / 16)
       if (st === 0) this.evolve(bar)
       const ramp = Math.min(1, (t - this.startedAt) / 6)
-      const amt = ramp * [1, 1.6, 1.6][this.actIdx()]
+      const amt = ramp * [1, 1.6, 1][this.actIdx()]
       const L = this.layers
       const inBreak = this.step >= this.breakFrom && this.step < this.breakUntil
       if (L.has("chop")) this.chopStep(t, st, sixteenth, ramp)
@@ -639,6 +639,64 @@ class Synth {
     this.echo("triangle", this.root() * 8 * this.goaScale(d - 1), t, len * 1.8, 0.012 * amt, len * 3, 3, open)
   }
 
+  private psyBass(t: number, st: number, bar: number, len: number, amt: number): void {
+    if (st % 4 === 0) return
+    const ctx = this.ctx!
+    const run = [[1, 1, 1], [1, 1, 1.059], [1, 1.26, 1], [1, 1, 2]][(bar + (st >> 2)) % 4]
+    const m = run[(st % 4) - 1]
+    const o = ctx.createOscillator()
+    o.type = "sawtooth"
+    o.frequency.setValueAtTime(this.root() * m, t)
+    const f = ctx.createBiquadFilter()
+    f.type = "lowpass"
+    f.Q.value = 4
+    f.frequency.setValueAtTime(1300 + this.danger * 900, t)
+    f.frequency.exponentialRampToValueAtTime(160, t + len * 0.9)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(0.12 * amt, t + 0.004)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len * 0.95)
+    o.connect(f).connect(g).connect(this.beatBus!)
+    o.start(t)
+    o.stop(t + len)
+    const sub = ctx.createOscillator()
+    sub.frequency.value = this.root() * m
+    const sg = ctx.createGain()
+    sg.gain.setValueAtTime(0, t)
+    sg.gain.linearRampToValueAtTime(0.11 * amt, t + 0.004)
+    sg.gain.exponentialRampToValueAtTime(0.0001, t + len * 0.9)
+    sub.connect(sg).connect(this.beatBus!)
+    sub.start(t)
+    sub.stop(t + len)
+  }
+
+  private acidStep(t: number, st: number, bar: number, len: number, amt: number): void {
+    const gate = [1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 0, 1]
+    if (!gate[st]) return
+    const seq = [
+      [1, 1, 2, 1.059, 1, 1.5, 1.26, 1, 2, 1, 1.587, 1, 1.335, 1, 1.782, 2],
+      [1, 2, 1, 1.26, 1.335, 1, 1.5, 1.059, 1, 1.26, 2, 1, 1.587, 1.5, 1.335, 1.26],
+    ][(bar >> 2) % 2]
+    const ctx = this.ctx!
+    const accent = st % 4 === 0 || st === 7 || st === 13
+    const o = ctx.createOscillator()
+    o.type = "sawtooth"
+    o.frequency.setValueAtTime(this.root() * 4 * seq[st], t)
+    const f = ctx.createBiquadFilter()
+    f.type = "lowpass"
+    f.Q.value = 16
+    const sweep = 0.5 + 0.5 * Math.sin((bar * 16 + st) / 22)
+    f.frequency.setValueAtTime(300 + (accent ? 2600 : 1400) * sweep * (0.6 + this.danger * 0.6), t)
+    f.frequency.exponentialRampToValueAtTime(260, t + len * 0.9)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime((accent ? 0.02 : 0.013) * amt, t + 0.004)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len * 0.95)
+    o.connect(f).connect(g).connect(this.beatBus!)
+    o.start(t)
+    o.stop(t + len)
+  }
+
   private goaDrums(t: number, st: number, bar: number, len: number, amt: number, L: Set<string>): void {
     if (L.has("kick") && st % 4 === 0) {
       const ctx = this.ctx!
@@ -659,7 +717,8 @@ class Synth {
   }
 
   private bassStep(t: number, st: number, bar: number, len: number, amt: number): void {
-    if (this.actIdx() > 0) return this.goaBass(t, st, bar, len, amt)
+    if (this.actIdx() === 1) return this.goaBass(t, st, bar, len, amt)
+    if (this.actIdx() === 2) return this.psyBass(t, st, bar, len, amt)
     const BANKS: Record<number, number>[][] = [
       [
         { 0: 1, 3: 1, 6: 1.5, 10: 1, 13: bar % 2 ? 1.335 : 1 },
@@ -704,7 +763,8 @@ class Synth {
   }
 
   private arpStep(t: number, st: number, bar: number, len: number, amt: number): void {
-    if (this.actIdx() > 0) return this.goaLead(t, st, bar, len, amt)
+    if (this.actIdx() === 1) return this.goaLead(t, st, bar, len, amt)
+    if (this.actIdx() === 2) return this.acidStep(t, st, bar, len, amt)
     const fast = this.danger > 0.6
     if (!fast && st % 2 === 1) return
     const seqs = [
@@ -782,8 +842,8 @@ class Synth {
 
   private drumStep(t: number, st: number, bar: number, len: number, amt: number, L: Set<string>): void {
     const ctx = this.ctx!
-    const A = this.actIdx()
-    if (A > 0) return this.goaDrums(t, st, bar, len, amt, L)
+    if (this.actIdx() === 1) return this.goaDrums(t, st, bar, len, amt, L)
+    const A: number = this.actIdx() === 2 ? 1 : 0
     const KICKS = [
       [[0, 10], [0, 2, 10, 11], [0, 11], [0, 6, 10]],
       [[0, 4, 8, 12], [0, 4, 8, 12], [0, 4, 8, 12, 14], [0, 4, 8, 12]],
@@ -1033,7 +1093,9 @@ class Synth {
       if (st === 0 || st === 4) this.ambNote("sine", this.root() * 2, t, 0.5, st === 0 ? 0.07 : 0.045, this.root() * 1.4)
       const third = A === 2 ? 1.26 : 1.189
       const arp = [[1, 1.5, 2, 1.059], [1.059, 1.587, 2.118, 1.5], [1, third, 1.5, 2], [0.891, 1.335, 1.782, 1.059]][bar % 4]
-      if ([1, 0, 1, 0, 1, 0, 0, 1][st]) this.ambNote("triangle", root * 2 * arp[st % 4], t, eighth * 2.2, 0.018)
+      if (A === 2) {
+        if ([1, 0, 1, 1, 0, 1, 1, 1][st]) this.ambNote(st % 2 ? "sawtooth" : "triangle", root * 2 * arp[st % 4], t, eighth * 1.6, st % 2 ? 0.012 : 0.022)
+      } else if ([1, 0, 1, 0, 1, 0, 0, 1][st]) this.ambNote("triangle", root * 2 * arp[st % 4], t, eighth * 2.2, 0.018)
       if (st % 2 === 1) this.ambHit(t, "highpass", 8000, 0.006, 0.04)
       this.nextAmbBeat += eighth
     }
