@@ -4,7 +4,7 @@ L'app Android est une **Trusted Web Activity** (TWA) générée avec Bubblewrap 
 
 ## À compléter avant publication
 
-- [ ] `public/legal/legal.html` : remplacer `CONTACT_EMAIL` et compléter l'identité légale (nom ou raison sociale, SIRET si micro-entreprise, adresse). Obligatoire pour vendre une app.
+- [ ] `public/legal/legal.html` : compléter l'adresse du siège.
 - [ ] `public/.well-known/assetlinks.json` : remplacer les deux empreintes SHA-256 (voir étape 3).
 - [ ] Décider du sort de la version web gratuite (voir « Version web » plus bas).
 
@@ -38,7 +38,7 @@ Dans Play Console > Intégrité de l'application > Signature d'application, copi
 |---|---|
 | Titre | RogueKill |
 | Catégorie | Jeux > Stratégie |
-| Contact | e-mail public obligatoire |
+| Contact | camille.abella@proton.me |
 | Confidentialité | https://roguekill.nobrainnogame.ghom.fr/legal/privacy.html |
 
 **Description courte (FR, 80 car.)** : Roguelike deckbuilder tactique sur grille hexagonale, 100 % procédural.
