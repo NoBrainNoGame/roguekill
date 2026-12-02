@@ -25,14 +25,14 @@ export interface KeyDef {
 export const CONSUMED_KEYS: readonly KeyId[] = ["key", "vial", "heart", "seal"]
 
 export const KEYS: Record<KeyId, KeyDef> = {
-  key: { name: L("Clé rouillée", "Rusty key"), desc: L("Ouvre les coffres scellés sans danger.", "Opens sealed chests safely."), recipe: { scrap: 3, bone: 1 } },
-  lantern: { name: L("Lanterne sourde", "Hooded lantern"), desc: L("Éclaire ce que les oracles cachent. Ne s'use pas.", "Lights what oracles hide. Never wears out."), recipe: { ash: 2, scrap: 2 } },
-  vial: { name: L("Fiole vide", "Empty vial"), desc: L("Recueille les liquides étranges des bassins et des nids.", "Collects the strange liquids of pools and nests."), recipe: { dust: 1, scrap: 1 } },
-  mask: { name: L("Masque d'os", "Bone mask"), desc: L("Les statues et les pèlerins te prennent pour l'un des leurs.", "Statues and pilgrims mistake you for one of their own."), recipe: { bone: 4 } },
-  compass: { name: L("Boussole brisée", "Broken compass"), desc: L("Elle pointe vers l'autre côté des trous de ver.", "It points to the other side of wormholes."), recipe: { dust: 2, scrap: 2 } },
-  heart: { name: L("Cœur d'ichor", "Ichor heart"), desc: L("Bat encore. Les ermites et les marchands en raffolent.", "Still beating. Hermits and merchants crave it."), recipe: { ichor: 3, bone: 1 } },
-  die: { name: L("Dé pipé", "Loaded die"), desc: L("Ne perd jamais aux jeux de hasard.", "Never loses at games of chance."), recipe: { bone: 2, dust: 1 } },
-  chisel: { name: L("Burin d'os", "Bone chisel"), desc: L("Les graveurs s'en servent pour des chefs-d'œuvre.", "Engravers use it for masterpieces."), recipe: { bone: 2, scrap: 2 } },
+  key: { name: L("Clé rouillée", "Rusty key"), desc: L("Ouvre les coffres scellés sans danger.", "Opens sealed chests safely."), recipe: { scrap: 7, bone: 3 } },
+  lantern: { name: L("Lanterne sourde", "Hooded lantern"), desc: L("Éclaire ce que les oracles cachent. Ne s'use pas.", "Lights what oracles hide. Never wears out."), recipe: { ash: 7, scrap: 7 } },
+  vial: { name: L("Fiole vide", "Empty vial"), desc: L("Recueille les liquides étranges des bassins et des nids.", "Collects the strange liquids of pools and nests."), recipe: { dust: 3, scrap: 2 } },
+  mask: { name: L("Masque d'os", "Bone mask"), desc: L("Les statues et les pèlerins te prennent pour l'un des leurs.", "Statues and pilgrims mistake you for one of their own."), recipe: { bone: 14 } },
+  compass: { name: L("Boussole brisée", "Broken compass"), desc: L("Elle pointe vers l'autre côté des trous de ver.", "It points to the other side of wormholes."), recipe: { dust: 7, scrap: 7 } },
+  heart: { name: L("Cœur d'ichor", "Ichor heart"), desc: L("Bat encore. Les ermites et les marchands en raffolent.", "Still beating. Hermits and merchants crave it."), recipe: { ichor: 7, bone: 3 } },
+  die: { name: L("Dé pipé", "Loaded die"), desc: L("Ne perd jamais aux jeux de hasard.", "Never loses at games of chance."), recipe: { bone: 7, dust: 4 } },
+  chisel: { name: L("Burin d'os", "Bone chisel"), desc: L("Les graveurs s'en servent pour des chefs-d'œuvre.", "Engravers use it for masterpieces."), recipe: { bone: 7, scrap: 7 } },
   seal: { name: L("Sceau du gardien", "Guardian's seal"), desc: L("Arraché à un gardien vaincu. Les autels et les forges le reconnaissent.", "Torn from a defeated guardian. Altars and forges recognize it.") },
 }
 

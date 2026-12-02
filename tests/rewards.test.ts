@@ -71,8 +71,8 @@ describe("key items and loot", () => {
   it("crafting spends resources and enemies drop loot", () => {
     const run = newRun(9, newMeta())
     chooseHero(run, run.heroChoices![0])
-    addRes(run, "scrap", 3)
-    addRes(run, "bone", 1)
+    addRes(run, "scrap", 7)
+    addRes(run, "bone", 3)
     expect(craft(run, "key")).toBe(true)
     expect(inventory(run).keys).toEqual(["key"])
     expect(inventory(run).res.scrap).toBe(0)
