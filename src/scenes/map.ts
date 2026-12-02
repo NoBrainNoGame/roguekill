@@ -37,7 +37,7 @@ import { fxUnlocked } from "../game/unlocks"
 import { unlockedAspects } from "../game/meta"
 import { Rng, seedFrom } from "../engine/rng"
 import { finishEngraving } from "../game/run"
-import { canCraft, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
+import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
@@ -560,6 +560,11 @@ function craftPrompt(scene: MapScene, run: RunState, k: KeyId): void {
   own.position.set(W / 2, y)
   layer.addChild(own)
   y += 26
+  const once = CONSUMED_KEYS.includes(k)
+  const use = txt(lang === "fr" ? (once ? "Consommable : disparaît à l'usage" : "Permanent : ne s'use pas") : once ? "Consumable: used up when used" : "Permanent: never wears out", { size: 14, ax: 0.5, color: once ? 0xa9a59b : palette.accent })
+  use.position.set(W / 2, y)
+  layer.addChild(use)
+  y += 24
   const desc = txt(KEYS[k].desc[lang], { size: 14, ax: 0.5, color: 0xa9a59b, align: "center", wrap: W - 60 })
   desc.position.set(W / 2, y)
   y += desc.height + 16

@@ -22,6 +22,8 @@ export interface KeyDef {
   recipe?: Partial<Record<ResourceId, number>>
 }
 
+export const CONSUMED_KEYS: readonly KeyId[] = ["key", "vial", "heart", "seal"]
+
 export const KEYS: Record<KeyId, KeyDef> = {
   key: { name: L("Clé rouillée", "Rusty key"), desc: L("Ouvre les coffres scellés sans danger.", "Opens sealed chests safely."), recipe: { scrap: 3, bone: 1 } },
   lantern: { name: L("Lanterne sourde", "Hooded lantern"), desc: L("Éclaire ce que les oracles cachent. Ne s'use pas.", "Lights what oracles hide. Never wears out."), recipe: { ash: 2, scrap: 2 } },
