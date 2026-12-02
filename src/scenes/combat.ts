@@ -1,5 +1,5 @@
 import { cardAspects } from "../game/types"
-import { type Chip, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@ghom/booyah"
+import { type Chip, Parallel, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@ghom/booyah"
 import { Container, type FederatedPointerEvent, Graphics, Rectangle, Sprite, type Text, type Texture } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
 import { buzz } from "../engine/haptics"
@@ -85,6 +85,7 @@ interface UnitView {
 const STEP_MS = 95
 
 export class CombatScene extends Scene {
+  private lastHitSfx = 0
   private board!: Container
   private tiles!: Container
   private overlays!: Container
@@ -867,7 +868,7 @@ export class CombatScene extends Scene {
     const chargeLine = !thunder && !surgeReady(this.cs, card)
       ? ""
       : surgeReady(this.cs, card)
-        ? lang === "fr" ? `⚡ Surcharge : ${BALANCE.surge} en chaîne d'ennemi en ennemi` : `⚡ Overcharge: ${BALANCE.surge} chaining enemy to enemy`
+        ? lang === "fr" ? `⚡ Surcharge : Chaîne d'éclairs, ${BALANCE.surge} à chacun` : `⚡ Overcharge: Chain lightning, ${BALANCE.surge} each`
         : lang === "fr" ? `⚡ Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Surcharge à 3)` : `⚡ Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Overcharge at 3)`
     const hintText = reacts.length ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !" : chargeLine && affordable && valid.length ? chargeLine : hint
     const h = txt(hintText, { size: 15, color: reacts.length || (chargeLine && hintText === chargeLine) ? palette.accent : affordable && valid.length ? PAPER : 0x9a6a6a, ay: 1 })
@@ -1730,7 +1731,7 @@ export class CombatScene extends Scene {
     }
     if (src === "enemy" && cs.hero.hp > 0) {
       let taken = 0
-      for (const e of ev) if (e.t === "damage" && e.id === "hero") taken += e.amount
+      for (const e of ev.flatMap((x) => (x.t === "chain" ? x.hits : [x]))) if (e.t === "damage" && e.id === "hero") taken += e.amount
       const hp = cs.hero.hp
       const max = cs.hero.maxHp
       if (taken >= 5 && hp <= max * 0.15) return { at: ev.length - 1, kind: "closeCall", id: "hero", why: (l) => (l === "fr" ? `Tu prends ${taken} dégâts et survis avec ${hp}/${max} PV (15 % ou moins).` : `You take ${taken} damage and survive on ${hp}/${max} HP (15% or less).`) }
@@ -1811,6 +1812,49 @@ export class CombatScene extends Scene {
         buzz(strong ? [30, 20, 50] : 25)
       }),
       this.zoomTo(focus, strong ? 1.22 : 1.14, 140, strong ? 520 : 380, 260),
+    ])
+  }
+
+  private boltChip(from: Hex, to: Hex, hold: number, fade: number, quiet = false): Chip {
+    const a = this.px(from)
+    const b = this.px(to)
+    const g = new Graphics()
+    const draw = () => {
+      g.clear()
+      const segs = Math.max(4, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 10))
+      const pts: number[] = []
+      for (let i = 0; i <= segs; i++) {
+        const k = i / segs
+        const j = i === 0 || i === segs ? 0 : (Math.random() - 0.5) * 14
+        const nx = -(b.y - a.y)
+        const ny = b.x - a.x
+        const len = Math.hypot(nx, ny) || 1
+        pts.push(a.x + (b.x - a.x) * k + (nx / len) * j, a.y - 6 + (b.y - a.y) * k + (ny / len) * j)
+      }
+      g.poly(pts, false).stroke({ width: 6, color: palette.accent, alpha: 0.45 })
+      g.poly(pts, false).stroke({ width: 2, color: PAPER })
+    }
+    const flash = new Graphics()
+    flash.circle(0, 0, 18).fill({ color: PAPER, alpha: 0.5 })
+    flash.position.set(b.x, b.y - 6)
+    return new Sequence([
+      safeLambda(() => {
+        if (!quiet) audio.play("zap")
+        draw()
+        this.fx.addChild(g, flash)
+      }),
+      tween(hold, () => !g.destroyed && draw()),
+      tween(fade, (k) => {
+        if (g.destroyed) return
+        draw()
+        g.alpha = 1 - k
+        flash.alpha = 1 - k
+        flash.scale.set(1 + k)
+      }),
+      safeLambda(() => {
+        g.destroy()
+        flash.destroy()
+      }),
     ])
   }
 
@@ -2110,7 +2154,9 @@ export class CombatScene extends Scene {
         const hero = e.id === "hero"
         return new Sequence([
           safeLambda(() => {
-            audio.play(e.kind === "burn" ? "burn" : hero ? "heroHit" : "hit")
+            const nowMs = performance.now()
+            if (hero || nowMs - this.lastHitSfx > 45) audio.play(e.kind === "burn" ? "burn" : hero ? "heroHit" : "hit")
+            if (!hero) this.lastHitSfx = nowMs
             if (hero && e.amount > 0) {
               if (e.kind === "burn") burnFx(e.amount)
               else damageFlash(e.amount)
@@ -2214,46 +2260,15 @@ export class CombatScene extends Scene {
           }),
         ])
       }
-      case "bolt": {
-        const a = this.px(e.from)
-        const b = this.px(e.to)
-        const g = new Graphics()
-        const draw = () => {
-          g.clear()
-          const segs = Math.max(4, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 10))
-          const pts: number[] = []
-          for (let i = 0; i <= segs; i++) {
-            const k = i / segs
-            const j = i === 0 || i === segs ? 0 : (Math.random() - 0.5) * 14
-            const nx = -(b.y - a.y)
-            const ny = b.x - a.x
-            const len = Math.hypot(nx, ny) || 1
-            pts.push(a.x + (b.x - a.x) * k + (nx / len) * j, a.y - 6 + (b.y - a.y) * k + (ny / len) * j)
-          }
-          g.poly(pts, false).stroke({ width: 6, color: palette.accent, alpha: 0.45 })
-          g.poly(pts, false).stroke({ width: 2, color: PAPER })
-        }
-        const flash = new Graphics()
-        flash.circle(0, 0, 18).fill({ color: PAPER, alpha: 0.5 })
-        flash.position.set(b.x, b.y - 6)
+      case "bolt":
+        return this.boltChip(e.from, e.to, 70, 110)
+      case "chain": {
+        const maxD = e.links.reduce((m, l) => Math.max(m, l.depth), 0)
+        const step = 55
         return new Sequence([
-          safeLambda(() => {
-            audio.play("zap")
-            draw()
-            this.fx.addChild(g, flash)
-          }),
-          tween(70, () => !g.destroyed && draw()),
-          tween(110, (k) => {
-            if (g.destroyed) return
-            draw()
-            g.alpha = 1 - k
-            flash.alpha = 1 - k
-            flash.scale.set(1 + k)
-          }),
-          safeLambda(() => {
-            g.destroy()
-            flash.destroy()
-          }),
+          safeLambda(() => e.links.length && audio.play("zap")),
+          new Parallel(e.links.map((l) => new Sequence([new Wait(l.depth * step), this.boltChip(l.from, l.to, 40, 140 + (maxD - l.depth) * step, true)]))),
+          new Parallel(e.hits.map((h) => this.eventChip(h)).filter((x): x is Chip => !!x)),
         ])
       }
       case "projectile": {
@@ -2449,7 +2464,7 @@ export class CombatScene extends Scene {
     }
 
     const res: string[] = []
-    if (cs.charge) res.push(fr ? `Charges : ${cs.charge}/3. Chaque carte Tonnerre en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (${BALANCE.surge} dégâts à ses cibles et aux ennemis collés à toi, puis en chaîne à chaque ennemi collé à un ennemi touché) et consomme 3 Charges.` : `Charges: ${cs.charge}/3. Every Thunder card adds 1; at 3, any attack that hits triggers an Overcharge (${BALANCE.surge} damage to its targets and enemies next to you, then chaining to every enemy next to a hit enemy) and spends 3 Charges.`)
+    if (cs.charge) res.push(fr ? `Charges : ${cs.charge}/3. Chaque carte Tonnerre en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (Chaîne d'éclairs : ${BALANCE.surge} dégâts à ses cibles et aux ennemis collés à toi, propagée à chaque ennemi collé à un ennemi touché, tous en même temps) et consomme 3 Charges.` : `Charges: ${cs.charge}/3. Every Thunder card adds 1; at 3, any attack that hits triggers an Overcharge (Chain lightning: ${BALANCE.surge} damage to its targets and enemies next to you, spreading to every enemy next to a hit enemy, all at once) and spends 3 Charges.`)
     if (cs.runes?.length) res.push(fr ? `Runes : ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} élément(s) ce tour.` : `Runes: ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} element(s) this turn.`)
     if (cs.loaded) res.push(fr ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
     if (cs.veil) res.push(fr ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")

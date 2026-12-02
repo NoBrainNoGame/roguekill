@@ -29,6 +29,7 @@ export type GameEvent =
   | { t: "attack"; id: string; dir: number }
   | { t: "projectile"; from: Hex; to: Hex; enemy: boolean }
   | { t: "bolt"; from: Hex; to: Hex }
+  | { t: "chain"; links: { from: Hex; to: Hex; depth: number }[]; hits: GameEvent[] }
   | { t: "lob"; from: Hex; to: Hex }
   | { t: "blast"; cells: Hex[] }
   | { t: "terrain"; at: Hex; terrain: Terrain }
@@ -78,6 +79,7 @@ export interface Ctx {
   hit?: { total: number; base: number; parts: Loc[] }
   fxNote?: Loc
   cardLoot?: number
+  deferPost?: (() => void)[]
 }
 
 export interface Snap {
@@ -723,7 +725,6 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     }
   }
   if (dealt > 0 && target.side === "enemy" && !c.enemyTurn && speciesOf(c.cs, target)?.mech === "cataclysm") breakFocus(c, target, dealt)
-  if (src.el === "shock" && target.side === "enemy" && !c.reacting) shockReactions(c, target)
   if (blocked > 0 && target.side === "enemy" && src.unit === c.cs.hero && hasPerk(c.cs, "rust")) gainBlock(c, c.cs.hero, blocked)
   if (target === c.cs.hero && dealt > 0 && !c.enemyTurn && hasPerk(c.cs, "blood") && (c.cs.bloodGuard ?? 0) < 6) {
     const g = Math.min(dealt, 6 - (c.cs.bloodGuard ?? 0))
@@ -748,10 +749,15 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   if (target.illusion && n > 0) target.hp = 0
   if (target === c.cs.hero && src.unit && src.unit !== target && dealt + blocked > 0 && src.kind === "normal") triggerRelics(c, "damaged", { source: src.unit })
   if (target === c.cs.hero && c.cs.spikes && src.unit && src.unit.side === "enemy" && src.unit.hp > 0 && src.kind === "normal") damage(c, src.unit, c.cs.spikes, { kind: "normal", label: { fr: "Épines", en: "Spikes" } })
-  if (target !== c.cs.hero && src.kind === "normal" && !src.unit?.illusion && hasTrait(c.cs, target, "thorns") && src.unit === c.cs.hero && dist(target.pos, c.cs.hero.pos) === 1) {
-    damage(c, c.cs.hero, 2, { kind: "normal", unit: target })
+  const after = () => {
+    if (src.el === "shock" && target.side === "enemy" && !c.reacting && target.hp > 0) shockReactions(c, target)
+    if (target !== c.cs.hero && src.kind === "normal" && !src.unit?.illusion && hasTrait(c.cs, target, "thorns") && src.unit === c.cs.hero && dist(target.pos, c.cs.hero.pos) === 1) {
+      damage(c, c.cs.hero, 2, { kind: "normal", unit: target })
+    }
+    if (target.hp <= 0) kill(c, target, src)
   }
-  if (target.hp <= 0) kill(c, target, src)
+  if (c.deferPost) c.deferPost.push(after)
+  else after()
   return dealt
 }
 
@@ -812,17 +818,21 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
       c.ev.push({ t: "blast", cells })
       triggerRelics(c, "disintegrate")
       chainHook(c, "disintegrate")
-      for (const h of cells) {
-        const v = unitAt(c.cs, h)
-        if (v && v.side === "enemy") damage(c, v, u.fracture, { kind: "normal", from: u.pos, label: { fr: "Désintégration", en: "Disintegration" } })
-      }
+      grouped(c, () => {
+        for (const h of cells) {
+          const v = unitAt(c.cs, h)
+          if (v && v.side === "enemy") damage(c, v, u.fracture, { kind: "normal", from: u.pos, label: { fr: "Désintégration", en: "Disintegration" } })
+        }
+      })
     }
     if (hasTrait(c.cs, u, "explosive")) {
       c.ev.push({ t: "blast", cells: neighbors(u.pos) })
-      for (const h of neighbors(u.pos)) {
-        const v = unitAt(c.cs, h)
-        if (v) damage(c, v, 3 + c.run.act, { kind: "normal", from: u.pos, label: { fr: `Explosion (${unitName(c.cs, u, "fr")})`, en: `Explosion (${unitName(c.cs, u, "en")})` } })
-      }
+      grouped(c, () => {
+        for (const h of neighbors(u.pos)) {
+          const v = unitAt(c.cs, h)
+          if (v) damage(c, v, 3 + c.run.act, { kind: "normal", from: u.pos, label: { fr: `Explosion (${unitName(c.cs, u, "fr")})`, en: `Explosion (${unitName(c.cs, u, "en")})` } })
+        }
+      })
     }
     if (hasTrait(c.cs, u, "splitting") && speciesOf(c.cs, u)?.tier !== "minion") {
       const minion = Object.values(c.cs.species).find((s) => s.tier === "minion")
@@ -1009,6 +1019,43 @@ export function surgeChain(cs: CombatState, targets: Unit[], reach = 1): { u: Un
   return out
 }
 
+function grouped(c: Ctx, fn: () => void, on = true): void {
+  if (!on || c.deferPost) return fn()
+  const start = c.ev.length
+  const post: (() => void)[] = []
+  c.deferPost = post
+  try {
+    fn()
+  } finally {
+    c.deferPost = undefined
+  }
+  const hits = c.ev.splice(start)
+  if (hits.length) c.ev.push({ t: "chain", links: [], hits })
+  for (const f of post) f()
+}
+
+function chainStrike(c: Ctx, links: { u: Unit; from: Hex }[], amount: number, src: DmgSource): number {
+  if (!links.length) return 0
+  const depth = new Map<string, number>()
+  const lk = links.map(({ u, from }) => {
+    const parent = links.find((l) => eq(l.u.pos, from))
+    const d = parent ? (depth.get(parent.u.id) ?? 0) + 1 : 0
+    depth.set(u.id, d)
+    return { from: { ...from }, to: { ...u.pos }, depth: d }
+  })
+  const start = c.ev.length
+  const post: (() => void)[] = []
+  const prev = c.deferPost
+  c.deferPost = post
+  let total = 0
+  for (const { u } of links) if (u.hp > 0) total += damage(c, u, amount, src)
+  c.deferPost = prev
+  const hits = c.ev.splice(start)
+  c.ev.push({ t: "chain", links: lk, hits })
+  for (const f of post) f()
+  return total
+}
+
 export function surgeVictims(cs: CombatState, targets: Unit[], reach = 1): Unit[] {
   return surgeChain(cs, targets, reach).map((x) => x.u)
 }
@@ -1152,20 +1199,26 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     const movable = units.filter((u) => u.hp > 0 && (cs.enemies.includes(u) || (cs.allies ?? []).includes(u)))
     switch (e.k) {
       case "dmg":
-        for (const u of alive) {
-          for (let i = 0; i < (e.hits ?? 1); i++) {
-            if (u.hp <= 0) break
-            dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        grouped(c, () => {
+          for (const u of alive) {
+            for (let i = 0; i < (e.hits ?? 1); i++) {
+              if (u.hp <= 0) break
+              dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
+            }
           }
-        }
+        }, alive.length > 1)
         for (const h of cells) if (isCrystalAt(cs, h) && !unitAt(cs, h)) damageCrystal(c, h, hitN(e.n) * (e.hits ?? 1))
         if (selfBlast) for (let i = 0; i < (e.hits ?? 1) && hero.hp > 0; i++) damage(c, hero, e.n + atk + bonus + power, { kind: "normal", indirect: true, label: { fr: "Ta propre explosion", en: "Your own blast" } })
         break
       case "fracturedmg":
-        for (const u of alive) dealtTotal += damage(c, u, e.n * u.fracture + power, { kind: "normal", from: attackFrom, unit: hero, indirect })
+        grouped(c, () => {
+          for (const u of alive) dealtTotal += damage(c, u, e.n * u.fracture + power, { kind: "normal", from: attackFrom, unit: hero, indirect })
+        }, alive.length > 1)
         break
       case "blockdmg":
-        for (const u of alive) dealtTotal += damage(c, u, hero.block + power, { kind: "normal", from: attackFrom, unit: hero, indirect })
+        grouped(c, () => {
+          for (const u of alive) dealtTotal += damage(c, u, hero.block + power, { kind: "normal", from: attackFrom, unit: hero, indirect })
+        }, alive.length > 1)
         for (const h of cells) if (isCrystalAt(cs, h) && !unitAt(cs, h)) damageCrystal(c, h, hero.block + power)
         break
       case "push":
@@ -1536,7 +1589,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         const far = cs.enemies.filter((u) => u.hp > 0 && dist(u.pos, at) >= 2 && dist(u.pos, at) <= 3).sort((a, b) => dist(a.pos, at) - dist(b.pos, at))
         for (const u of far) pushUnit(c, u, dirTo(u.pos, at), 1, { pull: true, byHero: true, stopAt: at })
         c.ev.push({ t: "blast", cells: [at, ...neighbors(at)].filter((h) => cellAt(cs, h)) })
-        for (const u of [...cs.enemies]) if (u.hp > 0 && dist(u.pos, at) <= 1) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", unit: hero, indirect: true, el: "shock" })
+        grouped(c, () => {
+          for (const u of [...cs.enemies]) if (u.hp > 0 && dist(u.pos, at) <= 1) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", unit: hero, indirect: true, el: "shock" })
+        })
         break
       }
       case "ricochet":
@@ -1628,10 +1683,12 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "impact": {
         const near = neighbors(hero.pos).filter((h) => cellAt(cs, h))
         c.ev.push({ t: "blast", cells: near })
-        for (const h of near) {
-          const v = unitAt(cs, h)
-          if (v && v.side === "enemy") dealtTotal += damage(c, v, e.n + atk + bonus + power, { kind: "normal", from: hero.pos, unit: hero })
-        }
+        grouped(c, () => {
+          for (const h of near) {
+            const v = unitAt(cs, h)
+            if (v && v.side === "enemy") dealtTotal += damage(c, v, e.n + atk + bonus + power, { kind: "normal", from: hero.pos, unit: hero })
+          }
+        })
         break
       }
       case "echo":
@@ -1748,11 +1805,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       const chain = surgeChain(cs, units, arcReach(card))
       const victims = chain.map((x) => x.u)
       const reach = arcReach(card)
-      clog(c, "good", (l) => (l === "fr" ? `Surcharge (3 Charges consommées) : l'éclair part de la cible et de toi, puis saute en chaîne d'ennemi en ennemi (sauts de ${reach} case${reach > 1 ? "s" : ""}${reach > 1 ? ", Arc électrique" : ""}) : ${BALANCE.surge} dégâts à chacun — ${victims.length} touché${victims.length > 1 ? "s" : ""}.` : `Overcharge (3 Charges spent): lightning starts from the target and you, then chains from enemy to enemy (${reach}-cell jumps${reach > 1 ? ", Arc" : ""}): ${BALANCE.surge} damage each — ${victims.length} hit.`))
-      for (const { u: v, from } of chain) {
-        c.ev.push({ t: "bolt", from: { ...from }, to: { ...v.pos } })
-        if (v.hp > 0) damage(c, v, BALANCE.surge, { kind: "normal", unit: hero, indirect: true, el: "shock", label: { fr: "Surcharge", en: "Overcharge" } })
-      }
+      clog(c, "good", (l) => (l === "fr" ? `Surcharge (3 Charges consommées) : Chaîne d'éclairs depuis la cible et toi, propagée d'ennemi en ennemi (bonds de ${reach} case${reach > 1 ? "s" : ""}${reach > 1 ? ", Arc électrique" : ""}) : ${BALANCE.surge} dégâts à chacun, tous en même temps — ${victims.length} touché${victims.length > 1 ? "s" : ""}.` : `Overcharge (3 Charges spent): Chain lightning from the target and you, spreading enemy to enemy (${reach}-cell hops${reach > 1 ? ", Arc" : ""}): ${BALANCE.surge} damage each, all at once — ${victims.length} hit.`))
+      chainStrike(c, chain, BALANCE.surge, { kind: "normal", unit: hero, indirect: true, el: "shock", label: { fr: "Chaîne d'éclairs", en: "Chain lightning" } })
     }
     if (cs.cardsThisTurn === 3 && !card.ghost && hasPerk(cs, "echo") && cs.hand.length < 10) {
       const copy = ghostOf(cs, card)
@@ -2004,11 +2058,13 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       const cells = spiral(it.cell, it.radius).filter((h) => cellAt(cs, h))
       c.ev.push({ t: "lob", from: u.pos, to: it.cell })
       c.ev.push({ t: "blast", cells })
-      for (const h of cells) {
-        const v = unitAt(cs, h)
-        if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: it.cell })
-        else if (isCrystalAt(cs, h)) damageCrystal(c, h, it.dmg)
-      }
+      grouped(c, () => {
+        for (const h of cells) {
+          const v = unitAt(cs, h)
+          if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: it.cell })
+          else if (isCrystalAt(cs, h)) damageCrystal(c, h, it.dmg)
+        }
+      })
       break
     }
     case "charge": {
@@ -2058,10 +2114,12 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
     case "explode": {
       const cells = neighbors(u.pos).filter((h) => cellAt(cs, h))
       c.ev.push({ t: "blast", cells })
-      for (const h of cells) {
-        const v = unitAt(cs, h)
-        if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
-      }
+      grouped(c, () => {
+        for (const h of cells) {
+          const v = unitAt(cs, h)
+          if (v) damage(c, v, it.dmg, { kind: "normal", unit: u, from: u.pos })
+        }
+      })
       if (u.hp > 0) damage(c, u, u.hp + u.block, { kind: "self", label: { fr: "Autodestruction", en: "Self-destruct" } })
       break
     }
@@ -2103,12 +2161,14 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
     }
     case "zone": {
       c.ev.push({ t: "blast", cells: it.cells })
-      for (const h of it.cells) {
-        const v = unitAt(cs, h)
-        if (v && v !== u) damage(c, v, v.core ? it.dmg * 2 : it.dmg, { kind: "normal", unit: u, indirect: true, label: ZONE_LABEL[it.pattern] })
-        else if (!v && isCrystalAt(cs, h)) damageCrystal(c, h, it.dmg)
-        if (cs.hero.hp <= 0) break
-      }
+      grouped(c, () => {
+        for (const h of it.cells) {
+          const v = unitAt(cs, h)
+          if (v && v !== u) damage(c, v, v.core ? it.dmg * 2 : it.dmg, { kind: "normal", unit: u, indirect: true, label: ZONE_LABEL[it.pattern] })
+          else if (!v && isCrystalAt(cs, h)) damageCrystal(c, h, it.dmg)
+          if (cs.hero.hp <= 0) break
+        }
+      })
       break
     }
     case "cataclysm":
@@ -3357,13 +3417,12 @@ function alliesAct(c: Ctx, only?: Unit): void {
       case "coil": {
         const e = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) <= 3)
         if (!e) break
-        c.ev.push({ t: "bolt", from: { ...a.pos }, to: { ...e.pos } })
-        damage(c, e, p, { kind: "normal", unit: a, indirect: true, el: "shock" })
-        const jump = nearestEnemy(cs, e.pos, (x) => x !== e && dist(x.pos, e.pos) <= 2)
-        if (jump) {
-          c.ev.push({ t: "bolt", from: { ...e.pos }, to: { ...jump.pos } })
-          damage(c, jump, p, { kind: "normal", unit: a, indirect: true, el: "shock" })
+        const links: { u: Unit; from: Hex }[] = [{ u: e, from: { ...a.pos } }]
+        for (let i = 0; i < links.length; i++) {
+          const src = links[i].u
+          for (const v of cs.enemies) if (v.hp > 0 && dist(v.pos, src.pos) <= 1 && !links.some((l) => l.u === v)) links.push({ u: v, from: { ...src.pos } })
         }
+        chainStrike(c, links, p, { kind: "normal", unit: a, indirect: true, el: "shock", label: { fr: "Chaîne d'éclairs", en: "Chain lightning" } })
         break
       }
       case "shade": {

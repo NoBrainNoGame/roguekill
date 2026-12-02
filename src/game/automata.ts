@@ -126,7 +126,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   coil: {
     name: L("Bobine", "Coil"),
     stat: L("éclair {n}", "bolt {n}"),
-    desc: L("Bobine : à la fin de ton tour, foudroie l'ennemi le plus proche à 3 cases ou moins pour {n}, puis l'éclair saute sur un ennemi voisin.", "Coil: at the end of your turn, strikes the nearest enemy within 3 cells for {n}, then the bolt jumps to a nearby enemy."),
+    desc: L("Bobine : à la fin de ton tour, lance une Chaîne d'éclairs : elle commence sur l'ennemi le plus proche à 3 cases ou moins et se propage à chaque ennemi collé à un ennemi touché ; {n} à chacun, tous en même temps.", "Coil: at the end of your turn, casts a Chain lightning: it starts on the nearest enemy within 3 cells and spreads to every enemy next to a hit enemy; {n} each, all at once."),
     hp: () => 5,
     base: 3.5,
     per: 2.6,
