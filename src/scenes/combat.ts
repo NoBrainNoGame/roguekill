@@ -1099,7 +1099,7 @@ export class CombatScene extends Scene {
     cs.hand.forEach((card, i) => {
       const cost = cardCost(cs, this.run, card)
       const sel = this.selected?.uid === card.uid
-      const cv = cardView(card, { cost, mods, playable: cost <= cs.energy && validTargets(cs, card).length > 0, tall: this.tall })
+      const cv = cardView(card, { cost, mods, playable: cs.hero.hp > 0 && cs.phase !== "lost" && cost <= cs.energy && validTargets(cs, card).length > 0, tall: this.tall })
       cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
       this.shownCards.set(card.uid, { card, x: x0 + i * spacing, y: this.handY })
       this.cardViews.set(card.uid, cv)
