@@ -456,11 +456,21 @@ export function tileTexture(t: Terrain, deco: number): Texture {
           const d = Math.hypot(x + 0.5 - HEX_W / 2, (y + 0.5 - HEX_H / 2) * 1.1)
           if (d > 8.5 && (x * 3 + y * 5) % 4 === 0) p.set(x, y, C.SHADOW)
         }
-      for (let i = 0; i < 3; i++) {
-        const x = rng.int(6, HEX_W - 7)
-        const y = rng.int(6, HEX_H - 7)
-        p.set(x, y, i === 0 ? C.ACC : C.DIM)
-      }
+      const hx = HEX_W / 2
+      const hy = HEX_H / 2
+      for (let y = 0; y < HEX_H; y++)
+        for (let x = 0; x < HEX_W; x++) {
+          if (!inMask(x, y) || isEdge(x, y)) continue
+          const dx = x + 0.5 - hx
+          const dy = (y + 0.5 - hy) * 1.15
+          const d = Math.hypot(dx, dy)
+          const ang = Math.atan2(dy, dx)
+          const swirl = Math.sin(ang * 2 + d * 0.9 + v * 1.6)
+          if (d < 3.6) p.set(x, y, C.INK)
+          else if (d < 5.2) p.set(x, y, swirl > -0.3 ? C.PAPER : C.ACC)
+          else if (d < 7.4 && swirl > 0.1) p.set(x, y, C.ACC)
+          else if (d < 10.5 && swirl > 0.55 && (x + y) % 2 === 0) p.set(x, y, C.DIM)
+        }
       return p
     }
     for (let y = 0; y < HEX_H; y++)

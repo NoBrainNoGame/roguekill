@@ -1082,6 +1082,30 @@ export function timing(cs: CombatState): number {
   return (cs.moveCount ?? 0) % retargetEvery(cs)
 }
 
+export function pulsarDir(cl: Cell): number {
+  return cl.g ?? 1 + 2 * (cl.deco % 6)
+}
+
+export function pulsarRays(cs: CombatState, cl: Cell, turns = 0): Hex[] {
+  const d = (pulsarDir(cl) + 2 * turns) % 12
+  return [...rayTrace(cs, cl, d, 6, false).path, ...rayTrace(cs, cl, (d + 6) % 12, 6, false).path]
+}
+
+function firePulsars(c: Ctx): void {
+  const cs = c.cs
+  for (const cl of Object.values(cs.cells)) {
+    if (cl.t !== "pulsar") continue
+    const cells = pulsarRays(cs, cl)
+    if (!cells.length) continue
+    c.ev.push({ t: "blast", cells })
+    clog(c, "bad", (l) => (l === "fr" ? `Un pulsar tire son double rayon : ${BALANCE.pulsarDmg} dégâts.` : `A pulsar fires its double beam: ${BALANCE.pulsarDmg} damage.`))
+    const victims = cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u)
+    grouped(c, () => {
+      for (const u of victims) damage(c, u, BALANCE.pulsarDmg, { kind: "normal", indirect: true, label: { fr: "Pulsar", en: "Pulsar" } })
+    })
+  }
+}
+
 export function pulseCells(cs: CombatState): Hex[] {
   const seen = new Set<string>()
   const out: Hex[] = []
@@ -1096,7 +1120,7 @@ export function pulseCells(cs: CombatState): Hex[] {
     add(m.pos)
     for (const n of neighbors(m.pos)) add(n)
   }
-  for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const n of neighbors(cl)) add(n)
+  for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl, 2)) add(h)
   return out
 }
 
@@ -1132,15 +1156,8 @@ function pulse(c: Ctx): void {
     for (const m of mines) if (m.hp > 0) kill(c, m, { kind: "normal", indirect: true })
   }
   for (const cl of pulsars) {
-    const around = neighbors(cl).filter((h) => cellAt(cs, h))
-    c.ev.push({ t: "blast", cells: around })
-    c.ev.push({ t: "text", at: { q: cl.q, r: cl.r }, text: { fr: "Pulsation", en: "Pulse" } })
-    grouped(c, () => {
-      for (const h of around) {
-        const u = unitAt(cs, h)
-        if (u) damage(c, u, BALANCE.pulsarDmg, { kind: "normal", indirect: true, label: { fr: "Pulsar", en: "Pulsar" } })
-      }
-    })
+    cl.g = (pulsarDir(cl) + 2) % 12
+    c.ev.push({ t: "text", at: { q: cl.q, r: cl.r }, text: { fr: "Le pulsar tourne", en: "The pulsar turns" } })
   }
   for (const cl of stars) if (dist(cl, cs.hero.pos) === 1) addCharge(c, 1)
   for (const u of cs.enemies) {
@@ -1170,7 +1187,7 @@ function fillGaugeOnce(c: Ctx): void {
   cs.moveCount = 0
   if (hasPerk(cs, "choir")) {
     cs.energy += 1
-    c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Temps fort : +1 Énergie", en: "Downbeat: +1 Energy" } })
+    c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Timeout : +1 Énergie", en: "Timeout: +1 Energy" } })
   }
   pulse(c)
   let n = 0
@@ -3028,6 +3045,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   }
   growSeeds(c, 1)
   tickBombs(c)
+  firePulsars(c)
   if (cs.phase !== "player") return done(c)
   cs.hand = cs.hand.filter((h) => !h.ghost)
   for (let i = 0; i < faded && cs.phase === "player"; i++) triggerRelics(c, "exhaust")

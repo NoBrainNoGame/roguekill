@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
-import { freeMove, pulseCells, spawnMine, timing } from "../src/game/combat"
+import { endTurn, freeMove, pulsarRays, pulseCells, spawnMine, timing } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Cell, Species } from "../src/game/types"
@@ -39,12 +39,21 @@ describe("downbeat", () => {
     expect(cs.phase).toBe("player")
     expect(timing(cs)).toBe(0)
   })
-  it("a pulsar hurts adjacent units on the downbeat", () => {
+  it("a pulsar shows a double beam, turns on each timeout and fires at end of turn", () => {
     const { run, cs } = setup()
-    cs.cells[key({ q: 2, r: 1 })].t = "pulsar"
+    const cl = cs.cells[key({ q: 3, r: 2 })]
+    cl.t = "pulsar"
+    cl.g = 1
+    const before = pulsarRays(cs, cl)
+    expect(before.length).toBeGreaterThan(2)
     cs.moveCount = 2
+    freeMove(cs, run, { q: 1, r: 3 })
+    expect(cl.g).toBe(3)
+    expect(pulsarRays(cs, cl)).not.toEqual(before)
+    const target = pulsarRays(cs, cl)[0]
+    cs.hero.pos = { q: target.q, r: target.r }
     const hp = cs.hero.hp
-    freeMove(cs, run, { q: 1, r: 1 })
+    endTurn(cs, run)
     expect(cs.hero.hp).toBeLessThan(hp)
   })
   it("killing the last real enemy wins even with a mine alive", () => {
