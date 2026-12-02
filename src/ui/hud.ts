@@ -1,4 +1,5 @@
 import { applyRunAccent } from "../scenes/menus"
+import { BUILD } from "../engine/version"
 import { Container, Graphics, Rectangle } from "pixi.js"
 import { audio } from "../engine/audio"
 import { setHaptics } from "../engine/haptics"
@@ -229,7 +230,7 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
   head.position.set(W / 2, 22)
   layer.addChild(head)
   let y = 70
-  const count = 9 + (run && run.deck.length ? 1 : 0) + (run ? 2 : 0)
+  const count = 10 + (run && run.deck.length ? 1 : 0) + (run ? 2 : 0)
   const step = Math.max(34, Math.min(50, Math.floor((G.H - 110 - y) / count)))
   const add = (label: string, fn: () => void, accent = false, icon?: string) => {
     const b = button(label, 240, step - 8, fn, { accent, size: step < 44 ? 17 : undefined, icon })
@@ -289,6 +290,10 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     close()
     showColors(() => showMenu(onTitle, onAbandon, extra), extra)
   }, false, "palette")
+  add(getLang() === "fr" ? "Crédits & légal" : "Credits & legal", () => {
+    close()
+    showCredits(() => showMenu(onTitle, onAbandon, extra))
+  }, false, "book")
   add(t("reloadGame"), () => {
     persist()
     const idle = (window as unknown as { __rkIdle?: { reload: () => void } }).__rkIdle
@@ -345,4 +350,44 @@ export function abandonRun(): void {
 
 export function potionIcon(seed: number) {
   return potionTexture(seed)
+}
+
+export function showCredits(back: () => void): void {
+  const { layer, close } = overlayBase()
+  const fr = getLang() === "fr"
+  const head = txt(fr ? "Crédits" : "Credits", { size: 26, title: true, ax: 0.5, color: palette.accent })
+  head.position.set(W / 2, 22)
+  layer.addChild(head)
+  const lines = [
+    fr ? "Développeur : Ghom" : "Developer: Ghom",
+    fr ? "Graphismes, musiques et sons générés procéduralement." : "Graphics, music and sounds generated procedurally.",
+    "",
+    "PixiJS · MIT",
+    "@ghom/booyah · MIT",
+    "Workbox · MIT",
+    "VT323 · SIL OFL 1.1",
+    "Silkscreen · SIL OFL 1.1",
+    "",
+    `v${BUILD}  ·  © 2026 Ghom`,
+  ]
+  const body = txt(lines.join("\n"), { size: 18, ax: 0.5, align: "center", color: PAPER, wrap: W - 40 })
+  body.position.set(W / 2, 64)
+  layer.addChild(body)
+  let y = 64 + body.height + 20
+  const link = (label: string, page: string) => {
+    const b = button(label, 240, 38, () => window.open(`/legal/${page}.html`, "_blank", "noopener"), { size: 17 })
+    b.position.set(W / 2 - 120, y)
+    layer.addChild(b)
+    y += 46
+  }
+  link(fr ? "Confidentialité" : "Privacy policy", "privacy")
+  link(fr ? "Conditions d'utilisation" : "Terms of use", "terms")
+  link(fr ? "Mentions légales" : "Legal notice", "legal")
+  link(fr ? "Licences tierces" : "Third-party licences", "credits")
+  const done = button(t("close"), 160, 40, () => {
+    close()
+    back()
+  }, { icon: "back" })
+  done.position.set(W / 2 - 80, G.H - 52)
+  layer.addChild(done)
 }

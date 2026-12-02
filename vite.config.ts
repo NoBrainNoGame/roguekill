@@ -27,7 +27,10 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icons/*.png"],
       manifest: {
+        id: "/",
         name: "RogueKill",
+        lang: "fr",
+        categories: ["games"],
         short_name: "RogueKill",
         description: "Roguelike deckbuilder tactique hexagonal, procédural, mobile.",
         theme_color: "#07070b",
@@ -43,6 +46,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,woff,woff2,svg}"],
+        navigateFallbackDenylist: [/^\/legal\//, /^\/\.well-known\//],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),
