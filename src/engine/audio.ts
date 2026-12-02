@@ -36,6 +36,11 @@ const AMB_IDLE = 0.5
 const AMB_COMBAT = 0.22
 const ACT_BPM = [172, 182, 194]
 const AMB_BPM = [0, 84, 98]
+const ACT_SCALES = [
+  [1, 1.122, 1.189, 1.335, 1.5, 1.587, 1.782],
+  [1, 1.059, 1.189, 1.335, 1.5, 1.587, 1.782],
+  [1, 1.059, 1.26, 1.335, 1.5, 1.587, 1.782],
+]
 const JINGLES = new Set<Sfx>(["reward", "relic", "create", "door"])
 
 class Synth {
@@ -178,37 +183,40 @@ class Synth {
       case "rise":
         this.burst(0.7, 250, 3, 0.12, "bandpass", 0, 3500 + tier * 1000)
         this.pad("sawtooth", 70, 0.7, 0.05, 0.6, 0, 0, 260 + tier * 60)
-        this.pad("sine", 220, 0.7, 0.05, 0.6, 0, 0, 880)
+        this.pad("sine", this.n(0, 2), 0.7, 0.05, 0.6, 0, 0, this.n(0, 4))
         break
       case "open": {
         this.tone("sine", 110, 40, 0.35, 0.4)
         this.burst(0.1, 1800, 1, 0.35)
         this.tone("sawtooth", 260, 150, 0.22, 0.07, 0.02)
         this.burst(0.6 + tier * 0.15, 700, 2, 0.18, "bandpass", 0.03, 7000)
-        const root = [523.25, 587.33, 659.25][tier]
-        const chord = [1, 1.25, 1.5, 2, 2.5, 3, 4]
-        const n = 4 + tier
-        for (let i = 0; i < n; i++) this.tone("sine", root * chord[i % chord.length], root * chord[i % chord.length], 0.35, 0.09, 0.08 + i * 0.055)
-        for (let i = 0; i < 3; i++) this.pad("triangle", root * [0.5, 0.75, 1][i], 1.6 + tier * 0.4, 0.05, 0.25, 0.1, (i - 1) * 8)
+        const base = [0, 2, 4][tier]
+        const chord = [0, 2, 4, 7, 9, 11, 14]
+        const cnt = 4 + tier
+        for (let i = 0; i < cnt; i++) {
+          const f = this.n(base + chord[i % chord.length])
+          this.tone("sine", f, f, 0.35, 0.09, 0.08 + i * 0.055)
+        }
+        for (let i = 0; i < 3; i++) this.pad("triangle", this.n([-7, -3, 0][i]), 1.6 + tier * 0.4, 0.05, 0.25, 0.1, (i - 1) * 8)
         if (tier === 2) {
-          this.pad("sawtooth", root / 4, 1.8, 0.04, 0.05, 0.05, 6)
+          this.pad("sawtooth", this.n(0, 1), 1.8, 0.04, 0.05, 0.05, 6)
           this.tone("sine", 55, 30, 0.6, 0.35, 0.02)
         }
         break
       }
       case "sparkle": {
-        const f = 2200 + Math.random() * 2200
-        this.tone("sine", f, f * 1.02, 0.12, 0.025 * k)
+        const f = this.n(Math.floor(Math.random() * 8), 5)
+        this.tone("sine", f, f, 0.12, 0.025 * k)
         break
       }
       case "zoom": {
         this.burst(0.9, 400, 1.5, 0.18, "bandpass", 0, 9000)
-        const root = [523.25, 587.33, 659.25][tier]
-        for (const [i, m] of [1, 1.5, 2, 3].entries()) this.pad("sine", root * m, 1.2, 0.06, 0.8, 0, i * 5)
+        const base = [0, 2, 4][tier]
+        for (const [i, d] of [0, 4, 7, 11].entries()) this.pad("sine", this.n(base + d), 1.2, 0.06, 0.8, 0, i * 5)
         break
       }
       case "land":
-        ;[1, 1.5, 2].forEach((m, i) => this.pad("triangle", 1046.5 * m, 0.9, 0.04, 0.01, i * 0.04))
+        ;[0, 4, 7].forEach((d, i) => this.pad("triangle", this.n(d, 4), 0.9, 0.04, 0.01, i * 0.04))
         break
     }
   }
@@ -231,7 +239,7 @@ class Synth {
         this.tone("triangle", 95, 70, 0.18, 0.12, 0.5)
         break
       case "ui":
-        this.tone("square", 880, 660, 0.04, 0.12)
+        this.tone("square", this.n(7), this.n(4), 0.04, 0.12)
         break
       case "card":
         this.tone("triangle", 320, 720, 0.08, 0.25)
@@ -288,22 +296,22 @@ class Synth {
         this.tone("sine", 90, 30, 0.3, 0.4)
         break
       case "curse":
-        this.tone("sawtooth", 233, 220, 0.3, 0.1, 0, 0)
-        this.tone("sawtooth", 247, 230, 0.3, 0.1, 0, 30)
-        this.tone("sine", 466, 440, 0.3, 0.1)
+        this.tone("sawtooth", this.n(1, 2), this.n(0, 2), 0.3, 0.1, 0, 0)
+        this.tone("sawtooth", this.n(1, 2), this.n(0, 2), 0.3, 0.1, 0, 30)
+        this.tone("sine", this.n(1), this.n(0), 0.3, 0.1)
         break
       case "summon":
-        for (let i = 0; i < 3; i++) this.tone("sine", 300 + i * 120, 500 + i * 140, 0.06, 0.15, i * 0.05)
+        for (let i = 0; i < 3; i++) this.tone("sine", this.n(i * 2 - 2), this.n(i * 2 + 2), 0.06, 0.15, i * 0.05)
         break
       case "draw":
         this.burst(0.03, 4000, 1, 0.1, "highpass")
         break
       case "turn":
-        this.tone("sine", 98, 96, 0.6, 0.25)
-        this.tone("sine", 147, 145, 0.6, 0.12)
+        this.tone("sine", this.n(0, 1), this.n(0, 1), 0.6, 0.25)
+        this.tone("sine", this.n(4, 1), this.n(4, 1), 0.6, 0.12)
         break
       case "reward":
-        ;[523, 587, 659, 740, 831].forEach((f, i) => this.tone("triangle", f, f, 0.12, 0.15, i * 0.06))
+        ;[0, 1, 2, 3, 4].forEach((d, i) => this.tone("triangle", this.n(d), this.n(d), 0.12, 0.15, i * 0.06))
         break
       case "error":
         this.tone("square", 110, 100, 0.09, 0.15)
@@ -316,20 +324,20 @@ class Synth {
         this.burst(0.4, 300, 1, 0.15, "lowpass", 0.05)
         break
       case "create":
-        for (let i = 0; i < 4; i++) this.tone("sine", 900 + i * 260, 1300 + i * 300, 0.07, 0.07, i * 0.035)
+        for (let i = 0; i < 4; i++) this.tone("sine", this.n(i * 2, 4), this.n(i * 2 + 1, 4), 0.07, 0.07, i * 0.035)
         this.burst(0.15, 5000, 2, 0.06, "highpass", 0.02)
         break
       case "relic":
-        this.tone("triangle", 1320, 1760, 0.09, 0.09)
-        this.tone("sine", 1980, 2640, 0.12, 0.05, 0.04)
+        this.tone("triangle", this.n(4, 4), this.n(7, 4), 0.09, 0.09)
+        this.tone("sine", this.n(8, 4), this.n(11, 4), 0.12, 0.05, 0.04)
         break
       case "exhaust":
         this.burst(0.32, 2200, 2.5, 0.22, "bandpass", 0, 300)
         this.tone("sawtooth", 420, 70, 0.3, 0.12)
         break
       case "heal":
-        this.tone("sine", 440, 880, 0.2, 0.15)
-        this.tone("sine", 660, 1320, 0.2, 0.1, 0.05)
+        this.tone("sine", this.n(0), this.n(7), 0.2, 0.15)
+        this.tone("sine", this.n(4), this.n(11), 0.2, 0.1, 0.05)
         break
     }
   }
@@ -448,13 +456,13 @@ class Synth {
     }
     const s16 = 60 / ACT_BPM[this.actIdx()] / 4
     if (won) {
-      const up = [1, 1.26, 1.5, 2, 2.52, 3, 4]
-      up.forEach((m, i) => note("triangle", root * m, t + i * s16, s16 * 2, 0.05))
+      const up = [0, 2, 4, 7, 9, 11, 14]
+      up.forEach((d, i) => note("triangle", root * this.goaScale(d), t + i * s16, s16 * 2, 0.05))
       for (let i = 0; i < 8; i++) hit(t + i * s16, "bandpass", 1800 + i * 150, 0.012 + i * 0.003, 0.06)
       const at = t + 8 * s16
       kick(at, 0.14)
       hit(at, "highpass", 6000, 0.05, 1.2)
-      for (const m of [2, 2.52, 3, 4]) note("sawtooth", root * m * 0.5, at, 1.6, 0.018)
+      for (const d of [7, 9, 11, 14]) note("sawtooth", root * this.goaScale(d) * 0.5, at, 1.6, 0.018)
       note("sine", root / 2, at, 1.4, 0.08)
       kick(at + 8 * s16, 0.1)
       hit(at + 12 * s16, "bandpass", 1700, 0.03, 0.1)
@@ -612,10 +620,14 @@ class Synth {
     for (let i = 0; i < n; i++) this.voice(type, f, t + i * gap, dur, peak * Math.pow(0.42, i), { cutoff: cutoff * Math.pow(0.7, i), attack: 0.006 })
   }
 
-  private goaScale(deg: number): number {
-    const sc = this.actIdx() === 2 ? [1, 1.059, 1.26, 1.335, 1.5, 1.587, 1.782] : [1, 1.059, 1.189, 1.335, 1.5, 1.587, 1.782]
+  private goaScale(deg: number, act = this.actIdx()): number {
+    const sc = ACT_SCALES[act]
     const o = Math.floor(deg / 7)
     return sc[((deg % 7) + 7) % 7] * Math.pow(2, o)
+  }
+
+  private n(deg: number, oct = 3): number {
+    return this.root() * Math.pow(2, oct) * this.goaScale(deg)
   }
 
   private goaBass(t: number, st: number, bar: number, len: number, amt: number): void {
@@ -1109,8 +1121,8 @@ class Synth {
     this.ambNote("sawtooth", r / 4, t, 2.4, 0.05, r / 2)
     this.ambNote("sine", r / 4, t + 2.2, 2.5, 0.16, r / 8)
     this.ambHit(t + 2.2, "lowpass", 400, 0.12, 1.6)
-    const ch = act >= 3 ? [1, 1.189, 1.414, 2, 2.378] : [1, 1.335, 1.5, 2, 2.67]
-    ch.forEach((m, i) => this.ambNote(i % 2 ? "triangle" : "sawtooth", r * m, t + 2.2 + i * 0.09, 3.2, 0.03))
+    const ai = Math.max(0, Math.min(2, act - 1))
+    ;[0, 2, 4, 7, 9].forEach((d, i) => this.ambNote(i % 2 ? "triangle" : "sawtooth", r * this.goaScale(d, ai), t + 2.2 + i * 0.09, 3.2, 0.03))
     this.nextAmbBeat = t + 4.4
     this.ambBeat = 0
   }
