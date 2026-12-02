@@ -735,7 +735,10 @@ class Synth {
   }
 
   setScales(ids: (string | null)[]): void {
-    this.scaleIds = [0, 1, 2].map((i) => ids[i] ?? null)
+    const next = [0, 1, 2].map((i) => ids[i] ?? null)
+    const changed = next[this.actIdx()] !== this.scaleIds[this.actIdx()]
+    this.scaleIds = next
+    if (changed && this.ctx) this.nextPad = 0
   }
 
   scaleOf(act: number): number[] {

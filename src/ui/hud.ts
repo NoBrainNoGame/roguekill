@@ -10,7 +10,7 @@ import { computeMods } from "../game/mods"
 import { STEPS_PER_ACT } from "../game/run"
 import { aspectName, mutationText, relicText } from "../game/text"
 import type { Card, RunState } from "../game/types"
-import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
+import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
 import { mutationTexture, potionTexture, relicTex } from "../gfx/sprites"
 import { showVessel } from "./vessel"
 import { showCodex } from "./codex"
@@ -179,6 +179,49 @@ export function showDeck(cards: Card[], title: string, onPick?: (c: Card) => voi
   return close
 }
 
+const HUES: [number | null, string, string][] = [
+  [null, "Auto", "Auto"], [0, "Rouge", "Red"], [0.07, "Orange", "Orange"], [0.14, "Jaune", "Yellow"], [0.3, "Vert", "Green"],
+  [0.47, "Turquoise", "Teal"], [0.58, "Bleu", "Blue"], [0.72, "Violet", "Purple"], [0.88, "Rose", "Pink"],
+]
+
+export function showColors(onClose?: () => void, extra?: () => void): void {
+  const { layer, close } = overlayBase()
+  const body = new Container()
+  layer.addChild(body)
+  const render = () => {
+    body.removeChildren().forEach((c) => c.destroy({ children: true }))
+    const head = txt(t("colorTitle"), { size: 26, title: true, ax: 0.5, color: palette.accent })
+    head.position.set(W / 2, 22)
+    body.addChild(head)
+    const cur = G.settings.hue ?? null
+    const rowH = Math.min(52, Math.floor((G.H - 150) / HUES.length))
+    HUES.forEach(([h, fr, en], i) => {
+      const b = button(getLang() === "fr" ? fr : en, 240, rowH - 8, () => {
+        G.settings.hue = h
+        persist()
+        applyRunAccent()
+        extra?.()
+        render()
+      }, { accent: h === cur, icon: h === null ? "dice" : undefined })
+      const y = 70 + i * rowH
+      b.position.set(W / 2 - 100, y)
+      body.addChild(b)
+      const sw = new Graphics()
+      sw.rect(0, 0, 34, rowH - 8).fill({ color: h === null ? palette.accent : hsl(h, 0.95, 0.62) })
+      sw.rect(0, 0, 34, rowH - 8).stroke({ color: PAPER, width: 2 })
+      sw.position.set(W / 2 - 146, y)
+      body.addChild(sw)
+    })
+    const done = button(t("close"), 160, 40, () => {
+      close()
+      onClose?.()
+    }, { icon: "back" })
+    done.position.set(W / 2 - 80, G.H - 52)
+    body.addChild(done)
+  }
+  render()
+}
+
 export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () => void): void {
   const { layer, close } = overlayBase()
   const run = G.run
@@ -241,18 +284,10 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     extra?.()
     showMenu(onTitle, onAbandon, extra)
   }, false, "margin")
-  const HUES: [number | null, string, string][] = [
-    [null, "Auto", "Auto"], [0, "Rouge", "Red"], [0.07, "Orange", "Orange"], [0.14, "Jaune", "Yellow"], [0.3, "Vert", "Green"],
-    [0.47, "Turquoise", "Teal"], [0.58, "Bleu", "Blue"], [0.72, "Violet", "Purple"], [0.88, "Rose", "Pink"],
-  ]
-  const hi = Math.max(0, HUES.findIndex(([h]) => h === (G.settings.hue ?? null)))
-  add(t("accentColor", { v: HUES[hi][getLang() === "fr" ? 1 : 2] }), () => {
-    G.settings.hue = HUES[(hi + 1) % HUES.length][0]
-    persist()
+  const hueNow = HUES.find(([h]) => h === (G.settings.hue ?? null)) ?? HUES[0]
+  add(t("accentColor", { v: hueNow[getLang() === "fr" ? 1 : 2] }), () => {
     close()
-    applyRunAccent()
-    extra?.()
-    showMenu(onTitle, onAbandon, extra)
+    showColors(() => showMenu(onTitle, onAbandon, extra), extra)
   }, false, "palette")
   add(t("reloadGame"), () => {
     persist()

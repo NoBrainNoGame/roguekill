@@ -128,6 +128,7 @@ const UI = {
   scaleDefault: { fr: "Par défaut", en: "Default" },
   scaleHint: { fr: "Touche une gamme pour l'écouter. Elle s'applique à toute la musique de l'acte : fond, combat, coffres et jingles.", en: "Tap a scale to hear it. It applies to all of the act's music: background, combat, chests and jingles." },
   scaleCustom: { fr: "Perso", en: "Custom" },
+  colorTitle: { fr: "Couleur", en: "Color" },
   accentColor: { fr: "Couleur : {v}", en: "Color: {v}" },
   reloadGame: { fr: "Actualiser le jeu", en: "Reload the game" },
   moves: { fr: "Déplacements", en: "Moves" },
