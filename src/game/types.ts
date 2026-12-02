@@ -376,6 +376,7 @@ export interface Unit {
   root?: number
   mark?: number
   charm?: number
+  planTurn?: number
 }
 
 export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum" | "water" | "seed" | "trap" | "bomb"

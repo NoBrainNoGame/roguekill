@@ -209,6 +209,7 @@ function heroField(cs: CombatState, flying: boolean, from: Hex): Map<string, num
 }
 
 export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
+  u.planTurn = cs.turn
   const sp = speciesOf(cs, u)!
   const target = pickTarget(cs, u)
   const hero = target.pos
@@ -374,6 +375,12 @@ export function retarget(cs: CombatState, u: Unit): void {
   const sp = speciesOf(cs, u)
   if (!sp) return
   const target = pickTarget(cs, u)
-  u.intents = intentsFrom(cs, u, sp, u.pos, target)
+  const now = cs.turn
+  if (u.planTurn !== undefined) cs.turn = u.planTurn
+  try {
+    u.intents = intentsFrom(cs, u, sp, u.pos, target)
+  } finally {
+    cs.turn = now
+  }
   if (!eq(u.pos, target.pos)) u.facing = dirTo(u.pos, target.pos)
 }

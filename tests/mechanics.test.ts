@@ -6,7 +6,7 @@ import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
 import { generateCard, pickAspectForReward } from "../src/gen/cards"
-import { devourPlan, edgeCells, pickTarget, retarget } from "../src/game/ai"
+import { devourPlan, edgeCells, pickTarget, planEnemy, retarget } from "../src/game/ai"
 
 function setup(): RunState {
   const run = newRun(777, newMeta())
@@ -893,5 +893,22 @@ describe("new puzzle bosses", () => {
     const hp = r.cs.hero.hp
     endTurn(r.cs, r.run)
     expect(r.cs.hero.hp).toBe(hp)
+  })
+})
+
+describe("timing gauge re-aim", () => {
+  it("keeps a boss zone attack planned on its attack turn when the gauge resets during the player's turn", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.species.t.tier = "boss"
+    cs.species.t.mech = "mirror"
+    const boss = cs.enemies[0]
+    cs.turn = 2
+    boss.intents = planEnemy(cs, boss, new Rng(1)).intents
+    expect(boss.intents.some((i) => i.k === "zone")).toBe(true)
+    cs.turn = 3
+    retarget(cs, boss)
+    expect(boss.intents.some((i) => i.k === "zone")).toBe(true)
+    expect(cs.turn).toBe(3)
   })
 })

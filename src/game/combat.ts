@@ -2933,6 +2933,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
 function planAndMove(c: Ctx, u: Unit): void {
   if (u.root && u.root > 0) {
     u.root -= 1
+    u.planTurn = c.cs.turn
     retarget(c.cs, u)
     c.ev.push({ t: "text", at: u.pos, text: { fr: "Enraciné", en: "Rooted" } })
     return
