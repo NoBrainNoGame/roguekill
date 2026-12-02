@@ -6,7 +6,6 @@ L'app Android est une **Trusted Web Activity** (TWA) générée avec Bubblewrap 
 
 - [ ] `public/legal/legal.html` : compléter l'adresse du siège.
 - [ ] `public/.well-known/assetlinks.json` : remplacer les deux empreintes SHA-256 (voir étape 3).
-- [ ] Décider du sort de la version web gratuite (voir « Version web » plus bas).
 
 ## 1. Générer le projet Android
 
@@ -44,7 +43,7 @@ Dans Play Console > Intégrité de l'application > Signature d'application, copi
 **Description courte (FR, 80 car.)** : Roguelike deckbuilder tactique sur grille hexagonale, 100 % procédural.
 
 **Description longue (FR)** :
-> Pousse, attire et piège tes ennemis sur une grille hexagonale. Construis ton deck au fil d'une ascension procédurale : cartes, ennemis, héros, reliques, boss et même la musique sont générés à chaque partie. 20 lignées à combiner, des réactions en chaîne, des automates à faire monter de niveau, et aucune progression de puissance entre les parties : seulement plus de variété. Pensé pour jouer à une main, en portrait. Sans publicité, sans achat intégré, sans collecte de données.
+> Pousse, attire et piège tes ennemis sur une grille hexagonale. Construis ton deck au fil d'une ascension procédurale : cartes, ennemis, héros, reliques, boss et même la musique sont générés à chaque partie. 20 lignées à combiner, des réactions en chaîne, des automates à faire monter de niveau, et aucune progression de puissance entre les parties : seulement plus de variété. Pensé pour jouer à une main, en portrait. Sans publicité, sans achat intégré, sans collecte de données. Le jeu est open source et jouable gratuitement sur le web : le prix est un soutien symbolique à son auteur.
 
 **Short description (EN)**: Tactical hex-grid roguelike deckbuilder, fully procedural.
 
@@ -59,7 +58,7 @@ Dans Play Console > Intégrité de l'application > Signature d'application, copi
 
 ## Version web
 
-Le jeu reste jouable gratuitement sur le web à la même adresse. Une TWA ne peut pas l'empêcher. Options : l'assumer (l'achat finance le développement), ou plus tard restreindre le web à une démo en détectant le lancement depuis l'app (`document.referrer` commence par `android-app://fr.ghom.roguekill`).
+Assumé : le jeu reste gratuit sur le web et le code est public sur GitHub. Le 1 € du Play Store est un soutien symbolique à l'auteur (indiqué dans les mentions légales et les conditions).
 
 ## Pages légales
 
