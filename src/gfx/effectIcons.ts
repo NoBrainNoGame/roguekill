@@ -302,6 +302,7 @@ const TRIGGER_FRAME: Record<string, string> = {
   push: "chevron",
   bump: "chevron",
   riftUsed: "chevron",
+  pulse: "diamond",
   cardsPlayed: "square",
   aspectPlayed: "square",
   ghostPlayed: "square",

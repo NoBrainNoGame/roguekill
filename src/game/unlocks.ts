@@ -23,8 +23,8 @@ export const ADV_TRIGGERS = new Set<Trigger>(["bump", "reshuffle", "zeroCost", "
 export const BASE_BEHAVIORS: Behavior[] = ["brute", "archer", "charger", "mortar", "guardian", "summoner"]
 export const ADV_BEHAVIORS: Behavior[] = ["pyro", "blinker", "kamikaze", "leech", "shover", "harpooner", "hexer", "healer"]
 export const BASE_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying"]
-export const ADV_TRAITS: Trait[] = ["pyrophore", "mirage", "explosive", "regen", "thorns", "berserk", "veiled", "splitting"]
-export const BASE_TERRAINS: Terrain[] = ["floor", "rock", "void", "crystal"]
+export const ADV_TRAITS: Trait[] = ["pyrophore", "minelayer", "mirage", "explosive", "regen", "thorns", "berserk", "veiled", "splitting"]
+export const BASE_TERRAINS: Terrain[] = ["floor", "rock", "void", "crystal", "star", "pulsar"]
 export const ADV_TERRAINS: Terrain[] = ["ember", "rift", "sanctum"]
 
 export interface Pack {
@@ -38,9 +38,9 @@ export const PACKS: Pack[] = [
   { id: "p-ember2", name: L("Braise : le feu qui se propage", "Ember: fire that spreads"), aspects: ["ember"], items: ["fx:ember", "fx:combust", "fx:stoke", "relic:contagion"] },
   { id: "p-crystal2", name: L("Bastion : la détonation", "Bastion: detonation"), aspects: ["crystal"], items: ["fx:shatter", "relic:crystalBreak"] },
   { id: "p-forge2", name: L("Ménagerie : nouveaux automates", "Menagerie: new automatons"), aspects: ["forge"], items: ["fx:summon:grapple", "fx:summon:repulsor", "fx:summon:aegis", "relic:summoned"] },
-  { id: "p-rift2", name: L("Portail : les passages", "Portal: passages"), aspects: ["rift"], items: ["fx:portal", "fx:impact", "relic:riftUsed"] },
+  { id: "p-rift2", name: L("Trou de ver : les passages", "Wormhole: passages"), aspects: ["rift"], items: ["fx:portal", "fx:impact", "relic:riftUsed"] },
   { id: "p-entropy2", name: L("Fêlure : réactions en chaîne", "Fissure: chain reactions"), aspects: ["entropy"], items: ["fx:fracturedmg", "relic:disintegrate"] },
-  { id: "p-void2", name: L("Gravité : les gouffres", "Gravity: chasms"), aspects: ["void"], items: ["relic:voidFall", "relic:bump"] },
+  { id: "p-void2", name: L("Gravité : les trous noirs", "Gravity: black holes"), aspects: ["void"], items: ["relic:voidFall", "relic:bump"] },
   { id: "p-echo2", name: L("Écho : les Répliques", "Echo: Replicas"), aspects: ["echo"], items: ["fx:echo", "relic:ghostPlayed", "relic:zeroCost"] },
   { id: "p-eye2", name: L("Emprise : l'Envoûtement", "Dominion: Thrall"), aspects: ["eye"], items: ["fx:charm", "relic:charmed", "relic:stunned"] },
   { id: "p-hunger2", name: L("Avidité : le Festin", "Greed: the Feast"), aspects: ["hunger"], items: ["fx:feast", "fx:corrupt"] },
@@ -69,7 +69,8 @@ export const PACKS: Pack[] = [
   { id: "p-dominion3", name: L("Emprise : la Proie", "Dominion: Prey"), aspects: ["eye"], items: ["fx:mark"] },
   { id: "p-quake2", name: L("Séisme : les répliques", "Quake: aftershocks"), aspects: ["quake"], items: ["fx:aftershock"] },
   { id: "p-pyro", name: L("Les Brasiers et les pyromanes", "Pyres and pyromaniacs"), items: ["terrain:ember", "enemy:pyro", "trait:pyrophore"] },
-  { id: "p-blink", name: L("Les Portails et les rôdeurs", "Portals and stalkers"), items: ["terrain:rift", "enemy:blinker", "trait:mirage"] },
+  { id: "p-blink", name: L("Les Trous de ver et les rôdeurs", "Wormholes and stalkers"), items: ["terrain:rift", "enemy:blinker", "trait:mirage"] },
+  { id: "p-mines", name: L("Les mineurs et les pulsars", "Minelayers and pulsars"), items: ["trait:minelayer"] },
   { id: "p-kamikaze", name: L("Les kamikazes", "Kamikazes"), items: ["enemy:kamikaze", "trait:explosive"] },
   { id: "p-leech", name: L("Les sangsues", "Leeches"), items: ["enemy:leech", "trait:regen"] },
   { id: "p-shover", name: L("Les cogneurs", "Shovers"), items: ["enemy:shover", "trait:thorns"] },

@@ -685,7 +685,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         out = res("Tu reviens avec quelque chose.", "You come back with something.")
       } else {
         run.hp -= 12
-        out = res("Le portail se referme sur toi.", "The portal closes on you.")
+        out = res("Le trou de ver se referme sur toi.", "The wormhole closes on you.")
       }
       break
     case "rift:reach": {

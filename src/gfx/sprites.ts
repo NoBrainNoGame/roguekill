@@ -275,6 +275,7 @@ export function heroTexture(seed: number, aspects: string[]): Texture {
 
 export function speciesTexture(sp: { id?: string; sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }): Texture {
   if (sp.id === "core") return automatonTexture("core")
+  if (sp.id === "mine") return automatonTexture("mine")
   return cached(`sp:${sp.sprite}:${sp.body}:${sp.tier}:${sp.behaviors.join(",")}:${sp.traits.join(",")}`, () => creatureSprite({ seed: sp.sprite, body: sp.body, tier: sp.tier as "normal", behaviors: sp.behaviors, traits: sp.traits }))
 }
 
@@ -514,6 +515,27 @@ export function tileTexture(t: Terrain, deco: number): Texture {
           if ((y + (x > cx ? 1 : 0)) % 4 === 1 && w > 0.2 && Math.abs(x + 0.5 - cx) < 11) p.set(x, y, w > 0.75 ? C.PAPER : C.ACC)
         }
     }
+    if (t === "star") {
+      for (let y = 0; y < HEX_H; y++)
+        for (let x = 0; x < HEX_W; x++) {
+          const dx = Math.abs(x + 0.5 - cx)
+          const dy = Math.abs(y + 0.5 - cy)
+          const d = Math.hypot(dx, dy)
+          if (d < 4.2) p.set(x, y, d < 2.6 ? C.PAPER : C.ACC)
+          else if ((dx < 0.9 && dy < 11) || (dy < 0.9 && dx < 13)) p.set(x, y, C.PAPER)
+          else if (Math.abs(dx - dy) < 0.8 && d < 8) p.set(x, y, C.ACC)
+        }
+    }
+    if (t === "pulsar") {
+      for (let y = 0; y < HEX_H; y++)
+        for (let x = 0; x < HEX_W; x++) {
+          const d = Math.hypot(x + 0.5 - cx, (y + 0.5 - cy) * 1.15)
+          if (d < 3) p.set(x, y, C.PAPER)
+          else if (d > 5.2 && d < 6.2) p.set(x, y, C.ACC)
+          else if (d > 8.4 && d < 9.2 && (x + y) % 2 === 0) p.set(x, y, C.DIM)
+        }
+      for (let i = -11; i <= 11; i++) if (Math.abs(i) > 3) p.set(Math.round(cx - 0.5 + i * 0.35), Math.round(cy - 0.5 + i), C.ACC)
+    }
     if (t === "trap") {
       for (let i = -4; i <= 4; i++) {
         p.set(cx + i, cy + i, C.DIM)
@@ -689,6 +711,7 @@ const GLYPHS: Record<string, string[]> = {
 }
 
 const AUTO_ART: Record<string, string[]> = {
+  mine: ["....#.....", ".#..#..#..", "..######..", "..#aaaa#..", "###a##a###", "..#a##a#..", "..#aaaa#..", "..######..", ".#..#..#..", "....#....."],
   turret: ["..........", "...####...", "..#aaaa#..", "..#a##a###", "..#aaaa#..", "...####...", "..######..", ".#.#..#.#.", ".########.", ".........."],
   grapple: ["....##....", "...#..#...", "....##....", "....##....", "...####...", "..#aaaa#..", "..#a##a#..", "..######..", ".#......#.", ".########."],
   repulsor: ["..#....#..", ".#..##..#.", "#..#aa#..#", "..#aaaa#..", "..#aaaa#..", "#..#aa#..#", ".#..##..#.", "..#....#..", "...####...", ".########."],

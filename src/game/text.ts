@@ -44,7 +44,7 @@ export function targetingText(t: Targeting, lang: Lang): string {
     case "line":
       return fr ? `${po} · Tir : projectile en ligne droite (12 directions, diagonales comprises), touche la première chose sur son chemin.` : `${po} · Shot: straight projectile (12 directions, diagonals included), hits the first thing in its path.`
     case "beam":
-      return fr ? `${po} · Rayon : traverse toutes les unités en ligne droite (diagonales comprises), arrêté par les rochers.` : `${po} · Beam: pierces every unit in a straight line (diagonals included), stopped by rocks.`
+      return fr ? `${po} · Rayon : traverse toutes les unités en ligne droite (diagonales comprises), arrêté par les planètes.` : `${po} · Beam: pierces every unit in a straight line (diagonals included), stopped by rocks.`
     case "cell":
       return (fr ? `${po} · Indirect : vise une case, sans ligne de vue, et ignore l'orientation des ennemis.` : `${po} · Indirect: targets a cell, no line of sight needed, and ignores enemy facing.`) + (t.radius ? (fr ? " Touche aussi les 6 cases autour. Peut viser ta propre case, mais ses dégâts te blessent si tu es dans la zone." : " Also hits the 6 surrounding cells. Can target your own cell, but its damage hurts you if you are in the area.") : "")
     case "blink":
@@ -109,7 +109,7 @@ const FX: Dict = {
   combust: L("Combustion ×{n}", "Combust ×{n}"),
   move: L("+{n} Déplacement", "+{n} Move"),
   stoke: L("Attise {n}", "Stoke {n}"),
-  portal: L("Ouvre un Portail", "Open a Portal"),
+  portal: L("Ouvre un Trou de ver", "Open a Wormhole"),
   impact: L("Impact {n}", "Impact {n}"),
   echo: L("Réplique", "Replica"),
   replay: L("Rejoue la carte précédente", "Replay the previous card"),
@@ -117,7 +117,7 @@ const FX: Dict = {
   feast: L("Festin", "Feast"),
   execute: L("Exécute à {n} PV ou moins", "Execute at {n} HP or less"),
   ghost: L("Spectrale", "Spectral"),
-  voidify: L("Crée un Gouffre", "Create a Chasm"),
+  voidify: L("Crée un Trou noir", "Create a Black hole"),
   ember: L("Embrase le sol", "Set the ground ablaze"),
   heal: L("Soigne {n}", "Heal {n}"),
   selfdmg: L("Perds {n} PV", "Lose {n} HP"),
@@ -254,7 +254,7 @@ const ICON_WORDS: Record<Lang, [RegExp, string][]> = {
     [/^Impact$/, "boom"],
     [/^Combustion$/, "fire"],
     [/^Attise$/, "fire"],
-    [/^Portail$/, "blink"],
+    [/^Trou de ver$/, "blink"],
     [/^Invoque$/, "gear"],
     [/^Épuisable$/, "exhaust"],
     [/^Spectrale$/, "ghost"],
@@ -289,7 +289,7 @@ const ICON_WORDS: Record<Lang, [RegExp, string][]> = {
     [/^Impact$/, "boom"],
     [/^Combust$/, "fire"],
     [/^Stoke$/, "fire"],
-    [/^Portal$/, "blink"],
+    [/^Wormhole$/, "blink"],
     [/^Summon$/, "gear"],
     [/^Exhaust$/, "exhaust"],
     [/^Spectral$/, "ghost"],
@@ -338,14 +338,14 @@ export function cardText(card: Card, lang: Lang, mods?: Mods): string {
 }
 
 export const KEYWORDS: Record<string, Loc> = {
-  push: L("Repousse : éloigne la cible de toi. Collision (obstacle, unité, bord) : 2 dégâts. Gouffre : chute mortelle.", "Push: moves the target away from you. Collision (obstacle, unit, edge): 2 damage. Chasm: deadly fall."),
+  push: L("Repousse : éloigne la cible de toi. Collision (obstacle, unité, bord) : 2 dégâts. Trou noir : chute mortelle.", "Push: moves the target away from you. Collision (obstacle, unit, edge): 2 damage. Black hole: deadly fall."),
   pull: L("Attire : rapproche la cible de toi, avec les mêmes collisions.", "Pull: draws the target toward you, with the same collisions."),
   block: L("Armure : absorbe les dégâts jusqu'à ton prochain tour.", "Block: absorbs damage until your next turn."),
   burn: L("Brûlure X : X dégâts en fin de tour, puis -1. Contagion : un ennemi qui meurt en feu transmet sa Brûlure aux ennemis adjacents.", "Burn X: X damage at end of turn, then -1. Contagion: an enemy that dies burning passes its Burn to adjacent enemies."),
   fracture: L("Fracture X : chaque coup reçu inflige +X. -1 par tour. Désintégration : un ennemi qui meurt fracturé explose et inflige X aux ennemis adjacents.", "Fracture X: every hit taken deals +X. -1 per turn. Disintegration: an enemy that dies fractured explodes, dealing X to adjacent enemies."),
   combust: L("Combustion ×X : consume toute la Brûlure de la cible et inflige X fois cette valeur, tout de suite.", "Combust ×X: consumes all of the target's Burn and deals X times that amount, right now."),
   stoke: L("Attise X : tous les ennemis déjà en feu gagnent X Brûlure.", "Stoke X: every enemy already burning gains X Burn."),
-  portal: L("Portail : crée deux portails liés, un sur ta case et un sur la case ciblée. Si le premier s'ouvre sous toi, tu le traverses aussitôt (ça ne compte pas comme un déplacement). Toute unité qui entre dans l'un (en marchant, poussée ou attirée) ressort par l'autre. Une seule paire à toi à la fois.", "Rift: creates two linked portals, one on your cell and one on the target cell. Any unit entering one (walking, pushed or pulled) comes out of the other. Only one pair of yours at a time."),
+  portal: L("Trou de ver : crée deux trous de ver liés, un sur ta case et un sur la case ciblée. Si le premier s'ouvre sous toi, tu le traverses aussitôt (ça ne compte pas comme un déplacement). Toute unité qui entre dans l'un (en marchant, poussée ou attirée) ressort par l'autre. Une seule paire à toi à la fois.", "Rift: creates two linked wormholes, one on your cell and one on the target cell. Any unit entering one (walking, pushed or pulled) comes out of the other. Only one pair of yours at a time."),
   impact: L("Impact X : à ton arrivée, inflige X à chaque ennemi adjacent.", "Impact X: when you land, deal X to each adjacent enemy."),
   move: L("Déplacement : te déplacer d'une case adjacente sans dépenser d'énergie (touche une case en pointillés). Tu en as 1 par tour ; les bonus s'ajoutent pour ce tour.", "Move: step to an adjacent cell without spending energy (tap a dotted cell). You get 1 per turn; bonuses add to it for this turn."),
   echo: L("Réplique : ajoute à ta main une copie Spectrale de cette carte.", "Replica: adds a Spectral copy of this card to your hand."),
@@ -362,7 +362,7 @@ export const KEYWORDS: Record<string, Loc> = {
   reveal: L("Démasque : un ennemi Voilé montre ses intentions jusqu'à la fin du combat. Sans effet sur un ennemi non Voilé.", "Unmask: a Veiled enemy shows its intents until the end of combat. No effect on non-Veiled enemies."),
   crystal: L("Bastion : obstacle de 6 PV qui bloque tirs et passages. Les attaques l'abîment, une collision le brise net. En éclatant, il libère une puissance égale à ses PV avant le choc : un cristal de dégâts blesse chaque ennemi adjacent, un cristal de soin te soigne de la moitié, un cristal d'armure te donne autant d'Armure.", "Bastion: a 6 HP obstacle that blocks shots and movement. Attacks damage it, a collision shatters it outright. When it bursts it releases power equal to its HP before the hit: a damage crystal hurts each adjacent enemy, a healing crystal heals you for half, an armor crystal gives you that much Block."),
   shatter: L("Brise tous les Cristaux du plateau : chacun projette ses éclats (4 + le bonus) sur les ennemis adjacents. Un ennemi entouré de plusieurs cristaux est touché plusieurs fois.", "Shatters every Crystal on the board: each sprays its shards (4 + the bonus) on adjacent enemies. An enemy next to several crystals is hit several times."),
-  voidify: L("Gouffre : toute unité non volante qui y tombe meurt.", "Chasm: any non-flying unit that falls in dies."),
+  voidify: L("Trou noir : toute unité non volante qui y tombe meurt.", "Black hole: any non-flying unit that falls in dies."),
   ember: L("Brasier : toute unité qui le traverse, s'y arrête, y est poussée ou y finit son tour subit 2 dégâts et Brûlure 2 (sauf les volants).", "Pyre: any unit that crosses it, stops on it, is pushed onto it or ends its turn there takes 2 damage and Burn 2 (flyers excepted)."),
   blockdmg: L("Inflige des dégâts égaux à ton Armure actuelle.", "Deals damage equal to your current Block."),
   swap: L("Échange : tu prends la place de la cible et inversement.", "Swap: you and the target exchange places."),
@@ -441,7 +441,7 @@ export const KEYWORDS: Record<string, Loc> = {
   line: L("Ligne : projectile en ligne droite, aussi en diagonale entre deux directions, touche la première chose.", "Line: straight projectile, also diagonally between two directions, hits the first thing."),
   ranged: L("Portée : cible à distance, ligne de vue requise.", "Range: distant target, line of sight required."),
   arc: L("Arc : les 3 cases devant toi.", "Arc: the 3 cells in front of you."),
-  beam: L("Rayon : traverse toutes les unités en ligne droite, aussi en diagonale entre deux directions, arrêté par les rochers.", "Beam: pierces every unit in a straight line, also diagonally between two directions, stopped by rocks."),
+  beam: L("Rayon : traverse toutes les unités en ligne droite, aussi en diagonale entre deux directions, arrêté par les planètes.", "Beam: pierces every unit in a straight line, also diagonally between two directions, stopped by rocks."),
   nova: L("Nova : les 6 cases autour de toi.", "Nova: the 6 cells around you."),
   cell: L("Zone : une case à distance, sans ligne de vue. « r1 » : touche aussi les 6 cases autour.", "Area: a distant cell, no line of sight needed. \"r1\": also hits the 6 surrounding cells."),
   blink: L("Saut : téléportation vers une case libre.", "Blink: teleport to a free cell."),
@@ -468,7 +468,7 @@ export const FX_NAME: Record<string, Loc> = {
   empower: L("Puissance", "Power"),
   push: L("Repousse", "Push"),
   pull: L("Attire", "Pull"),
-  voidify: L("Crée un Gouffre", "Create a Chasm"),
+  voidify: L("Crée un Trou noir", "Create a Black hole"),
   burn: L("Brûlure", "Burn"),
   ember: L("Embrase le sol (Brasier)", "Set ground ablaze (Pyre)"),
   combust: L("Combustion", "Combust"),
@@ -479,7 +479,7 @@ export const FX_NAME: Record<string, Loc> = {
   blink: L("Téléportation", "Teleport"),
   swap: L("Échange de place", "Swap places"),
   dash: L("Charge", "Charge"),
-  portal: L("Ouvre un Portail", "Open a Portal"),
+  portal: L("Ouvre un Trou de ver", "Open a Wormhole"),
   impact: L("Impact à l'arrivée", "Landing Impact"),
   fracture: L("Fracture", "Fracture"),
   multihit: L("Frappes multiples", "Multiple hits"),
@@ -601,10 +601,10 @@ export const ASPECT_PERK: Record<string, Loc> = {
 }
 
 export const ASPECT_DESC: Record<string, Loc> = {
-  void: L("Gravité : déplacer les ennemis. Repousser et attirer pour les jeter dans les gouffres, les écraser contre les obstacles ou les placer dans les tirs de leurs alliés. Peut créer des gouffres.", "Gravity: move enemies around. Push and pull them into chasms, slam them into obstacles or into their allies' shots. Can create chasms."),
+  void: L("Gravité : déplacer les ennemis. Repousser et attirer pour les jeter dans les trous noirs, les écraser contre les obstacles ou les placer dans les tirs de leurs alliés. Peut créer des trous noirs.", "Gravity: move enemies around. Push and pull them into black holes, slam them into obstacles or into their allies' shots. Can create black holes."),
   ember: L("Braise : le feu qui se propage. Applique la Brûlure, embrase le sol (un ennemi poussé sur un Brasier prend feu) et la Contagion fait passer la Brûlure d'un mort à ses voisins. Attise les flammes, puis consume-les d'un coup avec la Combustion.", "Ember: fire that spreads. Applies Burn, sets the ground ablaze (an enemy pushed onto a Pyre catches fire) and Contagion passes Burn from the dead to their neighbours. Stoke the flames, then consume them at once with Combust."),
   crystal: L("Bastion : défense qui devient attaque. Beaucoup d'Armure, des dégâts égaux à ton Armure, et des cristaux qui explosent en éclats : pose-les au contact des ennemis, pousse-les dedans ou fais-les tous détoner.", "Bastion: defense that turns into offense. Lots of Block, damage equal to your Block, and crystals that burst into shards: plant them next to enemies, push enemies into them or detonate them all."),
-  rift: L("Portail : maîtrise de l'espace. Ouvre des paires de portails où tout ce qui entre ressort ailleurs, téléporte-toi avec Impact pour frapper à l'arrivée, échange de place et charge. Envoie les ennemis poussés à l'autre bout du plateau.", "Rift: mastery of space. Open portal pairs where anything that enters comes out elsewhere, teleport with Impact to hit on landing, swap places and charge. Send pushed enemies to the other side of the board."),
+  rift: L("Trou de ver : maîtrise de l'espace. Ouvre des paires de trous de ver où tout ce qui entre ressort ailleurs, téléporte-toi avec Impact pour frapper à l'arrivée, échange de place et charge. Envoie les ennemis poussés à l'autre bout du plateau.", "Rift: mastery of space. Open wormhole pairs where anything that enters comes out elsewhere, teleport with Impact to hit on landing, swap places and charge. Send pushed enemies to the other side of the board."),
   entropy: L("Fêlure : réactions en chaîne. Applique la Fracture (+X dégâts subis par coup) sur des groupes, puis tue un ennemi fracturé : il se Désintègre et blesse ses voisins, qui peuvent exploser à leur tour.", "Fissure: chain reactions. Apply Fracture (+X damage taken per hit) to groups, then kill a fractured enemy: it Disintegrates and hurts its neighbours, who may explode in turn."),
   echo: L("Écho : jouer deux fois. Les Répliques ajoutent des copies Spectrales gratuites à ta main, d'autres cartes rejouent la précédente, et la Chaîne donne +X par carte déjà jouée ce tour. Plus tu joues de cartes, plus tout s'emballe. Le Reflux te ramène où tu as commencé le tour : fonce, frappe, reviens.", "Echo: play it twice. Replicas add free Spectral copies to your hand, other cards replay the previous one, and Chain grants +X per card already played this turn. The more you play, the faster it snowballs. Rewind brings you back where you started the turn: dive in, strike, get out."),
   eye: L("Emprise : manipuler l'ennemi. L'Envoûtement retourne un ennemi contre ses alliés et ses intentions changent sous tes yeux. Pioche, Énergie, Étourdissement et Démasque complètent le contrôle.", "Dominion: manipulate the enemy. Thrall turns an enemy against its allies and you see its intents change. Draw, Energy, Stun and Unmask round out the control."),
@@ -616,7 +616,7 @@ export const ASPECT_DESC: Record<string, Loc> = {
   thunder: L("Tonnerre : accumuler des Charges. Chaque carte Tonnerre en ajoute ; à 3, ta prochaine attaque, quelle qu'elle soit, déclenche une Chaîne d'éclairs à travers les ennemis groupés. l'Arc électrique étend la portée de la Surcharge, Survoltage et Décharge jouent avec les Charges, l'Aimant regroupe les ennemis, et l'eau électrifiée étourdit (Électrocution).", "Thunder: build up Charges. Every Thunder card adds one; at 3, your next attack, whatever it is, sets off a Chain lightning through grouped enemies. Arc extends the Overcharge's reach, Overload and Discharge play with Charges, Magnet gathers enemies, and electrified water stuns (Electrocution)."),
   rust: L("Rouille : briser les défenses. La Corrosion arrache l'Armure ennemie et empêche toute protection ou soin ; la Dissolution retourne l'Armure contre son porteur. Un ennemi corrodé qui percute un obstacle subit double dégâts.", "Rust: break defenses. Corrode strips enemy Block and prevents any protection or healing; Dissolve turns Block against its wearer. A corroded enemy that collides takes double damage."),
   shadow: L("Ombre : disparaître. Sous le Voile, les ennemis visent ta dernière position connue ; bouge, puis frappe en Embuscade pour des dégâts doublés.", "Shadow: disappear. Under the Veil, enemies aim at your last known position; move, then strike from Ambush for double damage."),
-  choir: L("Tempo : jouer avec la jauge de timing. Chaque déplacement la remplit ; Résonance, Accord et Valse frappent plus fort quand elle est presque pleine, mais pleine elle fait réajuster les ennemis. Crescendo la remplit sans bouger, Silence et Contretemps la vident au bon moment. La Valse fait tourner les ennemis autour de toi, droit dans les gouffres, les pièges ou les obstacles.", "Tempo: play with the timing gauge. Every move fills it; Resonance, Chord and Waltz hit harder when it is nearly full, but once full the enemies re-aim. Crescendo fills it without moving, Silence and Syncopation empty it at the right time. Waltz spins enemies around you, straight into chasms, traps or obstacles."),
+  choir: L("Tempo : jouer avec la jauge de timing. Chaque déplacement la remplit ; Résonance, Accord et Valse frappent plus fort quand elle est presque pleine, mais pleine elle fait réajuster les ennemis. Crescendo la remplit sans bouger, Silence et Contretemps la vident au bon moment. La Valse fait tourner les ennemis autour de toi, droit dans les trous noirs, les pièges ou les obstacles.", "Tempo: play with the timing gauge. Every move fills it; Resonance, Chord and Waltz hit harder when it is nearly full, but once full the enemies re-aim. Crescendo fills it without moving, Silence and Syncopation empty it at the right time. Waltz spins enemies around you, straight into black holes, traps or obstacles."),
   moon: L("Lune : suivre les phases. Chaque tour change la lune ; l'Argent frappe double à la pleine lune, la Garde double à la nouvelle, et l'Éclipse annule les tirs ennemis.", "Moon: follow the phases. Each turn changes the moon; Silver hits double at full moon, Moonward doubles at new moon, and Eclipse cancels enemy shots."),
   chance: L("Hasard : tenter sa chance. Des cartes à pile ou face qui doublent ou divisent leur effet, une roue de fortune, des Ricochets qui sautent d'ennemi en ennemi, des Coups de dés qui envoient valser, et de quoi truquer la pièce.", "Chance: try your luck. Coin-flip cards that double or halve their effect, a wheel of fortune, Ricochets that hop from enemy to enemy, Dice rolls that send foes flying, and ways to load the coin."),
   aim: L("Visée : frapper de loin. Tir précis plus fort avec la distance, flèches qui traversent les rangs et tirs de recul pour garder ses distances.", "Aim: strike from afar. Snipes that grow with distance, arrows that pierce through ranks and recoil shots to keep your distance."),
@@ -692,10 +692,12 @@ export const TRIG: Record<string, Loc> = {
   summonedEvery: L("Tous les {e} automates invoqués", "Every {e} automatons summoned"),
   contagion: L("La Contagion propage une Brûlure", "Contagion spreads Burn"),
   disintegrate: L("Un ennemi se Désintègre", "An enemy Disintegrates"),
-  riftUsed: L("Une unité traverse un Portail", "A unit goes through a Portal"),
+  riftUsed: L("Une unité traverse un Trou de ver", "A unit goes through a Wormhole"),
   ghostPlayed: L("Tu joues une carte Spectrale", "You play a Spectral card"),
   ghostPlayedEvery: L("Toutes les {e} cartes Spectrales", "Every {e} Spectral cards"),
   charmed: L("Tu envoûtes un ennemi", "You enthrall an enemy"),
+  pulse: L("Temps fort (la jauge de timing se remplit)", "Downbeat (the timing gauge fills)"),
+  pulseEvery: L("Tous les {e} temps forts", "Every {e} downbeats"),
 }
 
 const RFX: Record<string, Loc> = {
@@ -779,7 +781,7 @@ export function mutationText(m: Mutation, lang: Lang): string[] {
 export const TRAIT: Record<Trait, { name: Loc; desc: Loc }> = {
   shielded: { name: L("Blindé", "Armored"), desc: L("Les dégâts reçus de face (3 directions avant) sont divisés par 2. Frappe-le de dos ou avec une attaque Indirecte.", "Damage taken from the front (3 forward directions) is halved. Hit it from behind or with an Indirect attack.") },
   veiled: { name: L("Voilé", "Veiled"), desc: L("Ses intentions sont cachées tant que tu n'es pas adjacent, sauf s'il a été démasqué (pour tout le combat).", "Its intents are hidden unless you are adjacent, or it has been unmasked (for the whole combat).") },
-  flying: { name: L("Volant", "Flying"), desc: L("Ignore les gouffres : il ne tombe pas.", "Ignores chasms: it does not fall.") },
+  flying: { name: L("Volant", "Flying"), desc: L("Ignore les trous noirs : il ne tombe pas.", "Ignores black holes: it does not fall.") },
   mirage: { name: L("Mirage", "Mirage"), desc: L("L'un des deux exemplaires est une illusion : 1 coup la dissipe, ses attaques ne blessent pas.", "One of the two copies is an illusion: one hit dispels it, its attacks deal no damage.") },
   thorns: { name: L("Épines", "Thorns"), desc: L("Le frapper au corps à corps t'inflige 2 dégâts.", "Hitting it in melee deals 2 damage to you.") },
   heavy: { name: L("Lourd", "Heavy"), desc: L("Ne peut être ni poussé ni attiré.", "Cannot be pushed or pulled.") },
@@ -788,6 +790,7 @@ export const TRAIT: Record<Trait, { name: Loc; desc: Loc }> = {
   regen: { name: L("Régénération", "Regeneration"), desc: L("Récupère des PV à chaque tour.", "Recovers HP every turn.") },
   splitting: { name: L("Scissipare", "Splitting"), desc: L("À sa mort, se divise en deux larves.", "On death, splits into two larvae.") },
   berserk: { name: L("Enragé", "Berserk"), desc: L("Sous la moitié de ses PV, ses attaques infligent +3.", "Below half HP, its attacks deal +3.") },
+  minelayer: { name: L("Mineur", "Minelayer"), desc: L("Invoque une mine stellaire sur la case qu'il quitte : un mécanisme qui explose au prochain temps fort.", "Summons a stellar mine on the cell it leaves: a mechanism that explodes on the next downbeat.") },
   pyrophore: { name: L("Brûlant", "Smoldering"), desc: L("Laisse un brasier sur la case qu'il quitte.", "Leaves a pyre on the cell it leaves.") },
 }
 
@@ -845,11 +848,11 @@ export const BOSS_MECH: Record<string, { name: Loc; desc: Loc }> = {
   clockmaker: { name: L("Horloger", "Clockmaker"), desc: L("Horloger : tous les 3 tours, il rembobine et récupère les PV perdus pendant les 2 tours précédents. Seuls les dégâts infligés pendant le tour du rembobinage restent : garde tes gros coups pour ce tour-là.", "Clockmaker: every 3 turns, it rewinds and recovers the HP lost during the 2 previous turns. Only the damage dealt during the rewind turn sticks: save your big hits for that turn.") },
   swarm: { name: L("Nuée", "Swarm"), desc: L("Nuée : le gardien est divisé en 4 fragments. Si un fragment meurt sans que tous meurent dans le même tour, les survivants grossissent de 50 %. Regroupe-les et frappe-les tous ensemble.", "Swarm: the guardian is split into 4 fragments. If a fragment dies without all of them dying in the same turn, the survivors grow by 50%. Gather them and hit them all at once.") },
   runekeeper: { name: L("Gardien des runes", "Runekeeper"), desc: L("Gardien des runes : sa Sentence frappe toute une zone autour de toi à chaque tour. Les glyphes (Sanctuaires) te protègent d'une de ses attaques puis se brisent ; quand ils sont tous brisés, il en trace de nouveaux.", "Runekeeper: its Sentence hits a whole area around you every turn. Glyphs (Sanctums) protect you from one of its attacks, then break; once they are all broken, it draws new ones.") },
-  tyrant: { name: L("Tyran des lignées", "Tyrant"), desc: L("Tyran des lignées : au début de chaque tour, il opprime ta lignée la plus jouée dans ce combat, dont les cartes coûtent +1. Varie tes lignées pour lui échapper.", "Tyrant: at the start of each turn, it oppresses your most-played lineage this combat, whose cards cost +1. Vary your lineages to escape it.") },
+  tyrant: { name: L("Tyran des lignées", "Tyrant"), desc: L("Tyran des lignées : au début de chaque tour et à chaque temps fort, il opprime ta lignée la plus jouée dans ce combat, dont les cartes coûtent +1. Varie tes lignées pour lui échapper.", "Tyrant: at the start of each turn and on every downbeat, it oppresses your most-played lineage this combat, whose cards cost +1. Vary your lineages to escape it.") },
   collector: { name: L("Collectionneur", "Collector"), desc: L("Collectionneur : il te vole une relique (ou un objet clé) au début du combat. Tue-le avant la fin du tour 6 pour la récupérer, sinon elle est perdue.", "Collector: it steals a relic (or a key item) at the start of combat. Kill it before the end of turn 6 to get it back, otherwise it is lost.") },
-  lighthouse: { name: L("Phare", "Lighthouse"), desc: L("Phare : chaque tour, deux faisceaux opposés partent de lui et tournent d'un cran. Ils rebondissent sur les cristaux et l'eau. Reste hors de la lumière.", "Lighthouse: each turn, two opposite beams shoot from it and turn one notch. They bounce off crystals and water. Stay out of the light.") },
+  lighthouse: { name: L("Phare", "Lighthouse"), desc: L("Phare : chaque tour, deux faisceaux opposés partent de lui et tournent d'un cran (et d'un cran de plus à chaque temps fort, jauge de timing pleine). Ils rebondissent sur les cristaux et l'eau. Reste hors de la lumière.", "Lighthouse: each turn, two opposite beams shoot from it and turn one notch (one more on every downbeat, when your timing gauge fills). They bounce off crystals and water. Stay out of the light.") },
   twins: { name: L("Jumeaux", "Twins"), desc: L("Jumeaux : deux gardiens qui partagent leurs PV. Celui que tu frappes pendant ton tour est sonné et n'attaque pas au tour suivant : choisis lequel neutraliser.", "Twins: two guardians sharing their HP. The one you hit during your turn is dazed and does not attack next turn: choose which to neutralize.") },
-  cataclysm: { name: L("Cataclysme", "Cataclysm"), desc: L("Cataclysme : compte à rebours de 3 tours, puis dégâts énormes partout sauf sur les Sanctuaires (qui changent de place ensuite). Lui infliger 15 % de ses PV en un seul de tes tours brise sa concentration : compte remis à 3 et étourdi.", "Cataclysm: a 3-turn countdown, then huge damage everywhere except on Sanctums (which move afterwards). Dealing 15% of its HP in a single turn of yours breaks its focus: countdown back to 3 and stunned.") },
+  cataclysm: { name: L("Cataclysme", "Cataclysm"), desc: L("Cataclysme : compte à rebours de 3 tours (qui avance d'un cran à chaque temps fort), puis dégâts énormes partout sauf sur les Sanctuaires (qui changent de place ensuite). Lui infliger 15 % de ses PV en un seul de tes tours brise sa concentration : compte remis à 3 et étourdi.", "Cataclysm: a 3-turn countdown, then huge damage everywhere except on Sanctums (which move afterwards). Dealing 15% of its HP in a single turn of yours breaks its focus: countdown back to 3 and stunned.") },
 }
 
 export function intentText(it: Intent, lang: Lang): string {
@@ -904,15 +907,17 @@ export function intentText(it: Intent, lang: Lang): string {
 
 export const TERRAIN: Record<Terrain, { name: Loc; desc: Loc }> = {
   floor: { name: L("Sol", "Floor"), desc: L("Rien de spécial. Pour l'instant.", "Nothing special. For now.") },
-  void: { name: L("Gouffre", "Chasm"), desc: L("Une unité non volante qui y est poussée meurt. Toi, tu perds 10 PV et restes au bord.", "A non-flying unit pushed in dies. You lose 10 HP and stay on the edge.") },
-  rock: { name: L("Rocher", "Rock"), desc: L("Bloque les passages et les tirs. Collision : 2 dégâts.", "Blocks movement and shots. Collision: 2 damage.") },
+  void: { name: L("Trou noir", "Black hole"), desc: L("Une unité non volante qui y est poussée meurt. Toi, tu perds 10 PV et restes au bord.", "A non-flying unit pushed in dies. You lose 10 HP and stay on the edge.") },
+  rock: { name: L("Planète", "Planet"), desc: L("Bloque les passages et les tirs. Collision : 2 dégâts.", "Blocks movement and shots. Collision: 2 damage.") },
   crystal: { name: L("Cristal", "Crystal"), desc: L("Bloque les passages et les tirs. Tes attaques peuvent le viser, une collision le brise net. En éclatant, libère ses PV : dégâts aux ennemis adjacents, soin ou Armure selon le cristal.", "Blocks movement and shots. Your attacks can target it, a collision shatters it outright. When it bursts, releases its HP: damage to adjacent enemies, healing or Block depending on the crystal.") },
-  rift: { name: L("Portail", "Portal"), desc: L("Y entrer téléporte vers le portail jumeau.", "Entering it teleports to the twin portal.") },
+  rift: { name: L("Trou de ver", "Wormhole"), desc: L("Y entrer téléporte vers le trou de ver jumeau.", "Entering it teleports to the twin wormhole.") },
   ember: { name: L("Brasier", "Pyre"), desc: L("Le traverser, s'y arrêter, y être poussé ou y finir son tour : 2 dégâts et Brûlure 2.", "Crossing it, stopping on it, being pushed onto it or ending a turn there: 2 damage and Burn 2.") },
   water: { name: L("Eau", "Water"), desc: L("Une unité sur l'eau subit +1 dégât par coup et glisse d'une case de plus quand on la pousse.", "A unit on water takes +1 damage per hit and slides one extra cell when pushed.") },
   seed: { name: L("Graine", "Seed"), desc: L("Pousse à la fin de chacun de tes tours ; au 3e cran, éclot : 4 dégâts autour et te soigne si tu es à côté.", "Grows at the end of each of your turns; at step 3 it blooms: 4 damage around and heals you if adjacent.") },
   trap: { name: L("Piège", "Trap"), desc: L("Invisible pour les ennemis : 6 dégâts et enracinement à qui y passe.", "Invisible to enemies: 6 damage and rooted for whoever steps on it.") },
   bomb: { name: L("Bombe", "Bomb"), desc: L("Explose à la fin de ton 2e tour : 6 dégâts autour, toi compris.", "Explodes at the end of your 2nd turn: 6 damage around, you included.") },
+  star: { name: L("Étoile", "Star"), desc: L("Bloque les passages et les tirs. Tant que tu es à côté, tes Charges se rechargent deux fois plus vite, et les Brasiers qui la touchent brûlent deux fois plus fort. À chaque temps fort, elle te donne 1 Charge si tu es à côté.", "Blocks movement and shots. While you stand next to it, your Charges refill twice as fast, and Pyres touching it burn twice as hard. On each downbeat it gives you 1 Charge if you are next to it.") },
+  pulsar: { name: L("Pulsar", "Pulsar"), desc: L("Bloque les passages et les tirs. À chaque temps fort (jauge de timing pleine), elle émet une onde : 3 dégâts aux unités adjacentes, toi compris. Les cases touchées s'allument une case avant.", "Blocks movement and shots. On each downbeat (timing gauge full), it emits a wave: 3 damage to adjacent units, you included. The cells it will hit light up one step ahead.") },
   sanctum: { name: L("Sanctuaire", "Sanctum"), desc: L("Commencer ton tour dessus : pioche 1 carte de plus.", "Starting your turn on it: draw 1 extra card.") },
 }
 

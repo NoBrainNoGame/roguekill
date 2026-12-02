@@ -303,3 +303,14 @@ At the end of the player's turn, every automaton next to the hero gains one leve
 ## Diagonal aiming
 
 Shot and beam cards can aim on the 6 half-directions between hex axes. A diagonal only contains the cells exactly on it (one every 2 cells of distance), never a zigzag.
+
+## Downbeat (timing gauge reset)
+
+Every time the timing gauge fills (3 moves, 4 with Cadence), the board pulses before enemies re-aim:
+- **Stellar mines** (summoned by Minelayer enemies on the cell they leave; mechanism units with 3 HP, defused by killing them) explode: 5 damage on their cell and around, hero included.
+- **Pulsars** (terrain, obstacle) emit a wave: 3 damage to adjacent units.
+- **Stars** (terrain, obstacle): Charges gained next to one are doubled, Pyres touching one burn twice as hard, and each downbeat gives 1 Charge when adjacent.
+- One move before the reset, the cells that will be hit light up.
+- Relics can use the `pulse` trigger; Lighthouse (+1 beam notch), Cataclysm (countdown -1) and Tyrant (re-evaluates its target lineage) react too.
+
+Terrain names follow a cosmic theme: Chasm -> Black hole, Portal -> Wormhole, Rock -> Planet.

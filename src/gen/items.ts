@@ -67,6 +67,12 @@ export const RELIC_TPLS: RelicTpl[] = [
   R("collision", "rare", "bump", (r) => ({ k: "block", n: r.int(2, 3) })),
   R("collision", "rare", "bump", () => ({ k: "energy", n: 1 }), { every: [3, 3] }),
   R("discord", "rare", "kill", (r) => ({ k: "dmgRandom", n: r.int(3, 5) })),
+  R("core", "common", "pulse", (r) => ({ k: "block", n: r.int(3, 5) })),
+  R("core", "common", "pulse", () => ({ k: "draw", n: 1 })),
+  R("core", "rare", "pulse", () => ({ k: "energy", n: 1 }), { every: [2, 2] }),
+  R("discord", "rare", "pulse", (r) => ({ k: "dmgRandom", n: r.int(3, 5) })),
+  R("choir", "common", "pulse", () => ({ k: "empower", n: 2 }), { aspect: "choir" }),
+  R("choir", "rare", "pulse", () => ({ k: "moves", n: 1 }), { aspect: "choir", every: [2, 2] }),
   R("discord", "common", "damaged", (r) => ({ k: "block", n: r.int(2, 3) })),
   R("discord", "rare", "damaged", (r) => ({ k: "empower", n: r.int(2, 3) })),
 
@@ -188,6 +194,7 @@ const TRIGGERS: Partial<Record<Trigger, TrigInfo>> = {
   displaced: { mult: 0.6 },
   reaction: { mult: 1.3 },
   charmed: { mult: 1.4, aspect: "eye" },
+  pulse: { mult: 1.3 },
 }
 
 interface PayInfo {

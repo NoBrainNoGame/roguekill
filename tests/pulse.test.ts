@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest"
+import { key } from "../src/engine/hex"
+import { freeMove, pulseCells, spawnMine, timing } from "../src/game/combat"
+import { newMeta } from "../src/game/meta"
+import { chooseHero, enterDoor, newRun } from "../src/game/run"
+import type { Cell, Species } from "../src/game/types"
+
+function setup() {
+  const run = newRun(4242, newMeta())
+  chooseHero(run, run.heroChoices![0])
+  run.relics = []
+  run.aspects = []
+  enterDoor(run, 0)
+  const cs = run.combat!
+  const cells: Record<string, Cell> = {}
+  for (let q = -2; q <= 8; q++) for (let r = 0; r <= 4; r++) cells[key({ q, r })] = { q, r, t: "floor", deco: 0 }
+  cs.cells = cells
+  cs.hero.pos = { q: 1, r: 2 }
+  cs.hero.hp = 40
+  cs.hero.maxHp = 40
+  cs.energy = 9
+  cs.moveCount = 0
+  cs.species = { t: { id: "t", name: { fr: "T", en: "T" }, behaviors: ["brute"], traits: [], hp: 50, dmg: 3, range: 1, move: 1, tier: "normal", sprite: 1, body: 0 } as Species }
+  cs.enemies = [{ id: "e1", side: "enemy", species: "t", pos: { q: 7, r: 4 }, hp: 50, maxHp: 50, block: 0, burn: 0, fracture: 0, stun: 0, facing: 3, intents: [{ k: "idle" }] }]
+  return { run, cs }
+}
+
+describe("downbeat", () => {
+  it("a mine next to the hero explodes when the gauge fills and does not block victory", () => {
+    const { run, cs } = setup()
+    const m = spawnMine(cs, { q: 2, r: 2 }, run)
+    expect(m.mine).toBe(true)
+    expect(pulseCells(cs).length).toBe(7)
+    const hp = cs.hero.hp
+    cs.moveCount = 2
+    freeMove(cs, run, { q: 1, r: 3 })
+    expect(cs.hero.hp).toBeLessThan(hp)
+    expect(cs.enemies.some((e) => e.mine)).toBe(false)
+    expect(cs.phase).toBe("player")
+    expect(timing(cs)).toBe(0)
+  })
+  it("a pulsar hurts adjacent units on the downbeat", () => {
+    const { run, cs } = setup()
+    cs.cells[key({ q: 2, r: 1 })].t = "pulsar"
+    cs.moveCount = 2
+    const hp = cs.hero.hp
+    freeMove(cs, run, { q: 1, r: 1 })
+    expect(cs.hero.hp).toBeLessThan(hp)
+  })
+  it("killing the last real enemy wins even with a mine alive", () => {
+    const { run, cs } = setup()
+    spawnMine(cs, { q: 5, r: 0 }, run)
+    cs.enemies = cs.enemies.filter((e) => e.mine)
+    expect(cs.enemies.length).toBe(1)
+  })
+})

@@ -67,6 +67,7 @@ const TRIGGER_GEN: Partial<Record<Trigger, Loc[]>> = {
   contagion: [L("de la Contagion", "of Contagion")],
   disintegrate: [L("de la Poussière", "of Dust")],
   riftUsed: [L("des Passages", "of Passages")],
+  pulse: [L("du Pulsar", "of the Pulsar"), L("du Battement", "of the Beat")],
   ghostPlayed: [L("des Spectres", "of Specters")],
   charmed: [L("des Marionnettes", "of Puppets")],
 }

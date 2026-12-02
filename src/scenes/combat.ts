@@ -38,6 +38,8 @@ import {
   arcReach,
   type Snap,
   unitName,
+  timing,
+  pulseCells,
 } from "../game/combat"
 import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
@@ -663,6 +665,7 @@ export class CombatScene extends Scene {
       const [q, r] = k.split(",").map(Number)
       put({ q, r }, d.tracking ? "track" : "danger", 0.9)
     }
+    if (cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1) for (const h of pulseCells(cs)) put(h, "fall", 0.9)
     for (const u of cs.enemies) for (const it of u.intents) if (it.k === "devour") for (const h of it.cells) put(h, "fall")
     const card = this.activeCard()
     if (card) {

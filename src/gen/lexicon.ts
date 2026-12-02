@@ -42,10 +42,10 @@ export const ASPECT_ADJ: Record<Aspect | "neutral", Adj[]> = {
 }
 
 export const ASPECT_GEN: Record<Aspect | "neutral", Loc[]> = {
-  void: [{ fr: "du Néant", en: "of the Void" }, { fr: "de l'Abîme", en: "of the Abyss" }, { fr: "des Gouffres", en: "of Chasms" }],
+  void: [{ fr: "du Néant", en: "of the Void" }, { fr: "de l'Abîme", en: "of the Abyss" }, { fr: "des Trous noirs", en: "of Black holes" }],
   ember: [{ fr: "des Cendres", en: "of Ashes" }, { fr: "du Brasier", en: "of the Pyre" }, { fr: "de la Braise", en: "of Embers" }],
   crystal: [{ fr: "du Prisme", en: "of the Prism" }, { fr: "de Quartz", en: "of Quartz" }, { fr: "des Facettes", en: "of Facets" }],
-  rift: [{ fr: "du Portail", en: "of the Portal" }, { fr: "d'Ailleurs", en: "of Elsewhere" }, { fr: "des Plis", en: "of Folds" }],
+  rift: [{ fr: "du Trou de ver", en: "of the Wormhole" }, { fr: "d'Ailleurs", en: "of Elsewhere" }, { fr: "des Plis", en: "of Folds" }],
   entropy: [{ fr: "de la Rouille", en: "of Rust" }, { fr: "du Déclin", en: "of Decline" }, { fr: "de l'Usure", en: "of Wear" }],
   echo: [{ fr: "de l'Écho", en: "of Echoes" }, { fr: "du Ressac", en: "of the Undertow" }, { fr: "des Reflets", en: "of Reflections" }],
   eye: [{ fr: "de l'Œil", en: "of the Eye" }, { fr: "des Veilleurs", en: "of the Watchers" }, { fr: "du Regard", en: "of the Gaze" }],
@@ -70,7 +70,7 @@ export const ASPECT_LABEL: Record<Aspect | "neutral", Loc> = {
   void: { fr: "Gravité", en: "Gravity" },
   ember: { fr: "Braise", en: "Ember" },
   crystal: { fr: "Bastion", en: "Bastion" },
-  rift: { fr: "Portail", en: "Portal" },
+  rift: { fr: "Trou de ver", en: "Wormhole" },
   entropy: { fr: "Fêlure", en: "Fissure" },
   echo: { fr: "Écho", en: "Echo" },
   eye: { fr: "Emprise", en: "Dominion" },
@@ -141,7 +141,7 @@ const HERO_VERBS: Record<Aspect, [string, string][]> = {
 }
 
 const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
-  void: [["Gouffres", "Chasm"], ["Étoiles", "Star"]],
+  void: [["Trous noirs", "Black hole"], ["Étoiles", "Star"]],
   ember: [["Cendres", "Ash"], ["Braises", "Ember"]],
   crystal: [["Prismes", "Prism"], ["Rocs", "Stone"]],
   rift: [["Mondes", "World"], ["Murailles", "Wall"]],
@@ -240,6 +240,7 @@ const TRAIT_ADJ: Record<string, Adj> = {
   splitting: a("scissipare", "scissipare", "Splitting"),
   berserk: a("enragé", "enragée", "Berserk"),
   pyrophore: a("brûlant", "brûlante", "Smoldering"),
+  minelayer: a("mineur", "mineuse", "Minelayer"),
 }
 
 export function enemyName(behaviors: string[], traits: string[], tier: string, rng?: Rng): Loc {

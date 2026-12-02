@@ -224,7 +224,7 @@ EVENT_TPLS.push({
 export const RIFT_EVENT: EventTpl = {
   id: "rift",
   build: () => ({
-    title: { fr: "Portail instable", en: "Unstable Portal" },
+    title: { fr: "Trou de ver instable", en: "Unstable Wormhole" },
     text: {
       fr: "L'espace se plie comme du papier mouillé. Quelque chose brille de l'autre côté.",
       en: "Space folds like wet paper. Something glimmers on the other side.",

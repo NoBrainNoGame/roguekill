@@ -1,3 +1,4 @@
+import { SOLID } from "../gen/terrain"
 import { type Hex, axisDir, dirTo, dist, eq, key, mod6, neighbor, neighbors, spiral } from "../engine/hex"
 import type { Rng } from "../engine/rng"
 import { canStand, cellAt, dangerMap, hasTrait, isBlockingTerrain, speciesOf, unitAt } from "./combat"
@@ -198,7 +199,7 @@ function heroField(cs: CombatState, flying: boolean, from: Hex): Map<string, num
     for (const n of neighbors(h)) {
       const k = key(n)
       const c = cellAt(cs, n)
-      if (!c || c.t === "rock" || (c.t === "void" && !flying)) continue
+      if (!c || SOLID.has(c.t) || (c.t === "void" && !flying)) continue
       const nd = d + (c.t === "crystal" ? 4 : 1)
       if (field.has(k) && field.get(k)! <= nd) continue
       field.set(k, nd)
@@ -209,6 +210,7 @@ function heroField(cs: CombatState, flying: boolean, from: Hex): Map<string, num
 }
 
 export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
+  if (u.mine) return { path: [u.pos], intents: [{ k: "idle" }], facing: u.facing }
   u.planTurn = cs.turn
   const sp = speciesOf(cs, u)!
   const target = pickTarget(cs, u)
@@ -308,7 +310,7 @@ function lighthouseBeam(cs: CombatState, from: Hex, d0: number): Hex[] {
   for (let i = 0; i < 16; i++) {
     const n = neighbor(h, d)
     const cl = cellAt(cs, n)
-    if (!cl || cl.t === "rock") break
+    if (!cl || SOLID.has(cl.t)) break
     out.push(n)
     h = n
     if ((cl.t === "crystal" || cl.t === "water") && bounces < 3) {
@@ -332,7 +334,7 @@ function bossExtras(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit
     case "clockmaker":
       return [{ k: "rewind", n: 3 - (cs.turn % 3) }]
     case "lighthouse": {
-      const d = mod6(cs.turn + (u.id.charCodeAt(1) ?? 0))
+      const d = mod6(cs.turn + (u.beam ?? 0) + (u.id.charCodeAt(1) ?? 0))
       return [{ k: "zone", pattern: "beam", cells: [...lighthouseBeam(cs, at, d), ...lighthouseBeam(cs, at, mod6(d + 3))], dmg: dmg + 3 }]
     }
     case "runekeeper":
@@ -357,7 +359,7 @@ function bossIntent(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit
       for (let i = 0; i < 9; i++) {
         h = neighbor(h, d)
         const cl = cellAt(cs, h)
-        if (!cl || cl.t === "rock") break
+        if (!cl || SOLID.has(cl.t)) break
         cells.push(h)
       }
     }
@@ -372,6 +374,10 @@ function bossIntent(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit
 }
 
 export function retarget(cs: CombatState, u: Unit): void {
+  if (u.mine) {
+    u.intents = [{ k: "idle" }]
+    return
+  }
   const sp = speciesOf(cs, u)
   if (!sp) return
   const target = pickTarget(cs, u)

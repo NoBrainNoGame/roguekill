@@ -219,7 +219,7 @@ const UI = {
   doorShop: { fr: "Bazar", en: "Bazaar" },
   doorEvent: { fr: "Inconnu", en: "Unknown" },
   doorTreasure: { fr: "Trésor", en: "Treasure" },
-  doorRift: { fr: "Portail", en: "Portal" },
+  doorRift: { fr: "Trou de ver", en: "Wormhole" },
   doorBoss: { fr: "Gardien d'acte", en: "Act guardian" },
   doorVeiled: { fr: "Voilée", en: "Veiled" },
   doorCombatHint: { fr: "Ennemis de l'acte. Une carte en butin.", en: "Act enemies. A card as spoils." },

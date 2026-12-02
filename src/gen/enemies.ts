@@ -13,10 +13,10 @@ interface BehaviorBase {
 }
 
 const BASES: Record<Behavior, BehaviorBase> = {
-  brute: { hp: 18, dmg: 6, range: [1, 1], move: 2, traits: ["shielded", "heavy", "swift", "thorns", "explosive", "regen", "flying", "veiled", "berserk", "splitting", "pyrophore"] },
-  archer: { hp: 11, dmg: 5, range: [4, 5], move: 2, traits: ["mirage", "flying", "veiled", "regen", "swift"] },
+  brute: { hp: 18, dmg: 6, range: [1, 1], move: 2, traits: ["shielded", "heavy", "swift", "thorns", "explosive", "regen", "flying", "veiled", "berserk", "splitting", "pyrophore", "minelayer"] },
+  archer: { hp: 11, dmg: 5, range: [4, 5], move: 2, traits: ["mirage", "flying", "veiled", "regen", "swift", "minelayer"] },
   mortar: { hp: 12, dmg: 7, range: [4, 6], move: 1, traits: ["heavy", "shielded", "regen", "veiled", "explosive"] },
-  charger: { hp: 15, dmg: 5, range: [3, 4], move: 2, traits: ["shielded", "heavy", "thorns", "flying", "explosive"] },
+  charger: { hp: 15, dmg: 5, range: [3, 4], move: 2, traits: ["shielded", "heavy", "thorns", "flying", "explosive", "minelayer"] },
   hexer: { hp: 10, dmg: 3, range: [9, 9], move: 1, traits: ["mirage", "veiled", "flying", "regen"] },
   summoner: { hp: 14, dmg: 2, range: [9, 9], move: 1, traits: ["heavy", "regen", "veiled", "shielded"] },
   guardian: { hp: 16, dmg: 4, range: [2, 2], move: 2, traits: ["shielded", "heavy", "thorns", "regen", "splitting"] },
@@ -46,7 +46,7 @@ const BODY_OF: Partial<Record<Behavior, number[]>> = {
   healer: [5, 1],
 }
 
-const ALL_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying", "pyrophore", "mirage", "explosive", "regen", "thorns", "berserk", "veiled", "splitting"]
+const ALL_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying", "pyrophore", "mirage", "explosive", "regen", "thorns", "berserk", "veiled", "splitting", "minelayer"]
 
 function pickTraits(rng: Rng, preferred: Trait[], count: number): Trait[] {
   const out: Trait[] = []

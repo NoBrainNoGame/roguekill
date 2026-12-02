@@ -2,7 +2,7 @@ import { cardAspects, cardHasAspect } from "./types"
 import { type Hex, axisDir, dirTo, dist, eq, key, line, mod6, neighbor, neighbors, rayCells, rayDir, spiral } from "../engine/hex"
 import { Rng } from "../engine/rng"
 import { eliteOf, threatOf, withExtraTraits } from "../gen/enemies"
-import { generateArena, WALKABLE } from "../gen/terrain"
+import { generateArena, SOLID, WALKABLE } from "../gen/terrain"
 import { planEnemy, retarget } from "./ai"
 import { BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery } from "./balance"
 import { cardHasTag } from "./tags"
@@ -185,7 +185,7 @@ export function cellAt(cs: CombatState, h: Hex) {
 }
 
 export function isBlockingTerrain(t: Terrain | undefined): boolean {
-  return t === undefined || t === "rock" || t === "crystal"
+  return t === undefined || SOLID.has(t) || t === "crystal"
 }
 
 export function canStand(cs: CombatState, h: Hex, flying = false): boolean {
@@ -779,6 +779,10 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
   if (idx < 0) return
   c.cs.enemies.splice(idx, 1)
   c.ev.push({ t: "death", id: u.id, illusion: u.illusion })
+  if (u.mine) {
+    if (foes(c.cs).length === 0 && c.cs.phase === "player") c.cs.phase = "won"
+    return
+  }
   chainHook(c, "kill")
   if (u.core) coreBroken(c)
   if (u.swarm && !c.enemyTurn) c.cs.swarmKill = c.cs.turn
@@ -846,7 +850,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
       }
     }
   }
-  if (c.cs.enemies.length === 0 && c.cs.phase === "player") c.cs.phase = "won"
+  if (foes(c.cs).length === 0 && c.cs.phase === "player") c.cs.phase = "won"
 }
 
 function bumpDamage(c: Ctx): number {
@@ -894,7 +898,7 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
     if (opts.pull && eq(next, opts.stopAt ?? c.cs.hero.pos)) return
     const cell = cellAt(c.cs, next)
     const other = cell ? unitAt(c.cs, next) : undefined
-    if (!cell || cell.t === "rock" || cell.t === "crystal" || other) {
+    if (!cell || SOLID.has(cell.t) || cell.t === "crystal" || other) {
       c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
       if (opts.byHero) triggerRelics(c, "bump", { source: u })
       chainHook(c, "collision")
@@ -1078,6 +1082,83 @@ export function timing(cs: CombatState): number {
   return (cs.moveCount ?? 0) % retargetEvery(cs)
 }
 
+export function pulseCells(cs: CombatState): Hex[] {
+  const seen = new Set<string>()
+  const out: Hex[] = []
+  const add = (h: Hex) => {
+    const k = key(h)
+    if (seen.has(k) || !cellAt(cs, h)) return
+    seen.add(k)
+    out.push({ q: h.q, r: h.r })
+  }
+  for (const m of cs.enemies) {
+    if (!m.mine) continue
+    add(m.pos)
+    for (const n of neighbors(m.pos)) add(n)
+  }
+  for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const n of neighbors(cl)) add(n)
+  return out
+}
+
+function nearStar(cs: CombatState, h: Hex): boolean {
+  return neighbors(h).some((n) => cellAt(cs, n)?.t === "star")
+}
+
+function updateTyrant(c: Ctx): void {
+  const cs = c.cs
+  if (!cs.enemies.some((e) => speciesOf(cs, e)?.mech === "tyrant") || !cs.aspectCounts) return
+  const top = Object.entries(cs.aspectCounts).sort((a, b) => b[1] - a[1])[0]
+  if (top && top[0] !== cs.tyrant) {
+    cs.tyrant = top[0]
+    clog(c, "bad", (l) => (l === "fr" ? `Le Tyran opprime la lignée ${aspectNameOf(top[0], l)} : ses cartes coûtent +1.` : `The Tyrant oppresses the ${aspectNameOf(top[0], l)} lineage: its cards cost +1.`))
+  }
+}
+
+function pulse(c: Ctx): void {
+  const cs = c.cs
+  const mines = cs.enemies.filter((m) => m.mine && m.hp > 0)
+  const pulsars = Object.values(cs.cells).filter((cl) => cl.t === "pulsar")
+  const stars = Object.values(cs.cells).filter((cl) => cl.t === "star")
+  if (mines.length) {
+    const around = new Map<string, Hex>()
+    for (const m of mines) for (const h of [m.pos, ...neighbors(m.pos)]) if (cellAt(cs, h)) around.set(key(h), h)
+    c.ev.push({ t: "blast", cells: [...around.values()] })
+    for (const m of mines) c.ev.push({ t: "text", at: m.pos, text: { fr: "Boum", en: "Boom" } })
+    clog(c, "bad", (l) => (l === "fr" ? `${mines.length} mine${mines.length > 1 ? "s" : ""} stellaire${mines.length > 1 ? "s" : ""} explose${mines.length > 1 ? "nt" : ""} : ${BALANCE.mineDmg} dégâts autour.` : `${mines.length} stellar mine${mines.length > 1 ? "s" : ""} explode: ${BALANCE.mineDmg} damage around.`))
+    const victims = [...around.values()].map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u && !u.mine)
+    grouped(c, () => {
+      for (const u of victims) damage(c, u, BALANCE.mineDmg, { kind: "normal", indirect: true, label: { fr: "Mine stellaire", en: "Stellar mine" } })
+    })
+    for (const m of mines) if (m.hp > 0) kill(c, m, { kind: "normal", indirect: true })
+  }
+  for (const cl of pulsars) {
+    const around = neighbors(cl).filter((h) => cellAt(cs, h))
+    c.ev.push({ t: "blast", cells: around })
+    c.ev.push({ t: "text", at: { q: cl.q, r: cl.r }, text: { fr: "Pulsation", en: "Pulse" } })
+    grouped(c, () => {
+      for (const h of around) {
+        const u = unitAt(cs, h)
+        if (u) damage(c, u, BALANCE.pulsarDmg, { kind: "normal", indirect: true, label: { fr: "Pulsar", en: "Pulsar" } })
+      }
+    })
+  }
+  for (const cl of stars) if (dist(cl, cs.hero.pos) === 1) addCharge(c, 1)
+  for (const u of cs.enemies) {
+    const mech = speciesOf(cs, u)?.mech
+    if (u.hp <= 0) continue
+    if (mech === "lighthouse") {
+      u.beam = (u.beam ?? 0) + 1
+      c.ev.push({ t: "text", at: u.pos, text: { fr: "Le faisceau tourne", en: "The beam turns" } })
+    }
+    if (mech === "cataclysm" && (u.cata ?? 3) < 3 && (u.cata ?? 3) > 1) {
+      u.cata = (u.cata ?? 3) - 1
+      c.ev.push({ t: "text", at: u.pos, text: { fr: "Le compte à rebours s'emballe", en: "The countdown races" } })
+    }
+  }
+  updateTyrant(c)
+  triggerRelics(c, "pulse")
+}
+
 function fillGauge(c: Ctx, by: number): void {
   for (let i = 0; i < by; i++) fillGaugeOnce(c)
 }
@@ -1091,6 +1172,7 @@ function fillGaugeOnce(c: Ctx): void {
     cs.energy += 1
     c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Temps fort : +1 Énergie", en: "Downbeat: +1 Energy" } })
   }
+  pulse(c)
   let n = 0
   for (const u of cs.enemies) {
     if (u.hp <= 0 || u.stun > 0) continue
@@ -1832,7 +1914,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     run.stats.consumablesUsed += 1
     triggerRelics(c, "consumable")
   }
-  if (cs.enemies.length === 0 && cs.phase === "player") cs.phase = "won"
+  if (foes(cs).length === 0 && cs.phase === "player") cs.phase = "won"
   return done(c)
 }
 
@@ -2496,6 +2578,18 @@ function fireCataclysm(c: Ctx, boss: Unit, dmg: number): void {
   placeSanctums(c, c.rng)
 }
 
+export function spawnMine(cs: CombatState, pos: Hex, run: RunState): Unit {
+  cs.species.mine ??= { id: "mine", name: { fr: "Mine stellaire", en: "Stellar mine" }, behaviors: ["kamikaze"], traits: [], hp: 3, dmg: 0, range: 0, move: 0, tier: "minion", sprite: 1, body: 1 }
+  const m = spawnUnit(cs, cs.species.mine, { q: pos.q, r: pos.r }, run)
+  m.hp = 3
+  m.maxHp = 3
+  m.mine = true
+  m.intents = [{ k: "idle" }]
+  return m
+}
+
+export const foes = (cs: CombatState): Unit[] => cs.enemies.filter((e) => !e.mine)
+
 export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState): Unit {
   cs.uid += 1
   const mods = computeMods(run)
@@ -2778,6 +2872,7 @@ function waltz(c: Ctx): void {
 }
 
 function addCharge(c: Ctx, n: number): void {
+  if (n > 0 && nearStar(c.cs, c.cs.hero.pos)) n *= 2
   c.cs.charge = (c.cs.charge ?? 0) + n
   c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: `Charge ${c.cs.charge}`, en: `Charge ${c.cs.charge}` } })
 }
@@ -2888,8 +2983,9 @@ function pyreAt(c: Ctx, u: Unit, h: Hex): void {
   if (u.hp <= 0 || cellAt(c.cs, h)?.t !== "ember" || hasTrait(c.cs, u, "flying")) return
   if (u === c.cs.hero && hasPerk(c.cs, "ember")) return
   if (u.side === "enemy") chainHook(c, "pyre")
-  damage(c, u, BALANCE.pyreDmg, { kind: "burn", label: { fr: "Brasier", en: "Pyre" } })
-  addStatus(c, u, "burn", BALANCE.pyreBurn)
+  const k = nearStar(c.cs, h) ? 2 : 1
+  damage(c, u, BALANCE.pyreDmg * k, { kind: "burn", label: { fr: "Brasier", en: "Pyre" } })
+  addStatus(c, u, "burn", BALANCE.pyreBurn * k)
 }
 
 function crossPyres(c: Ctx, u: Unit, cells: Hex[]): void {
@@ -2973,7 +3069,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
       return done(c)
     }
   }
-  if (cs.enemies.length === 0) {
+  if (foes(cs).length === 0) {
     cs.phase = "won"
     return done(c)
   }
@@ -2990,7 +3086,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
     }
     if (sp.tier === "boss") {
       if ((u.stunGuard ?? 0) > 0) u.stunGuard! -= 1
-      if (cs.enemies.length === 1) {
+      if (foes(cs).length === 1) {
         u.fury = (u.fury ?? 0) + 1
         clog(c, "bad", (l) => (l === "fr" ? `${unitName(cs, u, l)} est seul et enrage : attaques +${u.fury}.` : `${unitName(cs, u, l)} is alone and rages: attacks +${u.fury}.`))
       }
@@ -3008,6 +3104,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
 }
 
 function planAndMove(c: Ctx, u: Unit): void {
+  if (u.mine) return
   if (u.root && u.root > 0) {
     u.root -= 1
     u.planTurn = c.cs.turn
@@ -3019,6 +3116,10 @@ function planAndMove(c: Ctx, u: Unit): void {
   if (plan.path.length > 1) {
     c.ev.push({ t: "move", id: u.id, path: plan.path })
     u.pos = plan.path[plan.path.length - 1]
+    if (hasTrait(c.cs, u, "minelayer") && c.cs.enemies.filter((m) => m.mine).length < 4 && canStand(c.cs, plan.path[0]) && !unitAt(c.cs, plan.path[0])) {
+      const m = spawnMine(c.cs, plan.path[0], c.run)
+      c.ev.push({ t: "spawn", id: m.id })
+    }
     if (hasTrait(c.cs, u, "pyrophore")) {
       const left = cellAt(c.cs, plan.path[0])
       if (left?.t === "floor" && !unitAt(c.cs, plan.path[0])) {
@@ -3052,13 +3153,7 @@ function startPlayerTurn(c: Ctx): void {
   cs.turnPos = { ...cs.hero.pos }
   cs.bossBurst = 0
   for (const u of cs.enemies) if (u.hist) u.hist.push(u.hp)
-  if (cs.enemies.some((e) => speciesOf(cs, e)?.mech === "tyrant") && cs.aspectCounts) {
-    const top = Object.entries(cs.aspectCounts).sort((a, b) => b[1] - a[1])[0]
-    if (top && top[0] !== cs.tyrant) {
-      cs.tyrant = top[0]
-      clog(c, "bad", (l) => (l === "fr" ? `Le Tyran opprime la lignée ${aspectNameOf(top[0], l)} : ses cartes coûtent +1.` : `The Tyrant oppresses the ${aspectNameOf(top[0], l)} lineage: its cards cost +1.`))
-    }
-  }
+  updateTyrant(c)
   cs.chainSet = []
   cs.chainTier = 0
   cs.turnAspects = {}

@@ -210,6 +210,7 @@ export type Trigger =
   | "riftUsed"
   | "ghostPlayed"
   | "charmed"
+  | "pulse"
 
 export type Scale = "energyLeft" | "movesLeft" | "handLeft" | "blockLeft" | "corruption10" | "missingHp10" | "gold25" | "enemies" | "allies"
 export type RelicCond = "fullHp" | "lowHp"
@@ -298,6 +299,7 @@ export type Trait =
   | "splitting"
   | "berserk"
   | "pyrophore"
+  | "minelayer"
 
 export type Tier = "minion" | "normal" | "elite" | "boss"
 export const REACTION_IDS = ["electrocute", "steam", "wildfire", "prism", "cauterize", "collapse", "mine", "moltenglass", "mangrove", "stalker"] as const
@@ -372,6 +374,8 @@ export interface Unit {
   phase2?: boolean
   stunGuard?: number
   fury?: number
+  beam?: number
+  mine?: boolean
   bleed?: number
   corrode?: number
   root?: number
@@ -380,7 +384,7 @@ export interface Unit {
   planTurn?: number
 }
 
-export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum" | "water" | "seed" | "trap" | "bomb"
+export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum" | "water" | "seed" | "trap" | "bomb" | "star" | "pulsar"
 
 export interface Cell {
   q: number

@@ -8,6 +8,8 @@ export const ROWS = 9
 
 export const WALKABLE: ReadonlySet<Terrain> = new Set(["floor", "ember", "rift", "sanctum", "water", "seed", "trap", "bomb"])
 
+export const SOLID: ReadonlySet<Terrain> = new Set(["rock", "star", "pulsar"])
+
 export interface Arena {
   cells: Record<string, Cell>
   heroSpawn: Hex
@@ -67,6 +69,16 @@ export function generateArena(rng: Rng, act: number, boss = false, unlocked?: st
   for (let i = 0; i < embers; i++) {
     const c = rng.pick(free())
     if (c) c.t = "ember"
+  }
+
+  const stars = rng.int(0, 2)
+  for (let i = 0; i < stars; i++) {
+    const c = rng.pick(free())
+    if (c && allow("star")) c.t = "star"
+  }
+  if (act >= 2 && rng.chance(boss ? 0.35 : 0.3) && allow("pulsar")) {
+    const c = rng.pick(free())
+    if (c) c.t = "pulsar"
   }
 
   if (rng.chance(0.3) && allow("sanctum")) {
