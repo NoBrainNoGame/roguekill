@@ -70,6 +70,10 @@ export class TitleScene extends Scene {
   private back!: Container
   private front!: Container
   private lastTick = 0
+  private focus = 0
+  private bgBlur = new BlurFilter({ strength: 0, quality: 3 })
+  private fgBlur = new BlurFilter({ strength: 2, quality: 3 })
+  private btnRect = new Rectangle()
   private driftRng = new Rng(Math.floor(Math.random() * 2 ** 31))
 
   build(): void {
@@ -117,8 +121,16 @@ export class TitleScene extends Scene {
     const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 16, ax: 0.5, color: 0x77746c })
     foot.position.set(W / 2, G.H - 28)
     this.root.addChild(foot)
+    this.btnRect = new Rectangle(W / 2 - 125, G.H * 0.46 - 30, 250, y - G.H * 0.46 + 10)
+    const scene = new Container()
+    scene.addChild(...this.root.removeChildren())
+    scene.filters = [this.bgBlur]
+    this.bgBlur.enabled = false
+    this.focus = 0
+    this.root.addChild(scene)
     this.front = new Container()
     this.front.eventMode = "none"
+    this.front.filters = [this.fgBlur]
     this.root.addChild(this.front)
   }
 
@@ -129,7 +141,6 @@ export class TitleScene extends Scene {
     const s = sprite(speciesTexture(spec), fg ? 8 : 1.5 + depth * 2.5)
     s.anchor.set(0.5)
     s.eventMode = "none"
-    if (fg) s.filters = [new BlurFilter({ strength: 2, quality: 3 })]
     const speed = fg ? rng.float(70, 110) : 8 + depth * 26
     const ang = rng.float(0, Math.PI * 2)
     let vx = Math.cos(ang) * speed
@@ -179,6 +190,12 @@ export class TitleScene extends Scene {
     this.lastTick = now
     const rng = this.driftRng
     const m = 90
+    const over = this.drifters.some((d) => d.fg && !d.s.destroyed && this.btnRect.intersects(d.s.getBounds().rectangle))
+    this.focus = Math.max(0, Math.min(1, this.focus + (over ? 4 : -3) * dt))
+    this.fgBlur.strength = 2 * (1 - this.focus)
+    this.fgBlur.enabled = this.focus < 0.98
+    this.bgBlur.strength = 4 * this.focus
+    this.bgBlur.enabled = this.focus > 0.02
     for (const d of [...this.drifters]) {
       if (d.s.destroyed) continue
       if (d.turn) {
