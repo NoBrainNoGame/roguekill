@@ -4,7 +4,6 @@ L'app Android est une **Trusted Web Activity** (TWA) générée avec Bubblewrap 
 
 ## À compléter avant publication
 
-- [ ] `public/legal/legal.html` : compléter l'adresse du siège.
 - [ ] `public/.well-known/assetlinks.json` : remplacer les deux empreintes SHA-256 (voir étape 3).
 
 ## 1. Générer le projet Android
