@@ -362,7 +362,7 @@ export function inspectAspect(aspect: Aspect | "neutral"): void {
   inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : [])], { stack: true, icon: cardIconTexture(7, aspect), iconScale: 2 })
 }
 
-export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; at?: "top" | "bottom"; stack?: boolean; top?: number } = {}): number {
+export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; view?: Container; at?: "top" | "bottom"; stack?: boolean; top?: number } = {}): number {
   if (!o.stack) closeInspector()
   audio.play("ui")
   const layer = new Container()
@@ -377,34 +377,38 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
   const inner = new Container()
   let y = 0
   let x0 = 0
-  if (o.icon) {
-    const s = sprite(o.icon, o.iconScale ?? 3, 0, 0)
-    inner.addChild(s)
-    x0 = s.width + 8
+  let headH = 0
+  const head = o.view ?? (o.icon ? sprite(o.icon, o.iconScale ?? 3, 0, 0) : undefined)
+  if (head) {
+    inner.addChild(head)
+    x0 = head.width + 8
+    headH = head.height + 4
   }
   const tt = txt(title, { size: 22, color: palette.accent, wrap: W - 2 * pad - 20 - x0 })
   tt.position.set(x0, 0)
   inner.addChild(tt)
-  y = Math.max(tt.height + 4, o.icon ? (inner.children[0] as Sprite).height + 4 : 0)
+  y = tt.height + 4
+  if (!o.view) y = Math.max(y, headH)
   for (const l of lines) {
     const line = typeof l === "string" ? { text: l } : l
-    let x = 0
+    const side = o.view && y < headH ? x0 : 0
+    let x = side
     let rowH = 0
     if (line.text) {
-      const t2 = txt(line.text, { size: line.size ?? 17, color: line.color ?? PAPER, wrap: W - 2 * pad - 24, lineHeight: 16 })
-      t2.position.set(0, y)
+      const t2 = txt(line.text, { size: line.size ?? 17, color: line.color ?? PAPER, wrap: W - 2 * pad - 24 - side, lineHeight: 16 })
+      t2.position.set(side, y)
       inner.addChild(t2)
       if (!line.chips) {
         y += t2.height + 4
         continue
       }
-      x = t2.width + 6
+      x = side + t2.width + 6
       rowH = t2.height
     }
     for (const ch of line.chips ?? []) {
       const cv = chipView(ch.label, line.size ?? 16)
-      if (x + cv.width > W - 2 * pad - 24 && x > 0) {
-        x = 0
+      if (x + cv.width > W - 2 * pad - 24 && x > side) {
+        x = side
         y += Math.max(rowH, cv.height) + 4
       }
       cv.position.set(x, y)
@@ -415,6 +419,7 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
     }
     y += rowH + 4
   }
+  y = Math.max(y, headH)
   const bw = W - 16
   const bh = y + pad * 2
   const bg = box(bw, bh, { border: palette.accent })
@@ -435,16 +440,16 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
   const lang = getLang()
   const mv = mainValue(card, mods)
   const lines: InspectLine[] = [
-    { text: `${t("cost", { n: card.cost })} · ${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: 0xa9a59b, size: 16 },
-    { text: targetingText(card.target, lang), color: palette.accent, size: 17 },
-    { text: cardLines(card, lang, mods).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 19 },
+    { text: `${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: rarityColor(card.rarity), size: 16 },
+    { text: targetingText(card.target, lang), color: palette.accent, size: 16 },
     { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: cardAspects(card).map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) },
+    { text: cardLines(card, lang, mods).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 18 },
   ]
   const TARGET_KEYS = new Set(["self", "adjacent", "line", "ranged", "arc", "beam", "nova", "cell", "blink", "dash"])
   for (const k of cardKeywords(card)) if (KEYWORDS[k] && !TARGET_KEYS.has(k)) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
   for (const e of card.effects) if (e.k === "summon") lines.push({ text: autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang), color: PAPER, size: 15 })
   lines.push(...extra)
-  inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { icon: cardIcon(card), iconScale: 3 })
+  inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { view: cardView(card, { big: true, mods }) })
 }
 
 export function toast(s: string, y = G.H / 2): void {

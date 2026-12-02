@@ -127,7 +127,9 @@ export function overlayBase(): { layer: Container; close: () => void } {
   return { layer, close }
 }
 
-export function showDeck(cards: Card[], title: string, onPick?: (c: Card) => void, cancelLabel?: string, onCancel?: () => void): () => void {
+export type DeckSection = { label: string; cards: Card[] }
+
+export function showDeck(cards: Card[] | DeckSection[], title: string, onPick?: (c: Card) => void, cancelLabel?: string, onCancel?: () => void): () => void {
   const { layer, close } = overlayBase()
   const head = txt(title, { size: 22, color: palette.accent, ax: 0.5, align: "center", wrap: W - 20 })
   head.position.set(W / 2, 10)
@@ -147,23 +149,34 @@ export function showDeck(cards: Card[], title: string, onPick?: (c: Card) => voi
   const cols = 4
   const gap = (W - cols * CARD_W) / (cols + 1)
   const mods = G.run ? computeMods(G.run) : undefined
-  cards.forEach((card, i) => {
-    const cv = cardView(card, { mods })
-    cv.position.set(gap + (i % cols) * (CARD_W + gap), Math.floor(i / cols) * (CARD_H + 12) + 4)
-    press(cv, {
-      tap: () => {
-        if (onPick) {
-          audio.play("card")
-          close()
-          onPick(card)
-        } else inspectCard(card, mods)
-      },
-      long: () => inspectCard(card, mods),
-      ...kin,
+  const sections: DeckSection[] = cards.length && "label" in cards[0] ? (cards as DeckSection[]) : [{ label: "", cards: cards as Card[] }]
+  let y0 = 4
+  for (const sec of sections) {
+    if (sec.label) {
+      const st = txt(sec.label, { size: 17, color: 0xa9a59b })
+      st.position.set(gap, y0)
+      content.addChild(st)
+      y0 += st.height + 6
+    }
+    sec.cards.forEach((card, i) => {
+      const cv = cardView(card, { mods })
+      cv.position.set(gap + (i % cols) * (CARD_W + gap), y0 + Math.floor(i / cols) * (CARD_H + 12))
+      press(cv, {
+        tap: () => {
+          if (onPick) {
+            audio.play("card")
+            close()
+            onPick(card)
+          } else inspectCard(card, mods)
+        },
+        long: () => inspectCard(card, mods),
+        ...kin,
+      })
+      content.addChild(cv)
     })
-    content.addChild(cv)
-  })
-  const contentH = Math.ceil(cards.length / cols) * (CARD_H + 12) + 10
+    y0 += Math.ceil(sec.cards.length / cols) * (CARD_H + 12) + (sec.label ? 10 : 0)
+  }
+  const contentH = y0 + 6
   let scrollY = 0
   const scrollBy = (dy: number) => {
     scrollY = Math.max(Math.min(0, viewH - contentH), Math.min(0, scrollY + dy))

@@ -1,4 +1,4 @@
-import { cardView } from "./ui/kit"
+import { cardView, inspectCard } from "./ui/kit"
 import { generateCard } from "./gen/cards"
 import { Rng } from "./engine/rng"
 import "@fontsource/vt323"
@@ -12,7 +12,7 @@ import { initApp } from "./engine/pixi"
 import { loadMeta, loadRun, loadSettings, saveRun } from "./engine/save"
 import { G, screenFor } from "./engine/services"
 import { CombatScene } from "./scenes/combat"
-import { DoorsScene, EventScene, PickScene, RestScene, RewardScene, ShopScene } from "./scenes/map"
+import { DoorsScene, engraveOverlay, EventScene, PickScene, RestScene, RewardScene, ShopScene } from "./scenes/map"
 import { EndScene, HeroSelectScene, RevealScene, TitleScene } from "./scenes/menus"
 import * as runlib from "./game/run"
 import * as combatlib from "./game/combat"
@@ -67,7 +67,7 @@ async function boot(): Promise<void> {
   runner.start()
   void screenFor
   document.getElementById("boot")?.remove()
-  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx, audio, showMenu, showScales, showColors, cardView, showDeck, generateCard, Rng } })
+  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx, audio, showMenu, showScales, showColors, cardView, showDeck, generateCard, Rng, inspectCard, engraveOverlay } })
 }
 
 registerSW({ immediate: true })

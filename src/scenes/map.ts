@@ -387,7 +387,7 @@ function linkText(card: Card, run: RunState, x: number, y: number, parent: Conta
   press(lt, { tap: show, long: show })
 }
 
-function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: number, onDone: (card: Card) => void): void {
+export function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: number, onDone: (card: Card) => void): void {
   const lang = getLang()
   const fr = lang === "fr"
   const layer = new Container()
@@ -429,17 +429,27 @@ function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: number, onD
       big.position.set(W / 2 - 75, y)
       layer.addChild(big)
       if (st.main) press(big, { tap: () => inspectCard(card), long: () => inspectCard(card) })
-      y += BIG_H + 6
-      const blank = fr ? (st.aspect ? `${aspectName(st.aspect, lang)} · carte vierge` : "Carte vierge") : st.aspect ? `${aspectName(st.aspect, lang)} · blank card` : "Blank card"
-      const ct = txt(st.main ? cardText(card, lang) : blank, { size: 15, ax: 0.5, align: "center", wrap: W - 40, color: st.main ? PAPER : 0xa9a59b })
-      ct.position.set(W / 2, y)
-      layer.addChild(ct)
-      y += ct.height + 10
+      y += BIG_H + 10
+      if (!st.main) {
+        const blank = fr ? (st.aspect ? `${aspectName(st.aspect, lang)} · carte vierge` : "Carte vierge") : st.aspect ? `${aspectName(st.aspect, lang)} · blank card` : "Blank card"
+        const ct = txt(blank, { size: 15, ax: 0.5, align: "center", wrap: W - 40, color: 0xa9a59b })
+        ct.position.set(W / 2, y)
+        layer.addChild(ct)
+        y += ct.height + 10
+      }
     }
-    const bh = 54
-    for (const o of opts) {
+    const pickNext = (next: EngraveState) => {
+      Object.keys(st).forEach((k) => delete (st as Record<string, unknown>)[k])
+      Object.assign(st, next)
+      stepIdx += 1
+      audio.play("card")
+      render()
+    }
+    const cols = Math.max(1, opts.length)
+    const gap = (W - cols * CARD_W) / (cols + 1)
+    let rowH = 0
+    opts.forEach((o, i) => {
       let label = o
-      let sub = ""
       let next: EngraveState = { ...st }
       if (step === "aspect") {
         label = aspectName(o, lang)
@@ -457,21 +467,25 @@ function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: number, onD
         label = t("cost", { n: o })
         next = { ...st, cost: Number(o) }
       }
-      if (step !== "aspect") {
-        const c2 = preview(next)
-        if (c2) sub = cardText(c2, lang)
+      const c2 = step === "aspect" ? undefined : preview(next)
+      if (!c2) {
+        const b = button(label, W - 40, 42, () => pickNext(next), { size: 17 })
+        b.position.set(20, y)
+        layer.addChild(b)
+        y += 48
+        return
       }
-      const b = button(label, W - 40, sub ? bh : 42, () => {
-        Object.keys(st).forEach((k) => delete (st as Record<string, unknown>)[k])
-        Object.assign(st, next)
-        stepIdx += 1
-        audio.play("card")
-        render()
-      }, { sub: sub ? sub.slice(0, 70) : undefined, size: 17 })
-      b.position.set(20, y)
-      layer.addChild(b)
-      y += (sub ? bh : 42) + 6
-    }
+      const x = gap + i * (CARD_W + gap)
+      const cv = cardView(c2, { hide: { cost: next.cost === undefined, target: !next.tk } })
+      cv.position.set(x, y)
+      press(cv, { tap: () => pickNext(next), long: () => inspectCard(c2) })
+      layer.addChild(cv)
+      const lt = txt(label, { size: 13, ax: 0.5, align: "center", wrap: CARD_W + gap - 4, color: palette.accent })
+      lt.position.set(x + CARD_W / 2, y + CARD_H + 3)
+      layer.addChild(lt)
+      rowH = Math.max(rowH, CARD_H + 6 + lt.height)
+    })
+    y += rowH ? rowH + 8 : 0
     if (done && card) {
       const ok = button(fr ? "Graver" : "Engrave", W - 40, 48, () => {
         if (!layer.destroyed) layer.destroy({ children: true })

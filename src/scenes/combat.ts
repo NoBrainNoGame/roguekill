@@ -49,12 +49,12 @@ import { hybridPerks, hybridText } from "../game/hybrid"
 import { KEYS } from "../game/inventory"
 import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
-import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, mutationText } from "../game/text"
+import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardArchetype, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette, setGhost } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
-import { relicStrip } from "../ui/hud"
+import { relicStrip, showDeck } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, toast, txt, type InspectLine, inspectAspect } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
@@ -1125,19 +1125,11 @@ export class CombatScene extends Scene {
     piles.position.set(128, 2)
     press(piles, {
       tap: () => {
-        const lang = getLang()
-        const names = (list: Card[]) => {
-          const counts = new Map<string, number>()
-          for (const c of list) {
-            const k = cardText(c, lang)
-            counts.set(k, (counts.get(k) ?? 0) + 1)
-          }
-          return [...counts].map(([k, n]) => (n > 1 ? `${n}× ${k}` : k)).sort().join(" / ") || "—"
-        }
-        inspect(`${t("draw")} ${cs.draw.length} · ${t("discard")} ${cs.discard.length}`, [
-          { text: `${t("draw")} : ${names(cs.draw)}`, size: 15 },
-          { text: `${t("discard")} : ${names(cs.discard)}`, size: 15, color: 0xa9a59b },
-        ])
+        const sorted = (list: Card[]) => [...list].sort((x, y) => cardArchetype(x, getLang()).localeCompare(cardArchetype(y, getLang())) || x.cost - y.cost)
+        showDeck([
+          { label: `${t("draw")} (${cs.draw.length})`, cards: sorted(cs.draw) },
+          { label: `${t("discard")} (${cs.discard.length})`, cards: cs.discard },
+        ], `${t("draw")} ${cs.draw.length} · ${t("discard")} ${cs.discard.length}`)
       },
     })
     this.bar.addChild(piles)
