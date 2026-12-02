@@ -263,7 +263,6 @@ export class CombatScene extends Scene {
       ...sp.traits.map((tr) => ({ text: "▸ " + TRAIT[tr].name[lang], color: PAPER })),
       { text: lang === "fr" ? `▸ Carapace ${BALANCE.bossCarapace[this.run.act] ?? 0} · Tenace · Phase 2 · Furie` : `▸ Carapace ${BALANCE.bossCarapace[this.run.act] ?? 0} · Tenacious · Phase 2 · Fury`, color: palette.accent },
       ...(sp.mech ? [{ text: (lang === "fr" ? "▸ Énigme : " : "▸ Puzzle: ") + BOSS_MECH[sp.mech].name[lang], color: palette.accent }] : []),
-      { text: `${boss.maxHp} ${lang === "fr" ? "PV" : "HP"}`, color: 0xa9a59b },
     ]
     G.lock += 1
     let closed = false
@@ -296,13 +295,108 @@ export class CombatScene extends Scene {
     slab.rect(-W, -half, W * 2, half * 2).fill({ color: INK, alpha: 0.92 })
     slab.rect(-W, -half, W * 2, 4).fill({ color: palette.accent })
     slab.rect(-W, half - 4, W * 2, 4).fill({ color: palette.accent })
-    band.addChild(slab, sub, nameSh, name, quipT)
+    const under = new Graphics()
+    under.rect(-W, half - 4, W * 2, G.H * 2).fill({ color: INK, alpha: 0.9 })
+    band.addChild(under, slab, sub, nameSh, name, quipT)
     band.position.set(W / 2, this.boardY + 200 + half)
     layer.addChild(band)
     const list = new Container()
     list.position.set(24, band.y + half + 26)
     layer.addChild(list)
     G.overlay.addChild(layer)
+    const tex = v.body.texture
+    const from = v.body.getBounds()
+    const fromX = from.x + from.width / 2
+    const fromY = from.y + from.height
+    const fromS = from.height / tex.height
+    const bandTop = band.y - half
+    const toS = Math.max(4, Math.floor(Math.min(190, bandTop - 80) / tex.height))
+    const toX = W / 2 - 46
+    const toY = bandTop + 22
+    const echo = new Sprite(tex)
+    echo.anchor.set(0.5, 1)
+    echo.tint = palette.accent
+    echo.alpha = 0
+    const big = new Sprite(tex)
+    big.anchor.set(0.5, 1)
+    big.position.set(fromX, fromY)
+    big.scale.set(fromS)
+    layer.addChildAt(echo, 1)
+    layer.addChildAt(big, 2)
+    v.body.alpha = 0
+    const plate = new Container()
+    plate.rotation = -0.07
+    plate.position.set(W - 62, bandTop - 46)
+    plate.scale.set(0)
+    const pg = new Graphics()
+    pg.rect(-50, -30, 100, 60).fill({ color: INK, alpha: 0.95 })
+    pg.rect(-50, -30, 100, 60).stroke({ color: palette.accent, width: 2 })
+    pg.rect(-46, -26, 92, 52).stroke({ color: palette.accent, width: 1, alpha: 0.35 })
+    const hpLab = txt(lang === "fr" ? "PV" : "HP", { size: 13, ax: 0.5, ay: 0, color: palette.accent, title: true })
+    hpLab.position.set(0, -27)
+    const hpNum = txt("0", { size: 30, ax: 0.5, ay: 0, color: PAPER, title: true })
+    hpNum.position.set(0, -14)
+    const hpBar = new Graphics()
+    hpBar.position.set(-40, 19)
+    plate.addChild(pg, hpLab, hpNum, hpBar)
+    layer.addChild(plate)
+    const SEG = 12
+    const drawBar = (k: number) => {
+      hpBar.clear()
+      for (let i = 0; i < SEG; i++) hpBar.rect(i * (80 / SEG), 0, 80 / SEG - 1, 5).fill({ color: i < Math.round(k * SEG) ? palette.accent : SHADOW })
+    }
+    drawBar(0)
+    let landed = false
+    const t0 = performance.now()
+    const idle = () => {
+      if (big.destroyed || closed) return G.app.ticker.remove(idle)
+      if (!landed) return
+      const tt = (performance.now() - t0) / 1000
+      big.y = toY + Math.round(Math.sin(tt * 2.2) * 3)
+      echo.position.set(big.x + 4 + Math.round(Math.sin(tt * 7) * 2), big.y + 2)
+      echo.alpha = 0.35 + 0.15 * Math.sin(tt * 5)
+      plate.y = bandTop - 46 + Math.sin(tt * 2.2 + 1.3) * 2
+    }
+    G.app.ticker.add(idle)
+    this.spawn(
+      new Sequence([
+        new Wait(200),
+        tween(520, (k) => {
+          if (big.destroyed) return
+          const e = k < 1 ? 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2) : 1
+          big.position.set(fromX + (toX - fromX) * e, fromY + (toY - fromY) * e - Math.sin(k * Math.PI) * 40)
+          big.scale.set(fromS + (toS - fromS) * e)
+          big.rotation = Math.sin(k * Math.PI) * -0.12
+        }, linear),
+        safeLambda(() => {
+          if (big.destroyed) return
+          landed = true
+          big.rotation = 0
+          echo.scale.set(toS)
+          echo.position.set(toX + 4, toY + 2)
+          this.shake(6)
+          buzz(40)
+          audio.play("charge")
+          triggerGlitch(0.5, 160)
+        }),
+        tween(240, (k) => {
+          if (plate.destroyed) return
+          plate.scale.set(k < 0.7 ? (k / 0.7) * 1.2 : 1.2 - 0.2 * ((k - 0.7) / 0.3))
+        }, linear),
+        tween(700, (k) => {
+          if (hpNum.destroyed) return
+          hpNum.text = String(Math.round(boss.maxHp * k))
+          drawBar(k)
+          if (Math.random() < 0.3) audio.play("ui")
+        }, easeOutQuad),
+        safeLambda(() => {
+          if (hpNum.destroyed) return
+          hpNum.text = String(boss.maxHp)
+          hpNum.tint = palette.accent
+          this.spawn(tween(180, (k) => !hpNum.destroyed && hpNum.scale.set(1 + 0.3 * (1 - k)), easeOutQuad))
+        }),
+      ]),
+    )
     const focus = { x: v.c.x, y: v.c.y }
     const b = this.board
     const bx = Math.floor((W - BOARD_W) / 2)
@@ -319,10 +413,17 @@ export class CombatScene extends Scene {
       this.spawn(
         new Sequence([
           tween(260, (k) => {
-            if (!layer.destroyed) layer.alpha = 1 - k
+            if (!layer.destroyed) {
+              for (const o of layer.children) if (o !== big) o.alpha = Math.min(o.alpha, 1 - k)
+              const bx0 = big.x
+              const by0 = big.y
+              big.position.set(bx0 + (fromX - bx0) * k, by0 + (fromY - by0) * k)
+              big.scale.set(big.scale.x + (fromS - big.scale.x) * k)
+            }
             zoom(1.7 - 0.7 * k)
           }, easeInQuad),
           safeLambda(() => {
+            if (!v.body.destroyed) v.body.alpha = 1
             G.lock = Math.max(0, G.lock - 1)
             if (!layer.destroyed) layer.destroy({ children: true })
             zoom(1)
