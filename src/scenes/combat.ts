@@ -1043,15 +1043,68 @@ export class CombatScene extends Scene {
     press(panel, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
   }
 
+  private lockTarget(card: Card): Hex | null {
+    if (!this.canAfford(card) || !validTargets(this.cs, card).length) return null
+    if (card.target.kind === "self" || card.target.kind === "nova") return this.cs.hero.pos
+    return this.preview
+  }
+
+  private drawLockTip(card: Card, at: Hex): void {
+    const lang = getLang()
+    const mods = this.viewMods()
+    const self = card.target.kind === "self" || card.target.kind === "nova"
+    const reacts = predictReactions(this.cs, card, self ? null : at)
+    const ch = this.cs.charge ?? 0
+    const surge = surgeReady(this.cs, card)
+    const extra = reacts.length
+      ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !"
+      : surge
+        ? lang === "fr" ? `⚡ Surcharge : ${BALANCE.surge} à chacun` : `⚡ Overcharge: ${BALANCE.surge} each`
+        : cardHasAspect(card, "thunder")
+          ? `⚡ ${ch} → ${Math.min(3, ch + 1)}/3`
+          : ""
+    const tw = 136
+    const pad = 6
+    const tip = new Container()
+    const parts: Text[] = [txt(cardTextShort(card, mods), { size: 15, wrap: tw, lineHeight: 14 })]
+    if (extra) parts.push(txt(extra, { size: 14, wrap: tw, color: palette.accent, lineHeight: 13 }))
+    parts.push(txt(self ? t("tapConfirm") : t("tapConfirmTarget"), { size: 13, wrap: tw, color: 0xa9a59b, lineHeight: 12 }))
+    let y = pad
+    let bw = 0
+    for (const p of parts) {
+      p.position.set(pad, y)
+      y += p.height + 2
+      bw = Math.max(bw, p.width)
+    }
+    bw += pad * 2
+    const bh = y + pad - 2
+    const bg = box(bw, bh, { border: palette.accent })
+    bg.alpha = 0.94
+    tip.addChild(bg, ...parts)
+    const c = this.px(at)
+    const cx = this.board.x + c.x
+    const cy = this.board.y + c.y
+    const off = CW / 2 + 4
+    const right = cx + off
+    const left = cx - off - bw
+    const x = right + bw <= W - 4 ? right : left >= 4 ? left : Math.max(4, Math.min(W - 4 - bw, cx - bw / 2))
+    const yy = Math.max(4, Math.min(this.barY - bh - 2, cy - bh / 2))
+    tip.position.set(Math.round(x), Math.round(yy))
+    press(tip, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
+    this.info.addChild(tip)
+  }
+
   private drawBar(): void {
     for (const ch of this.bar.removeChildren()) ch.destroy({ children: true })
     for (const ch of this.info.removeChildren()) ch.destroy({ children: true })
     const cs = this.cs
     this.bar.position.set(0, this.barY)
     const card = this.activeCard()
-    if (!card && this.infoH >= 34) this.drawLogFeed()
-    if (card && this.infoH >= 56) this.drawInfo(card)
-    else if (card) {
+    const lockAt = card ? this.lockTarget(card) : null
+    if ((!card || lockAt) && this.infoH >= 34) this.drawLogFeed()
+    if (card && lockAt) this.drawLockTip(card, lockAt)
+    if (card && !lockAt && this.infoH >= 56) this.drawInfo(card)
+    else if (card && !lockAt) {
       const mods = this.viewMods()
       const panel = box(W - 108, 44, { border: palette.accent })
       panel.position.set(8, 0)
@@ -1073,7 +1126,7 @@ export class CombatScene extends Scene {
       return
     }
     const en = new Container()
-    en.addChild(box(58, 40, { border: palette.accent, fill: palette.accentDim }))
+    en.addChild(box(54, 40, { border: palette.accent, fill: palette.accentDim }))
     const eg = glyph("energy", "paper", 2)
     eg.position.set(7, 20)
     en.addChild(eg)
@@ -1086,7 +1139,7 @@ export class CombatScene extends Scene {
     const mv = new Container()
     const every = retargetEvery(cs)
     const step = (cs.moveCount ?? 0) % every
-    mv.addChild(box(54, 40, { border: cs.freeMoves > 0 ? PAPER : SHADOW }))
+    mv.addChild(box(50, 40, { border: cs.freeMoves > 0 ? PAPER : SHADOW }))
     const bg = glyph("boot", cs.freeMoves > 0 ? "paper" : "ink", 2)
     bg.position.set(7, 17)
     mv.addChild(bg)
@@ -1094,10 +1147,10 @@ export class CombatScene extends Scene {
     mt.position.set(24, 16)
     mv.addChild(mt)
     const gauge = new Graphics()
-    const segW = (54 - 10 - (every - 1) * 3) / every
+    const segW = (50 - 10 - (every - 1) * 3) / every
     for (let i = 0; i < every; i++) gauge.rect(5 + i * (segW + 3), 31, segW, 4).fill({ color: i < step ? palette.accent : SHADOW })
     mv.addChild(gauge)
-    mv.position.set(70, 2)
+    mv.position.set(66, 2)
     press(mv, {
       tap: () =>
         inspect(t("moves"), [
@@ -1115,14 +1168,14 @@ export class CombatScene extends Scene {
     })
     this.bar.addChild(mv)
     const piles = new Container()
-    piles.addChild(box(56, 40, { border: SHADOW }))
+    piles.addChild(box(54, 40, { border: SHADOW }))
     const dg = glyph("deck", "paper", 2)
     dg.position.set(7, 20)
     piles.addChild(dg)
     const pt = txt(`${cs.draw.length}·${cs.discard.length}`, { size: 16, ay: 0.5 })
     pt.position.set(20, 19)
     piles.addChild(pt)
-    piles.position.set(128, 2)
+    piles.position.set(120, 2)
     press(piles, {
       tap: () => {
         const sorted = (list: Card[]) => [...list].sort((x, y) => cardArchetype(x, getLang()).localeCompare(cardArchetype(y, getLang())) || x.cost - y.cost)
@@ -1135,16 +1188,16 @@ export class CombatScene extends Scene {
     this.bar.addChild(piles)
     const eye = new Container()
     const on = G.settings.showStats !== false
-    eye.addChild(box(34, 40, { border: on ? PAPER : SHADOW, fill: on ? INK : INK }))
+    eye.addChild(box(30, 40, { border: on ? PAPER : SHADOW, fill: on ? INK : INK }))
     const eg2 = sprite(glyphTexture("eye", on ? "paper" : "ink"), 3)
-    eg2.position.set(17, 20)
+    eg2.position.set(15, 20)
     eye.addChild(eg2)
     if (!on) {
       const slash = new Graphics()
-      slash.moveTo(7, 32).lineTo(27, 8).stroke({ color: SHADOW + 0x333333, width: 2 })
+      slash.moveTo(5, 32).lineTo(25, 8).stroke({ color: SHADOW + 0x333333, width: 2 })
       eye.addChild(slash)
     }
-    eye.position.set(188, 2)
+    eye.position.set(178, 2)
     press(eye, {
       tap: () => {
         G.settings.showStats = !on
@@ -1158,20 +1211,31 @@ export class CombatScene extends Scene {
     this.bar.addChild(eye)
     const reset = new Container()
     const canReset = cs.resetAvailable && cs.turn >= 1
-    reset.addChild(box(34, 40, { border: canReset ? PAPER : SHADOW }))
+    reset.addChild(box(30, 40, { border: canReset ? PAPER : SHADOW }))
     const rg = sprite(glyphTexture("reset", canReset ? "paper" : "ink"), 3)
-    rg.position.set(17, 20)
+    rg.position.set(15, 20)
     reset.addChild(rg)
-    reset.position.set(226, 2)
+    reset.position.set(214, 2)
     press(reset, {
       tap: () => this.doReset(),
       long: () => inspect(t("reset"), [canReset ? (getLang() === "fr" ? "Restaure le début de ce tour. Une seule fois par combat." : "Restores the start of this turn. Once per combat.") : t("resetUsed")]),
     })
     this.bar.addChild(reset)
+    const log = new Container()
+    log.addChild(box(30, 40, { border: PAPER }))
+    const lg = sprite(glyphTexture("book", "paper"), 3)
+    lg.position.set(15, 20)
+    log.addChild(lg)
+    log.position.set(250, 2)
+    press(log, {
+      tap: () => (audio.play("ui"), showCombatLog(cs.log ?? [])),
+      long: () => inspect(t("combatLog"), [getLang() === "fr" ? "Ouvre le journal complet du combat." : "Opens the full combat log."]),
+    })
+    this.bar.addChild(log)
     const end = card
-      ? button(t("back"), W - 272, 40, () => this.deselect(), { size: 15 })
-      : button(t("endTurn"), W - 272, 40, () => this.doEndTurn(), { accent: true, size: 15 })
-    end.position.set(264, 2)
+      ? button(t("back"), W - 292, 40, () => this.deselect(), { size: 15 })
+      : button(t("endTurn"), W - 292, 40, () => this.doEndTurn(), { accent: true, size: 15 })
+    end.position.set(284, 2)
     this.bar.addChild(end)
   }
 
