@@ -1,9 +1,28 @@
 import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
+import { execSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+
+const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string }
+const sha = (process.env.VERCEL_GIT_COMMIT_SHA ?? (() => {
+  try {
+    return execSync("git rev-parse HEAD").toString().trim()
+  } catch {
+    return "dev"
+  }
+})()).slice(0, 7)
+const BUILD = `${pkg.version}+${sha}`
 
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(BUILD) },
   build: { target: "es2022", chunkSizeWarningLimit: 1500 },
   plugins: [
+    {
+      name: "build-version",
+      generateBundle() {
+        this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ build: BUILD }) })
+      },
+    },
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["icons/*.png"],

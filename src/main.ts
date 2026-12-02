@@ -16,6 +16,7 @@ import * as combatlib from "./game/combat"
 import * as fx from "./ui/screenfx"
 import { showColors, showMenu } from "./ui/hud"
 import { showScales } from "./ui/scales"
+import { showVersionTag, watchUpdates } from "./engine/version"
 
 async function boot(): Promise<void> {
   await Promise.all([document.fonts.load("16px VT323"), document.fonts.load("16px Silkscreen")]).catch(() => undefined)
@@ -67,4 +68,6 @@ async function boot(): Promise<void> {
 }
 
 registerSW({ immediate: true })
+showVersionTag()
+watchUpdates()
 void boot()
