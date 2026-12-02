@@ -129,7 +129,7 @@ export class TitleScene extends Scene {
     const s = sprite(speciesTexture(spec), fg ? 8 : 1.5 + depth * 2.5)
     s.anchor.set(0.5)
     s.eventMode = "none"
-    if (fg) s.filters = [new BlurFilter({ strength: 5, quality: 3 })]
+    if (fg) s.filters = [new BlurFilter({ strength: 2, quality: 3 })]
     const speed = fg ? rng.float(70, 110) : 8 + depth * 26
     const ang = rng.float(0, Math.PI * 2)
     let vx = Math.cos(ang) * speed
