@@ -368,7 +368,7 @@ export function showCredits(back: () => void): void {
     "VT323 · SIL OFL 1.1",
     "Silkscreen · SIL OFL 1.1",
     "",
-    `v${BUILD}  ·  © 2026 Ghom`,
+    `v${BUILD}  ·  © 2026 Ghom · GPL-3.0`,
   ]
   const body = txt(lines.join("\n"), { size: 18, ax: 0.5, align: "center", color: PAPER, wrap: W - 40 })
   body.position.set(W / 2, 64)

@@ -28,3 +28,7 @@ Ajouter `?debug` à l'URL expose `window.__rk` (état) et `window.__rkx` (naviga
 ## Stack
 
 TypeScript, [@ghom/booyah](https://github.com/GhomKrosmonaute/booyah) (scènes, state machine, animations en chips), PixiJS 8, Vite, vite-plugin-pwa. Logique de jeu pure dans `src/game` et `src/gen`, rendu dans `src/scenes`, `src/ui`, `src/gfx`.
+
+## Licence
+
+© 2026 Camille Abella (Ghom). Distribué sous licence [GNU GPL v3](LICENSE) ou ultérieure.
