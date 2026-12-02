@@ -113,14 +113,14 @@ export function button(label: string, w: number, h: number, onTap: () => void, o
 }
 
 export const CARD_W = 64
-export const CARD_H = 108
+export const CARD_H = 138
 export const BIG_H = 240
 
 export function rarityColor(r: Card["rarity"]): number {
   return r === "common" ? PAPER : palette.accent
 }
 
-export const TALL_H = 140
+export const TALL_H = 146
 
 export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?: boolean; big?: boolean; tall?: boolean; hide?: { cost?: boolean; target?: boolean; text?: boolean } } = {}): Container {
   const c = new Container()
@@ -149,8 +149,24 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const costT = txt(o.hide?.cost ? "?" : String(cost), { size: o.big ? 26 : 20, color: INK, ax: 0.5, ay: 0.5 })
   costT.position.set(-3 + cr, -3 + cr)
   c.addChild(costT)
+  const gs = o.big ? 3 : 2
+  const corner = o.big ? 26 : 13
+  const texs = cardAspects(card).map((a) => aspectTexture(a, !playable)).filter((t): t is Texture => !!t)
+  if (texs.length) {
+    const iw = texs[0].width * gs
+    const step = iw - gs
+    const x0 = cr * 2 - 1
+    const perRow = Math.max(1, Math.floor((w - corner - x0 - iw) / step) + 1)
+    texs.forEach((tex, i) => {
+      const s = sprite(tex, gs, 0, 0.5)
+      const k = i - perRow + 1
+      if (k <= 0) s.position.set(x0 + i * step, -3 + cr)
+      else s.position.set(w - iw + gs, -3 + cr + k * step)
+      c.addChild(s)
+    })
+  }
   const icon = sprite(cardIcon(card), o.big ? 5 : 2)
-  icon.position.set(w / 2, o.big ? 58 : 25)
+  icon.position.set(w / 2, o.big ? 64 : 32)
   if (!playable) icon.alpha = 0.5
   c.addChild(icon)
   if (card.upgraded) {
@@ -158,27 +174,15 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     up.position.set(w - 3, o.big ? -2 : -4)
     c.addChild(up)
   }
-  const top = o.big ? 100 : 41
+  const top = o.big ? 106 : 50
   const m = o.big ? 10 : 6
   const fcol = playable ? palette.accent : SHADOW
-  const gs = o.big ? 3 : 2
-  const footY = h - m - (o.big ? 8 : 6)
-  let footTop = h - (o.big ? 30 : 16)
-  const inner = w - 2 * m + 4
-  const asp = aspectBadges(card, gs, playable, inner)
-  const aspW = asp.children.length ? asp.width : 0
-  if (aspW) {
-    asp.position.set(m - 3, footY)
-    footTop = Math.min(footTop, footY + asp.getLocalBounds().y - 2)
-    c.addChild(asp)
-  } else asp.destroy()
+  const footTop = h - m
   const area = targetIcons(card.target, o.big ? 18 : 12, gs + 1, fcol, playable, "area")
   if (!o.hide?.target && area.width) {
     const bb = area.getLocalBounds()
-    const lift = aspW && aspW + 4 + bb.width > inner ? Math.ceil(bb.height) + 3 : 0
-    area.pivot.set(bb.x + bb.width, bb.y + bb.height / 2)
-    area.position.set(w - m + 2, footY - lift)
-    footTop = Math.min(footTop, footY - lift - bb.height / 2 - 2)
+    area.pivot.set(bb.x, bb.y + bb.height)
+    area.position.set(o.big ? 6 : 4, o.big ? 104 : 48)
     c.addChild(area)
   } else area.destroy()
   if (o.hide?.text) return c
@@ -208,25 +212,9 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     desc = linesBlock(lines, size, w - 6, playable, kw, title, mv)
   }
   if (desc.height > room) desc.scale.set(room / desc.height)
-  desc.position.set(Math.round(w / 2 - desc.width / 2), top + Math.max(0, Math.floor((room - desc.height) / 2)))
+  desc.position.set(Math.round(w / 2 - desc.width / 2), top)
   c.addChild(desc)
   return c
-}
-
-export function aspectBadges(card: Card, scale: number, playable = true, maxW = Infinity): Container {
-  const row = new Container()
-  const texs = cardAspects(card).map((a) => aspectTexture(a, !playable)).filter((t): t is Texture => !!t)
-  if (!texs.length) return row
-  const iw = texs[0].width * scale
-  const ih = texs[0].height * scale
-  const step = iw - scale
-  const perRow = Math.max(1, Math.floor((maxW - iw) / step) + 1)
-  texs.forEach((tex, i) => {
-    const s = sprite(tex, scale, 0, 0.5)
-    s.position.set((i % perRow) * step, -Math.floor(i / perRow) * (ih - scale))
-    row.addChild(s)
-  })
-  return row
 }
 
 function linesBlock(lines: string[], size: number, maxW: number, playable: boolean, keyword: string[] = [], title: string | null = null, value: string | null = null): Container {

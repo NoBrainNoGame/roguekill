@@ -1,4 +1,6 @@
 import { cardView } from "./ui/kit"
+import { generateCard } from "./gen/cards"
+import { Rng } from "./engine/rng"
 import "@fontsource/vt323"
 import "@fontsource/silkscreen"
 import { Runner, StateMachine } from "@ghom/booyah"
@@ -65,7 +67,7 @@ async function boot(): Promise<void> {
   runner.start()
   void screenFor
   document.getElementById("boot")?.remove()
-  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx, audio, showMenu, showScales, showColors, cardView, showDeck } })
+  if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx, audio, showMenu, showScales, showColors, cardView, showDeck, generateCard, Rng } })
 }
 
 registerSW({ immediate: true })
