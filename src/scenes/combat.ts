@@ -52,7 +52,7 @@ import { predictReactions } from "../game/reactions"
 import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette, setGhost } from "../gfx/palette"
-import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, tileTexture, speciesTexture } from "../gfx/sprites"
+import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
@@ -173,7 +173,7 @@ export class CombatScene extends Scene {
       long: (e) => this.inspectHex(this.hexAt(e)),
     })
     for (const c of Object.values(this.cs.cells)) {
-      const s = new Sprite(tileTexture(c.t, c.deco))
+      const s = new Sprite(this.tileTex(c))
       s.scale.set(2)
       const p = this.px(c)
       s.anchor.set(0.5)
@@ -181,6 +181,7 @@ export class CombatScene extends Scene {
       this.tiles.addChild(s)
       this.tileSprites.set(key(c), s)
     }
+    this.animateRifts()
     this.intentsReady = true
     this.syncUnits()
     this.refresh()
@@ -215,7 +216,7 @@ export class CombatScene extends Scene {
       roll.custom(
         250 + row * 85 + col * 12,
         () => (s.texture = tileTexture(terrains[Math.floor(Math.random() * terrains.length)], Math.floor(Math.random() * 4))),
-        () => (s.texture = tileTexture(c.t, c.deco)),
+        () => (s.texture = this.tileTex(c)),
       )
     }
     const best = run.bestiary[run.act - 1]
@@ -640,6 +641,62 @@ export class CombatScene extends Scene {
 
   private dangerBadges: Container[] = []
 
+  private riftFrame = 0
+
+  private riftPair(c: { q: number; r: number; pair?: string }): number {
+    const k = key(c)
+    const roots = Object.values(this.cs.cells)
+      .filter((x) => x.t === "rift" && x.pair && key(x) < x.pair)
+      .map(key)
+      .sort()
+    const root = c.pair && c.pair < k ? c.pair : k
+    return Math.max(0, roots.indexOf(root))
+  }
+
+  private tileTex(c: { q: number; r: number; t: Terrain; deco: number; pair?: string }): Texture {
+    return c.t === "rift" ? riftTexture(this.riftPair(c), this.riftFrame) : tileTexture(c.t, c.deco)
+  }
+
+  private animateRifts(): void {
+    const tiles = this.tiles
+    let last = -1
+    const tick = () => {
+      if (tiles.destroyed) return G.app.ticker.remove(tick)
+      const f = Math.floor(performance.now() / 130) % RIFT_FRAMES
+      if (f === last) return
+      last = f
+      this.riftFrame = f
+      for (const c of Object.values(this.cs.cells)) {
+        if (c.t !== "rift") continue
+        const s = this.tileSprites.get(key(c))
+        if (s && !s.destroyed) s.texture = this.tileTex(c)
+      }
+    }
+    G.app.ticker.add(tick)
+  }
+
+  private drawRiftLinks(): void {
+    const cs = this.cs
+    const g = new Graphics()
+    for (const c of Object.values(cs.cells)) {
+      if (c.t !== "rift" || !c.pair || key(c) > c.pair) continue
+      const o = cs.cells[c.pair]
+      if (!o || o.t !== "rift") continue
+      const a = this.px(c)
+      const b = this.px(o)
+      const len = Math.hypot(b.x - a.x, b.y - a.y)
+      const ux = (b.x - a.x) / len
+      const uy = (b.y - a.y) / len
+      const pad = 16
+      for (let d = pad; d < len - pad; d += 10) {
+        const e = Math.min(d + 4, len - pad)
+        g.moveTo(a.x + ux * d, a.y + uy * d).lineTo(a.x + ux * e, a.y + uy * e)
+      }
+      g.stroke({ width: 2, color: palette.accent, alpha: 0.55 })
+    }
+    this.overlays.addChild(g)
+  }
+
   private drawOverlays(): void {
     for (const ch of this.overlays.removeChildren()) ch.destroy()
     this.dangerBadges = []
@@ -654,6 +711,7 @@ export class CombatScene extends Scene {
       this.overlays.addChild(s)
       return s
     }
+    this.drawRiftLinks()
     const danger = dangerMap(cs)
     for (const u of cs.enemies) {
       if (u.stun > 0 || isVeiled(cs, u)) continue
@@ -2327,7 +2385,7 @@ export class CombatScene extends Scene {
         return safeLambda(() => {
           const s = this.tileSprites.get(key(e.at))
           const c = cellAt(this.cs, e.at)
-          if (s) s.texture = tileTexture(e.terrain, c?.deco ?? 0)
+          if (s) s.texture = c && c.t === e.terrain ? this.tileTex(c) : tileTexture(e.terrain, c?.deco ?? 0)
           this.drawCellStats()
           audio.play(e.terrain === "floor" ? "bump" : "blast")
         })

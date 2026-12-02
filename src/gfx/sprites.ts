@@ -440,39 +440,72 @@ const MASK = hexMask()
 const inMask = (x: number, y: number) => !!MASK[y]?.[x]
 const isEdge = (x: number, y: number) => inMask(x, y) && (!inMask(x - 1, y) || !inMask(x + 1, y) || !inMask(x, y - 1) || !inMask(x, y + 1))
 
+const HOLE_Y = 1.15
+const holeD = (x: number, y: number) => {
+  const dx = x + 0.5 - HEX_W / 2
+  const dy = (y + 0.5 - HEX_H / 2) * HOLE_Y
+  return { d: Math.hypot(dx, dy), ang: Math.atan2(dy, dx) }
+}
+
+function holePix(v: number, core: number): Pix {
+  const p = new Pix(HEX_W, HEX_H)
+  for (let y = 0; y < HEX_H; y++)
+    for (let x = 0; x < HEX_W; x++) {
+      if (!inMask(x, y)) continue
+      if (isEdge(x, y)) {
+        if ((x + y) % 3 === 0) p.set(x, y, C.DIM)
+        continue
+      }
+      const { d, ang } = holeD(x, y)
+      const swirl = Math.sin(ang * 3 - d * 1.1 + v * 1.6)
+      if (d < core) p.set(x, y, C.INK)
+      else if (d < core + 1.2) p.set(x, y, swirl > -0.5 ? C.PAPER : C.ACC)
+      else if (d < core + 3 && swirl > 0) p.set(x, y, C.ACC)
+      else if (d < 11 && swirl > 0.5) p.set(x, y, (x + y) % 2 === 0 ? C.DIM : C.SHADOW)
+      else if (d > 9 && (x * 3 + y * 5) % 4 === 0) p.set(x, y, C.SHADOW)
+    }
+  return p
+}
+
+export const RIFT_FRAMES = 8
+const RIFT_CORE = 5.4
+
+function riftPix(pair: number, frame: number): Pix {
+  const p = holePix(pair, RIFT_CORE)
+  const ph = frame / RIFT_FRAMES
+  for (let y = 0; y < HEX_H; y++)
+    for (let x = 0; x < HEX_W; x++) {
+      if (!inMask(x, y)) continue
+      const { d, ang } = holeD(x, y)
+      if (d >= RIFT_CORE) continue
+      let c: Col | 0 = 0
+      if (pair === 0) {
+        const w = (d / 1.8 - ph + 4) % 1
+        if (w < 0.35) c = d < 2 ? C.PAPER : C.ACC
+      } else if (pair === 1) {
+        if (Math.sin(ang * 3 - d * 1.3 + ph * Math.PI * 2) > 0.55) c = d < 2.5 ? C.PAPER : C.ACC
+      } else {
+        const lag = (ph * Math.PI * 2 - ang + Math.PI * 4) % (Math.PI * 2)
+        if (lag < 0.5) c = C.PAPER
+        else if (lag < 1.4) c = C.ACC
+        else if (lag < 2.2 && (x + y) % 2 === 0) c = C.DIM
+      }
+      if (c) p.set(x, y, c)
+    }
+  return p
+}
+
+export function riftTexture(pair: number, frame: number): Texture {
+  return cached(`rift:${pair % 3}:${frame % RIFT_FRAMES}`, () => riftPix(pair % 3, frame % RIFT_FRAMES))
+}
+
 export function tileTexture(t: Terrain, deco: number): Texture {
   const v = deco % 4
   return cached(`tile:${t}:${v}`, () => {
     const p = new Pix(HEX_W, HEX_H)
     const rng = new Rng(deco * 31 + 7)
-    if (t === "void") {
-      for (let y = 0; y < HEX_H; y++)
-        for (let x = 0; x < HEX_W; x++) {
-          if (!inMask(x, y)) continue
-          if (isEdge(x, y)) {
-            if ((x + y) % 3 === 0) p.set(x, y, C.DIM)
-            continue
-          }
-          const d = Math.hypot(x + 0.5 - HEX_W / 2, (y + 0.5 - HEX_H / 2) * 1.1)
-          if (d > 8.5 && (x * 3 + y * 5) % 4 === 0) p.set(x, y, C.SHADOW)
-        }
-      const hx = HEX_W / 2
-      const hy = HEX_H / 2
-      for (let y = 0; y < HEX_H; y++)
-        for (let x = 0; x < HEX_W; x++) {
-          if (!inMask(x, y) || isEdge(x, y)) continue
-          const dx = x + 0.5 - hx
-          const dy = (y + 0.5 - hy) * 1.15
-          const d = Math.hypot(dx, dy)
-          const ang = Math.atan2(dy, dx)
-          const swirl = Math.sin(ang * 2 + d * 0.9 + v * 1.6)
-          if (d < 3.6) p.set(x, y, C.INK)
-          else if (d < 5.2) p.set(x, y, swirl > -0.3 ? C.PAPER : C.ACC)
-          else if (d < 7.4 && swirl > 0.1) p.set(x, y, C.ACC)
-          else if (d < 10.5 && swirl > 0.55 && (x + y) % 2 === 0) p.set(x, y, C.DIM)
-        }
-      return p
-    }
+    if (t === "void") return holePix(v, 6.4)
+    if (t === "rift") return riftPix(v % 3, 0)
     for (let y = 0; y < HEX_H; y++)
       for (let x = 0; x < HEX_W; x++) {
         if (!inMask(x, y)) continue
@@ -508,13 +541,6 @@ export function tileTexture(t: Terrain, deco: number): Texture {
         const y0 = rng.int(9, HEX_H - 6)
         const hgt = rng.int(2, 5)
         for (let k = 0; k < hgt; k++) p.set(x + (k % 2 && rng.chance(0.5) ? 1 : 0), y0 - k, k === hgt - 1 ? C.PAPER : C.ACC)
-      }
-    }
-    if (t === "rift") {
-      for (let a = 0; a < 40; a++) {
-        const ang = a * 0.45
-        const r = 1 + a * 0.17
-        p.set(Math.round(cx - 0.5 + Math.cos(ang) * r), Math.round(cy - 0.5 + Math.sin(ang) * r * 1.1), a % 5 === 0 ? C.PAPER : C.ACC)
       }
     }
     if (t === "water") {
