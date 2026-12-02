@@ -495,6 +495,10 @@ export class RewardScene extends MapScene {
     if (this.anim && !this.anim(performance.now())) this.anim = null
   }
 
+  protected rainbowWanted(): boolean {
+    return !!this.roulette
+  }
+
   protected _onTerminate(): void {
     this.anim = null
     super._onTerminate()
