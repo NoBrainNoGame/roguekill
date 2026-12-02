@@ -42,7 +42,7 @@ import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
-import { grossWords, rainbowPulse, screenFlash, wavePulse } from "../ui/screenfx"
+import { grossWords, rainbowPulse, screenFlash, type WaveCtx, wavePulse } from "../ui/screenfx"
 
 abstract class MapScene extends Scene {
   protected craftReady = false
@@ -1290,8 +1290,11 @@ export class EventScene extends MapScene {
             grossWords(getLang())
             audio.play("gulp")
           }
-          if (k === "pool:drink" || k === "pool:bathe") wavePulse("water", 3500)
-          else if (["nest:eat", "merchant:sell", "oracle:ask", "oracle:stare", "rift:enter", "rift:reach", "statue:graft"].includes(k)) wavePulse("trip", 4000)
+          const waveCtx: Record<string, WaveCtx> = { "merchant:sell": "trade", "oracle:ask": "oracle", "oracle:stare": "oracle", "rift:enter": "rift", "rift:reach": "rift", "statue:graft": "graft" }
+          if (k === "pool:drink") wavePulse("water", 3500)
+          else if (k === "pool:bathe") wavePulse("water", 3500, "water")
+          else if (k === "nest:eat") wavePulse("trip", 4000)
+          else if (waveCtx[k]) wavePulse("trip", 4000, waveCtx[k])
           persist()
           this.go()
         }, { sub: loc(ch.hint), disabled: ch.disabled })

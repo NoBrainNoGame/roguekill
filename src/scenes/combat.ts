@@ -1546,8 +1546,8 @@ export class CombatScene extends Scene {
     this.drawHand()
     this.drawBar()
     this.drawHud()
-    if (card.effects.some((e) => e.k === "flood" || e.k === "drown" || e.k === "undertow")) wavePulse("water", 1300)
-    else if (card.effects.some((e) => e.k === "corrupt")) wavePulse("trip", 1800)
+    if (card.effects.some((e) => e.k === "flood" || e.k === "drown" || e.k === "undertow")) wavePulse("water", 1300, "water")
+    else if (card.effects.some((e) => e.k === "corrupt")) wavePulse("trip", 1800, "corrupt")
     await this.animate(ev, "play")
   }
 

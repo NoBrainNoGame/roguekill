@@ -237,6 +237,104 @@ class Synth {
     }
   }
 
+  confusion(kind: "water" | "trip", ms: number): void {
+    const ctx = this.ctx
+    if (!ctx || !this.enabled || !this.sfxBus) return
+    const t = ctx.currentTime + 0.02
+    const dur = Math.max(1.2, Math.min(5, ms / 1000))
+    const out = ctx.createGain()
+    out.gain.setValueAtTime(0, t)
+    out.gain.linearRampToValueAtTime(1, t + Math.min(0.6, dur * 0.25))
+    out.gain.setValueAtTime(1, t + dur * 0.7)
+    out.gain.linearRampToValueAtTime(0, t + dur)
+    const lp = ctx.createBiquadFilter()
+    lp.type = "lowpass"
+    lp.Q.value = 6
+    lp.frequency.value = kind === "water" ? 700 : 1400
+    const sweep = ctx.createOscillator()
+    sweep.frequency.value = kind === "water" ? 0.7 : 1.3
+    const sg = ctx.createGain()
+    sg.gain.value = kind === "water" ? 380 : 1000
+    sweep.connect(sg).connect(lp.frequency)
+    lp.connect(out).connect(this.sfxBus)
+    const stops: AudioScheduledSourceNode[] = [sweep]
+    const degs = kind === "water" ? [0, 4, 7] : [0, 1, 4, 6]
+    degs.forEach((d, i) => {
+      const o = ctx.createOscillator()
+      o.type = kind === "water" ? "triangle" : i % 2 ? "sawtooth" : "triangle"
+      const f = this.n(d, kind === "water" ? 2 : 3)
+      o.frequency.setValueAtTime(f, t)
+      if (kind === "trip") {
+        o.frequency.exponentialRampToValueAtTime(f * 0.84, t + dur * 0.35)
+        o.frequency.exponentialRampToValueAtTime(f * 1.06, t + dur * 0.7)
+        o.frequency.exponentialRampToValueAtTime(f * 0.7, t + dur)
+      } else o.frequency.exponentialRampToValueAtTime(f * 0.94, t + dur)
+      const vib = ctx.createOscillator()
+      vib.frequency.value = (kind === "water" ? 2.2 : 4.5) + i * 0.37
+      const vg = ctx.createGain()
+      vg.gain.value = kind === "water" ? 25 : 55
+      vib.connect(vg).connect(o.detune)
+      const pan = ctx.createStereoPanner()
+      pan.pan.value = (i / Math.max(1, degs.length - 1)) * 1.4 - 0.7
+      const g = ctx.createGain()
+      g.gain.value = (kind === "water" ? 0.05 : 0.03) / degs.length * 2
+      o.connect(g).connect(pan).connect(lp)
+      stops.push(o, vib)
+    })
+    const ns = ctx.createBufferSource()
+    ns.buffer = this.noise
+    ns.loop = true
+    const nf = ctx.createBiquadFilter()
+    nf.type = "bandpass"
+    nf.Q.value = kind === "water" ? 1.5 : 4
+    nf.frequency.setValueAtTime(kind === "water" ? 300 : 400, t)
+    nf.frequency.exponentialRampToValueAtTime(kind === "water" ? 900 : 4200, t + dur * 0.6)
+    nf.frequency.exponentialRampToValueAtTime(kind === "water" ? 250 : 600, t + dur)
+    const ng = ctx.createGain()
+    ng.gain.value = kind === "water" ? 0.05 : 0.035
+    ns.connect(nf).connect(ng).connect(out)
+    stops.push(ns)
+    for (const n of stops) {
+      n.start(t)
+      n.stop(t + dur + 0.1)
+    }
+    const blips = Math.round(dur * (kind === "water" ? 5 : 3.5))
+    for (let i = 0; i < blips; i++) {
+      const at = t + 0.15 + Math.random() * (dur - 0.4)
+      const o = ctx.createOscillator()
+      const pan = ctx.createStereoPanner()
+      pan.pan.value = Math.random() * 1.6 - 0.8
+      const g = ctx.createGain()
+      if (kind === "water") {
+        const f = 260 + Math.random() * 500
+        o.type = "sine"
+        o.frequency.setValueAtTime(f, at)
+        o.frequency.exponentialRampToValueAtTime(f * 2.4, at + 0.05)
+        g.gain.setValueAtTime(0, at)
+        g.gain.linearRampToValueAtTime(0.07, at + 0.006)
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.07)
+      } else {
+        const a = this.n(Math.floor(Math.random() * 8), 4)
+        const b = this.n(Math.floor(Math.random() * 8) - 3, 3)
+        o.type = "sine"
+        o.frequency.setValueAtTime(a, at)
+        o.frequency.exponentialRampToValueAtTime(b, at + 0.35)
+        g.gain.setValueAtTime(0, at)
+        g.gain.linearRampToValueAtTime(0.025, at + 0.03)
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.4)
+      }
+      o.connect(g).connect(pan).connect(this.sfxBus)
+      o.start(at)
+      o.stop(at + 0.45)
+    }
+    if (this.beatFilter) {
+      const bf = this.beatFilter.frequency
+      const was = bf.value
+      bf.setTargetAtTime(kind === "water" ? 500 : 900, t, 0.15)
+      bf.setTargetAtTime(was, t + dur * 0.8, 0.4)
+    }
+  }
+
   play(name: Sfx): void {
     if (!this.ctx || !this.enabled) return
     if (JINGLES.has(name)) this.drumBreak()

@@ -1,4 +1,6 @@
 import { Container, Filter, GlProgram, Graphics } from "pixi.js"
+import { audio } from "../engine/audio"
+import { getLang } from "../engine/i18n"
 import { G, W } from "../engine/services"
 import { txt } from "./kit"
 import { palette } from "../gfx/palette"
@@ -157,8 +159,39 @@ void main(){
   finalColor = vec4(col, c.a);
 }`
 
-export function wavePulse(kind: "water" | "trip", ms: number): void {
+export type WaveCtx = "water" | "trade" | "oracle" | "rift" | "graft" | "corrupt"
+
+const WAVE_WORDS: Record<WaveCtx, Record<"fr" | "en", string[]>> = {
+  water: {
+    fr: ["Glou glou...", "Tout est flou", "Ça tangue", "Blub", "De l'eau dans les oreilles", "Ça ondule...", "Plouf", "Respire...", "Mal de mer", "Tout flotte"],
+    en: ["Glug glug...", "All blurry", "It sways", "Blub", "Water in my ears", "Rippling...", "Splash", "Breathe...", "Seasick", "Everything floats"],
+  },
+  trade: {
+    fr: ["Marché conclu ?", "J'ai vendu quoi ?", "Il sourit trop", "Les pièces fondent", "Ça tourne...", "Signé où ?", "Mon âme... ?"],
+    en: ["Deal?", "What did I sell?", "He smiles too much", "The coins melt", "Spinning...", "Signed where?", "My soul...?"],
+  },
+  oracle: {
+    fr: ["Je vois... tout", "Trop de futurs", "Chut...", "Qui parle ?", "Le temps se plie", "Ses yeux !", "Déjà vu"],
+    en: ["I see... everything", "Too many futures", "Hush...", "Who's talking?", "Time folds", "Those eyes!", "Déjà vu"],
+  },
+  rift: {
+    fr: ["Où suis-je ?", "Haut = bas ?", "Ça m'aspire", "Le vide chuchote", "Mes mains...", "Tout s'étire", "Trop loin"],
+    en: ["Where am I?", "Up = down?", "It pulls me in", "The void whispers", "My hands...", "Everything stretches", "Too far"],
+  },
+  graft: {
+    fr: ["C'est mon bras ?", "Ça pousse...", "Pierre et chair", "Ça gratte", "Je me sens... autre", "Ça bouge tout seul"],
+    en: ["Is that my arm?", "It grows...", "Stone and flesh", "It itches", "I feel... different", "It moves by itself"],
+  },
+  corrupt: {
+    fr: ["Ça grouille", "Ma tête...", "Les couleurs mentent", "Qu'est-ce que...", "Ça contamine", "Pas net", "Bzzz"],
+    en: ["It crawls", "My head...", "Colors lie", "What the...", "Spreading", "Not right", "Bzzz"],
+  },
+}
+
+export function wavePulse(kind: "water" | "trip", ms: number, ctx?: WaveCtx): void {
   fxLayer()
+  audio.confusion(kind, ms)
+  if (ctx) floatWords(WAVE_WORDS[ctx][getLang() === "fr" ? "fr" : "en"], ms, Math.max(3, Math.min(6, Math.round(ms / 700))))
   waveKind = kind === "trip" ? 1 : 0
   waveUntil = Math.max(waveUntil, performance.now() + ms)
 }
@@ -284,9 +317,12 @@ const GROSS: Record<"fr" | "en", string[]> = {
 }
 
 export function grossWords(lang: "fr" | "en", ms = 3800): void {
+  floatWords(GROSS[lang], ms, 7 + Math.floor(Math.random() * 4))
+}
+
+export function floatWords(list: string[], ms = 3800, n = 5): void {
   const l = fxLayer()
-  const pool = [...GROSS[lang]].sort(() => Math.random() - 0.5)
-  const n = 7 + Math.floor(Math.random() * 4)
+  const pool = [...list].sort(() => Math.random() - 0.5)
   const now = performance.now()
   for (let i = 0; i < n; i++) {
     const big = Math.random() < 0.3
