@@ -10,7 +10,7 @@ import { ASPECT_PERK, aspectName, cardText, mutationText, relicText } from "../g
 import { ALL_ASPECTS, type Card, type CombatLogEntry, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { glyphTexture, heroTexture, itemTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
-import { canCraft, craft, CRAFTABLE, inventory, KEYS, RESOURCE_IDS, RESOURCES, type KeyId, type ResourceId } from "../game/inventory"
+import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCE_IDS, RESOURCES, type KeyId, type ResourceId } from "../game/inventory"
 import { audio } from "../engine/audio"
 import { persist } from "../engine/services"
 import type { Texture } from "pixi.js"
@@ -371,8 +371,9 @@ function bagTab(run: RunState, c: Container, reopen: () => void): number {
     const cost = (Object.keys(rec) as ResourceId[]).map((r) => `${rec[r]} ${RESOURCES[r].name[lang]}`).join(" + ")
     const ok = canCraft(run, k) && !inCombat
     const y0 = y
+    const owned = !CONSUMED_KEYS.includes(k) && inv.keys.includes(k)
     itemRow(itemTexture(k), KEYS[k].name[lang], `${cost}\n${KEYS[k].desc[lang]}`)
-    const b = button(fr ? "Fabriquer" : "Craft", 96, 30, () => {
+    const b = button(owned ? (fr ? "Possédé" : "Owned") : fr ? "Fabriquer" : "Craft", 96, 30, () => {
       if (!craft(run, k)) return
       audio.play("create")
       persist()

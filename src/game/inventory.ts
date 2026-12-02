@@ -67,6 +67,7 @@ export function canCraft(run: RunState, k: KeyId): boolean {
   const rec = KEYS[k].recipe
   if (!rec) return false
   const inv = inventory(run)
+  if (!CONSUMED_KEYS.includes(k) && inv.keys.includes(k)) return false
   return (Object.keys(rec) as ResourceId[]).every((r) => (inv.res[r] ?? 0) >= rec[r]!)
 }
 
