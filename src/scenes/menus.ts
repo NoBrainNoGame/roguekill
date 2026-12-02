@@ -16,7 +16,7 @@ import { ASPECT_PERK, aspectName, cardText, relicText } from "../game/text"
 import { computeMods } from "../game/mods"
 import type { Aspect, Card, HeroDef, Legacy, Loc } from "../game/types"
 import { generateHero } from "../gen/heroes"
-import { INK, PAPER, SHADOW, palette, setAccentHue } from "../gfx/palette"
+import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/palette"
 import { heroTexture, potionTex, relicTex, speciesTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
@@ -559,9 +559,14 @@ export class EndScene extends Scene {
     return G.run?.screen === "victory"
   }
 
+  protected ghostWanted(): boolean {
+    return G.run?.screen === "gameover"
+  }
+
   build(): void {
     const run = G.run!
     const won = run.screen === "victory"
+    if (!won) setGhost()
     if (!run.ended) {
       run.newUnlocks = recordRun(G.meta, run, won)
       run.ended = true
@@ -608,6 +613,10 @@ export class EndScene extends Scene {
 }
 
 export class RevealScene extends Scene {
+  protected ghostWanted(): boolean {
+    return G.run?.screen === "gameover"
+  }
+
   build(): void {
     const run = G.run
     const lang = getLang()

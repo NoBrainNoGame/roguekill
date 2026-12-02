@@ -30,7 +30,7 @@ function toTexture(p: Pix): Texture {
 
 const cache = new Map<string, Texture>()
 export function cached(k: string, make: () => Pix): Texture {
-  const full = `${k}|${palette.hue.toFixed(3)}`
+  const full = `${k}|${palette.accent}`
   let t = cache.get(full)
   if (!t) {
     t = toTexture(make())

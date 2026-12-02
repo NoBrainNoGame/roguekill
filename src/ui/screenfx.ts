@@ -42,6 +42,84 @@ void main(){
   finalColor = vec4(outc, a);
 }`
 
+let ghostF: Filter | null = null
+let ghostOn = false
+let ghostSticky = false
+let ghostStrength = 0
+
+const GHOST_FRAGMENT = `in vec2 vTextureCoord;
+out vec4 finalColor;
+uniform sampler2D uTexture;
+uniform highp vec4 uInputSize;
+uniform float uTime;
+uniform float uStrength;
+float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+void main(){
+  float s = uStrength;
+  float t = uTime;
+  vec2 px = vTextureCoord * uInputSize.xy;
+  vec4 c = texture(uTexture, vTextureCoord);
+  float acc = 0.0;
+  float wsum = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float a = float(i) * 0.5236 + t * 0.25;
+    for (int r = 1; r <= 3; r++) {
+      float fr = float(r);
+      float rad = fr * 4.5 * (1.0 + 0.2 * sin(t * 1.7 + float(i) * 1.3));
+      vec2 o = vec2(cos(a), sin(a)) * rad + vec2(sin(t * 0.9 + px.y * 0.03) * 2.0, -fr * 2.5);
+      vec4 sm = texture(uTexture, (px + o) * uInputSize.zw);
+      float l = sm.a > 0.0 ? lum(sm.rgb / max(sm.a, 0.001)) * sm.a : 0.0;
+      float w = 1.0 / fr;
+      acc += smoothstep(0.5, 0.95, l) * w;
+      wsum += w;
+    }
+  }
+  float g = acc / wsum;
+  float flick = 0.82 + 0.12 * sin(t * 2.3) + 0.06 * sin(t * 13.0 + px.y * 0.02);
+  vec3 base = c.a > 0.0 ? c.rgb / max(c.a, 0.001) : vec3(0.0);
+  float L = lum(base);
+  base = mix(base, vec3(L) * vec3(0.9, 0.97, 1.06), 0.45 * s);
+  float glow = g * flick * s;
+  vec3 tint = vec3(0.75, 0.88, 1.0);
+  vec3 outc = base * c.a + tint * glow * 0.85 * (1.0 - c.a * L * 0.7);
+  float a = max(c.a, clamp(glow * 0.75, 0.0, 1.0));
+  finalColor = vec4(outc, a);
+}`
+
+export function setGhostFx(on: boolean): void {
+  fxLayer()
+  ghostSticky = on
+}
+
+function tickGhost(now: number): void {
+  ghostStrength += ((ghostSticky ? 1 : 0) - ghostStrength) * 0.04
+  if (!ghostSticky && ghostStrength < 0.02) {
+    ghostStrength = 0
+    if (ghostOn) {
+      G.scenes.filters = ((G.scenes.filters as unknown as Filter[] | null) ?? []).filter((f) => f !== ghostF)
+      ghostOn = false
+    }
+    return
+  }
+  if (!ghostF) {
+    try {
+      ghostF = new Filter({
+        glProgram: new GlProgram({ vertex: PRISM_VERTEX, fragment: GHOST_FRAGMENT, name: "ghost" }),
+        resources: { ghostUniforms: { uTime: { value: 0, type: "f32" }, uStrength: { value: 0, type: "f32" } } },
+      })
+    } catch {
+      return
+    }
+  }
+  if (!ghostOn) {
+    G.scenes.filters = [...((G.scenes.filters as unknown as Filter[] | null) ?? []), ghostF]
+    ghostOn = true
+  }
+  const u = ghostF.resources.ghostUniforms.uniforms
+  u.uTime = now / 1000
+  u.uStrength = ghostStrength
+}
+
 let wave: Filter | null = null
 let waveOn = false
 let waveStrength = 0
@@ -283,7 +361,8 @@ function ensureTicker(): void {
     tickRainbow(now)
     tickScan(now)
     tickWave(now)
-    const any = prismOn || scanOn || waveOn
+    tickGhost(now)
+    const any = prismOn || scanOn || waveOn || ghostOn
     if (any && G.scenes.filterArea !== G.app.screen) G.scenes.filterArea = G.app.screen
     else if (!any && G.scenes.filterArea) G.scenes.filterArea = undefined as unknown as typeof G.scenes.filterArea
   })

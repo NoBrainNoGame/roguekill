@@ -48,7 +48,7 @@ import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
 import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
-import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
+import { INK, PAPER, SHADOW, palette, setGhost } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip } from "../ui/hud"
@@ -411,6 +411,7 @@ export class CombatScene extends Scene {
     c.addChild(shield)
     if (u.side === "hero") {
       const ring = new Graphics()
+      ring.label = "heroRing"
       ring.ellipse(0, 12, 14, 5).stroke({ color: palette.accent, width: 2 })
       c.addChild(ring)
     }
@@ -535,6 +536,11 @@ export class CombatScene extends Scene {
   }
 
   private names = new Map<string, Loc>()
+  private defeated = false
+
+  protected ghostWanted(): boolean {
+    return this.defeated
+  }
   private lastAction: Loc | null = null
 
   private nameOf(id: string | undefined, l: Lang): string {
@@ -1837,6 +1843,20 @@ export class CombatScene extends Scene {
     this.ending = true
     const won = this.cs.phase === "won"
     const boss = this.cs.kind === "boss"
+    if (!won) {
+      this.defeated = true
+      setGhost()
+      const cs = this.cs
+      for (const u of [cs.hero, ...cs.enemies, ...(cs.allies ?? [])]) {
+        const v = this.views.get(u.id)
+        const sp = speciesOf(cs, u)
+        if (!v || v.body.destroyed) continue
+        const ring = v.c.getChildByLabel("heroRing") as Graphics | null
+        if (ring) ring.clear().ellipse(0, 12, 14, 5).stroke({ color: palette.accent, width: 2 })
+        v.body.texture = u.side === "hero" ? heroTexture(this.run.heroSprite, this.run.aspects) : u.side === "ally" ? automatonTexture(u.auto ?? "turret") : sp ? speciesTexture(sp) : v.body.texture
+      }
+      this.refresh()
+    }
     const heroV = this.views.get("hero")
     const focus = won ? this.lastDeath : heroV && !heroV.c.destroyed ? { x: heroV.c.x, y: heroV.c.y } : null
     this.lastQuip = performance.now()

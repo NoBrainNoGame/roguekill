@@ -23,8 +23,21 @@ export function onAccentChange(cb: () => void): () => void {
   }
 }
 
+let ghost = false
+export const isGhost = () => ghost
+
+export function setGhost(): void {
+  if (ghost) return
+  ghost = true
+  palette.accent = 0xf4f7ff
+  palette.accentDim = 0x2b2e3a
+  if (typeof document !== "undefined") document.documentElement.style.setProperty("--acc", "#f4f7ff")
+  for (const l of listeners) l()
+}
+
 export function setAccentHue(h: number): void {
-  if (Math.abs(h - palette.hue) < 1e-6) return
+  if (Math.abs(h - palette.hue) < 1e-6 && !ghost) return
+  ghost = false
   palette.hue = h
   palette.accent = hsl(h, 0.95, 0.62)
   palette.accentDim = hsl(h, 0.6, 0.2)
