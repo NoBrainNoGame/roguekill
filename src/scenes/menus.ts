@@ -40,12 +40,26 @@ function starfield(root: Container, n = 50): void {
 const DRIFT_BEH = ["brute", "archer", "mortar", "charger", "hexer", "summoner", "guardian", "kamikaze", "harpooner", "shover", "leech", "blinker", "pyro", "healer"]
 const DRIFT_TR = ["shielded", "veiled", "flying", "mirage", "thorns", "heavy", "swift", "explosive", "regen", "splitting", "berserk", "pyrophore"]
 
+interface Shot {
+  g: Graphics
+  vx: number
+  vy: number
+}
+
 interface Drifter {
   s: Sprite
   vx: number
   vy: number
   spin: number
   turn: number
+  speed: number
+  head: number
+  cruise: number
+  target: number
+  mode: "cruise" | "dash" | "turn" | "stop" | "aim"
+  modeUntil: number
+  face: number
+  sx: number
   base: number
   dieAt: number
   fg: boolean
@@ -67,6 +81,7 @@ function rollSpec(rng: Rng): Drifter["spec"] {
 export class TitleScene extends Scene {
   private armed = false
   private drifters: Drifter[] = []
+  private shots: Shot[] = []
   private back!: Container
   private front!: Container
   private lastTick = 0
@@ -83,6 +98,7 @@ export class TitleScene extends Scene {
     this.back = new Container()
     this.root.addChild(this.back)
     this.drifters = []
+    this.shots = []
     for (let i = 0; i < 7; i++) this.spawnDrifter(false, true)
     const title = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: PAPER })
     title.position.set(W / 2, G.H * 0.2)
@@ -182,9 +198,13 @@ export class TitleScene extends Scene {
     }
     const base = fg ? 1 : 0.06 + depth * 0.28
     s.alpha = base
-    if (vx < 0) s.scale.x *= -1
+    const sx = Math.abs(s.scale.x)
+    const face = vx < 0 ? -1 : 1
+    s.scale.x = sx * face
+    s.rotation = Math.atan2(vy, Math.abs(vx)) * face
     ;(fg ? this.front : this.back).addChild(s)
-    this.drifters.push({ s, vx, vy, spin: fg ? rng.float(-0.25, 0.25) : rng.float(-0.15, 0.15), turn: fg ? rng.float(-0.25, 0.25) : rng.float(-0.08, 0.08), base, dieAt: performance.now() + (fg ? 14000 : 70000), fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
+    const cruise = Math.hypot(vx, vy)
+    this.drifters.push({ s, vx, vy, spin: 0, turn: 0, speed: cruise, head: Math.atan2(vy, vx), cruise, target: cruise, mode: "cruise", modeUntil: performance.now() + rng.int(1200, 3500), face, sx, base, dieAt: performance.now() + (fg ? 14000 : 70000), fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
   }
 
   protected _onTick(): void {
@@ -203,18 +223,19 @@ export class TitleScene extends Scene {
     this.fgSolid.matrix = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, k, 0]
     this.bgBlur.strength = 4 * this.focus
     this.bgBlur.enabled = this.focus > 0.02
+    for (const sh of [...this.shots]) {
+      sh.g.x += sh.vx * dt
+      sh.g.y += sh.vy * dt
+      if (sh.g.destroyed || sh.g.x < -m || sh.g.x > W + m || sh.g.y < -m || sh.g.y > G.H + m) {
+        if (!sh.g.destroyed) sh.g.destroy()
+        this.shots.splice(this.shots.indexOf(sh), 1)
+      }
+    }
     for (const d of [...this.drifters]) {
       if (d.s.destroyed) continue
-      if (d.turn) {
-        const c = Math.cos(d.turn * dt)
-        const sn = Math.sin(d.turn * dt)
-        const vx = d.vx * c - d.vy * sn
-        d.vy = d.vx * sn + d.vy * c
-        d.vx = vx
-      }
+      this.steer(d, now, dt)
       d.s.x += d.vx * dt
-      d.s.y += d.vy * dt + Math.sin(now / 700 + d.base * 40) * 0.08
-      d.s.rotation += d.spin * dt
+      d.s.y += d.vy * dt
       const glitching = now < d.glitchUntil
       if (now > d.nextGlitch) {
         d.glitchUntil = now + rng.int(80, 260)
@@ -242,9 +263,75 @@ export class TitleScene extends Scene {
         d.s.destroy()
         this.drifters.splice(this.drifters.indexOf(d), 1)
         const hasFg = this.drifters.some((x) => x.fg)
+
         this.spawnDrifter(!d.fg && !hasFg && rng.chance(0.08))
       }
     }
+  }
+
+  private steer(d: Drifter, now: number, dt: number): void {
+    const rng = this.driftRng
+    if (now > d.modeUntil) {
+      if (d.mode === "stop") {
+        d.mode = "aim"
+        d.modeUntil = now + rng.int(250, 450)
+      } else if (d.mode === "aim") {
+        this.fire(d)
+        d.mode = "dash"
+        d.target = d.cruise * 1.8
+        d.turn = 0
+        d.modeUntil = now + rng.int(500, 900)
+      } else {
+        const r = rng.next()
+        d.turn = 0
+        if (r < 0.35) {
+          d.mode = "cruise"
+          d.target = d.cruise
+        } else if (r < 0.6) {
+          d.mode = "turn"
+          d.target = d.cruise * 0.8
+          d.turn = (rng.chance(0.5) ? 1 : -1) * rng.float(0.6, 1.4)
+        } else if (r < 0.78) {
+          d.mode = "dash"
+          d.target = d.cruise * 2.2
+        } else {
+          d.mode = "stop"
+          d.target = 0
+        }
+        d.modeUntil = now + (d.mode === "stop" ? rng.int(700, 1400) : rng.int(1000, 2800))
+      }
+    }
+    const acc = d.target > d.speed ? d.cruise * 2.5 : d.cruise * 3
+    d.speed += Math.sign(d.target - d.speed) * Math.min(Math.abs(d.target - d.speed), acc * dt)
+    if (d.turn) d.head += d.turn * dt
+    const ang = d.head
+    d.vx = Math.cos(ang) * d.speed
+    d.vy = Math.sin(ang) * d.speed
+    const hx = Math.cos(ang)
+    if (Math.abs(hx) > 0.25 && Math.sign(hx) !== d.face) d.face = Math.sign(hx)
+    const want = Math.atan2(Math.sin(ang), Math.abs(hx)) * d.face
+    const aiming = d.mode === "aim" ? Math.sin(now / 30) * 0.06 : 0
+    d.s.rotation += (want + aiming - d.s.rotation) * Math.min(1, dt * 8)
+    const squash = d.mode === "dash" ? 1.12 : d.mode === "stop" || d.mode === "aim" ? 0.94 : 1
+    const sy = Math.abs(d.s.scale.y)
+    d.s.scale.x = d.sx * squash * d.face
+    d.s.scale.y = sy
+  }
+
+  private fire(d: Drifter): void {
+    const ang = d.head
+    const len = d.fg ? 22 : 6 + d.sx * 2
+    const g = new Graphics()
+    g.moveTo(0, 0).lineTo(len, 0).stroke({ color: palette.accent, width: d.fg ? 4 : 1.5 })
+    g.rotation = ang
+    const off = d.s.width * 0.5
+    g.position.set(d.s.x + Math.cos(ang) * off, d.s.y + Math.sin(ang) * off)
+    g.alpha = d.fg ? 1 : Math.min(1, d.base * 2)
+    ;(d.fg ? this.front : this.back).addChild(g)
+    const v = d.fg ? 520 : 90 + d.sx * 30
+    this.shots.push({ g, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v })
+    d.speed = -d.cruise * 0.4
+    d.target = d.cruise
   }
 
   private startRun(seed: number, daily: boolean, legacy?: Legacy): void {
