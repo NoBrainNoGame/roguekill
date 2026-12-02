@@ -555,6 +555,11 @@ function craftPrompt(scene: MapScene, run: RunState, k: KeyId): void {
   const nm = txt(KEYS[k].name[lang], { size: 22, ax: 0.5, color: PAPER })
   nm.position.set(W / 2, y)
   y += 32
+  const owned = inventory(run).keys.filter((x) => x === k).length
+  const own = txt(lang === "fr" ? (owned ? `Tu en possèdes déjà ${owned}` : "Tu n'en possèdes aucun") : owned ? `You already own ${owned}` : "You don't own any", { size: 15, ax: 0.5, color: owned ? palette.accent : 0xa9a59b })
+  own.position.set(W / 2, y)
+  layer.addChild(own)
+  y += 26
   const desc = txt(KEYS[k].desc[lang], { size: 14, ax: 0.5, color: 0xa9a59b, align: "center", wrap: W - 60 })
   desc.position.set(W / 2, y)
   y += desc.height + 16
