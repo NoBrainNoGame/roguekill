@@ -66,6 +66,7 @@ type ScalKey =
   | "hunt"
   | "breach"
   | "arsenal"
+  | "hoard"
 
 interface Scal {
   s: ScalKey
@@ -93,7 +94,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach", "arsenal"])
+const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach", "arsenal", "hoard"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -186,6 +187,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   hunt: 1.4,
   breach: 1.3,
   arsenal: 1.25,
+  hoard: 1.3,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -370,9 +372,10 @@ export const FX_DEFS: FxDef[] = [
   ...([["clone", "echo"], ["salamander", "ember"], ["golem", "crystal"], ["bramble", "sap"], ["spring", "tide"], ["coil", "thunder"], ["shade", "shadow"], ["singularity", "void"], ["totem", "quake"]] as [AutoKind, Aspect][]).map(
     ([a, asp]): FxDef => ({ id: `summon:${a}`, aspect: asp, kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, 1)], costs: a === "golem" || a === "totem" || a === "singularity" ? [2] : [1, 2] } }),
   ),
-  { id: "loot", aspect: "neutral", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "loot", n: 1 }) } },
-  { id: "salvage", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: (r) => [F({ k: "salvage", n: r.int(1, 2) }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
-  { id: "arsenal", aspect: "neutral", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [S("arsenal", 1)] } },
+  { id: "loot", aspect: "hunger", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "loot", n: 1 }) } },
+  { id: "salvage", aspect: "hunger", kind: "skill", main: { targets: ["self"], specs: (r) => [F({ k: "salvage", n: r.int(1, 2) }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "arsenal", aspect: "hunger", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [S("arsenal", 1)] } },
+  { id: "hoard", aspect: "hunger", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("hoard", 1)] } },
   { id: "syncopate", aspect: "choir", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "syncopate" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
   { id: "breach", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("breach", 1)] }, rider: { needs: "dmg", spec: () => S("breach", 0.35, 1, 3) } },
   { id: "activate", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "activate" }), S("block", 1, 0)] } },
@@ -793,7 +796,8 @@ export function engraveOptions(rng: Rng, step: EngraveStep, st: EngraveState, o:
 }
 
 export function engraveCard(st: EngraveState, o: { uid: string; rarity: Rarity; seed: number }): Card | null {
-  if (!st.aspect || !st.main) return null
+  if (!st.main) return { uid: o.uid, tpl: "engraved", aspect: st.aspect ?? "neutral", cost: 1, rarity: o.rarity, kind: "skill", target: { kind: "self" }, effects: [], icon: o.seed }
+  if (!st.aspect) return null
   const main = FX_BY_ID[st.main]
   if (!main?.main) return null
   const r = new Rng(o.seed)

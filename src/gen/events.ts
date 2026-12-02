@@ -256,9 +256,19 @@ export const KEY_CHOICES: Record<string, { id: string; need: KeyId; label: Loc; 
   rift: [K("compass", "compass", "Suivre la boussole", "Follow the compass", "Une relique épique, sans risque. La boussole reste.", "An epic relic, no risk. The compass stays.")],
 }
 
-export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[] }, forceRift = false): EventState {
+export function keyEventFor(tplId: string | undefined, keys: string[]): KeyId | null {
+  if (!tplId) return null
+  return (KEY_CHOICES[tplId] ?? []).find((k) => keys.includes(k.need))?.need ?? null
+}
+
+export function pickEventTpl(rng: Rng, unlocked: string[], keys: string[]): string {
   const pool = EVENT_TPLS.filter((e) => !e.unlock || unlocked.includes(e.unlock))
-  const tpl = forceRift ? RIFT_EVENT : rng.pick(pool)
+  return rng.weighted(pool.map((e) => [e.id, keyEventFor(e.id, keys) ? 1.5 : 1] as [string, number]))
+}
+
+export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[] }, forceRift = false, tplId?: string): EventState {
+  const pool = EVENT_TPLS.filter((e) => !e.unlock || unlocked.includes(e.unlock))
+  const tpl = forceRift ? RIFT_EVENT : (tplId && pool.find((e) => e.id === tplId)) || rng.pick(pool)
   const seed = Math.floor(rng.next() * 2 ** 31)
   const built = tpl.build(rng, ctx)
   const extra = (KEY_CHOICES[tpl.id] ?? []).map((k) => {

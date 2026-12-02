@@ -136,6 +136,7 @@ export type Effect =
   | { k: "loot"; n: number }
   | { k: "salvage"; n: number }
   | { k: "arsenal"; n: number }
+  | { k: "hoard"; n: number }
 
 export type Rarity = "common" | "rare" | "epic"
 export type CardKind = "attack" | "skill" | "move"
@@ -472,6 +473,7 @@ export interface Door {
   type: DoorType
   veiled: boolean
   seed: number
+  event?: string
 }
 
 export interface HeroDef {

@@ -33,7 +33,7 @@ export function showVessel(tab: VesselTab = "vessel"): void {
     showVessel("vessel")
   }
   const tabs: [VesselTab, string][] = [
-    ["vessel", t("vessel")],
+    ["vessel", t("heroTab")],
     ["deck", `${t("deck")} ${run.deck.length}`],
     ["relics", `${t("relics")} ${run.relics.length + run.mutations.length}`],
     ["bag", getLang() === "fr" ? "Sac" : "Bag"],

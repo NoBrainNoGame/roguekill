@@ -3,7 +3,7 @@ import { addKey, addRes, CRAFTABLE, inventory, KEYS, resText, takeKey, type KeyI
 import { Rng, seedFrom } from "../engine/rng"
 import { composeTemplates, generateCard, pickAspectForReward, rollRarity, type TplDesc, upgradeCard } from "../gen/cards"
 import { generateBestiary } from "../gen/enemies"
-import { generateEvent } from "../gen/events"
+import { generateEvent, pickEventTpl } from "../gen/events"
 import { generateHero } from "../gen/heroes"
 import { generateConsumable, generateMutation, generateRelic } from "../gen/items"
 import { BALANCE } from "./balance"
@@ -116,7 +116,11 @@ export function generateDoors(run: RunState): Door[] {
   const door = (type: DoorType, veiled = false): Door => ({ type, veiled, seed: Math.floor(rng.next() * 2 ** 31) })
   if (run.step >= STEPS_PER_ACT) return [door("boss")]
   if (run.step === 0) return [door("combat"), door("combat", rng.chance(0.5))]
-  if (run.step === STEPS_PER_ACT - 1) return [door("rest"), door("shop"), door(rng.chance(0.5) ? "elite" : "event", rng.chance(0.3))]
+  if (run.step === STEPS_PER_ACT - 1) {
+    const last = [door("rest"), door("shop"), door(rng.chance(0.5) ? "elite" : "event", rng.chance(0.3))]
+    for (const d of last) if (d.type === "event") d.event = pickEventTpl(rng.fork("ev" + d.seed), run.unlocked, inventory(run).keys)
+    return last
+  }
   const weights: [DoorType, number][] = [
     ["combat", 42],
     ["elite", run.step >= 2 ? ((run.depth ?? 0) >= 1 ? 28 : 14) : 0],
@@ -124,7 +128,7 @@ export function generateDoors(run: RunState): Door[] {
     ["shop", 9],
     ["rest", 8],
     ["treasure", 4],
-    ["rift", run.unlocked.includes("door:rift") ? 7 : 0],
+    ["rift", run.unlocked.includes("door:rift") ? (inventory(run).keys.includes("compass") ? 10.5 : 7) : 0],
   ]
   const n = rng.chance(0.55) ? 3 : 2
   const out: Door[] = []
@@ -136,6 +140,7 @@ export function generateDoors(run: RunState): Door[] {
     out.push(door(t, rng.chance(0.2)))
   }
   if (!out.some((d) => d.type === "combat" || d.type === "elite")) out[0] = door("combat")
+  for (const d of out) if (d.type === "event") d.event = pickEventTpl(rng.fork("ev" + d.seed), run.unlocked, inventory(run).keys)
   return out
 }
 
@@ -167,7 +172,7 @@ export function enterDoor(run: RunState, index: number): void {
       break
     case "event":
     case "rift":
-      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys }, d.type === "rift")
+      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys }, d.type === "rift", d.event)
       run.screen = "event"
       {
         const ev = run.event

@@ -119,7 +119,7 @@ export function rarityColor(r: Card["rarity"]): number {
 
 export const TALL_H = 124
 
-export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?: boolean; big?: boolean; tall?: boolean } = {}): Container {
+export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?: boolean; big?: boolean; tall?: boolean; hide?: { cost?: boolean; target?: boolean; text?: boolean } } = {}): Container {
   const c = new Container()
   const w = o.big ? 150 : CARD_W
   const h = o.big ? 210 : o.tall ? TALL_H : CARD_H
@@ -143,7 +143,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   costBg.rect(0, 0, cr * 2, cr * 2).fill({ color: playable ? palette.accent : SHADOW })
   costBg.position.set(-3, -3)
   c.addChild(costBg)
-  const costT = txt(String(cost), { size: o.big ? 26 : 20, color: INK, ax: 0.5, ay: 0.5 })
+  const costT = txt(o.hide?.cost ? "?" : String(cost), { size: o.big ? 26 : 20, color: INK, ax: 0.5, ay: 0.5 })
   costT.position.set(-3 + cr, -3 + cr)
   c.addChild(costT)
   const icon = sprite(cardIcon(card), o.big ? 5 : 2)
@@ -162,7 +162,9 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const half = w / 2 - m
   if (area.width > half) area.scale.set(half / area.width)
   area.position.set(Math.round(w - m - area.width), h - m + (o.big ? 1 : 0))
-  c.addChild(area)
+  if (!o.hide?.target) c.addChild(area)
+  else area.destroy()
+  if (o.hide?.text) return c
   const mv = mainValue(card, o.mods)
   const room = h - top - (o.big ? 30 : 16)
   const lines = cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
@@ -170,7 +172,8 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const kw0 = targetKeyword(card, getLang())
   const fr = getLang() === "fr"
   const kw: string[] = []
-  if (card.target.kind === "self") kw.push(fr ? "Cible : moi" : "Target: me")
+  if (o.hide?.target) kw.length = 0
+  else if (card.target.kind === "self") kw.push(fr ? "Cible : moi" : "Target: me")
   else if (tfr !== null && tfr !== "1") {
     if (!kw0) kw.push(fr ? `Portée ${tfr}` : `Range ${tfr}`)
     else {

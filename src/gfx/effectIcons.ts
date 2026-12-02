@@ -156,6 +156,7 @@ const EFFECT_SHAPE: Record<string, string> = {
   loot: "coin",
   salvage: "gear",
   arsenal: "blade",
+  hoard: "coin",
   aftershock: "burst",
 }
 

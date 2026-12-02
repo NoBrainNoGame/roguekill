@@ -2,7 +2,7 @@ import { BALANCE, relicCount, threatHpMult, threatTraits } from "../game/balance
 import type { Roulette } from "../engine/roulette"
 import { Fakes } from "./fakes"
 import { showVessel } from "../ui/vessel"
-import { Container, Graphics } from "pixi.js"
+import { ColorMatrixFilter, Container, Graphics } from "pixi.js"
 import { audio } from "../engine/audio"
 import { buzz } from "../engine/haptics"
 import { getLang, loc, t, type UiKey } from "../engine/i18n"
@@ -30,6 +30,7 @@ import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { doorTexture, glyphTexture, potionTex, relicTex, relicTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, relicStrip, showDeck, showMenu } from "../ui/hud"
 import { deckReactions } from "../game/reactions"
+import { keyEventFor } from "../gen/events"
 import { engraveCard, engraveOptions, ENGRAVE_STEPS, TK_LABEL, type EngraveState, type EngraveStep, type FxDef } from "../gen/cards"
 import { autoName } from "../game/automata"
 import { fxUnlocked } from "../game/unlocks"
@@ -322,6 +323,20 @@ export class DoorsScene extends MapScene {
         long: () => inspect(d.veiled ? t("doorVeiled") : t(DOOR_LABEL[d.type]), [t(hintKey)]),
       })
       this.root.addChild(c)
+      const keyed = keyEventFor(d.type === "rift" ? "rift" : d.event, inventory(run).keys)
+      if (keyed) {
+        const fx = new ColorMatrixFilter()
+        c.filters = [fx]
+        const start = performance.now()
+        const tick = () => {
+          if (c.destroyed) return G.app.ticker.remove(tick)
+          fx.hue(((performance.now() - start) / 6) % 360, false)
+        }
+        G.app.ticker.add(tick)
+        const tag = txt(`✦ ${KEYS[keyed].name[getLang()]}`, { size: 14, ax: 0.5, color: palette.accent, align: "center", wrap: dw + gap - 6 })
+        tag.position.set(dw / 2, -18)
+        c.addChild(tag)
+      }
       roll?.wrap(c, 500 + i * 450, () => doorView({ type: fakes.door(), veiled: false, seed: fakes.number(0, 99) }))
     })
     const deckB = button(t("vessel"), 150, 40, () => showVessel())
@@ -378,19 +393,16 @@ function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: number, onD
     head.position.set(W / 2, 14)
     layer.addChild(head)
     const opts = done ? [] : engraveOptions(new Rng(seedFrom(seed, step, JSON.stringify(st))), step, st, { heroAspects: run.aspects, unlocked, fxOk })
-    const pv: EngraveState = { ...st }
-    if (!done && step === "aspect" && !pv.aspect) pv.aspect = (opts[0] as Aspect) ?? "neutral"
-    if (!pv.main && pv.aspect) pv.main = st.main ?? (step === "main" ? opts[0] : engraveOptions(new Rng(seedFrom(seed, "main", JSON.stringify({ aspect: pv.aspect }))), "main", { aspect: pv.aspect }, { heroAspects: run.aspects, unlocked, fxOk })[0])
-    const card = preview(pv)
+    const card = preview(st)
     let y = 44
     if (card) {
-      const big = cardView(card, { big: true })
+      const big = cardView(card, { big: true, hide: { cost: st.cost === undefined, target: !st.tk, text: !st.main } })
       big.position.set(W / 2 - 75, y)
-      if (!st.main) big.alpha = 0.5
       layer.addChild(big)
-      press(big, { tap: () => inspectCard(card), long: () => inspectCard(card) })
+      if (st.main) press(big, { tap: () => inspectCard(card), long: () => inspectCard(card) })
       y += 216
-      const ct = txt(cardText(card, lang), { size: 15, ax: 0.5, align: "center", wrap: W - 40, color: st.main ? PAPER : 0xa9a59b })
+      const blank = fr ? (st.aspect ? `${aspectName(st.aspect, lang)} · carte vierge` : "Carte vierge") : st.aspect ? `${aspectName(st.aspect, lang)} · blank card` : "Blank card"
+      const ct = txt(st.main ? cardText(card, lang) : blank, { size: 15, ax: 0.5, align: "center", wrap: W - 40, color: st.main ? PAPER : 0xa9a59b })
       ct.position.set(W / 2, y)
       layer.addChild(ct)
       y += ct.height + 10
