@@ -609,6 +609,7 @@ export interface RunState {
   uid: number
   unlocked: string[]
   newUnlocks: string[]
+  craftAck?: string[]
   hue: number
   startedAt: number
   ended?: boolean

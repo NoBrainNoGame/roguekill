@@ -180,7 +180,10 @@ export function enterDoor(run: RunState, index: number): void {
       }
       break
     case "treasure":
-      run.reward = { cards: [], relics: [newRelic(run, rng, rng.chance(0.3) ? "rare" : "common")], gold: rng.int(15, 30) + computeMods(run).goldBonus }
+      {
+        const relic = newRelic(run, rng, rng.chance(0.3) ? "rare" : "common")
+        run.reward = { cards: [], relics: [relic], gold: rng.int(15, 30) + computeMods(run).goldBonus, chest: true, chestTier: relic.rarity === "common" ? 0 : 1 }
+      }
       run.screen = "treasure"
       journal(run, "gold", "info", (l) => (l === "fr" ? "Découvre un trésor." : "Discovers a treasure."))
       break

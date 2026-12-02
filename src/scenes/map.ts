@@ -28,7 +28,7 @@ import type { Aspect, AutoKind, Card, Consumable, Loc, PickPurpose, Relic, RunSt
 import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { doorTexture, glyphTexture, potionTex, relicTex, relicTexture, speciesTexture } from "../gfx/sprites"
-import { abandonRun, inspectRelic, relicStrip, showDeck, showMenu } from "../ui/hud"
+import { abandonRun, inspectRelic, overlayBase, relicStrip, showDeck, showMenu } from "../ui/hud"
 import { deckReactions } from "../game/reactions"
 import { keyEventFor } from "../gen/events"
 import { engraveCard, engraveOptions, ENGRAVE_STEPS, TK_LABEL, type EngraveState, type EngraveStep, type FxDef } from "../gen/cards"
@@ -37,7 +37,7 @@ import { fxUnlocked } from "../game/unlocks"
 import { unlockedAspects } from "../game/meta"
 import { Rng, seedFrom } from "../engine/rng"
 import { finishEngraving } from "../game/run"
-import { inventory, KEYS, RESOURCES, resText, type ResourceId } from "../game/inventory"
+import { canCraft, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
@@ -45,8 +45,20 @@ import { applyRunAccent } from "./menus"
 import { grossWords, rainbowPulse, screenFlash, wavePulse } from "../ui/screenfx"
 
 abstract class MapScene extends Scene {
+  protected craftReady = false
+
   onInventoryChanged(): void {
     this.rebuild()
+  }
+
+  protected _onTick(): void {
+    super._onTick()
+    if (!this.craftReady || this.roulette || G.lock || G.overlay.children.length || this.state !== "active") return
+    this.craftReady = false
+    const run = G.run
+    if (!run || run.combat) return
+    const k = pendingCraft(run)
+    if (k) craftPrompt(this, run, k)
   }
 
   protected header(): number {
@@ -77,6 +89,7 @@ abstract class MapScene extends Scene {
       badge.position.set(x - 30 + 12, 58)
       this.root.addChild(badge)
     }
+    this.craftReady = true
     return 36 + Math.max(26, strip.height) + 8
   }
 
@@ -519,6 +532,71 @@ function bloomTexture(): Texture {
   return bloomTex
 }
 
+function pendingCraft(run: RunState): KeyId | null {
+  run.craftAck = (run.craftAck ?? []).filter((k) => canCraft(run, k as KeyId))
+  return CRAFTABLE.find((k) => canCraft(run, k) && !run.craftAck!.includes(k)) ?? null
+}
+
+function craftPrompt(scene: MapScene, run: RunState, k: KeyId): void {
+  const lang = getLang()
+  const { layer, close } = overlayBase()
+  audio.play("relic")
+  const rec = KEYS[k].recipe!
+  let y = Math.max(60, G.H / 2 - 230)
+  const title = txt(t("craftTitle"), { size: 26, title: true, ax: 0.5, color: palette.accent })
+  title.position.set(W / 2, y)
+  y += 46
+  const body = txt(t("craftBody"), { size: 15, ax: 0.5, color: 0xa9a59b, align: "center", wrap: W - 60 })
+  body.position.set(W / 2, y)
+  y += body.height + 18
+  const ic = sprite(itemTexture(k), 6, 0.5, 0.5)
+  ic.position.set(W / 2, y + 34)
+  y += 80
+  const nm = txt(KEYS[k].name[lang], { size: 22, ax: 0.5, color: PAPER })
+  nm.position.set(W / 2, y)
+  y += 32
+  const desc = txt(KEYS[k].desc[lang], { size: 14, ax: 0.5, color: 0xa9a59b, align: "center", wrap: W - 60 })
+  desc.position.set(W / 2, y)
+  y += desc.height + 16
+  layer.addChild(title, body, ic, nm, desc)
+  const inv = inventory(run)
+  const ids = Object.keys(rec) as ResourceId[]
+  const cw = 110
+  ids.forEach((r, i) => {
+    const cell = new Container()
+    const ri = sprite(itemTexture(r), 2.5, 0, 0.5)
+    ri.position.set(0, 12)
+    const rt = txt(`${rec[r]} ${RESOURCES[r].name[lang]}`, { size: 14, color: PAPER })
+    rt.position.set(28, 0)
+    const have = txt(`(${inv.res[r] ?? 0})`, { size: 12, color: palette.accent })
+    have.position.set(28, 16)
+    cell.addChild(ri, rt, have)
+    cell.position.set(W / 2 - (ids.length * cw) / 2 + i * cw + 6, y)
+    layer.addChild(cell)
+  })
+  y += 52
+  const done = () => {
+    run.craftAck = [...(run.craftAck ?? []).filter((x) => x !== k), k]
+    persist()
+    close()
+    scene.onInventoryChanged()
+  }
+  const go = button(t("craftDo"), W - 80, 48, () => {
+    if (craft(run, k)) {
+      audio.play("create")
+      buzz([20, 30, 40])
+      toast(`${KEYS[k].name[lang]} +1`)
+    }
+    done()
+  }, { accent: true, icon: "gear" })
+  go.position.set(40, y)
+  const keep = button(t("craftKeep"), W - 80, 42, done, { size: 15 })
+  keep.position.set(40, y + 58)
+  const hint = txt(t("craftKeepHint"), { size: 12, ax: 0.5, color: 0xa9a59b, align: "center", wrap: W - 60 })
+  hint.position.set(W / 2, y + 108)
+  layer.addChild(go, keep, hint)
+}
+
 const hueHex = (h: number, l = 0.6): number => {
   const f = (n: number) => {
     const k = (n + h * 12) % 12
@@ -553,7 +631,9 @@ export class RewardScene extends MapScene {
     const r = run.reward!
     const lang = getLang()
     let y = this.header()
-    const head = txt(t("lootTitle"), { size: 28, title: true, ax: 0.5, color: palette.accent })
+    const isTreasure = run.screen === "treasure"
+    this.craftReady = false
+    const head = txt(isTreasure ? t("treasure") : t("lootTitle"), { size: 28, title: true, ax: 0.5, color: palette.accent })
     head.position.set(W / 2, y)
     this.root.addChild(head)
     y += 44
@@ -581,13 +661,14 @@ export class RewardScene extends MapScene {
       y += Math.ceil(rows.length / 2) * 46 + 8
     }
     const slain = r.slain ?? []
-    if (slain.length) grid(t("lootSlain"), slain.map((s) => ({ tex: speciesTexture(s.sp), name: s.sp.name[lang], n: s.n, hi: s.sp.tier === "boss" || s.sp.tier === "elite" })))
+    if (isTreasure) y += 40
+    else if (slain.length) grid(t("lootSlain"), slain.map((s) => ({ tex: speciesTexture(s.sp), name: s.sp.name[lang], n: s.n, hi: s.sp.tier === "boss" || s.sp.tier === "elite" })))
     const items = [
       ...(Object.entries(r.loot?.res ?? {}) as [ResourceId, number][]).filter(([, n]) => n > 0).map(([id, n]) => ({ tex: itemTexture(id), name: RESOURCES[id].name[lang], n, hi: false, tap: () => showVessel("bag") })),
       ...(r.loot?.keys ?? []).map((k) => ({ tex: itemTexture(k), name: KEYS[k].name[lang], n: 1, hi: true, tap: () => showVessel("bag") })),
     ]
     if (items.length) grid(t("lootRes"), items)
-    else {
+    else if (!isTreasure) {
       const none = txt(t("lootNone"), { size: 15, color: 0xa9a59b, ax: 0.5 })
       none.position.set(W / 2, y)
       this.root.addChild(none)
@@ -629,7 +710,7 @@ export class RewardScene extends MapScene {
     seam.alpha = 0
     seam.blendMode = "add"
     const motes = new Container()
-    chest.addChild(base, lid, seam, rays, bloom, motes)
+    chest.addChild(rays, bloom, base, lid, seam, motes)
     chest.hitArea = new Rectangle(-80, -70, 160, 140)
     this.root.addChild(chest)
     const parts: { s: Sprite; vx: number; vy: number; g: number; life: number; max: number; hue: number }[] = []
@@ -748,9 +829,12 @@ export class RewardScene extends MapScene {
           lid.texture = itemTexture(`chestIn${tier}`)
           chest.setChildIndex(lid, 0)
         }
-        const over = lo < 1 ? 0 : Math.sin(Math.min(1, (eb - 300) / 260) * Math.PI) * 0.12
-        lid.scale.y = S * (lo < 0.5 ? 1 - lo * 2 : (lo - 0.5) * 2 * 1.25 + over)
-        lid.y = S - lo * S * 0.5
+        const over = lo < 1 ? 0 : Math.sin(Math.min(1, (eb - 300) / 300) * Math.PI) * 0.15
+        lid.scale.y = S * (lo < 0.5 ? 1 - lo * 2 : (lo - 0.5) * 2 * 1.1 + over)
+        const hop = Math.sin(Math.min(1, eb / 420) * Math.PI) * S * 3
+        lid.y = S - lo * S * 3.5 - hop
+        lid.x = -lo * S * 1.5
+        lid.rotation = -lo * 0.28 - Math.sin(Math.min(1, eb / 420) * Math.PI) * 0.12
         const g = Math.min(1, eb / BURST)
         const back = 1 + 2.2 * (g - 1) ** 3 + 1.2 * (g - 1) ** 2
         const hue = now / 1800
@@ -763,18 +847,19 @@ export class RewardScene extends MapScene {
         })
         rays.rotation = Math.sin(now / 1500) * 0.04
         const bl = Math.min(1, eb / 400)
-        bloom.scale.set((0.6 + tier * 0.15) * bl * (1 + 0.08 * Math.sin(now / 90)))
+        bloom.scale.set((0.32 + tier * 0.08) * bl * (1 + 0.08 * Math.sin(now / 90)))
         bloom.tint = hueHex((hue * 1.3) % 1, 0.85)
         if (Math.random() < 0.5 + tier * 0.2) emit(1, false)
         if (eb < BURST + HOLD) return true
         const z = Math.min(1, (eb - BURST - HOLD) / ZOOM)
+        if (chest.getChildIndex(bloom) !== chest.children.length - 1) chest.setChildIndex(bloom, chest.children.length - 1)
         const zk = z * z * (3 - 2 * z) * z
         const s = 1 + zk * 26
         const tx = P.x + (W / 2 - P.x) * z
         const ty = P.y + (G.H / 2 - P.y) * z
         this.root.scale.set(s)
         this.root.position.set(tx - P.x * s, ty - P.y * s)
-        bloom.scale.set((0.6 + tier * 0.15) * (1 + z * 3))
+        bloom.scale.set((0.32 + tier * 0.08) * (1 + z * 6))
         bloom.tint = hueHex((hue * 1.3) % 1, 0.85 + z * 0.15)
         fade.alpha = Math.max(0, Math.min(1, (z - 0.3) / 0.65)) ** 1.5
         if (z < 1) return true
@@ -818,7 +903,7 @@ export class RewardScene extends MapScene {
       this.go()
       return
     }
-    if (r.chest && run.screen === "reward") return this.lootScreen()
+    if (r.chest && (run.screen === "reward" || run.screen === "treasure")) return this.lootScreen()
     let y = this.header()
     const isTreasure = run.screen === "treasure"
     const isEvent = run.screen === "event"

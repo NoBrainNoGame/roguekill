@@ -286,3 +286,8 @@ Le jeu commence volontairement simple et s'enrichit en jouant (`src/game/unlocks
 - The chest skin follows the combat kind: plain wooden crate (normal), banded accent chest (elite), large crowned chest with gems, sparkles and a stronger burst (boss).
 - After a won combat, before the rewards: list of slain enemies (by species, count) and recovered items, above a closed chest.
 - Tapping the chest or Continue: anticipation (squash, rattling lid, rainbow light leaking from the seam), burst (rainbow shader on, flash, lid flips open showing its inside, squash-and-stretch, spark burst), rainbow god rays and a bloom rising from the chest mouth with drifting motes, then a zoom into the bloom that whites out and fades into the rewards screen (rainbow kept through the roll).
+- Treasure rooms use the same chest screen (plain crate for a common relic, elite chest for a rare one).
+
+## Craft prompt
+- Whenever a map screen settles (no roll running, no overlay) and a key item becomes craftable, a modal shows the item, its recipe and owned amounts, with "Craft" and "Keep the resources".
+- Each item prompts once while it stays craftable (`run.craftAck`); it prompts again only after dropping below the recipe and reaching it again.
