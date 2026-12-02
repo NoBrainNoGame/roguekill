@@ -1011,10 +1011,18 @@ export function surgeChain(cs: CombatState, targets: Unit[], reach = 1): { u: Un
     if (v.hp > 0 && cs.enemies.includes(v) && !out.some((o) => o.u === v)) out.push({ u: v, from })
   }
   for (const u of targets) add(u, cs.hero.pos)
-  for (const v of cs.enemies) if (dist(v.pos, cs.hero.pos) <= reach) add(v, cs.hero.pos)
-  for (let i = 0; i < out.length; i++) {
-    const src = out[i].u
-    for (const v of [...cs.enemies].sort((a, b) => dist(a.pos, src.pos) - dist(b.pos, src.pos))) if (dist(v.pos, src.pos) <= reach) add(v, src.pos)
+  for (const v of cs.enemies) if (dist(v.pos, cs.hero.pos) <= 1) add(v, cs.hero.pos)
+  for (;;) {
+    let best: { v: Unit; from: Unit; d: number } | null = null
+    for (const v of cs.enemies) {
+      if (v.hp <= 0 || out.some((o) => o.u === v)) continue
+      for (const o of out) {
+        const d = dist(v.pos, o.u.pos)
+        if (d <= reach && (!best || d < best.d)) best = { v, from: o.u, d }
+      }
+    }
+    if (!best) break
+    add(best.v, best.from.pos)
   }
   return out
 }

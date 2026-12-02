@@ -2264,10 +2264,9 @@ export class CombatScene extends Scene {
         return this.boltChip(e.from, e.to, 70, 110)
       case "chain": {
         const maxD = e.links.reduce((m, l) => Math.max(m, l.depth), 0)
-        const step = 55
+        const step = 220
         return new Sequence([
-          safeLambda(() => e.links.length && audio.play("zap")),
-          new Parallel(e.links.map((l) => new Sequence([new Wait(l.depth * step), this.boltChip(l.from, l.to, 40, 140 + (maxD - l.depth) * step, true)]))),
+          new Parallel(e.links.map((l) => new Sequence([new Wait(l.depth * step), safeLambda(() => e.links.find((x) => x.depth === l.depth) === l && audio.play("zap")), this.boltChip(l.from, l.to, step, 160 + (maxD - l.depth) * step, true)]))),
           new Parallel(e.hits.map((h) => this.eventChip(h)).filter((x): x is Chip => !!x)),
         ])
       }
