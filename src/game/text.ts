@@ -588,7 +588,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   tide: L("Atout Houle : l'eau ne te gêne pas, et un ennemi sur l'eau qui percute un obstacle subit +2 dégâts de collision.", "Swell perk: water never hinders you, and an enemy on water that collides takes +2 collision damage."),
   sap: L("Atout Floraison : tes graines naissent déjà à moitié poussées, et leur éclosion te soigne de 5 au lieu de 2.", "Blossom perk: your seeds start half-grown, and their bloom heals you for 5 instead of 2."),
   blood: L("Atout Pacte : chaque PV que tu perds pendant ton tour te donne 1 Armure (6 max par tour).", "Pact perk: every HP you lose during your turn grants 1 Block (6 max per turn)."),
-  thunder: L("Atout Orage : tu commences chaque combat avec 2 Charges.", "Storm perk: you start every combat with 2 Charges."),
+  thunder: L("Atout Orage : tu commences chaque combat avec 2 Charges et gagnes 1 Charge à chaque tour.", "Storm perk: you start every combat with 2 Charges and gain 1 Charge each turn."),
   rust: L("Atout Oxyde : chaque point d'Armure que tu retires à un ennemi (coups, Corrosion, Dissolution) te revient en Armure.", "Oxide perk: every point of Block you strip from an enemy (hits, Corrode, Dissolve) comes back to you as Block."),
   shadow: L("Atout Furtivité : tant que tu es Voilé, tes attaques infligent +3.", "Stealth perk: while you are Veiled, your attacks deal +3."),
   choir: L("Atout Cadence : ta jauge de timing a une case de plus, et chaque fois qu'elle se remplit tu gagnes +1 Énergie.", "Cadence perk: your timing gauge has one more cell, and every time it fills you gain +1 Energy."),

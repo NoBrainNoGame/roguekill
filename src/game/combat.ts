@@ -3071,6 +3071,7 @@ function startPlayerTurn(c: Ctx): void {
   cs.rerolled = false
   cs.runes = []
   cs.veil = 0
+  if (cs.turn > 1 && hasPerk(cs, "thunder")) addCharge(c, 1)
   if (cs.moonOff !== undefined) {
     const names = [{ fr: "Nouvelle lune", en: "New moon" }, { fr: "Lune croissante", en: "Waxing moon" }, { fr: "Pleine lune", en: "Full moon" }, { fr: "Lune décroissante", en: "Waning moon" }]
     const ph = names[moonPhase(cs)]

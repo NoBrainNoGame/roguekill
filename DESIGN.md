@@ -92,7 +92,7 @@ Nouvelles lignées : **Séisme** (zones : Onde de choc, Rayon sismique, Secousse
 - **Marée** : cases d'Eau (+1 dégât par coup, glissade d'une case de plus quand on est poussé). Inondation, Noyade (×2 sur l'eau), Ressac (attire tout le monde), Vague. Atout Houle : l'eau ne te gêne pas, collisions sur l'eau +2.
 - **Sève** : Graines qui poussent à chaque fin de tour et éclosent au 3e cran (4 dégâts autour, soin si adjacent). Semis, Arrosage, Récolte, Racines (immobilise). Atout Floraison : graines à moitié poussées, éclosion soigne 5.
 - **Sang** : Saignée (coûte des PV), Saignement (PV perdus à chaque déplacement), Frénésie (+1 par 5 PV manquants), Transfusion (Armure → PV). Atout Pacte : chaque PV perdu pendant ton tour donne 1 Armure (6 max).
-- **Tonnerre** : Charges (+1 par carte Tonnerre ; à 3, Surcharge : 4 dégâts aux voisins des cibles). Arc électrique, Charge statique, Survoltage, Décharge. Atout Orage : 2 Charges au départ.
+- **Tonnerre** : Charges (+1 par carte Tonnerre ; à 3, Surcharge : 4 dégâts aux voisins des cibles). Arc électrique, Charge statique, Survoltage, Décharge. Atout Orage : 2 Charges au départ, puis +1 Charge par tour.
 - **Rouille** : Corrosion (retire l'Armure, plus d'Armure ni de soin pendant X tours), Dissolution (Armure retirée ×2 en dégâts). Atout Oxyde : l'Armure retirée aux ennemis te revient.
 - **Ombre** : Voile (les ennemis visent ta dernière position connue), Pas de l'ombre, Embuscade (×2 sous le Voile). Atout Furtivité : +3 aux attaques sous le Voile.
 - **Chœur** : Tempo (+1 si la carte coûte au moins autant que la précédente, sinon 0). Résonance, Accord, Crescendo, Silence. Atout : le Tempo ne retombe pas entre les tours.
