@@ -365,7 +365,7 @@ export interface TrackHost {
 function linkLabel(card: Card, run: RunState): string | null {
   const lang = getLang()
   const r = deckReactions(card, run.deck)
-  if (r.length) return r.slice(0, 2).map((id) => REACTION[id].name[lang]).join(", ") + " (i)"
+  if (r.length) return "⛓ " + r.slice(0, 2).map((id) => REACTION[id].name[lang]).join(", ") + " ⓘ"
   if (card.aspects && card.aspects.length > 1) return lang === "fr" ? "✦ Multi-lignée" : "✦ Multi-lineage"
   if (card.aspect !== "neutral" && !run.aspects.includes(card.aspect)) return lang === "fr" ? "Autre lignée" : "Other lineage"
   return null
