@@ -731,6 +731,8 @@ const ITEM_ART: Record<string, string[]> = {
   dust: ["#...#...#", ".#..#..#.", "..#.a.#..", "###aaa###", "..#.a.#..", ".#..#..#.", "#...#...#", "........."],
 }
 
+for (const k of [0, 1, 2]) ITEM_ART[`chestIn${k}`] = ITEM_ART[`chestLid${k}`].map((row, y, all) => (y === all.length - 1 ? row.replace(/[ad]/g, "#") : row.replace(/[ad]/g, (c) => (c === "a" ? "d" : "s"))))
+
 export function itemTexture(kind: string): Texture {
   return cached(`item:${kind}`, () => {
     const art = ITEM_ART[kind] ?? ITEM_ART.scrap

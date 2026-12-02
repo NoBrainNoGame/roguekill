@@ -2,7 +2,7 @@ import { BALANCE, relicCount, threatHpMult, threatTraits } from "../game/balance
 import type { Roulette } from "../engine/roulette"
 import { Fakes } from "./fakes"
 import { showVessel } from "../ui/vessel"
-import { ColorMatrixFilter, Container, Graphics, Rectangle } from "pixi.js"
+import { ColorMatrixFilter, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js"
 import { audio } from "../engine/audio"
 import { buzz } from "../engine/haptics"
 import { getLang, loc, t, type UiKey } from "../engine/i18n"
@@ -478,6 +478,47 @@ function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: number, onD
   render()
 }
 
+let beamTex: Texture | null = null
+function beamTexture(): Texture {
+  if (beamTex) return beamTex
+  const cv = document.createElement("canvas")
+  cv.width = 32
+  cv.height = 256
+  const x = cv.getContext("2d")!
+  const h = x.createLinearGradient(0, 0, 32, 0)
+  h.addColorStop(0, "rgba(255,255,255,0)")
+  h.addColorStop(0.5, "rgba(255,255,255,1)")
+  h.addColorStop(1, "rgba(255,255,255,0)")
+  x.fillStyle = h
+  x.fillRect(0, 0, 32, 256)
+  x.globalCompositeOperation = "destination-in"
+  const v = x.createLinearGradient(0, 256, 0, 0)
+  v.addColorStop(0, "rgba(255,255,255,1)")
+  v.addColorStop(0.35, "rgba(255,255,255,0.6)")
+  v.addColorStop(1, "rgba(255,255,255,0)")
+  x.fillStyle = v
+  x.fillRect(0, 0, 32, 256)
+  beamTex = Texture.from(cv)
+  return beamTex
+}
+
+let bloomTex: Texture | null = null
+function bloomTexture(): Texture {
+  if (bloomTex) return bloomTex
+  const cv = document.createElement("canvas")
+  cv.width = cv.height = 256
+  const x = cv.getContext("2d")!
+  const g = x.createRadialGradient(128, 128, 0, 128, 128, 128)
+  g.addColorStop(0, "rgba(255,255,255,1)")
+  g.addColorStop(0.18, "rgba(255,255,255,0.95)")
+  g.addColorStop(0.45, "rgba(255,255,255,0.35)")
+  g.addColorStop(1, "rgba(255,255,255,0)")
+  x.fillStyle = g
+  x.fillRect(0, 0, 256, 256)
+  bloomTex = Texture.from(cv)
+  return bloomTex
+}
+
 const hueHex = (h: number, l = 0.6): number => {
   const f = (n: number) => {
     const k = (n + h * 12) % 12
@@ -495,12 +536,15 @@ export class RewardScene extends MapScene {
     if (this.anim && !this.anim(performance.now())) this.anim = null
   }
 
+  private chestRainbow = false
+
   protected rainbowWanted(): boolean {
-    return !!this.roulette
+    return !!this.roulette || this.chestRainbow
   }
 
   protected _onTerminate(): void {
     this.anim = null
+    this.chestRainbow = false
     super._onTerminate()
   }
 
@@ -552,37 +596,73 @@ export class RewardScene extends MapScene {
 
     const tier = r.chestTier ?? 1
     const S = tier === 0 ? 5 : 6
-    const nRays = [8, 14, 22][tier]
-    const rayLen = [160, 220, 320][tier]
+    const nRays = [7, 11, 16][tier]
+    const spread = [0.55, 0.75, 1.0][tier]
+    const rayLen = [260, 340, 460][tier]
     const cy = Math.max(y + 70, Math.min(G.H - 150, (y + G.H - 62) / 2 + 20))
     const chest = new Container()
     chest.position.set(W / 2, cy)
-    const glow = new Container()
-    const rays = new Graphics()
-    for (let i = 0; i < nRays; i++) {
-      const a0 = (i / nRays) * Math.PI * 2
-      const a1 = a0 + Math.PI / nRays
-      rays.poly([0, 0, Math.cos(a0) * rayLen, Math.sin(a0) * rayLen, Math.cos(a1) * rayLen, Math.sin(a1) * rayLen]).fill({ color: hueHex(i / nRays), alpha: tier === 0 ? 0.55 : 0.75 })
-    }
-    const halo = new Graphics()
-    for (let i = 8; i >= 1; i--) halo.circle(0, 0, i * (6 + tier * 3)).fill({ color: hueHex(i / 8, 0.75), alpha: 0.22 })
-    const core = new Graphics()
-    core.circle(0, 0, 16).fill({ color: 0xffffff })
-    glow.addChild(rays, halo, core)
-    glow.scale.set(0)
-    glow.position.set(0, 2)
     const base = sprite(itemTexture(`chestBase${tier}`), S, 0.5, 0)
     const lid = sprite(itemTexture(`chestLid${tier}`), S, 0.5, 1)
     lid.position.set(0, S)
-    chest.addChild(glow, base, lid)
+    const mouthY = S * 1.5
+    const rays = new Container()
+    rays.position.set(0, mouthY)
+    const beams = Array.from({ length: nRays }, (_, i) => {
+      const b = new Sprite(beamTexture())
+      b.anchor.set(0.5, 1)
+      b.blendMode = "add"
+      const off = nRays === 1 ? 0 : (i / (nRays - 1) - 0.5) * 2 * spread
+      const jitter = (Math.sin(i * 12.9898) * 0.5) * (spread / nRays)
+      b.rotation = off + jitter
+      b.scale.set((14 + ((i * 37) % 30)) / 32, 0)
+      rays.addChild(b)
+      return { b, rot: b.rotation, len: (0.55 + ((i * 53) % 50) / 100) * rayLen / 256, ph: i * 1.7, w: b.scale.x }
+    })
+    const bloom = new Sprite(bloomTexture())
+    bloom.anchor.set(0.5)
+    bloom.blendMode = "add"
+    bloom.position.set(0, mouthY)
+    bloom.scale.set(0)
+    const seam = new Graphics()
+    seam.rect(-base.width / 2 + S * 2, S * 0.5, base.width - S * 4, S).fill({ color: 0xffffff })
+    seam.alpha = 0
+    seam.blendMode = "add"
+    const motes = new Container()
+    chest.addChild(base, lid, seam, rays, bloom, motes)
     chest.hitArea = new Rectangle(-80, -70, 160, 140)
     this.root.addChild(chest)
-    const sparks: Graphics[] = []
-    for (let i = 0; i < tier * 4; i++) {
-      const g = new Graphics()
-      g.rect(-2, -2, 4, 4).fill({ color: i % 2 ? palette.accent : PAPER })
-      chest.addChild(g)
-      sparks.push(g)
+    const parts: { s: Sprite; vx: number; vy: number; g: number; life: number; max: number; hue: number }[] = []
+    const emit = (n: number, burst: boolean) => {
+      for (let i = 0; i < n; i++) {
+        const s = new Sprite(Texture.WHITE)
+        const sz = burst ? 3 + Math.random() * 4 : 2 + Math.random() * 2
+        s.width = s.height = sz
+        s.anchor.set(0.5)
+        s.blendMode = "add"
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * (burst ? 2.6 : spread * 1.6)
+        const sp = burst ? 3 + Math.random() * 6 : 0.4 + Math.random() * 1.2
+        s.position.set((Math.random() - 0.5) * base.width * 0.7, mouthY)
+        motes.addChild(s)
+        const max = burst ? 50 + Math.random() * 40 : 70 + Math.random() * 60
+        parts.push({ s, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, g: burst ? 0.12 : -0.01, life: max, max, hue: Math.random() })
+      }
+    }
+    const stepParts = (now: number) => {
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i]
+        p.s.x += p.vx
+        p.s.y += p.vy
+        p.vy += p.g
+        p.vx *= 0.985
+        p.life--
+        p.s.alpha = Math.min(1, p.life / (p.max * 0.4))
+        p.s.tint = hueHex((p.hue + now / 1500) % 1, 0.7)
+        if (p.life <= 0) {
+          p.s.destroy()
+          parts.splice(i, 1)
+        }
+      }
     }
     const label = txt(t(`chest${tier}` as UiKey), { size: 16, ax: 0.5, color: tier ? palette.accent : PAPER })
     label.position.set(W / 2, cy + base.height + 10)
@@ -592,20 +672,23 @@ export class RewardScene extends MapScene {
 
     let opening = 0
     const t0 = performance.now()
+    let lastMote = 0
     this.anim = (now) => {
       if (opening) return false
       const k = (now - t0) / 1000
       chest.y = cy + Math.sin(k * 2.4) * 3
-      lid.rotation = Math.sin(k * 9) * 0.03 * Math.max(0, Math.sin(k * 1.3))
+      const rattle = Math.max(0, Math.sin(k * 1.3)) ** 4
+      lid.rotation = Math.sin(k * 26) * 0.04 * rattle
+      lid.y = S - rattle * 2 * Math.abs(Math.sin(k * 13))
+      seam.alpha = tier * 0.12 + rattle * 0.5
+      seam.tint = hueHex((k * 0.3) % 1, 0.75)
       hint.alpha = 0.55 + 0.45 * Math.sin(k * 3)
-      sparks.forEach((g, i) => {
-        const ph = (k * 0.7 + i / sparks.length) % 1
-        const ang = (i * 2.4) % (Math.PI * 2)
-        g.position.set(Math.cos(ang) * (base.width / 2 + 6) * (0.6 + ph * 0.5), base.height / 2 - 10 - ph * 60 + Math.sin(ang) * 8)
-        g.alpha = Math.sin(ph * Math.PI)
-        g.rotation = ph * 3
-      })
       if (tier === 2) label.tint = hueHex((k * 0.25) % 1, 0.7)
+      if (tier && now - lastMote > 260 / tier) {
+        lastMote = now
+        emit(1, false)
+      }
+      stepParts(now)
       return true
     }
     const open = () => {
@@ -614,50 +697,86 @@ export class RewardScene extends MapScene {
       G.lock++
       hint.visible = false
       label.visible = false
-      for (const g of sparks) g.visible = false
-      audio.play("ui")
+      audio.play("windup")
       buzz(20)
       const fade = new Graphics()
       fade.rect(-20, -20, W + 40, G.H + 40).fill({ color: 0xffffff })
       fade.alpha = 0
       G.overlay.addChild(fade)
-      const P = { x: W / 2, y: chest.y + 2 }
+      const ANT = 650
+      const BURST = 520
+      const HOLD = [700, 900, 1100][tier]
+      const ZOOM = 950
       let popped = false
+      let flipped = false
       let swapped = false
+      let P = { x: W / 2, y: cy }
       this.anim = (now) => {
         const e = now - opening
-        if (e < 420) {
-          const a = e / 420
-          chest.x = W / 2 + (Math.random() - 0.5) * (5 + tier * 4) * a
-          chest.rotation = (Math.random() - 0.5) * 0.06 * a
+        stepParts(now)
+        if (e < ANT) {
+          const a = e / ANT
+          const amp = (2 + tier * 2) * a * a
+          chest.x = W / 2 + (Math.random() - 0.5) * amp
+          chest.rotation = (Math.random() - 0.5) * 0.03 * a
+          chest.scale.set(1 + 0.1 * a, 1 - 0.12 * a)
+          lid.y = S - Math.abs(Math.sin(e / 30)) * 3 * a
+          seam.alpha = 0.3 + 0.7 * a
+          seam.tint = hueHex((e / 400) % 1, 0.75)
+          if (Math.random() < a * 0.6) emit(1, false)
           return true
         }
-        chest.x = W / 2
-        chest.rotation = 0
         if (!popped) {
           popped = true
+          chest.x = W / 2
+          chest.rotation = 0
+          this.chestRainbow = true
           audio.play("reward")
-          buzz([30, 30, 60])
-          rainbowPulse([900, 1600, 2600][tier])
-          if (tier === 2) screenFlash(0xffffff, 0.55, 500)
+          buzz([30, 30, 80])
+          screenFlash(0xffffff, 0.35 + tier * 0.1, 420)
+          emit(18 + tier * 14, true)
+          seam.visible = false
+          P = { x: chest.x, y: chest.y + mouthY }
         }
-        const lo = Math.min(1, (e - 420) / 260)
-        lid.y = S - lo * 46
-        lid.x = -lo * 18
-        lid.rotation = -lo * 0.55
-        const gk = Math.min(1, (e - 420) / 800)
-        glow.scale.set(gk * (1 + 0.06 * Math.sin(e / 70)))
-        rays.rotation = e / 900
-        halo.rotation = -e / 1300
-        if (e < 1350) return true
-        const z = Math.min(1, (e - 1350) / 850)
-        const zk = z * z * z
-        const s = 1 + zk * 22
+        const eb = e - ANT
+        const sq = Math.min(1, eb / 380)
+        const st = Math.sin(sq * Math.PI) * (1 - sq)
+        chest.scale.set(1.1 - 0.1 * sq - st * 0.25, 0.88 + 0.12 * sq + st * 0.4)
+        const lo = Math.min(1, eb / 300)
+        if (!flipped && lo >= 0.5) {
+          flipped = true
+          lid.texture = itemTexture(`chestIn${tier}`)
+          chest.setChildIndex(lid, 0)
+        }
+        const over = lo < 1 ? 0 : Math.sin(Math.min(1, (eb - 300) / 260) * Math.PI) * 0.12
+        lid.scale.y = S * (lo < 0.5 ? 1 - lo * 2 : (lo - 0.5) * 2 * 1.25 + over)
+        lid.y = S - lo * S * 0.5
+        const g = Math.min(1, eb / BURST)
+        const back = 1 + 2.2 * (g - 1) ** 3 + 1.2 * (g - 1) ** 2
+        const hue = now / 1800
+        beams.forEach((o, i) => {
+          o.b.rotation = o.rot + Math.sin(now / 700 + o.ph) * 0.05
+          o.b.scale.y = o.len * back * (1 + 0.12 * Math.sin(now / 180 + o.ph * 2))
+          o.b.scale.x = o.w * (1 + 0.25 * Math.sin(now / 260 + o.ph))
+          o.b.tint = hueHex((i / nRays + hue) % 1, 0.62)
+          o.b.alpha = 0.5 + 0.3 * Math.sin(now / 150 + o.ph)
+        })
+        rays.rotation = Math.sin(now / 1500) * 0.04
+        const bl = Math.min(1, eb / 400)
+        bloom.scale.set((0.6 + tier * 0.15) * bl * (1 + 0.08 * Math.sin(now / 90)))
+        bloom.tint = hueHex((hue * 1.3) % 1, 0.85)
+        if (Math.random() < 0.5 + tier * 0.2) emit(1, false)
+        if (eb < BURST + HOLD) return true
+        const z = Math.min(1, (eb - BURST - HOLD) / ZOOM)
+        const zk = z * z * (3 - 2 * z) * z
+        const s = 1 + zk * 26
         const tx = P.x + (W / 2 - P.x) * z
         const ty = P.y + (G.H / 2 - P.y) * z
         this.root.scale.set(s)
         this.root.position.set(tx - P.x * s, ty - P.y * s)
-        fade.alpha = Math.max(0, Math.min(1, (z - 0.35) / 0.6))
+        bloom.scale.set((0.6 + tier * 0.15) * (1 + z * 3))
+        bloom.tint = hueHex((hue * 1.3) % 1, 0.85 + z * 0.15)
+        fade.alpha = Math.max(0, Math.min(1, (z - 0.3) / 0.65)) ** 1.5
         if (z < 1) return true
         if (!swapped) {
           swapped = true
@@ -667,11 +786,13 @@ export class RewardScene extends MapScene {
           this.root.scale.set(1)
           this.root.position.set(0, 0)
           this.rebuild()
+          this.chestRainbow = false
+          rainbowPulse(900)
           const f0 = performance.now()
           this.anim = (n2) => {
             if (fade.destroyed) return false
-            const f = Math.min(1, (n2 - f0) / 650)
-            fade.alpha = 1 - f * f
+            const f = Math.min(1, (n2 - f0) / 750)
+            fade.alpha = (1 - f) ** 2
             if (f >= 1) {
               fade.destroy()
               return false
