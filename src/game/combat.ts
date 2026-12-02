@@ -1,5 +1,5 @@
 import { cardAspects, cardHasAspect } from "./types"
-import { type Hex, axisDir, dirTo, dist, eq, key, line, mod6, neighbor, neighbors, spiral } from "../engine/hex"
+import { type Hex, axisDir, dirTo, dist, eq, key, line, mod6, neighbor, neighbors, rayCells, rayDir, spiral } from "../engine/hex"
 import { Rng } from "../engine/rng"
 import { eliteOf, threatOf, withExtraTraits } from "../gen/enemies"
 import { generateArena, WALKABLE } from "../gen/terrain"
@@ -211,10 +211,12 @@ export function cardCost(cs: CombatState, run: RunState, card: Card): number {
 }
 
 function trace(cs: CombatState, from: Hex, d: number, range: number, stopAtUnits = true): { path: Hex[]; impact?: Hex } {
+  return rayTrace(cs, from, d * 2, range, stopAtUnits)
+}
+
+function rayTrace(cs: CombatState, from: Hex, d12: number, range: number, stopAtUnits = true): { path: Hex[]; impact?: Hex } {
   const path: Hex[] = []
-  let h = from
-  for (let i = 0; i < range; i++) {
-    h = neighbor(h, d)
+  for (const h of rayCells(from, d12, range)) {
     const c = cellAt(cs, h)
     if (!c) return { path }
     path.push(h)
@@ -278,8 +280,8 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
       return all.filter((h) => dist(h, hero) <= range && dist(h, hero) >= 1 && canStand(cs, h))
     case "line": {
       const out: Hex[] = []
-      for (let d = 0; d < 6; d++) {
-        const tr = trace(cs, hero, d, range)
+      for (let d = 0; d < 12; d++) {
+        const tr = rayTrace(cs, hero, d, range)
         const ok = !t.needsEnemy || (tr.impact && isTargetAt(cs, card, tr.impact))
         if (ok && tr.path.length) out.push(...tr.path)
       }
@@ -287,7 +289,7 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
     }
     case "beam": {
       const out: Hex[] = []
-      for (let d = 0; d < 6; d++) {
+      for (let d = 0; d < 12; d++) {
         const tr = beamPath(cs, hero, d, range)
         if (tr.length && (!hasUnitEffect(card) || tr.some((h) => isEnemyAt(cs, h)))) out.push(...tr)
       }
@@ -312,11 +314,9 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
   }
 }
 
-function beamPath(cs: CombatState, from: Hex, d: number, range: number): Hex[] {
+function beamPath(cs: CombatState, from: Hex, d12: number, range: number): Hex[] {
   const out: Hex[] = []
-  let h = from
-  for (let i = 0; i < range; i++) {
-    h = neighbor(h, d)
+  for (const h of rayCells(from, d12, range)) {
     const c = cellAt(cs, h)
     if (c?.t === "crystal") {
       out.push(h)
@@ -326,6 +326,10 @@ function beamPath(cs: CombatState, from: Hex, d: number, range: number): Hex[] {
     out.push(h)
   }
   return out
+}
+
+export function rayDirFor(cs: CombatState, target: Hex): number {
+  return rayDir(cs.hero.pos, target) ?? dirTo(cs.hero.pos, target) * 2
 }
 
 export function directionFor(cs: CombatState, card: Card, target: Hex): number {
@@ -355,12 +359,12 @@ export function affectedCells(cs: CombatState, card: Card, target: Hex | null): 
       return t.radius ? spiral(target, t.radius).filter((h) => cellAt(cs, h)) : [target]
     case "line": {
       if (!target) return []
-      const tr = trace(cs, hero, directionFor(cs, card, target), t.range ?? 3)
+      const tr = rayTrace(cs, hero, rayDirFor(cs, target), t.range ?? 3)
       return tr.impact ? [tr.impact] : []
     }
     case "beam":
       if (!target) return []
-      return beamPath(cs, hero, directionFor(cs, card, target), t.range ?? 3)
+      return beamPath(cs, hero, rayDirFor(cs, target), t.range ?? 3)
     case "dash": {
       if (!target) return []
       const d = directionFor(cs, card, target)
@@ -391,7 +395,8 @@ export function rangeCells(cs: CombatState, card: Card): Hex[] {
     .filter((h) => {
       const d = dist(h, cs.hero.pos)
       if (d < 1 || d > range) return false
-      if (t.kind === "line" || t.kind === "beam" || t.kind === "dash") return axisDir(cs.hero.pos, h) !== null
+      if (t.kind === "line" || t.kind === "beam") return rayDir(cs.hero.pos, h) !== null
+      if (t.kind === "dash") return axisDir(cs.hero.pos, h) !== null
       return true
     })
 }
@@ -1115,7 +1120,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   for (const u of units) {
     let d: number
     if (card.target.kind === "dash") d = dashDir
-    else if (card.target.kind === "line" || card.target.kind === "beam") d = directionFor(cs, card, tgt!)
+    else if (card.target.kind === "line" || card.target.kind === "beam") {
+      const r = rayDirFor(cs, tgt!)
+      d = r % 2 === 0 ? r / 2 : dirTo(hero.pos, u.pos)
+    }
     else if (center && !eq(center, u.pos)) d = dirTo(center, u.pos)
     else d = dirTo(hero.pos, u.pos)
     pushDir.set(u, d)

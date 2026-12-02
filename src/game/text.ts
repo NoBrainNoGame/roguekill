@@ -42,9 +42,9 @@ export function targetingText(t: Targeting, lang: Lang): string {
     case "ranged":
       return fr ? `${po} : un ennemi en ligne de vue.` : `${po}: an enemy in line of sight.`
     case "line":
-      return fr ? `${po} · Tir : projectile en ligne droite, touche la première chose sur son chemin.` : `${po} · Shot: straight projectile, hits the first thing in its path.`
+      return fr ? `${po} · Tir : projectile en ligne droite (12 directions, diagonales comprises), touche la première chose sur son chemin.` : `${po} · Shot: straight projectile (12 directions, diagonals included), hits the first thing in its path.`
     case "beam":
-      return fr ? `${po} · Rayon : traverse toutes les unités en ligne droite, arrêté par les rochers.` : `${po} · Beam: pierces every unit in a straight line, stopped by rocks.`
+      return fr ? `${po} · Rayon : traverse toutes les unités en ligne droite (diagonales comprises), arrêté par les rochers.` : `${po} · Beam: pierces every unit in a straight line (diagonals included), stopped by rocks.`
     case "cell":
       return (fr ? `${po} · Indirect : vise une case, sans ligne de vue, et ignore l'orientation des ennemis.` : `${po} · Indirect: targets a cell, no line of sight needed, and ignores enemy facing.`) + (t.radius ? (fr ? " Touche aussi les 6 cases autour. Peut viser ta propre case, mais ses dégâts te blessent si tu es dans la zone." : " Also hits the 6 surrounding cells. Can target your own cell, but its damage hurts you if you are in the area.") : "")
     case "blink":
@@ -438,10 +438,10 @@ export const KEYWORDS: Record<string, Loc> = {
   empower: L("Puissance X : ta prochaine carte qui inflige des dégâts ou donne de l'Armure gagne +X (sur chaque coup). Se cumule, dure jusqu'à utilisation.", "Power X: your next card that deals damage or grants Block gets +X (on every hit). Stacks, lasts until used."),
   self: L("Soi : s'applique à toi.", "Self: applies to you."),
   adjacent: L("Adjacent : une case à côté de toi.", "Adjacent: a cell next to you."),
-  line: L("Ligne : projectile en ligne droite, touche la première chose.", "Line: straight projectile, hits the first thing."),
+  line: L("Ligne : projectile en ligne droite, aussi en diagonale entre deux directions, touche la première chose.", "Line: straight projectile, also diagonally between two directions, hits the first thing."),
   ranged: L("Portée : cible à distance, ligne de vue requise.", "Range: distant target, line of sight required."),
   arc: L("Arc : les 3 cases devant toi.", "Arc: the 3 cells in front of you."),
-  beam: L("Rayon : traverse toutes les unités en ligne droite, arrêté par les rochers.", "Beam: pierces every unit in a straight line, stopped by rocks."),
+  beam: L("Rayon : traverse toutes les unités en ligne droite, aussi en diagonale entre deux directions, arrêté par les rochers.", "Beam: pierces every unit in a straight line, also diagonally between two directions, stopped by rocks."),
   nova: L("Nova : les 6 cases autour de toi.", "Nova: the 6 cells around you."),
   cell: L("Zone : une case à distance, sans ligne de vue. « r1 » : touche aussi les 6 cases autour.", "Area: a distant cell, no line of sight needed. \"r1\": also hits the 6 surrounding cells."),
   blink: L("Saut : téléportation vers une case libre.", "Blink: teleport to a free cell."),

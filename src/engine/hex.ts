@@ -63,6 +63,31 @@ export function axisDir(from: Hex, to: Hex): number | null {
   return null
 }
 
+export const DIAGS: readonly Hex[] = DIRS.map((d, i) => add(d, DIRS[(i + 1) % 6]))
+
+export function rayCells(from: Hex, d12: number, n: number): Hex[] {
+  const d = ((d12 % 12) + 12) % 12
+  const out: Hex[] = []
+  if (d % 2 === 0) {
+    let h = from
+    for (let i = 0; i < n; i++) out.push((h = neighbor(h, d / 2)))
+    return out
+  }
+  const v = DIAGS[(d - 1) / 2]
+  for (let i = 1; i <= n; i++) out.push(cubeRound(from.q + (v.q * i) / 2 + 1e-6, from.r + (v.r * i) / 2 + 1e-6))
+  return out
+}
+
+export function rayDir(from: Hex, to: Hex): number | null {
+  const n = dist(from, to)
+  if (n === 0) return null
+  for (const d of [0, 2, 4, 6, 8, 10, 1, 3, 5, 7, 9, 11]) {
+    const last = rayCells(from, d, n)[n - 1]
+    if (last.q === to.q && last.r === to.r) return d
+  }
+  return null
+}
+
 function cubeRound(fq: number, fr: number): Hex {
   const fs = -fq - fr
   let q = Math.round(fq)
