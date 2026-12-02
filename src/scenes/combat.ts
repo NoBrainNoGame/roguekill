@@ -37,6 +37,7 @@ import {
   surgeVictims,
   arcReach,
   type Snap,
+  unitName,
 } from "../game/combat"
 import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
@@ -46,7 +47,7 @@ import { KEYS } from "../game/inventory"
 import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
 import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, mutationText } from "../game/text"
-import type { Card, CombatState, Consumable, Intent, RunState, Terrain, Unit } from "../game/types"
+import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
@@ -274,7 +275,7 @@ export class CombatScene extends Scene {
     const nameSh = txt(title, { size: nsize, ax: 0.5, ay: 0, color: palette.accent, title: true, wrap: W - 40, align: "center" })
     const pixelText = pixelLine(lang, n, pix.w, pix.h)
     const quipT = txt(pixelText, { size: 15, ax: 0.5, ay: 0, color: 0xa9a59b, wrap: W - 60, align: "center" })
-    this.sceneLog(`✦ ${lang === "fr" ? `Gardien de l'acte ${"I".repeat(this.run.act)}` : `Act ${"I".repeat(this.run.act)} guardian`} : ${sp.name[lang]}. ${pixelText}`, "bad")
+    this.sceneLog(`✦ ${lang === "fr" ? `Gardien de l'acte ${"I".repeat(this.run.act)}` : `Act ${"I".repeat(this.run.act)} guardian`} : ${sp.name[lang]}. ${pixelText} — ${lang === "fr" ? "Présentation du gardien au début du combat de fin d'acte." : "Guardian introduction at the start of the act's final fight."}`, "bad")
     for (const l of lines) this.sceneLog(l.text, "info")
     let yy = 0
     sub.position.set(0, yy)
@@ -533,10 +534,21 @@ export class CombatScene extends Scene {
     }
   }
 
+  private names = new Map<string, Loc>()
+  private lastAction: Loc | null = null
+
+  private nameOf(id: string | undefined, l: Lang): string {
+    const cs = this.cs
+    const u = id ? [cs.hero, ...cs.enemies, ...(cs.allies ?? [])].find((x) => x.id === id) : undefined
+    if (u) return unitName(cs, u, l)
+    return (id && this.names.get(id)?.[l]) ?? (l === "fr" ? "la cible" : "the target")
+  }
+
   private syncUnits(): void {
     const cs = this.cs
     const alive = new Set<string>()
     for (const u of [cs.hero, ...cs.enemies, ...(cs.allies ?? [])]) {
+      this.names.set(u.id, { fr: unitName(cs, u, "fr"), en: unitName(cs, u, "en") })
       if (u.hp <= 0 && u.side === "enemy") continue
       alive.add(u.id)
       let v = this.views.get(u.id)
@@ -1506,6 +1518,7 @@ export class CombatScene extends Scene {
       return
     }
     const from = this.shownCards.get(card.uid)
+    this.lastAction = (cons ? cons.name : card.name) ?? null
     const ev = cons ? useConsumable(cs, this.run, cons.uid, target) : playCard(cs, this.run, card, target)
     if (cons && ev.length) audio.play("gulp")
     if (!ev.length) {
@@ -1660,18 +1673,27 @@ export class CombatScene extends Scene {
   private comboTurn = -1
   private lastDeath: { x: number; y: number } | null = null
 
-  private planDrama(ev: GameEvent[], src: "play" | "enemy" | "other"): { at: number; kind: QuipKind; id?: string; hex?: Hex } | null {
+  private planDrama(ev: GameEvent[], src: "play" | "enemy" | "other"): { at: number; kind: QuipKind; id?: string; hex?: Hex; why: (l: Lang) => string } | null {
     const cs = this.cs
     const now = performance.now()
+    const act = this.lastAction
+    const by = (l: Lang) => (src === "play" && act ? (l === "fr" ? ` avec ${act.fr}` : ` with ${act.en}`) : "")
     const phase2 = ev.findIndex((e) => e.t === "text" && e.text.fr === "Phase 2")
-    if (phase2 >= 0) return { at: phase2, kind: "phase2", hex: (ev[phase2] as { at: Hex }).at }
+    if (phase2 >= 0) {
+      const at = (ev[phase2] as { at: Hex }).at
+      const u = cs.enemies.find((x) => eq(x.pos, at))
+      return { at: phase2, kind: "phase2", hex: at, why: (l) => (l === "fr" ? `${this.nameOf(u?.id, l)} passe sous la moitié de ses PV et entre en phase 2.` : `${this.nameOf(u?.id, l)} drops below half HP and enters phase 2.`) }
+    }
     if (now - this.lastQuip < 3000) return null
     if (src === "play") {
       const kills: number[] = []
       ev.forEach((e, i) => {
         if (e.t === "death" && e.id !== "hero" && !e.illusion && !e.id.startsWith("a")) kills.push(i)
       })
-      if (kills.length >= 2) return { at: kills[kills.length - 1], kind: "multiKill" }
+      if (kills.length >= 2) {
+        const who = (l: Lang) => kills.map((i) => this.nameOf((ev[i] as { id: string }).id, l)).join(", ")
+        return { at: kills[kills.length - 1], kind: "multiKill", why: (l) => (l === "fr" ? `${kills.length} ennemis tués en une seule action${by(l)} (${who(l)}).` : `${kills.length} enemies killed in a single action${by(l)} (${who(l)}).`) }
+      }
       let big = -1
       ev.forEach((e, i) => {
         if (e.t === "damage" && e.id !== "hero" && e.amount >= 14 && (big < 0 || e.amount > (ev[big] as { amount: number }).amount)) big = i
@@ -1680,19 +1702,33 @@ export class CombatScene extends Scene {
         const id = (ev[big] as { id: string }).id
         const died = ev.slice(big).some((e) => e.t === "death" && e.id === id)
         const target = cs.enemies.find((u) => u.id === id)
-        return { at: big, kind: died && !target && (ev[big] as { amount: number }).amount >= 22 ? "overkill" : "bigHit", id }
+        const amt = (ev[big] as { amount: number }).amount
+        const over = died && !target && amt >= 22
+        return {
+          at: big,
+          kind: over ? "overkill" : "bigHit",
+          id,
+          why: (l) =>
+            over
+              ? l === "fr" ? `Coup mortel de ${amt} dégâts sur ${this.nameOf(id, l)}${by(l)} (22 ou plus).` : `Killing blow of ${amt} damage on ${this.nameOf(id, l)}${by(l)} (22 or more).`
+              : l === "fr" ? `Coup de ${amt} dégâts sur ${this.nameOf(id, l)}${by(l)} (14 ou plus).` : `Hit of ${amt} damage on ${this.nameOf(id, l)}${by(l)} (14 or more).`,
+        }
       }
-      if (ev.filter((e) => e.t === "relic").length >= 3) return { at: ev.length - 1, kind: "synergy" }
+      const nr = ev.filter((e) => e.t === "relic").length
+      if (nr >= 3) return { at: ev.length - 1, kind: "synergy", why: (l) => (l === "fr" ? `${nr} déclenchements de reliques en une seule action${by(l)} (3 ou plus).` : `${nr} relic triggers in a single action${by(l)} (3 or more).`) }
       if (cs.cardsThisTurn >= 5 && this.comboTurn !== cs.turn) {
         this.comboTurn = cs.turn
-        return { at: ev.length - 1, kind: "combo" }
+        const n = cs.cardsThisTurn
+        return { at: ev.length - 1, kind: "combo", why: (l) => (l === "fr" ? `${n} cartes jouées ce tour (5 ou plus).` : `${n} cards played this turn (5 or more).`) }
       }
     }
     if (src === "enemy" && cs.hero.hp > 0) {
       let taken = 0
       for (const e of ev) if (e.t === "damage" && e.id === "hero") taken += e.amount
-      if (taken >= 5 && cs.hero.hp <= cs.hero.maxHp * 0.15) return { at: ev.length - 1, kind: "closeCall", id: "hero" }
-      if (taken >= cs.hero.maxHp * 0.35) return { at: ev.length - 1, kind: "ouch", id: "hero" }
+      const hp = cs.hero.hp
+      const max = cs.hero.maxHp
+      if (taken >= 5 && hp <= max * 0.15) return { at: ev.length - 1, kind: "closeCall", id: "hero", why: (l) => (l === "fr" ? `Tu prends ${taken} dégâts et survis avec ${hp}/${max} PV (15 % ou moins).` : `You take ${taken} damage and survive on ${hp}/${max} HP (15% or less).`) }
+      if (taken >= max * 0.35) return { at: ev.length - 1, kind: "ouch", id: "hero", why: (l) => (l === "fr" ? `Tu prends ${taken} dégâts pendant ce tour ennemi (35 % de tes PV max ou plus).` : `You take ${taken} damage this enemy turn (35% of your max HP or more).`) }
     }
     return null
   }
@@ -1726,8 +1762,8 @@ export class CombatScene extends Scene {
     cs.log.push({ turn: cs.turn, enemy: false, tone, text: { fr: text, en: text } })
   }
 
-  private quipText(text: string, ms: number, big = false): void {
-    this.sceneLog(`✦ « ${text} »`, "good")
+  private quipText(text: string, ms: number, big = false, why?: string): void {
+    this.sceneLog(`✦ « ${text} »${why ? ` — ${why}` : ""}`, "good")
     ms += 1500
     const c = new Container()
     const size = big ? 30 : 24
@@ -1756,13 +1792,13 @@ export class CombatScene extends Scene {
     )
   }
 
-  private dramaChip(kind: QuipKind, focus: () => { x: number; y: number } | null): Chip {
+  private dramaChip(kind: QuipKind, focus: () => { x: number; y: number } | null, why?: (l: Lang) => string): Chip {
     const strong = kind === "multiKill" || kind === "overkill" || kind === "phase2"
     return new Sequence([
       safeLambda(() => {
         this.lastQuip = performance.now()
         if (strong || kind === "bigHit" || kind === "combo" || kind === "synergy") rainbowPulse(strong ? 1600 : 1000)
-        this.quipText(quip(kind, getLang()), strong ? 900 : 700)
+        this.quipText(quip(kind, getLang()), strong ? 900 : 700, false, why?.(getLang()))
         if (strong) audio.drumBreak()
         this.shake(strong ? 7 : 4)
         triggerGlitch(strong ? 0.5 : 0.25, 160)
@@ -1786,7 +1822,7 @@ export class CombatScene extends Scene {
             const id = drama.id ?? (e as { id?: string }).id
             const v = id ? this.views.get(id) : undefined
             return v && !v.c.destroyed ? { x: v.c.x, y: v.c.y } : this.lastDeath
-          }),
+          }, drama.why),
         )
       }
     })
@@ -1804,13 +1840,22 @@ export class CombatScene extends Scene {
     const heroV = this.views.get("hero")
     const focus = won ? this.lastDeath : heroV && !heroV.c.destroyed ? { x: heroV.c.x, y: heroV.c.y } : null
     this.lastQuip = performance.now()
-    this.quipText(quip(won ? (boss ? "bossWin" : "win") : "lose", getLang()), won ? 1100 : 1500, true)
+    const lang = getLang()
+    const cs0 = this.cs
+    const why = won
+      ? lang === "fr"
+        ? `${boss ? "Le gardien est vaincu" : "Tous les ennemis sont vaincus"} au tour ${cs0.turn}.`
+        : `${boss ? "The guardian is defeated" : "All enemies are defeated"} on turn ${cs0.turn}.`
+      : lang === "fr"
+        ? `Tes PV tombent à 0 au tour ${cs0.turn}.`
+        : `Your HP drops to 0 on turn ${cs0.turn}.`
+    this.quipText(quip(won ? (boss ? "bossWin" : "win") : "lose", lang), won ? 1100 : 1500, true, why)
     this.shake(won ? (boss ? 9 : 5) : 8)
     if (focus) this.spawn(this.zoomTo(() => focus, won ? 1.25 : 1.35, 220, won ? 900 : 1300, 400))
     if (won) rainbowPulse(boss ? 3200 : 1800)
     const held = won ? this.heldBanner(t("victoryCombat")) : null
     if (!won) this.banner(t("gameOver"), 2000)
-    this.sceneLog(`✦ ${won ? t("victoryCombat") : t("gameOver")}`, won ? "good" : "bad")
+    this.sceneLog(`✦ ${won ? t("victoryCombat") : t("gameOver")} — ${why}`, won ? "good" : "bad")
     audio.combatEnd(won)
     audio.play(won ? "reward" : "death")
     if (!won) {
