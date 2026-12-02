@@ -543,7 +543,7 @@ function craftPrompt(scene: MapScene, run: RunState, k: KeyId): void {
   audio.play("relic")
   const rec = KEYS[k].recipe!
   let y = Math.max(60, G.H / 2 - 230)
-  const title = txt(t("craftTitle"), { size: 26, title: true, ax: 0.5, color: palette.accent })
+  const title = txt(t("craftTitle"), { size: 22, title: true, ax: 0.5, color: palette.accent, wrap: W - 30, align: "center" })
   title.position.set(W / 2, y)
   y += 46
   const body = txt(t("craftBody"), { size: 15, ax: 0.5, color: 0xa9a59b, align: "center", wrap: W - 60 })
@@ -561,20 +561,20 @@ function craftPrompt(scene: MapScene, run: RunState, k: KeyId): void {
   layer.addChild(title, body, ic, nm, desc)
   const inv = inventory(run)
   const ids = Object.keys(rec) as ResourceId[]
-  const cw = 110
-  ids.forEach((r, i) => {
-    const cell = new Container()
+  for (const r of ids) {
+    const row = new Container()
     const ri = sprite(itemTexture(r), 2.5, 0, 0.5)
-    ri.position.set(0, 12)
-    const rt = txt(`${rec[r]} ${RESOURCES[r].name[lang]}`, { size: 14, color: PAPER })
-    rt.position.set(28, 0)
-    const have = txt(`(${inv.res[r] ?? 0})`, { size: 12, color: palette.accent })
-    have.position.set(28, 16)
-    cell.addChild(ri, rt, have)
-    cell.position.set(W / 2 - (ids.length * cw) / 2 + i * cw + 6, y)
-    layer.addChild(cell)
-  })
-  y += 52
+    ri.position.set(0, 10)
+    const rt = txt(`${rec[r]} ${RESOURCES[r].name[lang]}`, { size: 15, color: PAPER })
+    rt.position.set(30, 1)
+    const have = txt(lang === "fr" ? ` · tu en as ${inv.res[r] ?? 0}` : ` · you have ${inv.res[r] ?? 0}`, { size: 13, color: palette.accent })
+    have.position.set(30 + rt.width, 3)
+    row.addChild(ri, rt, have)
+    row.position.set(Math.round(W / 2 - (30 + rt.width + have.width) / 2), y)
+    layer.addChild(row)
+    y += 26
+  }
+  y += 14
   const done = () => {
     run.craftAck = [...(run.craftAck ?? []).filter((x) => x !== k), k]
     persist()
