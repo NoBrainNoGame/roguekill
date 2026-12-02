@@ -708,8 +708,12 @@ const AUTO_ART: Record<string, string[]> = {
 }
 
 const ITEM_ART: Record<string, string[]> = {
-  chestLid: ["..############..", ".#aaaaaaaaaaaa#.", "#aaaaaaaaaaaaaa#", "#aaaaaa##aaaaaa#", "################"],
-  chestBase: ["################", "#aaaaaa##aaaaaa#", "#aaaaa#..#aaaaa#", "#aaaaaa##aaaaaa#", "#aaaaaaaaaaaaaa#", "#a############a#", "#aaaaaaaaaaaaaa#", "################"],
+  chestLid0: ["..##########..",  ".#dddddddddd#.",  "#dddddddddddd#",  "##############"],
+  chestBase0: ["##############",  "#dddddd#ddddd#",  "#ddddd##ddddd#",  "#ddddd##ddddd#",  "#dddddddddddd#",  "#dddddddddddd#",  "##############"],
+  chestLid1: ["..############..",  ".#a#aaaaaaaa#a#.",  "#aa#aaaaaaaa#aa#",  "#aa#aaa##aaa#aa#",  "################"],
+  chestBase1: ["################",  "#aa#aaa##aaa#aa#",  "#aa#aa#..#aa#aa#",  "#aa#aaa##aaa#aa#",  "#aa#aaaaaaaa#aa#",  "#aa#aaaaaaaa#aa#",  "#aa#aaaaaaaa#aa#",  "################"],
+  chestLid2: ["....#....##....#....",  "...###..#aa#..###...",  "..################..",  ".#aaaaaaaaaaaaaaaa#.",  "#aa#aaaaaaaaaaaa#aa#",  "#aa#aaaa####aaaa#aa#",  "####################"],
+  chestBase2: ["####################",  "#aa#aaa######aaa#aa#",  "#aa#aaa#....#aaa#aa#",  "#aa#aaa#a..a#aaa#aa#",  "#aa#aaa######aaa#aa#",  "#aa#aaaaaaaaaaaa#aa#",  "##d##d##d##d##d##d##",  "#aa#aaaaaaaaaaaa#aa#",  "####################"],
   bag: ["...####...", "..#....#..", "..#....#..", ".########.", "#aaaaaaaa#", "#aa####aa#", "#aaa##aaa#", "#aaaaaaaa#", "#aaaaaaaa#", ".########."],
   key: ["...aaa....", "..a...a...", "..a...a...", "...aaa....", "....#.....", "....#.....", "....###...", "....#.....", "....##....", "....#....."],
   lantern: ["...####...", "....##....", "..######..", "..#aaaa#..", ".##aaaa##.", ".##aaaa##.", "..#aaaa#..", "..######..", "...####...", ".........."],
@@ -732,7 +736,7 @@ export function itemTexture(kind: string): Texture {
     const art = ITEM_ART[kind] ?? ITEM_ART.scrap
     const w = Math.max(...art.map((r) => r.length))
     const p = new Pix(w, art.length)
-    art.forEach((row, y) => [...row].forEach((ch, x) => ch !== "." && p.set(x, y, ch === "a" ? C.ACC : C.PAPER)))
+    art.forEach((row, y) => [...row].forEach((ch, x) => ch !== "." && p.set(x, y, ch === "a" ? C.ACC : ch === "d" ? C.DIM : ch === "s" ? C.SHADOW : C.PAPER)))
     return outline(p)
   })
 }

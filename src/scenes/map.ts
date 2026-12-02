@@ -42,7 +42,7 @@ import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
 import { box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
-import { grossWords, rainbowPulse, wavePulse } from "../ui/screenfx"
+import { grossWords, rainbowPulse, screenFlash, wavePulse } from "../ui/screenfx"
 
 abstract class MapScene extends Scene {
   onInventoryChanged(): void {
@@ -546,33 +546,45 @@ export class RewardScene extends MapScene {
       y += 28
     }
 
-    const S = 6
+    const tier = r.chestTier ?? 1
+    const S = tier === 0 ? 5 : 6
+    const nRays = [8, 14, 22][tier]
+    const rayLen = [160, 220, 320][tier]
     const cy = Math.max(y + 70, Math.min(G.H - 150, (y + G.H - 62) / 2 + 20))
     const chest = new Container()
     chest.position.set(W / 2, cy)
     const glow = new Container()
     const rays = new Graphics()
-    for (let i = 0; i < 14; i++) {
-      const a0 = (i / 14) * Math.PI * 2
-      const a1 = a0 + Math.PI / 14
-      rays.poly([0, 0, Math.cos(a0) * 220, Math.sin(a0) * 220, Math.cos(a1) * 220, Math.sin(a1) * 220]).fill({ color: hueHex(i / 14), alpha: 0.75 })
+    for (let i = 0; i < nRays; i++) {
+      const a0 = (i / nRays) * Math.PI * 2
+      const a1 = a0 + Math.PI / nRays
+      rays.poly([0, 0, Math.cos(a0) * rayLen, Math.sin(a0) * rayLen, Math.cos(a1) * rayLen, Math.sin(a1) * rayLen]).fill({ color: hueHex(i / nRays), alpha: tier === 0 ? 0.55 : 0.75 })
     }
     const halo = new Graphics()
-    for (let i = 8; i >= 1; i--) halo.circle(0, 0, i * 9).fill({ color: hueHex(i / 8, 0.75), alpha: 0.22 })
+    for (let i = 8; i >= 1; i--) halo.circle(0, 0, i * (6 + tier * 3)).fill({ color: hueHex(i / 8, 0.75), alpha: 0.22 })
     const core = new Graphics()
     core.circle(0, 0, 16).fill({ color: 0xffffff })
     glow.addChild(rays, halo, core)
     glow.scale.set(0)
     glow.position.set(0, 2)
-    const base = sprite(itemTexture("chestBase"), S, 0.5, 0)
-    const lid = sprite(itemTexture("chestLid"), S, 0.5, 1)
+    const base = sprite(itemTexture(`chestBase${tier}`), S, 0.5, 0)
+    const lid = sprite(itemTexture(`chestLid${tier}`), S, 0.5, 1)
     lid.position.set(0, S)
     chest.addChild(glow, base, lid)
-    chest.hitArea = new Rectangle(-70, -60, 140, 120)
+    chest.hitArea = new Rectangle(-80, -70, 160, 140)
     this.root.addChild(chest)
-    const hint = txt(t("lootOpen"), { size: 14, ax: 0.5, color: palette.accent })
-    hint.position.set(W / 2, cy + 8 * S + 18)
-    this.root.addChild(hint)
+    const sparks: Graphics[] = []
+    for (let i = 0; i < tier * 4; i++) {
+      const g = new Graphics()
+      g.rect(-2, -2, 4, 4).fill({ color: i % 2 ? palette.accent : PAPER })
+      chest.addChild(g)
+      sparks.push(g)
+    }
+    const label = txt(t(`chest${tier}` as UiKey), { size: 16, ax: 0.5, color: tier ? palette.accent : PAPER })
+    label.position.set(W / 2, cy + base.height + 10)
+    const hint = txt(t("lootOpen"), { size: 14, ax: 0.5, color: 0xa9a59b })
+    hint.position.set(W / 2, label.y + 22)
+    this.root.addChild(label, hint)
 
     let opening = 0
     const t0 = performance.now()
@@ -582,6 +594,14 @@ export class RewardScene extends MapScene {
       chest.y = cy + Math.sin(k * 2.4) * 3
       lid.rotation = Math.sin(k * 9) * 0.03 * Math.max(0, Math.sin(k * 1.3))
       hint.alpha = 0.55 + 0.45 * Math.sin(k * 3)
+      sparks.forEach((g, i) => {
+        const ph = (k * 0.7 + i / sparks.length) % 1
+        const ang = (i * 2.4) % (Math.PI * 2)
+        g.position.set(Math.cos(ang) * (base.width / 2 + 6) * (0.6 + ph * 0.5), base.height / 2 - 10 - ph * 60 + Math.sin(ang) * 8)
+        g.alpha = Math.sin(ph * Math.PI)
+        g.rotation = ph * 3
+      })
+      if (tier === 2) label.tint = hueHex((k * 0.25) % 1, 0.7)
       return true
     }
     const open = () => {
@@ -589,6 +609,8 @@ export class RewardScene extends MapScene {
       opening = performance.now()
       G.lock++
       hint.visible = false
+      label.visible = false
+      for (const g of sparks) g.visible = false
       audio.play("ui")
       buzz(20)
       const fade = new Graphics()
@@ -602,7 +624,7 @@ export class RewardScene extends MapScene {
         const e = now - opening
         if (e < 420) {
           const a = e / 420
-          chest.x = W / 2 + (Math.random() - 0.5) * 8 * a
+          chest.x = W / 2 + (Math.random() - 0.5) * (5 + tier * 4) * a
           chest.rotation = (Math.random() - 0.5) * 0.06 * a
           return true
         }
@@ -612,7 +634,8 @@ export class RewardScene extends MapScene {
           popped = true
           audio.play("reward")
           buzz([30, 30, 60])
-          rainbowPulse(1600)
+          rainbowPulse([900, 1600, 2600][tier])
+          if (tier === 2) screenFlash(0xffffff, 0.55, 500)
         }
         const lo = Math.min(1, (e - 420) / 260)
         lid.y = S - lo * 46

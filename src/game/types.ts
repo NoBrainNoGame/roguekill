@@ -540,6 +540,7 @@ export interface RewardState {
   consumableTaken?: boolean
   slain?: { sp: Species; n: number }[]
   chest?: boolean
+  chestTier?: 0 | 1 | 2
 }
 
 export type Screen =

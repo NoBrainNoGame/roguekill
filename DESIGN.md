@@ -283,5 +283,6 @@ Le jeu commence volontairement simple et s'enrichit en jouant (`src/game/unlocks
 - Codex → Progress lists the 12 archetypes with their win count (tap for the description).
 
 ## Combat loot screen
+- The chest skin follows the combat kind: plain wooden crate (normal), banded accent chest (elite), large crowned chest with gems, sparkles and a stronger burst (boss).
 - After a won combat, before the rewards: list of slain enemies (by species, count) and recovered items, above a closed chest.
 - Tapping the chest or Continue shakes it, blows the lid off, releases a rotating rainbow glow, then zooms into the glow until the screen is white and fades into the rewards screen.

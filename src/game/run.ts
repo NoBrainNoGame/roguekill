@@ -268,6 +268,7 @@ export function winCombat(run: RunState): void {
   const tierRank = { boss: 0, elite: 1, normal: 2, minion: 3 } as Record<string, number>
   reward.slain = slain.sort((a, b) => (tierRank[a.sp.tier] ?? 4) - (tierRank[b.sp.tier] ?? 4) || b.n - a.n)
   reward.chest = true
+  reward.chestTier = cs.kind === "boss" ? 2 : cs.kind === "elite" ? 1 : 0
   run.reward = reward
   delete run.combat
   run.screen = "reward"
