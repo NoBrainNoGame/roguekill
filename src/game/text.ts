@@ -363,8 +363,8 @@ export const KEYWORDS: Record<string, Loc> = {
   reveal: L("Démasque : un ennemi Voilé montre ses intentions jusqu'à la fin du combat. Sans effet sur un ennemi non Voilé.", "Unmask: a Veiled enemy shows its intents until the end of combat. No effect on non-Veiled enemies."),
   crystal: L("Bastion : obstacle de 6 PV qui bloque tirs et passages. Les attaques l'abîment, une collision le brise net. En éclatant, il libère une puissance égale à ses PV avant le choc : un cristal de dégâts blesse chaque ennemi adjacent, un cristal de soin te soigne de la moitié, un cristal d'armure te donne autant d'Armure.", "Bastion: a 6 HP obstacle that blocks shots and movement. Attacks damage it, a collision shatters it outright. When it bursts it releases power equal to its HP before the hit: a damage crystal hurts each adjacent enemy, a healing crystal heals you for half, an armor crystal gives you that much Block."),
   shatter: L("Brise tous les Cristaux du plateau : chacun projette ses éclats (4 + le bonus) sur les ennemis adjacents. Un ennemi entouré de plusieurs cristaux est touché plusieurs fois.", "Shatters every Crystal on the board: each sprays its shards (4 + the bonus) on adjacent enemies. An enemy next to several crystals is hit several times."),
-  voidify: L("Trou noir : toute unité non volante qui y tombe meurt.", "Black hole: any non-flying unit that falls in dies."),
-  ember: L("Brasier : toute unité qui le traverse, s'y arrête, y est poussée ou y finit son tour subit 2 dégâts et Brûlure 2 (sauf les volants).", "Pyre: any unit that crosses it, stops on it, is pushed onto it or ends its turn there takes 2 damage and Burn 2 (flyers excepted)."),
+  voidify: L("Trou noir : toute unité sans antigravité qui y tombe meurt.", "Black hole: any unit without antigravity that falls in dies."),
+  ember: L("Brasier : toute unité qui le traverse, s'y arrête, y est poussée ou y finit son tour subit 2 dégâts et Brûlure 2 (sauf les unités en antigravité).", "Pyre: any unit that crosses it, stops on it, is pushed onto it or ends its turn there takes 2 damage and Burn 2 (antigravity units excepted)."),
   blockdmg: L("Inflige des dégâts égaux à ton Armure actuelle.", "Deals damage equal to your current Block."),
   swap: L("Échange : tu prends la place de la cible et inversement.", "Swap: you and the target exchange places."),
   fracturedmg: L("Dégâts multipliés par la Fracture de la cible.", "Damage multiplied by the target's Fracture."),
@@ -782,7 +782,7 @@ export function mutationText(m: Mutation, lang: Lang): string[] {
 export const TRAIT: Record<Trait, { name: Loc; desc: Loc }> = {
   shielded: { name: L("Blindé", "Armored"), desc: L("Les dégâts reçus de face (3 directions avant) sont divisés par 2. Frappe-le de dos ou avec une attaque Indirecte.", "Damage taken from the front (3 forward directions) is halved. Hit it from behind or with an Indirect attack.") },
   veiled: { name: L("Voilé", "Veiled"), desc: L("Ses intentions sont cachées tant que tu n'es pas adjacent, sauf s'il a été démasqué (pour tout le combat).", "Its intents are hidden unless you are adjacent, or it has been unmasked (for the whole combat).") },
-  flying: { name: L("Volant", "Flying"), desc: L("Ignore les trous noirs : il ne tombe pas.", "Ignores black holes: it does not fall.") },
+  flying: { name: L("Antigravité", "Antigravity"), desc: L("Lévite au-dessus des trous noirs, des brasiers et de l'eau : rien ne l'attire vers le bas.", "Hovers over black holes, pyres and water: nothing pulls it down.") },
   mirage: { name: L("Mirage", "Mirage"), desc: L("L'un des deux exemplaires est une illusion : 1 coup la dissipe, ses attaques ne blessent pas.", "One of the two copies is an illusion: one hit dispels it, its attacks deal no damage.") },
   thorns: { name: L("Épines", "Thorns"), desc: L("Le frapper au corps à corps t'inflige 2 dégâts.", "Hitting it in melee deals 2 damage to you.") },
   heavy: { name: L("Lourd", "Heavy"), desc: L("Ne peut être ni poussé ni attiré.", "Cannot be pushed or pulled.") },
@@ -908,7 +908,7 @@ export function intentText(it: Intent, lang: Lang): string {
 
 export const TERRAIN: Record<Terrain, { name: Loc; desc: Loc }> = {
   floor: { name: L("Sol", "Floor"), desc: L("Rien de spécial. Pour l'instant.", "Nothing special. For now.") },
-  void: { name: L("Trou noir", "Black hole"), desc: L("Une unité non volante qui y est poussée meurt. Toi, tu perds 10 PV et restes au bord.", "A non-flying unit pushed in dies. You lose 10 HP and stay on the edge.") },
+  void: { name: L("Trou noir", "Black hole"), desc: L("Une unité sans antigravité qui y est poussée meurt. Toi, tu perds 10 PV et restes au bord.", "A unit without antigravity pushed in dies. You lose 10 HP and stay on the edge.") },
   rock: { name: L("Planète", "Planet"), desc: L("Bloque les passages et les tirs. Collision : 2 dégâts.", "Blocks movement and shots. Collision: 2 damage.") },
   crystal: { name: L("Cristal", "Crystal"), desc: L("Bloque les passages et les tirs. Tes attaques peuvent le viser, une collision le brise net. En éclatant, libère ses PV : dégâts aux ennemis adjacents, soin ou Armure selon le cristal.", "Blocks movement and shots. Your attacks can target it, a collision shatters it outright. When it bursts, releases its HP: damage to adjacent enemies, healing or Block depending on the crystal.") },
   rift: { name: L("Trou de ver", "Wormhole"), desc: L("Y entrer téléporte vers le trou de ver jumeau.", "Entering it teleports to the twin wormhole.") },

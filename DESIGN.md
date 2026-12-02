@@ -51,7 +51,7 @@ Les intentions directionnelles sont **relatives à l'ennemi** : si tu le pousses
 
 - **Pousser / attirer** : direction depuis le héros (ou depuis le centre d'une zone).
 - **Collision** : une unité poussée contre un obstacle, un bord ou une autre unité subit 2 dégâts (l'autre unité aussi). Un cristal percuté se brise.
-- **Gouffre** : une unité non volante poussée dans le vide meurt. Le héros y perd 10 PV et reste sur sa case.
+- **Trou noir** : une unité sans antigravité poussée dedans meurt. Le héros y perd 10 PV et reste sur sa case.
 - **Ligne de vue** : rochers, cristaux et unités bloquent les tirs.
 - **Blindé** : un ennemi blindé fait face à sa cible ; les dégâts reçus de face (3 directions avant) sont divisés par deux.
 
@@ -193,7 +193,7 @@ Ajouts de l'audit :
 
 ## Butin, inventaire et craft
 
-- **Butin** : chaque ennemi tué peut lâcher une ressource selon sa nature (Os des brutes et chargeurs, Ferraille des tireurs et gardiens, Cendre des bombardiers et pyromanes, Ichor des sorciers et invocateurs, Poussière stellaire des volants et des rôdeurs). Sbires 35 %, ennemis 75 %, élites et boss toujours (×2 et ×3). Les élites ont 35 % de lâcher un objet clé, les boss lâchent toujours un Sceau du gardien.
+- **Butin** : chaque ennemi tué peut lâcher une ressource selon sa nature (Os des brutes et chargeurs, Ferraille des tireurs et gardiens, Cendre des bombardiers et pyromanes, Ichor des sorciers et invocateurs, Poussière stellaire des unités en antigravité et des rôdeurs). Sbires 35 %, ennemis 75 %, élites et boss toujours (×2 et ×3). Les élites ont 35 % de lâcher un objet clé, les boss lâchent toujours un Sceau du gardien.
 - **Inventaire** (onglet « Sac » du Vaisseau, icône de sac dans l'en-tête) : objets clés et ressources.
 - **Table de craft** (dans le Sac, hors combat) : Clé rouillée, Lanterne sourde, Fiole vide, Masque d'os, Boussole brisée, Cœur d'ichor, Dé pipé, Burin d'os.
 - **Événements profonds** : chaque événement a un choix supplémentaire qui demande un objet clé (grisé avec « Requiert : … » sinon). Certains objets sont consommés (clé, fiole, cœur, sceau), d'autres restent (lanterne, masque, boussole, dé, burin).
@@ -230,7 +230,7 @@ Chaque run génère un bestiaire par acte (espèces récurrentes, donc apprenabl
 
 Comportements (14) : Cogneur (frappe large), Tireur (ligne), Bombardier (zone différée), Chargeur (fonce et pousse), Envoûteur (malédiction qui suit le héros), Pondeuse (invoque), Gardien (protège), Kamikaze (explose en mourant), Harponneur (attire vers lui), Bousculeur (repousse de 2), Sangsue (vol de vie), Clignoteur (se téléporte au contact), Incendiaire (zone de feu + brasiers), Guérisseur (soigne ses alliés). Chaque acte tire 6 espèces dans des familles variées (mêlée, distance, artillerie, soutien), sans doublon.
 
-Traits : Blindé, Voilé (intention cachée tant que le héros n'est pas adjacent ou qu'on ne la révèle pas), Volant, Mirage (une copie est une illusion), Épines, Lourd (impoussable), Rapide, Explosif, Régénération, Scissipare (se divise en larves), Enragé (+3 sous la moitié des PV), Brûlant (laisse des brasiers).
+Traits : Blindé, Voilé (intention cachée tant que le héros n'est pas adjacent ou qu'on ne la révèle pas), Antigravité (ignore trous noirs, brasiers et eau), Mirage (une copie est une illusion), Épines, Lourd (impoussable), Rapide, Explosif, Régénération, Scissipare (se divise en larves), Enragé (+3 sous la moitié des PV), Brûlant (laisse des brasiers).
 
 Boss : un par acte, deux actions par tour, change de phase à 50 % PV.
 

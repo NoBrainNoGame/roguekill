@@ -10,7 +10,7 @@ export const RESOURCES: Record<ResourceId, { name: Loc; desc: Loc }> = {
   bone: { name: L("Os", "Bone"), desc: L("Ce qui reste des brutes et des chargeurs.", "What remains of brutes and chargers.") },
   ichor: { name: L("Ichor", "Ichor"), desc: L("Le sang épais des sorciers et des invocateurs.", "The thick blood of hexers and summoners.") },
   ash: { name: L("Cendre", "Ash"), desc: L("Résidu tiède des créatures de feu et des bombardiers.", "Warm residue of fire creatures and bombers.") },
-  dust: { name: L("Poussière stellaire", "Stardust"), desc: L("Elle tombe des créatures volantes et de celles qui clignent dans l'espace.", "It falls from flying creatures and those that blink through space.") },
+  dust: { name: L("Poussière stellaire", "Stardust"), desc: L("Elle s'échappe des créatures en antigravité et de celles qui clignent dans l'espace.", "It drifts off antigravity creatures and those that blink through space.") },
 }
 
 export const KEY_IDS = ["key", "lantern", "vial", "mask", "compass", "heart", "die", "chisel", "seal"] as const

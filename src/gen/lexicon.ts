@@ -230,7 +230,7 @@ const ARCHETYPE: Record<string, Noun> = {
 const TRAIT_ADJ: Record<string, Adj> = {
   shielded: a("blindé", "blindée", "Armored"),
   veiled: a("voilé", "voilée", "Veiled"),
-  flying: a("volant", "volante", "Flying"),
+  flying: a("antigrave", "antigrave", "Antigrav"),
   mirage: a("double", "double", "Twin"),
   thorns: a("épineux", "épineuse", "Thorny"),
   heavy: a("lourd", "lourde", "Heavy"),

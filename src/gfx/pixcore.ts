@@ -207,12 +207,10 @@ export function creatureSprite(o: CreatureSpec): Pix {
   const beh = o.behaviors ?? []
 
   if (traits.has("flying")) {
-    const r = rowAt(top + 2)
-    for (let k = 0; k < 3; k++) {
-      sym(r.l - 1 - k, r.y - k + 1, C.DIM)
-      sym(r.l - 1 - k, r.y - k + 2, C.DIM)
-      if (k < 2) sym(r.l - 1 - k, r.y - k + 3, C.SHADOW)
-    }
+    const r = rowAt(bot)
+    const half = Math.max(2, Math.floor((r.r - r.l) / 2))
+    for (let x = mid - half; x <= mid + half; x++) if ((x - mid) % 2 === 0) p.set(x, bot + 2, C.ACC)
+    for (let x = mid - half + 1; x <= mid + half - 1; x++) if ((x - mid) % 2 !== 0) p.set(x, bot + 3, C.DIM)
   }
   if (traits.has("veiled")) for (const [x, y] of bodyPix()) if ((x + y) % 2 === 0) p.set(x, y, C.DIM)
   if (traits.has("mirage")) for (const [x, y] of bodyPix()) if (!p.get(x - 2, y)) p.set(x - 2, y, C.DIM)
