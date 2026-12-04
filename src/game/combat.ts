@@ -79,6 +79,7 @@ export interface Ctx {
   hit?: { total: number; base: number; parts: Loc[] }
   fxNote?: Loc
   cardLoot?: number
+  breach?: boolean
   deferPost?: (() => void)[]
 }
 
@@ -642,6 +643,7 @@ export function shieldApplies(cs: CombatState, target: Unit, from: Hex | undefin
 
 export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): number {
   if (target.hp <= 0 || amount <= 0) return 0
+  if (c.breach && src.unit === c.cs.hero && src.kind === "normal") src = { ...src, pierce: true }
   let n = amount
   const parts: Loc[] = []
   const P = (fr: string, en: string) => parts.push({ fr, en })
@@ -1297,6 +1299,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   if (card.target.kind === "nova") c.ev.push({ t: "blast", cells })
 
   let dealtTotal = 0
+  c.breach = card.effects.some((e) => e.k === "breach")
   c.cardLoot = card.effects.reduce((n, e) => n + (e.k === "loot" ? e.n : 0), 0) || undefined
   const selfBlast = card.target.kind === "cell" && !!card.target.radius && cells.some((h) => eq(h, hero.pos))
   const ghosts: Card[] = []
@@ -1749,9 +1752,6 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + 2 * keys, { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       }
-      case "breach":
-        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect, pierce: true, label: { fr: "Brèche", en: "Breach" } })
-        break
       case "hunt":
         for (const u of alive) {
           const alone = !cs.enemies.some((v) => v !== u && v.hp > 0 && dist(v.pos, u.pos) === 1)
@@ -1904,6 +1904,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     }
   }
   c.cardLoot = undefined
+  c.breach = undefined
   if (!card.effects.some((e) => e.k === "replay")) cs.lastPlayed = card
   if (!fromConsumable) {
     if (card.ghost) {
@@ -2651,7 +2652,7 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   return u
 }
 
-const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "frenzy", "ambush", "resonance", "silver", "discharge", "dissolve", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "tremor", "aftershock", "waltz", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"])
+const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "frenzy", "ambush", "resonance", "silver", "discharge", "dissolve", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "tremor", "aftershock", "waltz", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
 
 export function isAreaCard(card: Card): boolean {
   const k = card.target.kind

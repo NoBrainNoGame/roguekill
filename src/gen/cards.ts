@@ -64,7 +64,6 @@ type ScalKey =
   | "magnet"
   | "ricochet"
   | "hunt"
-  | "breach"
   | "arsenal"
   | "hoard"
   | "chill"
@@ -187,7 +186,6 @@ const UNIT_COST: Record<ScalKey, number> = {
   magnet: 1.6,
   ricochet: 1.6,
   hunt: 1.4,
-  breach: 1.3,
   arsenal: 1.25,
   hoard: 1.3,
   chill: 2.2,
@@ -275,6 +273,8 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 1.6 * e.n
     case "lifesteal":
       return 2
+    case "breach":
+      return 2.5 * m
     case "push":
     case "pull":
       return UNIT_COST.push * e.n * m
@@ -381,7 +381,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "arsenal", aspect: "hunger", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [S("arsenal", 1)] } },
   { id: "hoard", aspect: "hunger", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("hoard", 1)] } },
   { id: "syncopate", aspect: "choir", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "syncopate" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
-  { id: "breach", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("breach", 1)] }, rider: { needs: "dmg", spec: () => S("breach", 0.35, 1, 3) } },
+  { id: "breach", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("dmg", 1), F({ k: "breach" })] }, rider: { needs: "dmg", spec: () => F({ k: "breach" }) } },
   { id: "activate", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "activate" }), S("block", 1, 0)] } },
   { id: "overclock", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("overclock", 0.7, 1, 3), S("draw", 0.3, 0, 1)], costs: [0, 1] } },
   { id: "repair", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("repair", 1, 2)], costs: [0] } },

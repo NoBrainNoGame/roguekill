@@ -74,7 +74,10 @@ export function mainValue(card: Card, mods?: Mods): string | null {
   return null
 }
 
+const hasBreach = (card: Card) => card.effects.some((e) => e.k === "breach")
+
 export function cardArchetype(card: Card, lang: Lang): string {
+  if (hasBreach(card) && card.effects[0]?.k === "dmg" && archetypeKey(card) === "attack") return tr(FX.breach, lang)
   return ARCHETYPE[archetypeKey(card)][lang]
 }
 
@@ -189,7 +192,9 @@ const FX: Dict = {
   dice: L("Coup de dés {n}", "Dice roll {n}"),
   hunt: L("Traque {n}", "Hunt {n}"),
   rewind: L("Reflux", "Rewind"),
-  breach: L("Brèche {n}", "Breach {n}"),
+  breach: L("Brèche", "Breach"),
+  breachdmg: L("Brèche {n}", "Breach {n}"),
+  breachhits: L("Brèche {n} ×{h}", "Breach {n} ×{h}"),
   syncopate: L("Contretemps", "Syncopation"),
   loot: L("Butin +{n}", "Loot +{n}"),
   salvage: L("Récupération {n}", "Salvage {n}"),
@@ -225,8 +230,15 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
   }
 }
 
+function breachLine(e: Extract<Effect, { k: "dmg" }>, lang: Lang, mods?: Mods): string {
+  const n = e.n + (mods?.attackBonus ?? 0)
+  return e.hits ? tr(FX.breachhits, lang, { n, h: e.hits }) : tr(FX.breachdmg, lang, { n })
+}
+
 export function cardLines(card: Card, lang: Lang, mods?: Mods): string[] {
-  const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, { v: crystalSuffix(e.v, lang) }) : effectText(e, lang, mods)))
+  const breach = hasBreach(card) && card.effects.some((e) => e.k === "dmg")
+  const effects = breach ? card.effects.filter((e) => e.k !== "breach") : card.effects
+  const parts = effects.map((e) => (breach && e.k === "dmg" ? breachLine(e, lang, mods) : e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, { v: crystalSuffix(e.v, lang) }) : effectText(e, lang, mods)))
 
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
   if (card.ghost) parts.push(tr(FX.ghost, lang))
@@ -332,7 +344,7 @@ export function compactLine(line: string, lang: Lang): LineToken[] {
 }
 
 export function cardText(card: Card, lang: Lang, mods?: Mods): string {
-  const parts = card.effects.map((e) => (e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, { v: crystalSuffix(e.v, lang) }) : effectText(e, lang, mods)))
+  const parts = cardLines(card, lang, mods).filter((l) => l !== tr(FX.exhaust, lang) && l !== tr(FX.ghost, lang))
   if (!parts.length) parts.push(card.target.kind === "blink" ? (lang === "fr" ? `Téléportation (${targetLabel(card.target, lang)})` : `Teleport (${targetLabel(card.target, lang)})`) : targetLabel(card.target, lang))
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
   if (card.ghost) parts.push(tr(FX.ghost, lang))
@@ -429,7 +441,7 @@ export const KEYWORDS: Record<string, Loc> = {
   dice: L("Coup de dés X : repousse de X. Pile : repousse de 3×X à la place.", "Dice roll X: pushes X. Heads: pushes 3×X instead."),
   hunt: L("Traque X : X dégâts, doublés si la cible n'a aucun autre ennemi au contact.", "Hunt X: X damage, doubled if the target has no other enemy next to it."),
   rewind: L("Reflux : te ramène à la case où tu as commencé le tour.", "Rewind: brings you back to the cell where you started the turn."),
-  breach: L("Brèche X : X dégâts qui ignorent l'Armure et les boucliers.", "Breach X: X damage that ignores Block and shields."),
+  breach: L("Brèche : les dégâts de cette attaque ignorent l'Armure et les boucliers.", "Breach: this attack's damage ignores Block and shields."),
   loot: L("Butin +X : chaque ennemi tué par cette carte lâche X ressource(s) de plus.", "Loot +X: every enemy killed by this card drops X more resource(s)."),
   salvage: L("Récupération X : gagne X ressource(s) au hasard (ajoutées au butin du combat).", "Salvage X: gain X random resource(s) (added to the combat's loot)."),
   arsenal: L("Arsenal X : X dégâts, +2 par objet clé dans ton inventaire.", "Arsenal X: X damage, +2 per key item in your inventory."),

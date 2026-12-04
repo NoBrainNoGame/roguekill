@@ -39,9 +39,21 @@ function fixAspects<T extends { aspect?: string; aspects?: string[] }>(o: T): T 
   if (o.aspects) o.aspects = [...new Set(o.aspects.map(fixAspect))]
   return o
 }
+function fixBreach(c: { effects?: { k: string; n?: number }[] }): void {
+  const fx = c.effects
+  const i = fx?.findIndex((e) => e.k === "breach" && e.n !== undefined) ?? -1
+  if (!fx || i < 0) return
+  const n = fx[i].n!
+  fx[i] = { k: "breach" }
+  if (!fx.some((e) => e.k === "dmg")) fx.splice(i, 0, { k: "dmg", n })
+}
+
 export function migrateHolder(h: { aspects: string[]; deck: object[]; relics: object[] }): void {
   h.aspects = [...new Set(h.aspects.map(fixAspect))]
-  for (const c of h.deck) fixAspects(c as { aspect?: string })
+  for (const c of h.deck) {
+    fixAspects(c as { aspect?: string })
+    fixBreach(c as { effects?: { k: string; n?: number }[] })
+  }
   for (const r of h.relics) fixAspects(r as { aspect?: string })
 }
 

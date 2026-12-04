@@ -502,9 +502,22 @@ describe("summons, breach and multi-lineage cards", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies[0].block = 10
-    playCard(cs, run, card([{ k: "breach", n: 5 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "dmg", n: 5 }, { k: "breach" }]), { q: 1, r: 1 })
     expect(cs.enemies[0].hp).toBe(15)
     expect(cs.enemies[0].block).toBe(10)
+    cs.species.t.traits = ["shielded"]
+    cs.enemies[0].facing = 3
+    playCard(cs, run, card([{ k: "dmg", n: 10 }, { k: "breach" }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(5)
+  })
+
+  it("breach is a keyword that renames the attack and its damage line", async () => {
+    const { cardArchetype, cardLines } = await import("../src/game/text")
+    const atk = card([{ k: "dmg", n: 5 }, { k: "breach" }])
+    atk.kind = "attack"
+    expect(cardArchetype(atk, "fr")).toBe("Brèche")
+    const spell = card([{ k: "pull", n: 1 }, { k: "dmg", n: 3 }, { k: "breach" }])
+    expect(cardLines(spell, "fr")).toEqual(["Attire 1", "Brèche 3"])
   })
 
   it("every new summon acts without crashing", () => {

@@ -133,7 +133,7 @@ export type Effect =
   | { k: "dice"; n: number }
   | { k: "hunt"; n: number }
   | { k: "rewind" }
-  | { k: "breach"; n: number }
+  | { k: "breach" }
   | { k: "syncopate" }
   | { k: "loot"; n: number }
   | { k: "salvage"; n: number }
