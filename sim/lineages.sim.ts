@@ -5,14 +5,15 @@ import { newMeta, UNLOCKS } from "../src/game/meta"
 import * as R from "../src/game/run"
 import { cardNeeds, cardProvides, cardSupported, relicSupported } from "../src/game/synergy"
 import { allPacks } from "../src/game/unlocks"
-import { composeTemplates } from "../src/gen/cards"
+import { composeTemplates, generateCard } from "../src/gen/cards"
 import { ALL_ASPECTS, type Aspect, type Card, type RunState } from "../src/game/types"
 import { newTelemetry, playTurn, type Telemetry } from "./bot"
 
 const ASPECTS = (process.env.SIM_ASPECTS ? process.env.SIM_ASPECTS.split(",") : [...ALL_ASPECTS]) as Aspect[]
 const RUNS = Number(process.env.SIM_RUNS ?? 100)
 const ASSIST = process.env.SIM_ASSIST === "1"
-const OUT = ASSIST ? "sim/out/assist" : "sim/out"
+const PURE = process.env.SIM_PURE === "1"
+const OUT = `sim/out${PURE ? "/pure" : ""}${ASSIST ? "/assist" : ""}`
 
 function metaFor(a: Aspect) {
   const m = { ...newMeta(), seed: 12345 }
@@ -35,8 +36,29 @@ function worstCard(cards: Card[], a: Aspect): Card | undefined {
   return [...cards].sort((x, y) => cardScore(x, a) - cardScore(y, a))[0]
 }
 
+function pureDeck(run: RunState, a: Aspect, seed: number): Card[] {
+  const rng = new Rng(seed * 977 + 3)
+  const tpls = R.cardTpls(run).filter((d) => d.aspect === a)
+  const rarity = (i: number) => (i < 13 ? "common" : i < 18 ? "rare" : "epic") as Card["rarity"]
+  const make = (i: number, k: number) => generateCard(rng.fork(`p${i}-${k}`), { aspect: a, rarity: rarity(i), uid: `pure${i}`, tpls })
+  const deck = Array.from({ length: 20 }, (_, i) => make(i, 0))
+  for (let k = 1; k < 400; k++) {
+    const i = deck.findIndex((c) => !cardSupported(c, deck))
+    if (i < 0) break
+    deck[i] = make(i, k)
+  }
+  return deck
+}
+
+function freeze(run: RunState, canon: Card[]): Card[] {
+  const next = canon.map((c) => (!c.upgraded && run.deck.find((x) => x.uid === c.uid && x.upgraded)) || c)
+  run.deck = [...next]
+  return next
+}
+
 function resolvePick(run: RunState, a: Aspect) {
   const p = run.pick!
+  if (PURE && p.purpose !== "upgrade") return R.applyPick(run, null)
   if (p.purpose === "upgrade") return R.applyPick(run, bestCard(run.deck, a, (c) => !c.upgraded)?.uid ?? null)
   if (p.purpose === "remove") return R.applyPick(run, worstCard(run.deck, a)?.uid ?? null)
   if (p.purpose === "duplicate") return R.applyPick(run, bestCard(run.deck, a)?.uid ?? null)
@@ -63,6 +85,11 @@ interface RunResult {
 function playRun(a: Aspect, seed: number, tel: Telemetry): RunResult {
   const run = R.newRun(seed, metaFor(a))
   R.chooseHero(run, run.heroChoices![0])
+  let canon: Card[] = []
+  if (PURE) {
+    run.deck = pureDeck(run, a, seed)
+    canon = [...run.deck]
+  }
   const res: RunResult = { seed, won: false, act: 1, step: 0, turns: 0, bosses: [], elites: [], deck: 0, ownInDeck: 0, unsupportedCards: 0, unsupportedRelics: 0, relics: 0 }
   let doorType = ""
   let hpIn = 0
@@ -81,6 +108,7 @@ function playRun(a: Aspect, seed: number, tel: Telemetry): RunResult {
     return res
   }
   while (safety++ < 2000) {
+    if (PURE) canon = freeze(run, canon)
     if (run.screen === "gameover") return finish(false)
     if (run.screen === "victory") return finish(true)
     if (run.pick) {
@@ -128,7 +156,7 @@ function playRun(a: Aspect, seed: number, tel: Telemetry): RunResult {
         const r = run.reward!
         R.takeGold(run)
         const c = bestCard(r.cards, a)
-        if (c && (run.deck.length < 20 || cardScore(c, a) > 3)) R.takeRewardCard(run, c.uid)
+        if (!PURE && c && (run.deck.length < 20 || cardScore(c, a) > 3)) R.takeRewardCard(run, c.uid)
         if (r.relics[0]) R.takeRewardRelic(run, r.relics[0].uid)
         if (!run.pick && (run.screen === "reward" || run.screen === "treasure")) R.advance(run)
         break
@@ -144,7 +172,7 @@ function playRun(a: Aspect, seed: number, tel: Telemetry): RunResult {
         const shop = run.shop ?? []
         const order = shop
           .map((it, i) => ({ it, i, v: it.kind === "relic" ? 6 : it.kind === "card" && it.card ? cardScore(it.card, a) + 1 : it.kind === "remove" ? 4 : 1 }))
-          .filter((x) => !x.it.sold && x.it.price <= run.gold && (x.it.kind !== "card" || x.v >= 4))
+          .filter((x) => !x.it.sold && x.it.price <= run.gold && (x.it.kind !== "card" || x.v >= 4) && (!PURE || (x.it.kind !== "card" && x.it.kind !== "remove")))
           .sort((x, y) => y.v - x.v)
         const next = order.find((x) => !refused.has(`${run.act}-${run.step}-${x.i}`))
         if (next && R.buyShopItem(run, next.i)) {
@@ -161,7 +189,7 @@ function playRun(a: Aspect, seed: number, tel: Telemetry): RunResult {
           R.resolveEvent(run, c.id)
         } else {
           const c = run.reward?.cards.length ? bestCard(run.reward.cards, a) : undefined
-          if (c) R.takeRewardCard(run, c.uid)
+          if (c && !PURE) R.takeRewardCard(run, c.uid)
           if (run.reward?.relics[0]) R.takeRewardRelic(run, run.reward.relics[0].uid)
           if (!run.pick && run.screen === "event") R.advance(run)
         }

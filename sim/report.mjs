@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 
-const DIR = process.env.SIM_ASSIST === "1" ? "sim/out/assist" : "sim/out"
+const DIR = `sim/out${process.env.SIM_PURE === "1" ? "/pure" : ""}${process.env.SIM_ASSIST === "1" ? "/assist" : ""}`
 const files = readdirSync(DIR).filter((f) => f.endsWith(".json") && f !== "report.json")
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : null)
 const rows = files.map((f) => {

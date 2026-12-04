@@ -204,3 +204,16 @@ describe("genesis", () => {
     expect(new Set(fused.deck.map((c) => c.uid)).size).toBe(fused.deck.length)
   })
 })
+
+describe("enablers", () => {
+  it("every per-run template that needs a state has a template of its lineage that provides it", async () => {
+    const { composeTemplates, tplNeeds, tplProvides } = await import("../src/gen/cards")
+    for (const a of ALL_ASPECTS) {
+      for (let s = 1; s <= 40; s++) {
+        const tpls = composeTemplates(new Rng(s * 131 + a.length), ["neutral", a], () => true)
+        const have = new Set(tpls.flatMap(tplProvides))
+        for (const d of tpls) for (const n of tplNeeds(d)) expect(have.has(n), `${a} seed ${s} needs ${n}`).toBe(true)
+      }
+    }
+  })
+})

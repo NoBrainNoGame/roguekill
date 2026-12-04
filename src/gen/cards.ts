@@ -1,6 +1,7 @@
 import { Rng } from "../engine/rng"
 import { pickTutorTag } from "../game/tags"
 import { AUTO } from "../game/automata"
+import { cardNeeds, cardProvides, type Need } from "../game/synergy"
 import { ALL_ASPECTS } from "../game/types"
 import type { Aspect, AutoKind, Card, CardKind, Effect, Rarity, Targeting } from "../game/types"
 
@@ -584,7 +585,46 @@ export function composeTemplates(rng: Rng, aspects: (Aspect | "neutral")[], fxOk
       n++
     }
   }
+  for (const a of aspects) if (a !== "neutral") ensureEnablers(rng.fork("enable-" + a), out, a, fxOk)
   return out
+}
+
+function tplCard(d: TplDesc): Card {
+  return { aspect: d.aspect, cost: d.costs[0], target: { kind: d.target.kind }, exhaust: !!d.exhaust, effects: d.fx.map((x) => ("fixed" in x ? x.fixed : { k: x.s })) } as unknown as Card
+}
+
+export function tplNeeds(d: TplDesc): Need[] {
+  return cardNeeds(tplCard(d))
+}
+
+export function tplProvides(d: TplDesc): Need[] {
+  return cardProvides(tplCard(d))
+}
+
+function ensureEnablers(rng: Rng, out: TplDesc[], a: Aspect, fxOk: (d: FxDef) => boolean): void {
+  const scope = () => out.filter((d) => d.aspect === a || d.aspect === "neutral")
+  const missing = () => {
+    const have = new Set(scope().flatMap(tplProvides))
+    return [...new Set(scope().flatMap(tplNeeds))].filter((n) => !have.has(n))
+  }
+  for (let round = 0; round < 4; round++) {
+    const gaps = missing()
+    if (!gaps.length) return
+    const need = gaps[0]
+    let provider: TplDesc | null = null
+    for (let i = 0; i < 60 && !provider; i++) {
+      const d = composeOne(rng, a, fxOk, `${a}-en${round}-${Math.floor(rng.next() * 1e6)}`)
+      if (d && tplProvides(d).includes(need) && !tplNeeds(d).length) provider = d
+    }
+    if (!provider) break
+    const useful = new Set(scope().flatMap(tplNeeds))
+    const idx = out.findIndex((d) => d.aspect === a && !tplNeeds(d).length && !tplProvides(d).some((p) => useful.has(p)))
+    if (idx >= 0) out[idx] = provider
+    else out.push(provider)
+  }
+  const gaps = new Set(missing())
+  if (!gaps.size) return
+  for (let i = out.length - 1; i >= 0; i--) if (out[i].aspect === a && tplNeeds(out[i]).some((n) => gaps.has(n))) out.splice(i, 1)
 }
 
 export function fxIdsOfCard(card: Card): string[] {
