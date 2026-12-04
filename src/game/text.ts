@@ -429,7 +429,7 @@ export const KEYWORDS: Record<string, Loc> = {
   dice: L("Coup de dés X : repousse de X. Pile : repousse de 3×X à la place.", "Dice roll X: pushes X. Heads: pushes 3×X instead."),
   hunt: L("Traque X : X dégâts, doublés si la cible n'a aucun autre ennemi au contact.", "Hunt X: X damage, doubled if the target has no other enemy next to it."),
   rewind: L("Reflux : te ramène à la case où tu as commencé le tour.", "Rewind: brings you back to the cell where you started the turn."),
-  breach: L("Brèche X : X dégâts qui ignorent l'Armure.", "Breach X: X damage that ignores Block."),
+  breach: L("Brèche X : X dégâts qui ignorent l'Armure et les boucliers.", "Breach X: X damage that ignores Block and shields."),
   loot: L("Butin +X : chaque ennemi tué par cette carte lâche X ressource(s) de plus.", "Loot +X: every enemy killed by this card drops X more resource(s)."),
   salvage: L("Récupération X : gagne X ressource(s) au hasard (ajoutées au butin du combat).", "Salvage X: gain X random resource(s) (added to the combat's loot)."),
   arsenal: L("Arsenal X : X dégâts, +2 par objet clé dans ton inventaire.", "Arsenal X: X damage, +2 per key item in your inventory."),

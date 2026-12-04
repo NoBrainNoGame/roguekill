@@ -677,7 +677,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     n += 1
     P("+1 dans l'eau", "+1 in water")
   }
-  if (src.kind === "normal" && !src.indirect && shieldApplies(c.cs, target, src.from ?? src.unit?.pos)) {
+  if (src.kind === "normal" && !src.indirect && !src.pierce && shieldApplies(c.cs, target, src.from ?? src.unit?.pos)) {
     n = Math.floor(n / 2)
     P("÷2 bouclier (coup de face)", "÷2 shield (frontal hit)")
     c.ev.push({ t: "text", at: target.pos, text: TXT.blocked })
@@ -708,7 +708,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
       return 0
     }
   }
-  if (src.pierce) P("perce l'Armure", "pierces Block")
+  if (src.pierce) P("perce l'Armure et les boucliers", "pierces Block and shields")
   let blocked = 0
   if (src.kind !== "self" && src.kind !== "fall" && !src.pierce) {
     blocked = Math.min(target.block, n)
