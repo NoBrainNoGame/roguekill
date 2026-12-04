@@ -228,12 +228,13 @@ const PAYLOADS: Partial<Record<RelicEffect["k"], PayInfo>> = {
 
 const AUTOS_BASE = ["turret", "drone", "decoy"] as const
 
-function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: Aspect[]; families: string[]; unlocked?: string[] }): Relic | null {
+function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: Aspect[]; families: string[]; unlocked?: string[]; force?: Trigger }): Relic | null {
   const has = (a?: Aspect) => !a || opts.aspects.includes(a)
   const trigs = (Object.keys(TRIGGERS) as Trigger[]).filter((t) => {
     const ti = TRIGGERS[t]!
     if (opts.unlocked && !triggerUnlocked(opts.unlocked, t)) return false
     if (t === "aspectPlayed" && !opts.aspects.length) return false
+    if (opts.force && t !== opts.force) return false
     return has(ti.aspect)
   })
   if (!trigs.length) return null
@@ -263,7 +264,10 @@ function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: A
   const aspect = trigger === "aspectPlayed" ? rng.pick(opts.aspects) : ti.aspect ?? pi.aspect
   const effect: RelicEffect = k === "summonAuto" ? { k: "summonAuto", auto: rng.pick([...AUTOS_BASE]), n } : k === "afflict" ? { k: "afflict", status: rng.pick(["burn", "fracture", "bleed", "corrode", "mark"] as const), n } : ({ k, n } as RelicEffect)
   const name = relicName(rng, { trigger, effect, aspect })
-  return { uid: opts.uid, name, trigger, aspect, every, effect, rarity, icon: Math.floor(rng.next() * 2 ** 31), family: ti.aspect ?? "core" }
+  const parts = [...new Set([trigger === "aspectPlayed" ? aspect : ti.aspect, pi.aspect].filter((a): a is Aspect => !!a))]
+  const out: Relic = { uid: opts.uid, name, trigger, aspect: aspect ?? parts[0], every, effect, rarity, icon: Math.floor(rng.next() * 2 ** 31), family: ti.aspect ?? "core" }
+  if (parts.length > 1) out.aspects = parts
+  return out
 }
 
 export function generateRelic(
@@ -280,7 +284,7 @@ export function generateRelic(
     const famOk = t.family === "core" || t.family === "aspect" || opts.families.includes(t.family) || (t.aspect && opts.aspects.includes(t.aspect))
     const aspOk = !t.aspect || opts.aspects.includes(t.aspect)
     const rarOk = !opts.rarity || t.rarity === opts.rarity
-    return famOk && aspOk && rarOk
+    return famOk && aspOk && rarOk && (!t.perAspect || opts.aspects.length > 0)
   })
   const tpl = rng.pick(pool.length ? pool : RELIC_TPLS.filter((t) => t.family === "core" && t.trigger === "passive"))
   const aspect = tpl.perAspect ? rng.pick(opts.aspects) : tpl.aspect
@@ -300,6 +304,37 @@ export function generateRelic(
     icon: Math.floor(rng.next() * 2 ** 31),
     family: tpl.family,
   }
+}
+
+export const relicLineages = (r: Relic): Aspect[] => (r.aspects?.length ? r.aspects : r.aspect ? [r.aspect] : [])
+
+export function generateRelicFor(rng: Rng, lineage: Aspect[], opts: { uid: string; rarity?: Rarity; families: string[]; unlocked?: string[]; ok?: (r: Relic) => boolean }): Relic {
+  const same = (r: Relic) => {
+    const got = relicLineages(r)
+    return got.length === lineage.length && lineage.every((a) => got.includes(a))
+  }
+  let last: Relic | null = null
+  for (const want of lineage.length > 1 ? [lineage, [lineage[0]]] : [lineage]) {
+    for (let i = 0; i < 40; i++) {
+      const r = generateRelic(rng, { ...opts, aspects: want })
+      last = r
+      if ((want === lineage ? same(r) : relicLineages(r).length === 1) && (!opts.ok || opts.ok(r))) return r
+    }
+    if (want.length > 1) {
+      for (let i = 0; i < 20; i++) {
+        const r = composeRelic(rng, { ...opts, aspects: want, force: "aspectPlayed" })
+        if (!r) break
+        if (!r.aspects) {
+          r.aspect = want[0]
+          r.aspects = [...want]
+          r.every = (r.every ?? 1) * 2
+        }
+        last = r
+        if (!opts.ok || opts.ok(r)) return r
+      }
+    }
+  }
+  return last!
 }
 
 type ConsTpl = (rng: Rng, uid: string) => Omit<Card, "uid" | "name" | "icon" | "tpl" | "aspect" | "rarity">

@@ -17,6 +17,7 @@ export interface MetaState {
   victories?: number
   bossWins?: Record<string, number>
   seed?: number
+  lineages?: number
 }
 
 export const BASE_ASPECTS: Aspect[] = BASE_ASPECT_LIST
@@ -53,13 +54,18 @@ export const UNLOCKS: Unlock[] = [
     cond: { fr: "Utiliser 3 consommables en une run.", en: "Use 3 consumables in one run." },
     check: (r) => r.stats.consumablesUsed >= 3,
   },
-  {
-    id: "hero:triple",
-    name: { fr: "Héros à trois lignées", en: "Three-lineage heroes" },
-    cond: { fr: "Vaincre un boss.", en: "Defeat a boss." },
-    check: (r) => r.stats.bossesKilled >= 1,
-  },
 ]
+
+export const LINEAGE_WINS = [0, 1, 3]
+
+export function maxLineages(meta: Pick<MetaState, "wins">): number {
+  return LINEAGE_WINS.filter((w) => (meta.wins ?? 0) >= w).length
+}
+
+export function chosenLineages(meta: Pick<MetaState, "wins" | "lineages">): number {
+  const max = maxLineages(meta)
+  return Math.max(1, Math.min(max, meta.lineages ?? max))
+}
 
 export function newMeta(): MetaState {
   return { version: 4, unlocked: [], runs: 0, wins: 0, bestAct: 0, kills: 0, history: [], insight: 0, seed: newMetaSeed() }
@@ -93,6 +99,7 @@ export function checkUnlocks(meta: MetaState, run: RunState): string[] {
 
 export function recordRun(meta: MetaState, run: RunState, won: boolean): string[] {
   meta.runs += 1
+  const lineagesBefore = maxLineages(meta)
   if (won) meta.wins += 1
   meta.bestAct = Math.max(meta.bestAct, run.act)
   meta.kills += run.stats.kills
@@ -105,6 +112,11 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
     meta.pantheon.unshift({ name: run.heroName, sprite: run.heroSprite, aspects: [...run.aspects], depth: run.depth ?? 0, date: Date.now(), seed: run.seed, maxHp: run.maxHp, deck: JSON.parse(JSON.stringify(run.deck)), relics: JSON.parse(JSON.stringify(run.relics)) })
     meta.pantheon = meta.pantheon.slice(0, 30)
     fresh.push("pantheon")
+    const lin = maxLineages(meta)
+    if (lin > lineagesBefore) {
+      fresh.push(`lineages:${lin}`)
+      if ((meta.lineages ?? lineagesBefore) >= lineagesBefore) meta.lineages = lin
+    }
     const vp = applyVictory(meta)
     if (vp) fresh.push(vp.id)
     const d = run.depth ?? 0

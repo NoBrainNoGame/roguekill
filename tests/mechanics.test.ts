@@ -528,7 +528,7 @@ describe("summons, breach and multi-lineage cards", () => {
 })
 
 describe("reward odds", () => {
-  it("half neutral, mostly own lineage, rare other and multi", () => {
+  it("40% own, 30% neutral, 20% other, 10% dual lineage, for cards and relics", async () => {
     const rng = new Rng(9)
     const counts = { neutral: 0, own: 0, other: 0, multi: 0 }
     for (let i = 0; i < 4000; i++) {
@@ -538,9 +538,21 @@ describe("reward odds", () => {
       else if (p.aspect === "ember") counts.own++
       else counts.other++
     }
-    expect(counts.neutral / 4000).toBeGreaterThan(0.45)
-    expect(counts.own).toBeGreaterThan(counts.other * 3)
-    expect(Math.abs(counts.other - counts.multi)).toBeLessThan(150)
+    const near = (n: number, p: number) => expect(Math.abs(n / 4000 - p)).toBeLessThan(0.03)
+    near(counts.own, 0.4)
+    near(counts.neutral, 0.3)
+    near(counts.other, 0.2)
+    near(counts.multi, 0.1)
+    const { generateRelicFor, relicLineages } = await import("../src/gen/items")
+    for (const want of [[], ["ember"], ["void"], ["ember", "void"]] as const) {
+      let hit = 0
+      for (let i = 0; i < 40; i++) {
+        const r = generateRelicFor(new Rng(i), [...want], { uid: "r", families: [] })
+        const got = relicLineages(r)
+        if (got.length === want.length && want.every((a) => got.includes(a))) hit++
+      }
+      expect(hit).toBeGreaterThan(30)
+    }
   })
 
   it("multi-lineage cards carry the effects of every lineage", () => {

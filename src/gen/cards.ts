@@ -724,29 +724,38 @@ export function rollRarity(rng: Rng, act: number, elite = false): Rarity {
   return "common"
 }
 
-export const REWARD_ODDS = { neutral: 0.5, own: 0.7, other: 0.15, multi: 0.15 }
+export const REWARD_ODDS = { own: 0.4, neutral: 0.3, other: 0.2, multi: 0.1 }
 
 export type RewardPick = { aspect: Aspect | "neutral"; aspects?: Aspect[] }
+export type LineageRoll = "own" | "neutral" | "other" | "multi"
 
-export function pickAspectForReward(rng: Rng, heroAspects: Aspect[], archetypes: Aspect[], unlocked: Aspect[]): RewardPick {
-  if (rng.chance(REWARD_ODDS.neutral) || !unlocked.length) return { aspect: "neutral" }
+export function rollLineage(rng: Rng, heroAspects: Aspect[], unlocked: Aspect[]): LineageRoll {
   const own = heroAspects.filter((a) => unlocked.includes(a))
   const others = unlocked.filter((a) => !own.includes(a))
-  const roll = rng.weighted<"own" | "other" | "multi">([
+  return rng.weighted<LineageRoll>([
     ["own", own.length ? REWARD_ODDS.own : 0],
+    ["neutral", REWARD_ODDS.neutral],
     ["other", others.length ? REWARD_ODDS.other : 0],
     ["multi", unlocked.length >= 2 ? REWARD_ODDS.multi : 0],
   ])
-  if (roll === "other") return { aspect: rng.weighted(others.map((a) => [a, archetypes.includes(a) ? 2 : 1] as [Aspect, number])) }
-  if (roll === "multi") {
-    const first = own.length ? rng.pick(own) : rng.pick(unlocked)
-    const pool = unlocked.filter((a) => a !== first)
-    const n = Math.min(pool.length, rng.chance(0.3) ? 2 : 1)
-    const rest: Aspect[] = []
-    for (let i = 0; i < n; i++) rest.push(rng.pick(pool.filter((a) => !rest.includes(a))))
-    return { aspect: first, aspects: [first, ...rest] }
-  }
-  return { aspect: own.length ? rng.pick(own) : rng.pick(unlocked) }
+}
+
+export function lineageAspects(rng: Rng, roll: LineageRoll, heroAspects: Aspect[], archetypes: Aspect[], unlocked: Aspect[]): Aspect[] {
+  const own = heroAspects.filter((a) => unlocked.includes(a))
+  const others = unlocked.filter((a) => !own.includes(a))
+  if (roll === "neutral") return []
+  if (roll === "own") return [rng.pick(own)]
+  if (roll === "other") return [rng.weighted(others.map((a) => [a, archetypes.includes(a) ? 2 : 1] as [Aspect, number]))]
+  const first = own.length ? rng.pick(own) : rng.pick(unlocked)
+  return [first, rng.pick(unlocked.filter((a) => a !== first))]
+}
+
+export function pickAspectForReward(rng: Rng, heroAspects: Aspect[], archetypes: Aspect[], unlocked: Aspect[]): RewardPick {
+  if (!unlocked.length) return { aspect: "neutral" }
+  const roll = rollLineage(rng, heroAspects, unlocked)
+  const as = lineageAspects(rng, roll, heroAspects, archetypes, unlocked)
+  if (!as.length) return { aspect: "neutral" }
+  return as.length > 1 ? { aspect: as[0], aspects: as } : { aspect: as[0] }
 }
 
 export interface EngraveState {

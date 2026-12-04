@@ -1,18 +1,18 @@
 import { engraveCard, engraveOptions, ENGRAVE_STEPS, type EngraveState, type FxDef } from "../gen/cards"
 import { addKey, addRes, CRAFTABLE, inventory, KEYS, resText, takeKey, type KeyId, type ResourceId } from "./inventory"
 import { Rng, seedFrom } from "../engine/rng"
-import { composeTemplates, generateCard, pickAspectForReward, rollRarity, type TplDesc, upgradeCard } from "../gen/cards"
+import { composeTemplates, generateCard, lineageAspects, pickAspectForReward, rollLineage, rollRarity, type TplDesc, upgradeCard } from "../gen/cards"
 import { generateBestiary } from "../gen/enemies"
 import { generateEvent, pickEventTpl } from "../gen/events"
 import { generateHero } from "../gen/heroes"
-import { generateConsumable, generateMutation, generateRelic } from "../gen/items"
+import { generateConsumable, generateMutation, generateRelicFor } from "../gen/items"
 import { BALANCE } from "./balance"
 import { cardSupported, relicSupported } from "./synergy"
 import { fxUnlocked } from "./unlocks"
 import { createCombat } from "./combat"
 import { aspectName, cardArchetype, cardText } from "./text"
 import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
-import { type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
+import { chosenLineages, type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
 import type { Aspect, Card, Door, Legacy, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
 
@@ -55,6 +55,7 @@ export function newRun(seed: number, meta: MetaState, daily = false, legacy?: Le
     startedAt: Date.now(),
   }
   if (legacy) run.legacy = legacy
+  run.lineages = chosenLineages(meta)
   run.cardTpls = runTemplates(run)
   run.heroRoll = 0
   run.heroChoices = [rollHero(run)]
@@ -74,7 +75,7 @@ export function cardTpls(run: RunState): TplDesc[] {
 export function rollHero(run: RunState): HeroDef {
   const aspects = unlockedAspects(run.unlocked)
   const families = unlockedFamilies(run.unlocked)
-  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.unlocked.includes("hero:triple"), cardTpls(run), run.legacy, run.unlocked)
+  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.lineages ?? 2, cardTpls(run), run.legacy, run.unlocked)
 }
 
 export function rerollHero(run: RunState): HeroDef {
@@ -191,12 +192,9 @@ export function enterDoor(run: RunState, index: number): void {
 }
 
 function newRelic(run: RunState, rng: Rng, rarity?: Relic["rarity"]): Relic {
-  let r = generateRelic(rng, { uid: nextUid(run, "r"), rarity, aspects: run.aspects, families: unlockedFamilies(run.unlocked), unlocked: run.unlocked })
-  let guard = 0
-  while ((run.relics.some((x) => x.name.en === r.name.en) || !relicSupported(r, run.deck)) && guard++ < 10) {
-    r = generateRelic(rng, { uid: r.uid, rarity, aspects: run.aspects, families: unlockedFamilies(run.unlocked), unlocked: run.unlocked })
-  }
-  return r
+  const unlockedAs = unlockedAspects(run.unlocked)
+  const lineage = lineageAspects(rng, rollLineage(rng, run.aspects, unlockedAs), run.aspects, run.archetypes, unlockedAs)
+  return generateRelicFor(rng, lineage, { uid: nextUid(run, "r"), rarity, families: unlockedFamilies(run.unlocked), unlocked: run.unlocked, ok: (r) => !run.relics.some((x) => x.name.en === r.name.en) && relicSupported(r, run.deck) })
 }
 
 export function rewardCards(run: RunState, rng: Rng, count: number, elite = false, forced?: Card["rarity"]): Card[] {

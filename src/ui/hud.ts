@@ -21,7 +21,8 @@ import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, hpBar, in
 export function inspectRelic(r: RunState["relics"][number]): void {
   const lang = getLang()
   const lines: InspectLine[] = [{ text: relicText(r, lang) }, { text: t(r.rarity), color: 0xa9a59b, size: 15 }]
-  if (r.aspect) lines.push({ text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: [{ label: aspectName(r.aspect, lang), act: () => inspectAspect(r.aspect!) }] })
+  const as = r.aspects?.length ? r.aspects : r.aspect ? [r.aspect] : []
+  if (as.length) lines.push({ text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: as.map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) })
   inspect(r.name[lang], lines, { icon: relicTex(r), iconScale: 3 })
 }
 

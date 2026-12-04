@@ -445,7 +445,7 @@ function triggerRelics(c: Ctx, trig: Trigger, info: { aspect?: string; source?: 
 function triggerRelicsInner(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty }): void {
   for (const r of c.run.relics) {
     if (r.trigger !== trig) continue
-    if (trig === "aspectPlayed" && r.aspect !== info.aspect) continue
+    if (trig === "aspectPlayed" && !(r.aspects?.length ? r.aspects.includes(info.aspect as Aspect) : r.aspect === info.aspect)) continue
     if (!condOk(c, r)) continue
     if (r.every) {
       if (trig === "turnStart") {
@@ -1951,7 +1951,7 @@ export function relicsFedBy(cs: CombatState, run: RunState, card: Card): Relic[]
   return run.relics.filter((r) => {
     switch (r.trigger) {
       case "aspectPlayed":
-        return !!r.aspect && cardHasAspect(card, r.aspect)
+        return (r.aspects?.length ? r.aspects : r.aspect ? [r.aspect] : []).some((a) => cardHasAspect(card, a))
       case "zeroCost":
         return cost === 0
       case "exhaust":

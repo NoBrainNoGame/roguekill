@@ -89,6 +89,28 @@ describe("depths", () => {
   })
 })
 
+describe("lineage count", () => {
+  it("heroes start with one lineage, two after the first victory, three after the third", async () => {
+    const { maxLineages, chosenLineages } = await import("../src/game/meta")
+    const meta = newMeta()
+    for (const a of ALL_ASPECTS) meta.unlocked.push(`aspect:${a}`)
+    const count = (s: number) => newRun(s, meta).heroChoices![0].aspects.length
+    expect(maxLineages(meta)).toBe(1)
+    for (let s = 1; s <= 20; s++) expect(count(s)).toBe(1)
+    const run = newRun(3, meta)
+    chooseHero(run, run.heroChoices![0])
+    expect(recordRun(meta, run, true)).toContain("lineages:2")
+    for (let s = 1; s <= 20; s++) expect(count(s)).toBe(2)
+    recordRun(meta, run, true)
+    expect(maxLineages(meta)).toBe(2)
+    expect(recordRun(meta, run, true)).toContain("lineages:3")
+    for (let s = 1; s <= 20; s++) expect(count(s)).toBe(3)
+    meta.lineages = 1
+    expect(chosenLineages(meta)).toBe(1)
+    for (let s = 1; s <= 20; s++) expect(count(s)).toBe(1)
+  })
+})
+
 describe("pantheon", () => {
   it("winners are engraved and their legacy seeds a new hero", () => {
     const meta = newMeta()
@@ -148,5 +170,38 @@ describe("assembled cards", () => {
         expect(new Set(keys).size).toBe(keys.length)
       }
     }
+  })
+})
+
+describe("genesis", () => {
+  it("breeds a hero from two parents gene by gene, honoring the lineage count", async () => {
+    const { breedHero, pantheonParent, DEFAULT_GENES } = await import("../src/game/genesis")
+    const meta = newMeta()
+    for (const a of ALL_ASPECTS) meta.unlocked.push(`aspect:${a}`)
+    meta.wins = 3
+    const runA = newRun(31, meta)
+    const runB = newRun(32, meta)
+    chooseHero(runA, runA.heroChoices![0])
+    chooseHero(runB, runB.heroChoices![0])
+    recordRun(meta, runA, true)
+    recordRun(meta, runB, true)
+    const [eb, ea] = meta.pantheon!
+    const a = pantheonParent(ea)
+    const b = pantheonParent(eb)
+    let k = 0
+    const opts = (count: number) => ({ count, pool: [...ALL_ASPECTS], families: [], uid: () => `g${k++}` })
+    const fused = breedHero(new Rng(1), a, b, DEFAULT_GENES, opts(3))
+    expect(fused.aspects.length).toBe(3)
+    expect(fused.maxHp).toBe(Math.round((a.maxHp + b.maxHp) / 2))
+    expect(fused.passive.name).toEqual(a.passive!.name)
+    expect(fused.name.fr.split(", ")[0]).toBe(a.name.fr.split(", ")[0])
+    const fromB = breedHero(new Rng(2), a, b, { look: "b", lineages: "b", hp: "b", passive: "b", deck: "b", consumable: "b" }, opts(b.aspects.length))
+    expect(fromB.aspects).toEqual(b.aspects)
+    expect(fromB.name).toEqual(b.name)
+    expect(fromB.sprite).toBe(b.sprite)
+    expect(fromB.maxHp).toBe(b.maxHp)
+    const one = breedHero(new Rng(3), a, b, { ...DEFAULT_GENES, lineages: "rand" }, opts(1))
+    expect(one.aspects.length).toBe(1)
+    expect(new Set(fused.deck.map((c) => c.uid)).size).toBe(fused.deck.length)
   })
 })

@@ -759,7 +759,7 @@ export function relicText(r: Relic, lang: Lang): string {
   if (r.effect.k === "stat") return statText({ stat: r.effect.stat, n: r.effect.n }, lang) + "."
   const every = r.every && r.every > 1
   const key = r.trigger + (every && r.trigger !== "cardsPlayed" ? "Every" : "")
-  let trig = tr(TRIG[key] ?? TRIG[r.trigger], lang, { e: r.every ?? 1, a: r.aspect ? aspectName(r.aspect, lang) : "" })
+  let trig = tr(TRIG[key] ?? TRIG[r.trigger], lang, { e: r.every ?? 1, a: r.trigger === "aspectPlayed" && r.aspects?.length ? r.aspects.map((x) => aspectName(x, lang)).join(lang === "fr" ? " ou " : " or ") : r.aspect ? aspectName(r.aspect, lang) : "" })
   if (every && !TRIG[key] && r.trigger !== "cardsPlayed") trig += lang === "fr" ? ` (toutes les ${r.every} fois)` : ` (every ${r.every} times)`
   if (r.cond) trig += `, ${tr(COND[r.cond], lang)}`
   const n = "n" in r.effect ? r.effect.n : 0

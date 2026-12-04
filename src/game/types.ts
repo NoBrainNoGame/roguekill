@@ -244,6 +244,7 @@ export interface Relic {
   name: Loc
   trigger: Trigger | "passive"
   aspect?: Aspect
+  aspects?: Aspect[]
   every?: number
   scale?: Scale
   cond?: RelicCond
@@ -595,6 +596,8 @@ export interface RunState {
   screen: Screen
   heroChoices?: HeroDef[]
   heroRoll?: number
+  lineages?: number
+  genesisRoll?: number
   heroName: Loc
   heroSprite: number
   aspects: Aspect[]

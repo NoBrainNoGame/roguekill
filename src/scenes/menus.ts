@@ -10,14 +10,16 @@ import { Scene, press, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { buzz } from "../engine/haptics"
 import { Rng, seedFrom } from "../engine/rng"
 import { G, W, persist } from "../engine/services"
-import { recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/meta"
-import { accentHue, chooseHero, newRun, rerollHero } from "../game/run"
+import { chosenLineages, maxLineages, recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/meta"
+import { breedHero, DEFAULT_GENES, type Gene, GENE_SOURCES, GENES, type GeneSrc, type Parent, pantheonParent } from "../game/genesis"
+import { nextUid } from "../game/mods"
+import { accentHue, chooseHero, newRun, rerollHero, rollHero } from "../game/run"
 import { ASPECT_PERK, aspectName, cardText, relicText } from "../game/text"
 import { computeMods } from "../game/mods"
 import { ALL_ASPECTS, type Aspect, type Card, type HeroDef, type Legacy, type Loc } from "../game/types"
 import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/palette"
-import { heroTexture, potionTex, relicTex, speciesTexture } from "../gfx/sprites"
+import { glyphTexture, heroTexture, potionTex, relicTex, speciesTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
@@ -358,17 +360,19 @@ export class HeroSelectScene extends Scene {
   private spinning = false
   private fakes: HeroDef[] = []
   private lastTick = 0
+  private gen: { sel: number[]; edit: boolean; genes: Record<Gene, GeneSrc> } | null = null
 
   build(): void {
     const run = G.run!
     setAccentHue(G.settings.hue ?? run.hue)
     starfield(this.root, 30)
+    if (this.gen) return this.buildGenesis()
     const lang = getLang()
     const hero = run.heroChoices![0]
     const rng = new Rng(Math.floor(Math.random() * 2 ** 31))
     let fakeUid = 0
     this.fakes = Array.from({ length: 6 }, () =>
-      generateHero(rng.fork(fakeUid), unlockedAspects(run.unlocked), unlockedFamilies(run.unlocked), () => `f${fakeUid++}`, run.unlocked.includes("hero:triple"), run.cardTpls),
+      generateHero(rng.fork(fakeUid), unlockedAspects(run.unlocked), unlockedFamilies(run.unlocked), () => `f${fakeUid++}`, run.lineages ?? 2, run.cardTpls),
     )
     const pick = () => this.fakes[Math.floor(Math.random() * this.fakes.length)]
     this.slots = []
@@ -516,16 +520,28 @@ export class HeroSelectScene extends Scene {
       press(cs, { long: () => inspectCard(g.card, mods), tap: () => (this.spinning ? this.skip() : inspectCard(g.card, mods)) })
     })
 
-    const reroll = button(t("reroll"), 150, 48, () => {
+    const canGenesis = (G.meta.pantheon ?? []).length > 0
+    const rerollTap = () => {
       if (this.spinning) return this.skip()
       rerollHero(run)
       persist()
       audio.play("glitch")
       triggerGlitch(0.7, 220)
       this.rebuild()
-    }, { icon: "dice" })
+    }
+    const reroll = canGenesis ? iconButton("dice", 56, 48, rerollTap) : button(t("reroll"), 150, 48, rerollTap, { icon: "dice" })
     reroll.position.set(10, G.H - 60)
     this.root.addChild(reroll)
+    if (canGenesis) {
+      const gb = iconButton("dna", 56, 48, () => {
+        if (this.spinning) return this.skip()
+        this.gen = { sel: [], edit: false, genes: { ...DEFAULT_GENES } }
+        triggerGlitch(0.5, 160)
+        this.rebuild()
+      })
+      gb.position.set(72, G.H - 60)
+      this.root.addChild(gb)
+    }
     const home = button("‹", 40, 36, () => {
       if (this.spinning) return this.skip()
       audio.play("ui")
@@ -536,37 +552,49 @@ export class HeroSelectScene extends Scene {
     home.position.set(8, 8)
     this.root.addChild(home)
     const maxD = G.meta.maxDepth ?? 0
+    const maxL = run.legacy ? 1 : maxLineages(G.meta)
+    const steppers: ((x: number, w: number, compact: boolean) => Container)[] = []
     if (maxD > 0) {
       const chosen = Math.min(maxD, G.meta.depth ?? 0)
       run.depth = chosen
-      const row = new Container()
-      const label = txt(chosen ? t("depth", { n: chosen }) : t("depthNone"), { size: 18, ax: 0.5, ay: 0.5, color: chosen ? palette.accent : PAPER })
-      label.position.set(W / 2, 16)
       const set = (d: number) => {
         G.meta.depth = Math.max(0, Math.min(maxD, d))
         persist()
         audio.play("ui")
         this.rebuild()
       }
-      const minus = button("‹", 44, 32, () => set(chosen - 1), { size: 20, disabled: chosen <= 0 })
-      minus.position.set(W / 2 - 120, 0)
-      const plus = button("›", 44, 32, () => set(chosen + 1), { size: 20, disabled: chosen >= maxD })
-      plus.position.set(W / 2 + 76, 0)
-      const hit = new Container()
-      hit.hitArea = new Rectangle(W / 2 - 70, 0, 140, 32)
-      press(hit, { tap: () => showDepthInfo(chosen), long: () => showDepthInfo(chosen) })
-      row.addChild(minus, plus, label, hit)
-      row.position.set(0, G.H - 98)
-      this.root.addChild(row)
+      steppers.push((x, w, compact) => stepper(x, w, compact, chosen ? t("depth", { n: chosen }) : t("depthNone"), !!chosen, () => set(chosen - 1), () => set(chosen + 1), chosen > 0, chosen < maxD, () => showDepthInfo(chosen)))
     }
-    const go = button(t("start"), W - 180, 48, () => {
+    if (maxL > 1) {
+      const chosen = chosenLineages(G.meta)
+      const set = (n: number) => {
+        if (this.spinning) this.skip()
+        G.meta.lineages = Math.max(1, Math.min(maxL, n))
+        run.lineages = chosenLineages(G.meta)
+        run.heroChoices = [rollHero(run)]
+        REVEALED.add(this.rollKey())
+        persist()
+        audio.play("glitch")
+        triggerGlitch(0.4, 140)
+        this.rebuild()
+      }
+      steppers.push((x, w, compact) => stepper(x, w, compact, `${t("lineageCount")} ${chosen}`, true, () => set(chosen - 1), () => set(chosen + 1), chosen > 1, chosen < maxL))
+    }
+    const sw = (W - 20 - (steppers.length - 1) * 10) / Math.max(1, steppers.length)
+    steppers.forEach((mk, i) => {
+      const row = mk(10 + i * (sw + 10), sw, steppers.length > 1)
+      row.y = G.H - 98
+      this.root.addChild(row)
+    })
+    const goX = canGenesis ? 134 : 170
+    const go = button(t("start"), W - goX - 10, 48, () => {
       if (this.spinning) return this.skip()
       chooseHero(run, run.heroChoices![0])
       audio.play("door")
       triggerGlitch(0.6, 200)
       this.go()
     }, { accent: true, icon: "play" })
-    go.position.set(170, G.H - 60)
+    go.position.set(goX, G.H - 60)
     this.root.addChild(go)
 
     this.root.hitArea = new Rectangle(0, 0, W, G.H)
@@ -578,6 +606,200 @@ export class HeroSelectScene extends Scene {
       }
       this.spinning = false
     }
+  }
+
+  private buildGenesis(): void {
+    const run = G.run!
+    const gen = this.gen!
+    const lang = getLang()
+    const list = G.meta.pantheon ?? []
+    this.slots = []
+    this.spinning = false
+    const head = txt(t("genesis"), { size: 24, title: true, ax: 0.5, color: palette.accent })
+    head.position.set(W / 2, 10)
+    this.root.addChild(head)
+    const dna = sprite(glyphTexture("dna", "accent"), 3, 0.5, 0.5)
+    dna.position.set(W / 2 - head.width / 2 - 18, 10 + head.height / 2)
+    this.root.addChild(dna)
+    const back = button("‹", 40, 36, () => {
+      audio.play("ui")
+      if (gen.edit) gen.edit = false
+      else this.gen = null
+      this.rebuild()
+    })
+    back.position.set(8, 8)
+    this.root.addChild(back)
+    const current: Parent = { ...run.heroChoices![0] }
+    const chips = (aspects: Aspect[], size = 15, maxW = W) => {
+      const row = new Container()
+      let x = 0
+      for (const a of aspects) {
+        const ch = aspectChip(a, undefined, size)
+        if (x + ch.width > maxW) {
+          ch.destroy({ children: true })
+          break
+        }
+        ch.x = x
+        row.addChild(ch)
+        x += ch.width + 4
+      }
+      row.eventMode = "none"
+      return row
+    }
+    if (!gen.edit) {
+      const hint = txt(t("genesisPick"), { size: 15, color: 0xa9a59b, wrap: W - 24, align: "center", ax: 0.5 })
+      hint.position.set(W / 2, 50)
+      this.root.addChild(hint)
+      const top = 50 + hint.height + 10
+      scrollPanel(this.root, top, G.H - 72, (c) => {
+        let y = 0
+        list.forEach((e, i) => {
+          const at = gen.sel.indexOf(i)
+          const tag = at < 0 ? "" : gen.sel.length === 1 ? "B" : at === 0 ? "A" : "B"
+          const row = new Container()
+          row.addChild(box(W - 24, 62, { border: tag ? palette.accent : SHADOW, fill: tag ? palette.accentDim : INK }))
+          const sp = sprite(heroTexture(e.sprite, e.aspects), 2, 0.5, 0.5)
+          sp.position.set(32, 31)
+          row.addChild(sp)
+          const nm = txt(e.name[lang], { size: 16, color: tag ? PAPER : palette.accent, wrap: W - 130 })
+          nm.position.set(62, 6)
+          row.addChild(nm)
+          const ch = chips(e.aspects)
+          ch.position.set(62, 38)
+          row.addChild(ch)
+          const hp = txt(`${t("hp")} ${e.maxHp}`, { size: 14, color: 0xa9a59b, ax: 1 })
+          hp.position.set(W - 34, 40)
+          row.addChild(hp)
+          if (tag) {
+            const tt = txt(tag, { size: 22, title: true, ax: 1, color: palette.accent })
+            tt.position.set(W - 34, 4)
+            row.addChild(tt)
+          }
+          row.position.set(12, y)
+          press(row, {
+            tap: () => {
+              audio.play("ui")
+              if (at >= 0) gen.sel.splice(at, 1)
+              else {
+                gen.sel.push(i)
+                if (gen.sel.length > 2) gen.sel.shift()
+              }
+              this.rebuild()
+            },
+            long: () => showDeck(e.deck, `${e.name[lang]} — ${t("deck")}`),
+          })
+          c.addChild(row)
+          y += 68
+        })
+        return y
+      })
+      const next = button(t("genesisNext"), W - 20, 48, () => {
+        gen.edit = true
+        run.genesisRoll ??= 0
+        triggerGlitch(0.5, 160)
+        this.rebuild()
+      }, { accent: true, icon: "dna", disabled: !gen.sel.length })
+      next.position.set(10, G.H - 60)
+      this.root.addChild(next)
+      return
+    }
+    const a = gen.sel.length === 2 ? pantheonParent(list[gen.sel[0]]) : current
+    const b = pantheonParent(list[gen.sel[gen.sel.length - 1]])
+    let y = 52
+    const half = (W - 30) / 2
+    ;[a, b].forEach((p, i) => {
+      const x = 10 + i * (half + 10)
+      this.root.addChild(Object.assign(box(half, 58, { border: SHADOW }), { x, y }))
+      const sp = sprite(heroTexture(p.sprite, p.aspects), 2, 0.5, 0.5)
+      sp.position.set(x + 26, y + 29)
+      this.root.addChild(sp)
+      const tag = txt(i ? "B" : "A", { size: 18, title: true, color: palette.accent })
+      tag.position.set(x + 50, y + 4)
+      this.root.addChild(tag)
+      const nm = txt(i === 0 && gen.sel.length < 2 ? t("genesisCurrent") : p.name[lang].split(",")[0], { size: 14, wrap: half - 70 })
+      nm.position.set(x + 66, y + 6)
+      this.root.addChild(nm)
+      const ch = chips(p.aspects, 13, half - 54)
+      ch.position.set(x + 50, y + 34)
+      this.root.addChild(ch)
+    })
+    y += 66
+    const labels: Record<Gene, string> = { look: t("geneLook"), lineages: t("geneLineages"), hp: t("geneHp"), passive: t("genePassive"), deck: t("geneDeck"), consumable: t("geneConsumable") }
+    const srcs: GeneSrc[] = ["a", "b", "fuse", "rand"]
+    const ow = 50
+    const ox = W - 10 - srcs.length * (ow + 4) + 4
+    for (const g of GENES) {
+      const lb = txt(labels[g], { size: 15, ay: 0.5, wrap: ox - 16 })
+      lb.position.set(10, y + 15)
+      this.root.addChild(lb)
+      srcs.forEach((src, k) => {
+        if (!GENE_SOURCES[g].includes(src)) return
+        const on = gen.genes[g] === src
+        const pick = () => {
+          gen.genes[g] = src
+          this.rebuild()
+        }
+        const o = src === "a" || src === "b" ? button(src.toUpperCase(), ow, 30, pick, { size: 16, accent: on }) : iconButton(src === "fuse" ? "dna" : "dice", ow, 30, pick, { accent: on })
+        o.position.set(ox + k * (ow + 4), y)
+        this.root.addChild(o)
+      })
+      y += 36
+    }
+    const opts = (uid: () => string) => ({ count: run.lineages ?? chosenLineages(G.meta), pool: unlockedAspects(run.unlocked), families: unlockedFamilies(run.unlocked), unlocked: run.unlocked, tpls: run.cardTpls, uid })
+    const seed = () => new Rng(seedFrom(run.seed, "genesis", run.genesisRoll ?? 0))
+    let k = 0
+    const child = breedHero(seed(), a, b, gen.genes, opts(() => `g${k++}`))
+    y += 4
+    const prevH = Math.max(120, G.H - 72 - y)
+    this.root.addChild(Object.assign(box(W - 20, prevH, { border: palette.accent }), { x: 10, y }))
+    const sp = sprite(heroTexture(child.sprite, child.aspects), 3, 0.5, 0.5)
+    sp.position.set(46, y + 40)
+    this.root.addChild(sp)
+    press(sp, { tap: () => showDeck(child.deck, `${loc(child.name)} — ${t("deck")}`), long: () => showDeck(child.deck, `${loc(child.name)} — ${t("deck")}`) })
+    const nm = txt(child.name[lang], { size: 17, color: palette.accent, wrap: W - 110 })
+    nm.position.set(86, y + 6)
+    this.root.addChild(nm)
+    const hp = txt(`${t("hp")} ${child.maxHp} · ${t("deck")} ${child.deck.length}`, { size: 14, color: 0xa9a59b })
+    hp.position.set(86, y + 8 + nm.height)
+    this.root.addChild(hp)
+    const ch = chips(child.aspects)
+    ch.position.set(86, hp.y + hp.height + 4)
+    this.root.addChild(ch)
+    const py = Math.max(y + 84, ch.y + 26)
+    const pt = txt(`${t("passive")} — ${relicText(child.passive, lang)}`, { size: 14, wrap: W - 40, lineHeight: 13 })
+    pt.position.set(20, py)
+    this.root.addChild(pt)
+    const ph = new Container()
+    ph.hitArea = new Rectangle(10, py, W - 20, pt.height)
+    press(ph, { tap: () => inspectRelic(child.passive), long: () => inspectRelic(child.passive) })
+    this.root.addChild(ph)
+    if (child.consumable) {
+      const ct = txt(`${child.consumable.name[lang]} — ${cardText(child.consumable.card, lang)}`, { size: 14, wrap: W - 40, color: 0xa9a59b })
+      ct.position.set(20, py + pt.height + 6)
+      this.root.addChild(ct)
+    }
+    const dice = iconButton("dice", 56, 48, () => {
+      run.genesisRoll = (run.genesisRoll ?? 0) + 1
+      persist()
+      audio.play("glitch")
+      triggerGlitch(0.4, 140)
+      this.rebuild()
+    })
+    dice.position.set(10, G.H - 60)
+    this.root.addChild(dice)
+    const create = button(t("genesisCreate"), W - 82, 48, () => {
+      const hero = breedHero(seed(), a, b, gen.genes, opts(() => nextUid(run, "c")))
+      run.heroChoices = [hero]
+      run.heroRoll = (run.heroRoll ?? 0) + 1
+      run.genesisRoll = (run.genesisRoll ?? 0) + 1
+      this.gen = null
+      persist()
+      audio.play("door")
+      triggerGlitch(0.7, 240)
+      this.rebuild()
+    }, { accent: true, icon: "dna" })
+    create.position.set(72, G.H - 60)
+    this.root.addChild(create)
   }
 
   private rollKey(): string {
@@ -739,6 +961,9 @@ export class RevealScene extends Scene {
       } else if (id.startsWith("depth:")) {
         const n = Number(id.slice(6))
         feats.push({ name: { fr: tFor("depthUnlocked", "fr", { n }), en: tFor("depthUnlocked", "en", { n }) }, sub: DEPTH_MODS[n - 1][lang] })
+      } else if (id.startsWith("lineages:")) {
+        const n = Number(id.slice(9))
+        feats.push({ name: { fr: tFor("revealLineages", "fr", { n }), en: tFor("revealLineages", "en", { n }) }, sub: t("revealLineagesSub") })
       } else if (id === "pantheon") feats.push({ name: { fr: tFor("revealPantheon", "fr"), en: tFor("revealPantheon", "en") }, sub: "" })
     }
     const appear: Container[] = []
@@ -892,6 +1117,31 @@ export class RevealScene extends Scene {
     back.position.set(W / 2 + 4, G.H - 66)
     this.root.addChild(back)
   }
+}
+
+function iconButton(icon: string, w: number, h: number, onTap: () => void, o: { accent?: boolean; disabled?: boolean } = {}): Container {
+  const b = button("", w, h, onTap, { icon, ...o })
+  b.children[b.children.length - 1].x = w / 2
+  return b
+}
+
+function stepper(x: number, w: number, compact: boolean, label: string, lit: boolean, dec: () => void, inc: () => void, canDec: boolean, canInc: boolean, info?: () => void): Container {
+  const row = new Container()
+  const bw = compact ? 34 : 44
+  const minus = button("‹", bw, 32, dec, { size: 20, disabled: !canDec })
+  minus.x = x
+  const plus = button("›", bw, 32, inc, { size: 20, disabled: !canInc })
+  plus.x = x + w - bw
+  const tl = txt(label, { size: compact ? 15 : 18, ax: 0.5, ay: 0.5, align: "center", wrap: w - 2 * bw - 8, color: lit ? palette.accent : PAPER })
+  tl.position.set(x + w / 2, 16)
+  row.addChild(minus, plus, tl)
+  if (info) {
+    const hit = new Container()
+    hit.hitArea = new Rectangle(x + bw, 0, w - 2 * bw, 32)
+    press(hit, { tap: info, long: info })
+    row.addChild(hit)
+  }
+  return row
 }
 
 function showDepthInfo(d: number): void {
