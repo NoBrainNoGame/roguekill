@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "icons": "node scripts/icons.mjs"
+    "icons": "node scripts/icons.mjs",
+    "sim:lineages": "node sim/run.mjs"
   },
   "dependencies": {
     "@fontsource/silkscreen": "^5.3.0",
