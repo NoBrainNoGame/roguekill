@@ -124,6 +124,19 @@ describe("mechanics", () => {
     expect(resetTurn(run)).toBe(false)
   })
 
+  it("the unused joker can undo a lethal turn", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.snapshot = JSON.stringify({ cs, consumables: run.consumables, corruption: run.corruption, mutations: run.mutations, maxHp: run.maxHp, stats: run.stats })
+    cs.hero.hp = 0
+    cs.phase = "lost"
+    expect(resetTurn(run)).toBe(true)
+    expect(run.combat!.phase).toBe("player")
+    expect(run.combat!.hero.hp).toBeGreaterThan(0)
+    run.combat!.phase = "lost"
+    expect(resetTurn(run)).toBe(false)
+  })
+
   it("generation is deterministic per seed", () => {
     const a = generateCard(new Rng(42), { uid: "a", aspect: "ember", rarity: "rare" })
     const b = generateCard(new Rng(42), { uid: "a", aspect: "ember", rarity: "rare" })

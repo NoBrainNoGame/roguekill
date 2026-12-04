@@ -116,6 +116,8 @@ const UI = {
   enemyTurn: { fr: "Tour ennemi", en: "Enemy turn" },
   yourTurn: { fr: "Ton tour", en: "Your turn" },
   reset: { fr: "Rejouer le tour", en: "Reset turn" },
+  retryTurn: { fr: "Joker : rejouer le tour", en: "Joker: replay the turn" },
+  giveUp: { fr: "Accepter la défaite", en: "Accept defeat" },
   resetUsed: { fr: "Déjà utilisé", en: "Already used" },
   draw: { fr: "Pioche", en: "Draw" },
   discard: { fr: "Défausse", en: "Discard" },

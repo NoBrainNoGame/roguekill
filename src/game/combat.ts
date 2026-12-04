@@ -3261,7 +3261,7 @@ function takeSnapshot(c: Ctx): void {
 
 export function resetTurn(run: RunState): boolean {
   const cs = run.combat
-  if (!cs || !cs.resetAvailable || !cs.snapshot || cs.phase !== "player") return false
+  if (!cs || !cs.resetAvailable || !cs.snapshot || (cs.phase !== "player" && cs.phase !== "lost")) return false
   const snap = JSON.parse(cs.snapshot)
   const restored: CombatState = snap.cs
   restored.resetAvailable = false

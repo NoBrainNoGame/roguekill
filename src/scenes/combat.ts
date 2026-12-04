@@ -51,7 +51,7 @@ import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
 import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardArchetype, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
-import { INK, PAPER, SHADOW, palette, setGhost } from "../gfx/palette"
+import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc } from "../game/automata"
 import { relicStrip, showDeck } from "../ui/hud"
@@ -2139,7 +2139,8 @@ export class CombatScene extends Scene {
     this.shake(won ? (boss ? 9 : 5) : 8)
     if (focus) this.spawn(this.zoomTo(() => focus, won ? 1.25 : 1.35, 220, won ? 900 : 1300, 400))
     if (won) rainbowPulse(boss ? 3200 : 1800)
-    const held = this.heldBanner(won ? t("victoryCombat") : t("gameOver"))
+    const canRetry = !won && cs0.resetAvailable && !!cs0.snapshot
+    const held = this.heldBanner(won ? t("victoryCombat") : t("gameOver"), canRetry)
     this.sceneLog(`✦ ${won ? t("victoryCombat") : t("gameOver")} — ${why}`, won ? "good" : "bad")
     audio.combatEnd(won)
     audio.play(won ? "reward" : "death")
@@ -2148,14 +2149,27 @@ export class CombatScene extends Scene {
       triggerGlitch(1, 700)
     }
     await this.play(new Wait(won ? 900 : 1300))
-    await held()
+    if (await held()) {
+      if (resetTurn(this.run)) {
+        setAccentHue(palette.hue)
+        this.defeated = false
+        this.ending = false
+        audio.setCombat(true)
+        audio.play("glitch")
+        triggerGlitch(1, 350)
+        persist()
+        this.rebuild()
+        toast(t("reset"))
+        return
+      }
+    }
     if (won) winCombat(this.run)
     else loseCombat(this.run)
     persist()
     this.go()
   }
 
-  private heldBanner(text: string): () => Promise<void> {
+  private heldBanner(text: string, retry = false): () => Promise<boolean> {
     const layer = new Container()
     const c = new Container()
     const tt = txt(text, { size: 28, title: true, ax: 0.5, ay: 0.5, color: PAPER })
@@ -2170,9 +2184,10 @@ export class CombatScene extends Scene {
     G.overlay.addChild(layer)
     this.spawn(tween(160, (k) => !c.destroyed && (c.scale.y = k)))
     return () =>
-      new Promise<void>((resolve) => {
-        if (layer.destroyed) return resolve()
+      new Promise<boolean>((resolve) => {
+        if (layer.destroyed) return resolve(false)
         let done = false
+        let again = false
         const go = () => {
           if (done) return
           done = true
@@ -2181,20 +2196,30 @@ export class CombatScene extends Scene {
               tween(200, (k) => !layer.destroyed && (layer.alpha = 1 - k)),
               safeLambda(() => {
                 if (!layer.destroyed) layer.destroy({ children: true })
-                resolve()
+                resolve(again)
               }),
             ]),
           )
         }
-        const btn = button(t("next"), 220, 52, go, { accent: true, allowWhenLocked: true, size: 22 })
-        btn.position.set(W / 2 - 110, G.H - 96)
-        btn.alpha = 0
-        layer.addChild(btn)
-        this.spawn(tween(220, (k) => {
-          if (btn.destroyed) return
-          btn.alpha = k
-          btn.y = G.H - 96 + 20 * (1 - k)
-        }, easeOutQuad))
+        const btns: Container[] = []
+        if (retry) {
+          const r = button(t("retryTurn"), 260, 52, () => ((again = true), go()), { accent: true, allowWhenLocked: true, size: 20 })
+          r.position.set(W / 2 - 130, G.H - 160)
+          btns.push(r)
+        }
+        const btn = button(retry ? t("giveUp") : t("next"), retry ? 260 : 220, 52, go, { accent: !retry, allowWhenLocked: true, size: retry ? 18 : 22 })
+        btn.position.set(W / 2 - (retry ? 130 : 110), G.H - 96)
+        btns.push(btn)
+        for (const b of btns) {
+          const y0 = b.y
+          b.alpha = 0
+          layer.addChild(b)
+          this.spawn(tween(220, (k) => {
+            if (b.destroyed) return
+            b.alpha = k
+            b.y = y0 + 20 * (1 - k)
+          }, easeOutQuad))
+        }
       })
   }
 
