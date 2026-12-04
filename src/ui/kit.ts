@@ -5,7 +5,7 @@ import { getLang, t } from "../engine/i18n"
 import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
-import { autoDesc } from "../game/automata"
+import { AUTO, autoDesc } from "../game/automata"
 import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
@@ -338,6 +338,13 @@ export interface InspectLine {
   chips?: InspectChip[]
 }
 
+export function tip(text: string, label?: string): InspectChip {
+  const m = text.match(/^([^:]{1,48}?)\s?:\s*([\s\S]+)$/)
+  const name = m ? m[1] : text
+  const body = m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : text
+  return { label: label ?? name, act: () => inspect(name, [body], { stack: true }) }
+}
+
 export function chipView(label: string, size = 16): Container {
   const c = new Container()
   const tt = txt(label, { size, color: palette.accent })
@@ -446,8 +453,10 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
     { text: cardLines(card, lang, mods).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 18 },
   ]
   const TARGET_KEYS = new Set(["self", "adjacent", "line", "ranged", "arc", "beam", "nova", "cell", "blink", "dash"])
-  for (const k of cardKeywords(card)) if (KEYWORDS[k] && !TARGET_KEYS.has(k)) lines.push({ text: KEYWORDS[k][lang], color: 0xa9a59b, size: 15 })
-  for (const e of card.effects) if (e.k === "summon") lines.push({ text: autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang), color: PAPER, size: 15 })
+  const chips: InspectChip[] = []
+  for (const e of card.effects) if (e.k === "summon") chips.push({ label: AUTO[e.auto].name[lang], act: () => inspect(AUTO[e.auto].name[lang], [autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang)], { stack: true }) })
+  for (const k of cardKeywords(card)) if (KEYWORDS[k] && !TARGET_KEYS.has(k)) chips.push(tip(KEYWORDS[k][lang]))
+  if (chips.length) lines.push({ text: lang === "fr" ? "Mots-clés :" : "Keywords:", color: 0xa9a59b, size: 15, chips })
   lines.push(...extra)
   inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { view: cardView(card, { big: true, mods }) })
 }

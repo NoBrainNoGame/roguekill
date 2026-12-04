@@ -49,14 +49,14 @@ import { hybridPerks, hybridText } from "../game/hybrid"
 import { KEYS } from "../game/inventory"
 import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
-import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardArchetype, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, ASPECT_PERK, mutationText } from "../game/text"
+import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardArchetype, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
 import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
-import { AUTO, autoDesc } from "../game/automata"
+import { AUTO, autoDesc, MAX_AUTO_LEVEL } from "../game/automata"
 import { relicStrip, showDeck } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
-import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, toast, txt, type InspectLine, inspectAspect } from "../ui/kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, tip, toast, txt, type InspectChip, type InspectLine, inspectAspect } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
 import { pixelLine, quip, type QuipKind } from "../game/quips"
 import { creatureSprite } from "../gfx/pixcore"
@@ -2680,9 +2680,7 @@ export class CombatScene extends Scene {
     const lang = getLang()
     const fr = lang === "fr"
     const mods = computeMods(run)
-    const GREYC = 0xa9a59b
     const lines: InspectLine[] = []
-    const head = (t2: string) => lines.push({ text: t2, color: palette.accent, size: 15 })
     const row = (t2: string, color = PAPER, size = 16) => lines.push({ text: t2, color, size })
 
     const maxE = 3 + mods.maxEnergy
@@ -2693,10 +2691,8 @@ export class CombatScene extends Scene {
     if (u.fracture) status.push(fr ? `Fracture ${u.fracture} : +${u.fracture} dégâts sur chaque coup reçu.` : `Fracture ${u.fracture}: +${u.fracture} damage from every hit taken.`)
     if (u.stun) status.push(fr ? `Étourdi (${u.stun})` : `Stunned (${u.stun})`)
     if (cs.spikes) status.push(fr ? `Épines ${cs.spikes} : chaque ennemi qui te frappe subit ${cs.spikes}.` : `Spikes ${cs.spikes}: every enemy that hits you takes ${cs.spikes}.`)
-    if (status.length) {
-      head(fr ? "Statuts" : "Statuses")
-      for (const x of status) row(x, PAPER, 15)
-    }
+    const chipRow = (label: string, xs: string[]) => xs.length && lines.push({ text: label, color: palette.accent, size: 15, chips: xs.map((x) => tip(x)) })
+    chipRow(fr ? "Statuts :" : "Statuses:", status)
 
     const buffs: string[] = []
     if (cs.empower) buffs.push(fr ? `Puissance ${cs.empower} : +${cs.empower} sur ta prochaine carte de dégâts ou d'Armure.` : `Power ${cs.empower}: +${cs.empower} on your next damage or Block card.`)
@@ -2704,21 +2700,15 @@ export class CombatScene extends Scene {
     if (cs.wrath) buffs.push(fr ? `Colère : prochaine Colère +${3 * cs.wrath}.` : `Wrath: next Wrath +${3 * cs.wrath}.`)
     if (cs.keepBlock) buffs.push(fr ? "Rempart : ton Armure sera conservée au prochain tour." : "Bulwark: your Block will be kept next turn.")
     if (mods.lowHpAttack && u.hp <= u.maxHp / 2) buffs.push(fr ? `Rage : +${mods.lowHpAttack} dégâts par coup (PV sous la moitié).` : `Rage: +${mods.lowHpAttack} damage per hit (below half HP).`)
-    if (buffs.length) {
-      head(fr ? "Bonus de ce combat" : "This combat's bonuses")
-      for (const x of buffs) row(x, PAPER, 15)
-    }
+    chipRow(fr ? "Bonus :" : "Bonuses:", buffs)
 
     const res: string[] = []
-    if (cs.charge) res.push(fr ? `Charges : ${cs.charge}/3. Chaque carte Tonnerre en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (Chaîne d'éclairs : ${BALANCE.surge} dégâts à ses cibles et aux ennemis collés à toi, propagée à chaque ennemi collé à un ennemi touché, tous en même temps) et consomme 3 Charges.` : `Charges: ${cs.charge}/3. Every Thunder card adds 1; at 3, any attack that hits triggers an Overcharge (Chain lightning: ${BALANCE.surge} damage to its targets and enemies next to you, spreading to every enemy next to a hit enemy, all at once) and spends 3 Charges.`)
-    if (cs.runes?.length) res.push(fr ? `Runes : ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} élément(s) ce tour.` : `Runes: ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} element(s) this turn.`)
+    if (cs.charge) res.push(fr ? `Charges ${cs.charge}/3 : chaque carte Tonnerre en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (Chaîne d'éclairs : ${BALANCE.surge} dégâts à ses cibles et aux ennemis collés à toi, propagée à chaque ennemi collé à un ennemi touché, tous en même temps) et consomme 3 Charges.` : `Charges ${cs.charge}/3: every Thunder card adds 1; at 3, any attack that hits triggers an Overcharge (Chain lightning: ${BALANCE.surge} damage to its targets and enemies next to you, spreading to every enemy next to a hit enemy, all at once) and spends 3 Charges.`)
+    if (cs.runes?.length) res.push(fr ? `Runes ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} : élément(s) différents joués ce tour.` : `Runes ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4}: different elements played this turn.`)
     if (cs.loaded) res.push(fr ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
     if (cs.veil) res.push(fr ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")
     if (cs.moonOff !== undefined) res.push((fr ? ["Nouvelle lune", "Lune croissante", "Pleine lune", "Lune décroissante"] : ["New moon", "Waxing moon", "Full moon", "Waning moon"])[moonPhase(cs)])
-    if (res.length) {
-      head(fr ? "Ressources de lignée" : "Lineage resources")
-      for (const x of res) row(x, PAPER, 15)
-    }
+    chipRow(fr ? "Ressources :" : "Resources:", res)
 
     const next: string[] = []
     if (cs.storedEnergy) next.push(fr ? `+${cs.storedEnergy} Énergie` : `+${cs.storedEnergy} Energy`)
@@ -2726,22 +2716,26 @@ export class CombatScene extends Scene {
     if (cs.storedMoves) next.push(fr ? `+${cs.storedMoves} déplacement(s)` : `+${cs.storedMoves} move(s)`)
     if (next.length) row((fr ? "Prochain tour : " : "Next turn: ") + next.join(", "), PAPER, 15)
     const every = retargetEvery(cs)
-    row(fr ? `Jauge de timing : ${(cs.moveCount ?? 0) % every}/${every} déplacements avant le réajustement ennemi.` : `Timing gauge: ${(cs.moveCount ?? 0) % every}/${every} moves.`, GREYC, 14)
+    const chainN = cs.chainSet?.length ?? 0
+    const asp = Object.keys(cs.turnAspects ?? {})
+    lines.push({
+      text: fr ? "Ce tour :" : "This turn:",
+      color: palette.accent,
+      size: 15,
+      chips: [
+        tip(KEYWORDS.timeout[lang], `${fr ? "Jauge" : "Gauge"} ${(cs.moveCount ?? 0) % every}/${every}`),
+        tip(fr ? "Chaîne : chaque type de réaction différent déclenché ce tour (élimination, contagion, déplacement…) compte. 3 : +1 Puissance · 5 : pioche 1 · 7 : +1 Énergie." : "Chain: every different kind of reaction triggered this turn (kill, contagion, displacement…) counts. 3: +1 Power · 5: draw 1 · 7: +1 Energy.", `${fr ? "Chaîne" : "Chain"} ×${chainN}`),
+        ...(asp.length ? [tip(`${fr ? "Lignées jouées" : "Lineages played"} : ${asp.map((a) => aspectName(a, lang)).join(", ")}${cs.harmony ? (fr ? " · Harmonie ✓" : " · Harmony ✓") : ""}${cs.devotion ? (fr ? " · Dévotion ✓" : " · Devotion ✓") : ""}.`, `${fr ? "Lignées" : "Lineages"} ${asp.length}`)] : []),
+      ],
+    })
 
     if (run.aspects.length) {
       lines.push({ text: fr ? "Lignées :" : "Lineages:", color: palette.accent, size: 15, chips: run.aspects.map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) })
-      for (const a of run.aspects) if (ASPECT_PERK[a]) row(ASPECT_PERK[a][lang], PAPER, 14)
-      for (const h of hybridPerks(run.aspects)) row(hybridText(h, (a) => aspectName(a, lang), lang), palette.accent, 14)
+      const hy = hybridPerks(run.aspects)
+      if (hy.length) lines.push({ text: fr ? "Hybrides :" : "Hybrids:", color: palette.accent, size: 15, chips: hy.map((h) => tip(hybridText(h, (a) => aspectName(a, lang), lang))) })
     }
-    const chainN = cs.chainSet?.length ?? 0
-    row(fr ? `Chaîne ce tour : ×${chainN} (3 : +1 Puissance · 5 : pioche 1 · 7 : +1 Énergie).` : `Chain this turn: ×${chainN} (3: +1 Power · 5: draw 1 · 7: +1 Energy).`, GREYC, 14)
-    const asp = Object.keys(cs.turnAspects ?? {})
-    row(fr ? `Lignées jouées ce tour : ${asp.length ? asp.map((a) => aspectName(a, lang)).join(", ") : "aucune"}${cs.harmony ? " · Harmonie ✓" : ""}${cs.devotion ? " · Dévotion ✓" : ""}.` : `Lineages played this turn: ${asp.length ? asp.map((a) => aspectName(a, lang)).join(", ") : "none"}${cs.harmony ? " · Harmony ✓" : ""}${cs.devotion ? " · Devotion ✓" : ""}.`, GREYC, 14)
 
-    if (run.mutations?.length) {
-      head(fr ? `Mutations (${run.mutations.length})` : `Mutations (${run.mutations.length})`)
-      for (const m of run.mutations) row(`• ${m.name[lang]} : ${mutationText(m, lang).join(" / ")}`, PAPER, 14)
-    }
+    if (run.mutations?.length) lines.push({ text: "Mutations :", color: palette.accent, size: 15, chips: run.mutations.map((m) => ({ label: m.name[lang], act: () => inspect(m.name[lang], mutationText(m, lang), { stack: true }) })) })
 
     const bottom = inspect(loc(run.heroName), lines, { icon: heroTexture(run.heroSprite, run.aspects) })
     this.inspectCell(u.pos, bottom + 6)
@@ -2755,7 +2749,7 @@ export class CombatScene extends Scene {
     const cell = cellAt(cs, h)
     if (u && u.side === "ally" && u.auto) {
       const p = (u.power ?? 0) + computeMods(this.run).automatonPower + (u.lvl ?? 1) - 1
-      const bottom = inspect(`${AUTO[u.auto].name[lang]} ${"★".repeat(u.lvl ?? 1)}`, [`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}`, { text: autoDesc(u.auto, p, lang, u.lvl ?? 1), color: palette.accent }, { text: KEYWORDS.automaton[lang], color: 0xa9a59b, size: 15 }], { icon: automatonTexture(u.auto), iconScale: 3 })
+      const bottom = inspect(`${AUTO[u.auto].name[lang]} ${"★".repeat(u.lvl ?? 1)}`, [`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}`, { text: AUTO[u.auto].desc[lang].replace(/\{n\}/g, String(p)), color: palette.accent }, { text: "", chips: [tip(autoDesc(u.auto, p, lang, u.lvl ?? 1).replace(/^[\s\S]*?\s(Accordage|Tuning)/, "$1"), `${lang === "fr" ? "Accordage" : "Tuning"} ${u.lvl ?? 1}/${MAX_AUTO_LEVEL}`), tip(KEYWORDS.automaton[lang])] }], { icon: automatonTexture(u.auto), iconScale: 3 })
       this.inspectCell(h, bottom + 6)
       return
     }
@@ -2766,19 +2760,22 @@ export class CombatScene extends Scene {
     if (u) {
       const sp = speciesOf(cs, u)!
       const idx = cs.enemies.indexOf(u) + 1
-      const lines: { text: string; color?: number; size?: number }[] = []
+      const lines: InspectLine[] = []
       lines.push({ text: `${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}${u.burn ? ` · ${KEYWORDS.burn[lang].split(":")[0]} ${u.burn}` : ""}${u.fracture ? ` · Fracture ${u.fracture}` : ""}${u.chill ? ` · ${lang === "fr" ? "Givre" : "Frost"} ${u.chill}` : ""}`, size: 17 })
       if (u.charm) lines.push({ text: KEYWORDS.charm[lang].split(":")[0].replace("X", String(u.charm)) + (lang === "fr" ? " : attaque ses alliés." : ": attacks its allies."), color: palette.accent })
       if (u.stun > 0) lines.push({ text: t("stunnedLabel"), color: palette.accent })
       else if (isVeiled(cs, u)) lines.push({ text: t("hidden"), color: palette.accent })
       else for (const it of u.intents) lines.push({ text: intentText(it as Intent, lang), color: palette.accent })
       lines.push({ text: t("order", { n: idx }), size: 14, color: 0xa9a59b })
-      for (const b of sp.behaviors) lines.push({ text: BEHAVIOR[b][lang], size: 15, color: 0xa9a59b })
-      for (const tr of sp.traits) lines.push({ text: `${TRAIT[tr].name[lang]} : ${TRAIT[tr].desc[lang]}`, size: 15 })
+      const kit: InspectChip[] = [...sp.behaviors.map((b) => tip(BEHAVIOR[b][lang])), ...sp.traits.map((tr) => tip(`${TRAIT[tr].name[lang]} : ${TRAIT[tr].desc[lang]}`))]
+      if (sp.tier === "boss") {
+        if (sp.mech) kit.push(tip(BOSS_MECH[sp.mech].desc[lang], (lang === "fr" ? "Énigme : " : "Puzzle: ") + BOSS_MECH[sp.mech].name[lang]))
+        kit.push(tip(KEYWORDS.bossKit[lang].replace("{c}", String(BALANCE.bossCarapace[this.run.act] ?? 0))))
+      }
+      lines.push({ text: "", chips: kit })
       if (sp.traits.includes("mirage")) lines.push({ text: t("illusionHint"), size: 14, color: 0xa9a59b })
       if (sp.tier === "boss") {
         if (sp.mech) {
-          lines.push({ text: (lang === "fr" ? "Énigme — " : "Puzzle — ") + BOSS_MECH[sp.mech].desc[lang], size: 15, color: palette.accent })
           const state =
             sp.mech === "cores"
               ? (lang === "fr" ? `Noyaux restants : ${cs.enemies.filter((e) => e.core).length}` : `Cores left: ${cs.enemies.filter((e) => e.core).length}`)
@@ -2799,7 +2796,6 @@ export class CombatScene extends Scene {
                             : ""
           if (state) lines.push({ text: state, size: 15, color: palette.accent })
         }
-        lines.push({ text: KEYWORDS.bossKit[lang].replace("{c}", String(BALANCE.bossCarapace[this.run.act] ?? 0)), size: 15 })
         if (u.stunGuard) lines.push({ text: lang === "fr" ? `Tenace : immunisé à l'étourdissement (${u.stunGuard} tours).` : `Tenacious: immune to stun (${u.stunGuard} turns).`, size: 15, color: palette.accent })
         if (u.fury) lines.push({ text: lang === "fr" ? `Furie : attaques +${u.fury}.` : `Fury: attacks +${u.fury}.`, size: 15, color: palette.accent })
       }
