@@ -606,6 +606,7 @@ export class CombatScene extends Scene {
     if (u.corrode) mid.push(["corruption", u.corrode, false])
     if (u.root) mid.push(["leaf", u.root, false])
     if (u.mark) mid.push(["eye", u.mark, true])
+    if (u.chill) mid.push(["crystal", u.chill, false])
     if (u.side === "hero") {
       const cs = this.cs
       if (cs.charge) mid.push(["spark", cs.charge, true])
@@ -2741,7 +2742,7 @@ export class CombatScene extends Scene {
       const sp = speciesOf(cs, u)!
       const idx = cs.enemies.indexOf(u) + 1
       const lines: { text: string; color?: number; size?: number }[] = []
-      lines.push({ text: `${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}${u.burn ? ` · ${KEYWORDS.burn[lang].split(":")[0]} ${u.burn}` : ""}${u.fracture ? ` · Fracture ${u.fracture}` : ""}`, size: 17 })
+      lines.push({ text: `${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}${u.burn ? ` · ${KEYWORDS.burn[lang].split(":")[0]} ${u.burn}` : ""}${u.fracture ? ` · Fracture ${u.fracture}` : ""}${u.chill ? ` · ${lang === "fr" ? "Givre" : "Frost"} ${u.chill}` : ""}`, size: 17 })
       if (u.charm) lines.push({ text: KEYWORDS.charm[lang].split(":")[0].replace("X", String(u.charm)) + (lang === "fr" ? " : attaque ses alliés." : ": attacks its allies."), color: palette.accent })
       if (u.stun > 0) lines.push({ text: t("stunnedLabel"), color: palette.accent })
       else if (isVeiled(cs, u)) lines.push({ text: t("hidden"), color: palette.accent })

@@ -158,6 +158,8 @@ const EFFECT_SHAPE: Record<string, string> = {
   arsenal: "blade",
   hoard: "coin",
   aftershock: "burst",
+  chill: "crystal",
+  icelance: "blade",
 }
 
 const MINI: Record<string, string[]> = {
@@ -217,7 +219,6 @@ const ASPECT_TEXTURE: Record<string, { accent: number; holes?: number; ghost?: b
   void: { accent: 0.1, core: true },
   ember: { accent: 0.35 },
   crystal: { accent: 0.2 },
-  rift: { accent: 0.15, ghost: true },
   entropy: { accent: 0.12, holes: 0.12 },
   echo: { accent: 0.12, ghost: true },
   eye: { accent: 0.2 },
@@ -236,6 +237,7 @@ const ASPECT_TEXTURE: Record<string, { accent: number; holes?: number; ghost?: b
   aim: { accent: 0.15 },
   rune: { accent: 0.35, core: true },
   quake: { accent: 0.2, holes: 0.06 },
+  frost: { accent: 0.2, core: true },
 }
 
 export function effectIconCells(seed: number, aspect: string, effects: string[], targetKind?: string, size = 14): IconCell[] {

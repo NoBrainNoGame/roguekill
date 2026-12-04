@@ -37,6 +37,7 @@ export const ASPECT_ADJ: Record<Aspect | "neutral", Adj[]> = {
   aim: [a("précis", "précise", "Precise"), a("lointain", "lointaine", "Far"), a("affûté", "affûtée", "Keen"), a("ajusté", "ajustée", "Steady")],
   rune: [a("runique", "runique", "Runic"), a("gravé", "gravée", "Engraved"), a("élémentaire", "élémentaire", "Elemental"), a("arcanique", "arcanique", "Arcane")],
   quake: [a("tellurique", "tellurique", "Telluric"), a("grondant", "grondante", "Rumbling"), a("fendu", "fendue", "Split"), a("sismique", "sismique", "Seismic")],
+  frost: [a("gelé", "gelée", "Frozen"), a("givré", "givrée", "Rimed"), a("glacial", "glaciale", "Glacial"), a("boréal", "boréale", "Boreal")],
   neutral: [a("simple", "simple", "Plain"), a("vieux", "vieille", "Old"), a("fidèle", "fidèle", "Faithful"), a("nu", "nue", "Bare")],
 }
 
@@ -61,6 +62,7 @@ export const ASPECT_GEN: Record<Aspect | "neutral", Loc[]> = {
   aim: [{ fr: "du Tireur", en: "of the Marksman" }, { fr: "de la Visée", en: "of Aim" }, { fr: "des Lointains", en: "of Distances" }],
   rune: [{ fr: "des Runes", en: "of Runes" }, { fr: "des Éléments", en: "of Elements" }, { fr: "de la Quintessence", en: "of Quintessence" }],
   quake: [{ fr: "du Séisme", en: "of the Quake" }, { fr: "des Failles profondes", en: "of Deep Faults" }, { fr: "de l'Épicentre", en: "of the Epicenter" }],
+  frost: [{ fr: "du Givre", en: "of Frost" }, { fr: "de l'Hiver", en: "of Winter" }, { fr: "des Glaces", en: "of the Ice" }],
   neutral: [{ fr: "du Voyageur", en: "of the Traveler" }, { fr: "d'Antan", en: "of Old" }],
 }
 
@@ -85,6 +87,7 @@ export const ASPECT_LABEL: Record<Aspect | "neutral", Loc> = {
   aim: { fr: "Visée", en: "Aim" },
   rune: { fr: "Rune", en: "Rune" },
   quake: { fr: "Séisme", en: "Quake" },
+  frost: { fr: "Givre", en: "Frost" },
   neutral: { fr: "Neutre", en: "Neutral" },
 }
 
@@ -134,6 +137,7 @@ const HERO_VERBS: Record<Aspect, [string, string][]> = {
   aim: [["Vise", "Marksman"], ["Perce", "Piercer"]],
   rune: [["Grave", "Carver"], ["Lie", "Binder"]],
   quake: [["Secoue", "Shaker"], ["Fend", "Splitter"]],
+  frost: [["Gèle", "Freezer"], ["Fige", "Stiller"]],
 }
 
 const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
@@ -157,6 +161,7 @@ const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
   aim: [["Cibles", "Target"], ["Horizons", "Horizon"]],
   rune: [["Runes", "Rune"], ["Éléments", "Element"]],
   quake: [["Montagnes", "Mountain"], ["Plaines", "Plain"]],
+  frost: [["Glaces", "Ice"], ["Hivers", "Winter"]],
 }
 
 export function heroName(rng: Rng, aspects: Aspect[]): Loc {

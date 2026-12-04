@@ -1,6 +1,6 @@
 import type { Aspect, Lang, Loc } from "./types"
 
-export type Affliction = "burn" | "fracture" | "bleed" | "corrode" | "mark"
+export type Affliction = "burn" | "fracture" | "bleed" | "corrode" | "mark" | "chill"
 
 const MOVERS = new Set<Aspect>(["void", "tide", "quake", "choir", "chance", "moon", "rune", "thunder"])
 export const LINEAGE_STATUS: Partial<Record<Aspect, Affliction>> = { ember: "burn", entropy: "fracture", blood: "bleed", rust: "corrode", eye: "mark" }
@@ -32,6 +32,7 @@ const STATUS_NAME: Record<Affliction, Loc> = {
   bleed: { fr: "Saignement", en: "Bleed" },
   corrode: { fr: "Corrosion", en: "Corrode" },
   mark: { fr: "Proie", en: "Prey" },
+  chill: { fr: "Givre", en: "Frost" },
 }
 
 export function hybridText(h: Hybrid, name: (a: Aspect) => string, lang: Lang): string {

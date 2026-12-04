@@ -93,6 +93,7 @@ export interface Snap {
   corrode?: number
   root?: number
   mark?: number
+  chill?: number
 }
 
 const SNAP_EVENTS = new Set(["damage", "heal", "block", "status", "sync"])
@@ -122,7 +123,7 @@ function trackEvents(cs: CombatState, ev: GameEvent[], c?: Ctx): GameEvent[] {
       logShownText(cs, it, !!c?.enemyTurn)
       if (!SNAP_EVENTS.has(it.t) || !("id" in it)) continue
       const u = unitById(cs, it.id)
-      if (u) (it as { snap?: Snap }).snap = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, charm: u.charm, bleed: u.bleed, corrode: u.corrode, root: u.root, mark: u.mark }
+      if (u) (it as { snap?: Snap }).snap = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, charm: u.charm, bleed: u.bleed, corrode: u.corrode, root: u.root, mark: u.mark, chill: u.chill }
     }
     return Array.prototype.push.apply(ev, items)
   }
@@ -233,9 +234,9 @@ export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "cr
 const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "fortune", "runeearth", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
 const isTargetAt = (cs: CombatState, card: Card, h: Hex) => isEnemyAt(cs, h) || (hurtsCrystals(card) && isCrystalAt(cs, h))
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
-const hasUnitEffect = (card: Card) => card.effects.some((e) => ["hoard", "arsenal", "breach", "magnet", "ricochet", "dice", "hunt", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
+const hasUnitEffect = (card: Card) => card.effects.some((e) => ["chill", "icelance", "hoard", "arsenal", "breach", "magnet", "ricochet", "dice", "hunt", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
 
-const ENEMY_FX = new Set(["hoard", "arsenal", "breach", "magnet", "ricochet", "dice", "hunt", "tremor", "aftershock", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "weaken", "inferno", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
+const ENEMY_FX = new Set(["chill", "icelance", "hoard", "arsenal", "breach", "magnet", "ricochet", "dice", "hunt", "tremor", "aftershock", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "weaken", "inferno", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
 const COST_FX = new Set(["selfdmg", "corrupt"])
 
 export function needsEnemyInArea(card: Card): boolean {
@@ -1488,6 +1489,15 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "bleed":
         for (const u of alive) afflict(c, u, "bleed", e.n)
         break
+      case "chill":
+        for (const u of alive) afflict(c, u, "chill", e.n)
+        break
+      case "icelance":
+        for (const u of alive) {
+          if (u.stun > 0) c.fxNote = { fr: "×2 sur un ennemi gelé", en: "×2 on a frozen enemy" }
+          dealtTotal += damage(c, u, hitN(e.n) * (u.stun > 0 ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        }
+        break
       case "frenzy":
         for (const u of alive) {
           const fz = Math.floor((hero.maxHp - hero.hp) / 5)
@@ -2730,6 +2740,18 @@ function afflict(c: Ctx, u: Unit, s: Affliction, n: number, chained = false): vo
   if (u.hp <= 0 || n <= 0) return
   if (s === "burn" || s === "fracture") {
     addStatus(c, u, s, n)
+    return
+  }
+  if (s === "chill") {
+    const need = hasPerk(c.cs, "frost") ? 2 : 3
+    u.chill = (u.chill ?? 0) + n
+    c.ev.push({ t: "text", at: u.pos, text: { fr: `Givre ${u.chill}/${need}`, en: `Frost ${u.chill}/${need}` } })
+    if (u.chill >= need) {
+      u.chill -= need
+      u.stun = Math.max(u.stun, 1)
+      c.ev.push({ t: "text", at: u.pos, text: { fr: "Gelé !", en: "Frozen!" } })
+      clog(c, toneFor(c.cs, u, false), (l) => (l === "fr" ? `${unitName(c.cs, u, l)} est gelé et passera son tour.` : `${unitName(c.cs, u, l)} is frozen and will skip its turn.`))
+    }
     return
   }
   if (s === "bleed") u.bleed = (u.bleed ?? 0) + n

@@ -239,6 +239,11 @@ export function heroPix(seed: number, aspects: string[]): Pix {
         set(0, 8, C.ACC)
         set(15, 8, C.ACC)
         break
+      case "frost":
+        set(1, 1, C.ACC)
+        set(14, 1, C.ACC)
+        sym(armX, Math.min(14, torsoTop + 3), C.PAPER)
+        break
       case "quake":
         for (let x = 1; x < N - 1; x += 2) if (!get(x, 15)) set(x, 15, C.SHADOW)
         for (let y = torsoTop; y <= torsoBot; y++) if (get(7, y) && y % 3 === 0) set(7, y, C.INK)
@@ -873,6 +878,7 @@ const ASPECT_GLYPHS: Record<string, string[]> = {
   aim: ["...#...", ".##.##.", ".#...#.", "##.#.##", ".#...#.", ".##.##.", "...#..."],
   rune: ["...#...", "..#.#..", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#."],
   quake: ["...#...", "..##.#.", "#.##.#.", "#######", "..#.##.", "..#.#..", "....#.."],
+  frost: ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
 }
 
 export function aspectTexture(aspect: string, dim = false): Texture | null {

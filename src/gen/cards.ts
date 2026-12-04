@@ -67,6 +67,8 @@ type ScalKey =
   | "breach"
   | "arsenal"
   | "hoard"
+  | "chill"
+  | "icelance"
 
 interface Scal {
   s: ScalKey
@@ -94,7 +96,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
 
-const UNIT_EFFECTS = new Set(["dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach", "arsenal", "hoard"])
+const UNIT_EFFECTS = new Set(["chill", "icelance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach", "arsenal", "hoard"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -188,6 +190,8 @@ const UNIT_COST: Record<ScalKey, number> = {
   breach: 1.3,
   arsenal: 1.25,
   hoard: 1.3,
+  chill: 2.2,
+  icelance: 1.4,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -440,6 +444,9 @@ export const FX_DEFS: FxDef[] = [
   { id: "shockwave", aspect: "quake", kind: "attack", main: { targets: ["beam", "arc"], specs: () => [S("dmg", 1)] } },
   { id: "tremor", aspect: "quake", kind: "attack", main: { targets: ["arc", "nova", "area"], specs: () => [S("tremor", 1)] } },
   { id: "aftershock", aspect: "quake", kind: "attack", rider: { needs: "dmg", spec: () => S("aftershock", 0.35, 1, 4) } },
+  { id: "frost", aspect: "frost", kind: "attack", main: { targets: ["ranged", "arc", "line"], specs: () => [S("dmg", 0.6), S("chill", 0.4, 1, 2)] }, rider: { needs: "unit", spec: () => S("chill", 0.35, 1, 1) } },
+  { id: "blizzard", aspect: "frost", kind: "skill", main: { targets: ["nova", "area"], specs: () => [S("chill", 1, 1, 2), S("block", 1, 0)], costs: [1, 2] } },
+  { id: "icelance", aspect: "frost", kind: "attack", main: { targets: ["ranged", "line", "beam"], specs: () => [S("icelance", 1)] } },
   { id: "waltz", aspect: "choir", kind: "attack", main: { targets: ["self"], specs: () => [S("waltz", 1)], costs: [1, 2] } },
   { id: "magnet", aspect: "thunder", kind: "attack", main: { targets: ["ranged", "area"], specs: () => [S("magnet", 1)], costs: [1, 2] } },
   { id: "ricochet", aspect: "chance", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("ricochet", 1)] } },

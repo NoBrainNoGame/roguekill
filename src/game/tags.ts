@@ -74,6 +74,7 @@ const ARCH_GROUP: Record<string, string> = {
   mark: "status", bribe: "control",
   trap: "terrain", bomb: "terrain",
   tremor: "attack",
+  chill: "status", icelance: "attack",
   waltz: "control", magnet: "control", dice: "control",
   ricochet: "attack", hunt: "attack", breach: "attack",
   rewind: "control",

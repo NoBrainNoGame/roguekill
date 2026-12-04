@@ -161,6 +161,8 @@ const FX: Dict = {
   silence: L("Silence", "Silence"),
   silver: L("Argent {n}", "Silver {n}"),
   moontide: L("Marée lunaire {n}", "Moontide {n}"),
+  chill: L("Givre {n}", "Frost {n}"),
+  icelance: L("Lance de glace {n}", "Ice lance {n}"),
   eclipse: L("Éclipse", "Eclipse"),
   moonward: L("Garde lunaire {n}", "Moonward {n}"),
   coin: L("Pile ou face {n}", "Coin flip {n}"),
@@ -399,6 +401,8 @@ export const KEYWORDS: Record<string, Loc> = {
   crescendo: L("Crescendo : remplit une case de la jauge de timing sans bouger (peut déclencher le réajustement ennemi).", "Crescendo: fills one cell of the timing gauge without moving (may trigger the enemy re-aim)."),
   silence: L("Silence : étourdit tous les ennemis adjacents et vide ta jauge de timing.", "Silence: stuns every adjacent enemy and empties your timing gauge."),
   silver: L("Phases de la lune : nouvelle, croissante, pleine, décroissante, une par tour. Argent X : X dégâts, doublés à la pleine lune.", "Moon phases: new, waxing, full, waning, one per turn. Silver X: X damage, doubled at full moon."),
+  chill: L("Givre X : ajoute X Givre. À 3 Givre, l'ennemi est gelé et passe son tour.", "Frost X: adds X Frost. At 3 Frost, the enemy freezes and skips its turn."),
+  icelance: L("Lance de glace X : X dégâts, doublés sur un ennemi gelé.", "Ice lance X: X damage, doubled against a frozen enemy."),
   moontide: L("Marée lunaire X : repousse de X à la lune croissante ou pleine, attire de X à la nouvelle lune ou décroissante.", "Moontide X: pushes X at waxing or full moon, pulls X at new or waning moon."),
   eclipse: L("Éclipse : passe à la nouvelle lune et annule les tirs, bombardements et malédictions ennemis prévus.", "Eclipse: jumps to the new moon and cancels the enemies' planned shots, lobs and curses."),
   moonward: L("Garde lunaire X : X Armure, doublée à la nouvelle lune.", "Moonward X: X Block, doubled at new moon."),
@@ -527,6 +531,8 @@ export const FX_NAME: Record<string, Loc> = {
   silence: L("Silence", "Silence"),
   silver: L("Argent", "Silver"),
   moontide: L("Marée lunaire", "Moontide"),
+  chill: L("Givre", "Frost"),
+  icelance: L("Lance de glace", "Ice lance"),
   eclipse: L("Éclipse", "Eclipse"),
   moonward: L("Garde lunaire", "Moonward"),
   bloodlet: L("Saignée", "Bloodletting"),
@@ -563,6 +569,8 @@ export const FX_NAME: Record<string, Loc> = {
   hoard: L("Magot", "Hoard"),
   aftershock: L("Réplique sismique", "Aftershock"),
   quake: L("Onde de choc", "Shockwave"),
+  frost: L("Trait de givre", "Frost bolt"),
+  blizzard: L("Blizzard", "Blizzard"),
   shockwave: L("Rayon sismique", "Seismic beam"),
   wave: L("Vague", "Wave"),
   shadowstep: L("Pas de l'ombre", "Shadowstep"),
@@ -597,6 +605,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   aim: L("Atout Œil de lynx : tes coups au-delà de 3 cases infligent +1 par case supplémentaire.", "Hawkeye perk: your hits beyond 3 cells deal +1 per extra cell."),
   rune: L("Atout Arcane : la Quintessence ne demande que 3 éléments différents.", "Arcane perk: Quintessence needs only 3 different elements."),
   quake: L("Atout Épicentre : tes cartes de zone (arc, nova, rayon, explosion) infligent +1 dégât par ennemi dans la zone. Une carte de zone qui n'inflige pas de dégâts te donne +1 Puissance par ennemi dans la zone.", "Epicenter perk: your area cards (arc, nova, beam, blast) deal +1 damage per enemy in the area. An area card that deals no damage grants +1 Power per enemy in the area instead."),
+  frost: L("Atout Hiver : 2 Givre suffisent pour geler.", "Winter perk: 2 Frost are enough to freeze."),
   hunger: L("Atout Vorace : chaque ennemi tué te donne +1 Festin (+1 dégât à toutes tes attaques ce combat).", "Voracious perk: each enemy killed grants +1 Feast (+1 damage to all your attacks this combat)."),
 }
 
@@ -621,6 +630,7 @@ export const ASPECT_DESC: Record<string, Loc> = {
   aim: L("Visée : frapper de loin. Tir précis plus fort avec la distance, flèches qui traversent les rangs et tirs de recul pour garder ses distances.", "Aim: strike from afar. Snipes that grow with distance, arrows that pierce through ranks and recoil shots to keep your distance."),
   rune: L("Rune : combiner les éléments. Feu, eau, terre et air ont chacun leur effet ; et marquent le terrain (brasier, eau, racines, poussée) ; réunis dans un même tour, ils déclenchent une Quintessence.", "Rune: combine the elements. Fire, water, earth and air each have their effect; and mark the battlefield (pyre, water, roots, push); gathered in one turn, they trigger a Quintessence."),
   quake: L("Séisme : frapper large. Arcs, novas, rayons et explosions, plus forts quand la zone est pleine ; Secousse fracture tout ce qu'elle touche et Réplique blesse les ennemis tout autour.", "Quake: hit wide. Arcs, novas, beams and blasts, stronger when the area is packed; Tremor fractures everything it hits and Aftershock hurts enemies all around."),
+  frost: L("Givre : geler l'ennemi. Accumule le Givre pour le figer un tour, puis brise-le à la Lance de glace.", "Frost: freeze the enemy. Stack Frost to lock it for a turn, then shatter it with an Ice lance."),
   neutral: L("Neutre : cartes de base, sans lignée. Elles ne déclenchent pas les reliques liées à une lignée.", "Neutral: basic cards with no lineage. They do not trigger lineage relics."),
 }
 
