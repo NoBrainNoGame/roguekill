@@ -3265,6 +3265,7 @@ export function resetTurn(run: RunState): boolean {
   const snap = JSON.parse(cs.snapshot)
   const restored: CombatState = snap.cs
   restored.resetAvailable = false
+  restored.bossIntro = cs.bossIntro
   restored.snapshot = cs.snapshot
   run.combat = restored
   run.consumables = snap.consumables
