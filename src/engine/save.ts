@@ -1,4 +1,4 @@
-import { type MetaState, migrateMeta, newMeta } from "../game/meta"
+import { type MetaState, migrateMeta, newMeta, newMetaSeed } from "../game/meta"
 import type { Lang, RunState } from "../game/types"
 
 export interface Settings {
@@ -52,11 +52,14 @@ export const loadRun = () => {
 }
 export const saveRun = (r: RunState | null) => write(K_RUN, r)
 export const loadMeta = (): MetaState => {
-  const m = { ...newMeta(), ...(read<MetaState>(K_META) ?? {}) }
+  const raw = read<MetaState>(K_META)
+  const m = { ...newMeta(), ...(raw ?? {}) }
+  if (!m.seed) m.seed = newMetaSeed()
   m.unlocked = m.unlocked.map((u) => (u === "hero:fourth" ? "hero:triple" : u))
   migrateMeta(m)
   for (const p of m.pantheon ?? []) migrateHolder(p as unknown as Parameters<typeof migrateHolder>[0])
   m.unlocked = m.unlocked.filter((u) => u !== "aspect:rift")
+  if (raw && !raw.seed) write(K_META, m)
   return m
 }
 export const saveMeta = (m: MetaState) => write(K_META, m)

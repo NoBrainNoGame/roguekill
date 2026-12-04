@@ -10,11 +10,9 @@ import {
   ADV_TERRAINS,
   ADV_TRAITS,
   ADV_TRIGGERS,
-  aspectKillThreshold,
   BOSS_FIRST_INSIGHT,
   BOSS_REPEAT_INSIGHT,
   aspectUnlockedIn,
-  ASPECT_ORDER,
   BASE_BEHAVIORS,
   BASE_TERRAINS,
   BASE_TRAITS,
@@ -172,23 +170,23 @@ function progressTab(c: Container): number {
   y = section(c, y, t("cxSecLineages"), [aspOk, ALL_ASPECTS.length])
   const cols = 3
   const gw = Math.floor((W - 24 - (cols - 1) * 6) / cols)
-  ASPECT_ORDER.forEach((a, i) => {
+  ALL_ASPECTS.forEach((a, i) => {
     const ok = aspectUnlockedIn(u, a)
     const cell = new Container()
     cell.addChild(box(gw, 40, { border: ok ? palette.accent : SHADOW }))
     const name = txt(aspectName(a, lang), { size: 15, ax: 0.5, color: ok ? PAPER : DIM })
     name.position.set(gw / 2, 4)
-    const sub = txt(ok ? t("cxOk") : t("cxKillsAt", { n: aspectKillThreshold(i) }), { size: 12, ax: 0.5, color: ok ? palette.accent : GREY })
+    const sub = txt(ok ? t("cxOk") : t("cxLocked"), { size: 12, ax: 0.5, color: ok ? palette.accent : GREY })
     sub.position.set(gw / 2, 22)
     cell.addChild(name, sub)
     cell.position.set(12 + (i % cols) * (gw + 6), y + Math.floor(i / cols) * 46)
     press(cell, { tap: () => inspectAspect(a), long: () => inspectAspect(a) })
     c.addChild(cell)
   })
-  y += Math.ceil(ASPECT_ORDER.length / cols) * 46 + 4
-  const na = nextAspectByKills(u)
+  y += Math.ceil(ALL_ASPECTS.length / cols) * 46 + 4
+  const na = nextAspectByKills(meta)
   if (na) {
-    y = para(c, y, t("cxNextAspect", { a: aspectName(na.aspect, lang), n: na.at }), { color: palette.accent, size: 16 })
+    y = para(c, y, t("cxNextAspect", { n: na.at }), { color: palette.accent, size: 16 })
     y = bar(c, y, meta.kills, na.at)
   } else y = para(c, y, t("cxAllAspects"), { color: palette.accent })
   y = para(c, y, t("cxHowKills"), { color: GREY, size: 14 })
@@ -238,20 +236,19 @@ function progressTab(c: Container): number {
 
   const done = PACKS.filter((p) => packDone(u, p)).length
   y = section(c, y, t("codex"), [done, PACKS.length])
-  const next = nextPack(u)
+  const next = nextPack(meta)
   if (next) {
-    y = para(c, y, `${t("cxNext")} : ${next.name[lang]}`, { color: palette.accent, size: 16 })
+    y = para(c, y, t("cxNextRandom"), { color: palette.accent, size: 16 })
     y = bar(c, y, meta.insight ?? 0, revealCost(u))
   } else y = para(c, y, t("cxAllDone"), { color: palette.accent })
   y = para(c, y, t("cxHow"), { color: GREY, size: 14 })
   y += 6
   PACKS.forEach((p: Pack, i) => {
     const ok = packDone(u, p)
-    const isNext = p === next
     const needs = (p.aspects ?? []).filter((a) => !aspectUnlockedIn(u, a))
-    y = framed(c, y, ok ? palette.accent : isNext ? PAPER : SHADOW, (inner) => {
+    y = framed(c, y, ok ? palette.accent : SHADOW, (inner) => {
       const lockNote = !ok && needs.length ? ` — ${t("cxNeedsAspect", { a: needs.map((a) => aspectName(a, lang)).join(", ") })}` : ""
-      let yy = rowText(inner, 6, `${i + 1}. ${ok || isNext ? p.name[lang] : t("cxLocked")}${lockNote}`, { size: 16, color: ok ? palette.accent : isNext ? PAPER : DIM })
+      let yy = rowText(inner, 6, `${i + 1}. ${ok ? p.name[lang] : t("cxLocked")}${lockNote}`, { size: 16, color: ok ? palette.accent : DIM })
       if (ok) for (const id of p.items) yy = rowText(inner, yy, "• " + itemLabel(id, lang), { size: 14, color: GREY, x: 14 })
       return yy
     })

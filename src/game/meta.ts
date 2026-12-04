@@ -16,6 +16,7 @@ export interface MetaState {
   depth?: number
   victories?: number
   bossWins?: Record<string, number>
+  seed?: number
 }
 
 export const BASE_ASPECTS: Aspect[] = BASE_ASPECT_LIST
@@ -61,7 +62,11 @@ export const UNLOCKS: Unlock[] = [
 ]
 
 export function newMeta(): MetaState {
-  return { version: 4, unlocked: [], runs: 0, wins: 0, bestAct: 0, kills: 0, history: [], insight: 0 }
+  return { version: 4, unlocked: [], runs: 0, wins: 0, bestAct: 0, kills: 0, history: [], insight: 0, seed: newMetaSeed() }
+}
+
+export function newMetaSeed(): number {
+  return (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1
 }
 
 export function unlockedAspects(unlocked: string[]): Aspect[] {

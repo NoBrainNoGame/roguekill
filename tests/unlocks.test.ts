@@ -12,9 +12,22 @@ describe("aspects by kills", () => {
     const gaps = steps.map((v, i) => v - (steps[i - 1] ?? 0))
     for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeGreaterThanOrEqual(gaps[i - 1])
     expect(gaps[gaps.length - 1] / gaps[1]).toBeLessThan(2.5)
-    const meta = newMeta()
+    const meta = { ...newMeta(), seed: undefined }
     meta.kills = steps[1]
     expect(applyKills(meta)).toEqual(["void", "ember"])
+  })
+
+  it("each player unlocks lineages and revelations in their own order", () => {
+    const orders = new Set<string>()
+    const packs = new Set<string>()
+    for (let s = 1; s <= 12; s++) {
+      const m = { ...newMeta(), seed: s * 7919, kills: aspectKillThreshold(2) }
+      orders.add(applyKills(m).join(","))
+      expect(m.unlocked.filter((u) => u.startsWith("aspect:")).length).toBe(3)
+      packs.add(nextPack(m)!.id)
+    }
+    expect(orders.size).toBeGreaterThan(6)
+    expect(packs.size).toBeGreaterThan(1)
   })
 })
 
@@ -31,26 +44,26 @@ describe("progressive unlocks", () => {
   })
 
   it("revelations unlock packs in order and runs earn insight", () => {
-    const meta = newMeta()
-    expect(nextPack(meta.unlocked)!.id).toBe("p-tools")
+    const meta = { ...newMeta(), seed: undefined }
+    expect(nextPack(meta)!.id).toBe("p-tools")
     const got = applyInsight(meta, revealCost(meta.unlocked))
     expect(got.map((p) => p.id)).toEqual(["p-tools"])
     expect(meta.unlocked).toContain("fx:move")
     for (const a of ALL_ASPECTS) meta.unlocked.push(`aspect:${a}`)
     applyInsight(meta, 10_000)
-    expect(nextPack(meta.unlocked)).toBeNull()
+    expect(nextPack(meta)).toBeNull()
     expect(PACKS.every((p) => meta.unlocked.includes(p.id))).toBe(true)
     const run = newRun(5, newMeta())
     chooseHero(run, run.heroChoices![0])
     run.step = 4
-    const m2 = newMeta()
+    const m2 = { ...newMeta(), seed: undefined }
     const fresh = recordRun(m2, run, false)
     expect(run.insight!.total).toBe(4)
     expect(fresh).toContain("p-tools")
   })
 
   it("old profiles get revelations for the runs they already played", () => {
-    const m = { ...newMeta(), version: 1, runs: 5 }
+    const m = { ...newMeta(), version: 1, runs: 5, seed: undefined }
     migrateMeta(m)
     expect(m.version).toBe(4)
     expect(m.unlocked).toContain("aspect:forge")

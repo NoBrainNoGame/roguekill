@@ -1,6 +1,6 @@
 import { showCombatLog, showVessel } from "../ui/vessel"
 import { itemLabel, scrollPanel, showCodex } from "../ui/codex"
-import { allPacks, nextPack, type Pack, revealCost } from "../game/unlocks"
+import { allPacks, nextPack, type Pack, PACKS, revealCost } from "../game/unlocks"
 import { DEPTH_MODS, depthLines, MAX_DEPTH } from "../game/depth"
 import { BlurFilter, ColorMatrixFilter, Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
@@ -14,7 +14,7 @@ import { recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/m
 import { accentHue, chooseHero, newRun, rerollHero } from "../game/run"
 import { ASPECT_PERK, aspectName, cardText, relicText } from "../game/text"
 import { computeMods } from "../game/mods"
-import type { Aspect, Card, HeroDef, Legacy, Loc } from "../game/types"
+import { ALL_ASPECTS, type Aspect, type Card, type HeroDef, type Legacy, type Loc } from "../game/types"
 import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/palette"
 import { heroTexture, potionTex, relicTex, speciesTexture } from "../gfx/sprites"
@@ -731,17 +731,19 @@ export class RevealScene extends Scene {
     this.root.addChild(title)
     const fresh = run?.newUnlocks ?? []
     const packs = fresh.map((id) => allPacks().find((p) => p.id === id)).filter((p): p is Pack => !!p)
-    const feats: { name: Loc; sub?: string }[] = fresh.map((id) => UNLOCKS.find((u) => u.id === id)).filter((u): u is (typeof UNLOCKS)[number] => !!u).map((u) => ({ name: u.name }))
+    const feats: { name: Loc; sub?: string; aspect?: Aspect }[] = fresh.map((id) => UNLOCKS.find((u) => u.id === id)).filter((u): u is (typeof UNLOCKS)[number] => !!u).map((u) => ({ name: u.name }))
     for (const id of fresh) {
       if (id.startsWith("aspect:")) {
         const a = id.slice(7) as Aspect
-        feats.push({ name: { fr: tFor("revealAspect", "fr", { a: aspectName(a, "fr") }), en: tFor("revealAspect", "en", { a: aspectName(a, "en") }) }, sub: ASPECT_PERK[a][lang] })
+        feats.push({ name: { fr: tFor("revealAspect", "fr", { a: aspectName(a, "fr") }), en: tFor("revealAspect", "en", { a: aspectName(a, "en") }) }, sub: ASPECT_PERK[a][lang], aspect: a })
       } else if (id.startsWith("depth:")) {
         const n = Number(id.slice(6))
         feats.push({ name: { fr: tFor("depthUnlocked", "fr", { n }), en: tFor("depthUnlocked", "en", { n }) }, sub: DEPTH_MODS[n - 1][lang] })
       } else if (id === "pantheon") feats.push({ name: { fr: tFor("revealPantheon", "fr"), en: tFor("revealPantheon", "en") }, sub: "" })
     }
     const appear: Container[] = []
+    const rolls: { at: number; head: ReturnType<typeof txt>; real: string; fake: () => string; hide: Container[] }[] = []
+    const spinRng = new Rng(seedFrom("roll", run?.seed ?? 0, G.meta.runs))
     scrollPanel(this.root, 80, G.H - 130, (c) => {
       let y = 0
       const ins = run?.insight
@@ -763,9 +765,9 @@ export class RevealScene extends Scene {
         }
         y += 8
       }
-      const nextP = nextPack(G.meta.unlocked)
+      const nextP = nextPack(G.meta)
       if (nextP) {
-        const nl = txt(`${t("cxNext")} : ${nextP.name[lang]}`, { size: 16, color: PAPER, wrap: W - 32 })
+        const nl = txt(t("cxNextRandom"), { size: 16, color: PAPER, wrap: W - 32 })
         nl.position.set(16, y)
         c.addChild(nl)
         y += nl.height + 4
@@ -793,12 +795,15 @@ export class RevealScene extends Scene {
         head.position.set(10, 8)
         let bh = head.height + 16
         box1.addChild(head)
+        const hide: Container[] = []
         if (f.sub) {
           const st = txt(f.sub, { size: 15, color: PAPER, wrap: W - 52, lineHeight: 14 })
           st.position.set(10, head.height + 10)
           box1.addChild(st)
+          hide.push(st)
           bh += st.height + 4
         }
+        if (f.aspect) rolls.push({ at: appear.length, head, real: head.text, fake: () => tFor("revealAspect", lang, { a: aspectName(spinRng.pick(ALL_ASPECTS), lang) }), hide })
         box1.addChildAt(box(W - 32, bh, { border: palette.accent }), 0)
         box1.position.set(16, y)
         c.addChild(box1)
@@ -811,10 +816,14 @@ export class RevealScene extends Scene {
         head.position.set(10, 8)
         card.addChild(head)
         let hh = 8 + head.height + 4
+        const hide: Container[] = []
+        const pool = p.id.startsWith("v-") ? allPacks().filter((x) => x.id.startsWith("v-")) : PACKS
+        rolls.push({ at: appear.length, head, real: head.text, fake: () => `${t("revealNew")} ${spinRng.pick(pool).name[lang]}`, hide })
         for (const id of p.items) {
           const it = txt("• " + itemLabel(id, lang), { size: 15, color: PAPER, wrap: W - 56, lineHeight: 14 })
           it.position.set(14, hh)
           card.addChild(it)
+          hide.push(it)
           hh += it.height + 2
         }
         hh += 8
@@ -844,6 +853,24 @@ export class RevealScene extends Scene {
         ]),
       )
     })
+    const roll = rolls.length ? this.startRoulette(`u:${run?.seed ?? 0}:${G.meta.runs}`) : null
+    if (roll)
+      for (const r of rolls)
+        roll.custom(
+          560 + r.at * 220 + 900,
+          () => {
+            if (r.head.destroyed) return
+            r.head.text = r.fake()
+            r.head.alpha = 0.6
+            for (const h of r.hide) h.visible = false
+          },
+          () => {
+            if (r.head.destroyed) return
+            r.head.text = r.real
+            r.head.alpha = 1
+            for (const h of r.hide) h.visible = true
+          },
+        )
     const again = button(t("newRun"), 220, 46, () => {
       G.run = newRun(Math.floor(Math.random() * 2 ** 31), G.meta)
       this.go()

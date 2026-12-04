@@ -1,3 +1,4 @@
+import { Rng } from "../engine/rng"
 import { BOSS_MECH } from "./text"
 import type { Aspect, Behavior, Loc, RunState, Terrain, Trait, Trigger } from "./types"
 
@@ -88,22 +89,32 @@ export function aspectKillThreshold(i: number): number {
   return Math.round(5 * Math.pow(i + 1, 1.45))
 }
 
-export function nextAspectByKills(unlocked: string[]): { aspect: Aspect; at: number } | null {
-  for (let i = 0; i < ASPECT_ORDER.length; i++) {
-    if (!unlocked.includes(`aspect:${ASPECT_ORDER[i]}`)) return { aspect: ASPECT_ORDER[i], at: aspectKillThreshold(i) }
-  }
-  return null
+export interface OrderMeta {
+  unlocked: string[]
+  seed?: number
 }
 
-export function applyKills(meta: { unlocked: string[]; kills: number }): Aspect[] {
+const seeded = <T>(arr: readonly T[], seed: number | undefined, salt: number): T[] => (seed ? new Rng((seed ^ salt) >>> 0).shuffle([...arr]) : [...arr])
+
+export const aspectOrder = (seed?: number): Aspect[] => seeded(ASPECT_ORDER, seed, 0x51a7)
+export const packOrder = (seed?: number): Pack[] => seeded(PACKS, seed, 0x9e37)
+export const victoryOrder = (seed?: number): Pack[] => seeded(VICTORY_PACKS, seed, 0x7f4a)
+
+export function nextAspectByKills(meta: OrderMeta): { aspect: Aspect; at: number } | null {
+  const order = aspectOrder(meta.seed)
+  const got = order.filter((a) => meta.unlocked.includes(`aspect:${a}`)).length
+  const a = order.find((x) => !meta.unlocked.includes(`aspect:${x}`))
+  return a ? { aspect: a, at: aspectKillThreshold(got) } : null
+}
+
+export function applyKills(meta: OrderMeta & { kills: number }): Aspect[] {
   const out: Aspect[] = []
-  ASPECT_ORDER.forEach((a, i) => {
-    const id = `aspect:${a}`
-    if (!meta.unlocked.includes(id) && meta.kills >= aspectKillThreshold(i)) {
-      meta.unlocked.push(id)
-      out.push(a)
-    }
-  })
+  for (;;) {
+    const n = nextAspectByKills(meta)
+    if (!n || meta.kills < n.at) break
+    meta.unlocked.push(`aspect:${n.aspect}`)
+    out.push(n.aspect)
+  }
   return out
 }
 
@@ -116,8 +127,8 @@ export const VICTORY_PACKS: Pack[] = [
   { id: "v-6", name: L("Trophée : la fournaise", "Trophy: the inferno"), aspects: ["ember", "crystal"], items: ["fx:inferno"] },
 ]
 
-export function applyVictory(meta: { unlocked: string[] }): Pack | null {
-  const p = VICTORY_PACKS.find((v) => !packDone(meta.unlocked, v) && packAvailable(meta.unlocked, v))
+export function applyVictory(meta: OrderMeta): Pack | null {
+  const p = victoryOrder(meta.seed).find((v) => !packDone(meta.unlocked, v) && packAvailable(meta.unlocked, v))
   if (!p) return null
   for (const id of [p.id, ...p.items]) if (!meta.unlocked.includes(id)) meta.unlocked.push(id)
   return p
@@ -143,8 +154,8 @@ export function syncPacks(meta: { unlocked: string[] }): void {
 
 export const packAvailable = (unlocked: string[], p: Pack) => (p.aspects ?? []).every((a) => aspectUnlockedIn(unlocked, a))
 
-export function nextPack(unlocked: string[]): Pack | null {
-  return PACKS.find((p) => !packDone(unlocked, p) && packAvailable(unlocked, p)) ?? null
+export function nextPack(meta: OrderMeta): Pack | null {
+  return packOrder(meta.seed).find((p) => !packDone(meta.unlocked, p) && packAvailable(meta.unlocked, p)) ?? null
 }
 
 export function revealCost(unlocked: string[]): number {
@@ -183,11 +194,11 @@ export function runInsight(run: RunState, won: boolean, bossWins: Record<string,
   return { total: parts.reduce((s, p) => s + p.n, 0), parts }
 }
 
-export function applyInsight(meta: { unlocked: string[]; insight?: number }, gained: number): Pack[] {
+export function applyInsight(meta: OrderMeta & { insight?: number }, gained: number): Pack[] {
   meta.insight = (meta.insight ?? 0) + gained
   const out: Pack[] = []
   for (;;) {
-    const p = nextPack(meta.unlocked)
+    const p = nextPack(meta)
     if (!p) break
     const cost = revealCost(meta.unlocked)
     if (meta.insight < cost) break
