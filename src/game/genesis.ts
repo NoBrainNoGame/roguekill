@@ -1,26 +1,23 @@
 import { Rng } from "../engine/rng"
-import { BALANCE } from "./balance"
 import { cardHasAspect, type Aspect, type Card, type HeroDef, type Loc, type PantheonEntry } from "./types"
 import type { TplDesc } from "../gen/cards"
 import { heroBasics, heroPassive, padSignatures, signatureCard } from "../gen/heroes"
 import { generateConsumable } from "../gen/items"
 import { heroName } from "../gen/lexicon"
 
-export type Gene = "look" | "lineages" | "hp" | "passive" | "deck" | "consumable"
+export type Gene = "lineages" | "passive" | "deck" | "consumable"
 export type GeneSrc = "a" | "b" | "fuse" | "rand"
 
-export const GENES: Gene[] = ["look", "lineages", "hp", "passive", "deck", "consumable"]
+export const GENES: Gene[] = ["lineages", "passive", "deck", "consumable"]
 
 export const GENE_SOURCES: Record<Gene, GeneSrc[]> = {
-  look: ["a", "b", "fuse", "rand"],
   lineages: ["a", "b", "fuse", "rand"],
-  hp: ["a", "b", "fuse", "rand"],
   passive: ["a", "b", "rand"],
   deck: ["a", "b", "fuse", "rand"],
   consumable: ["a", "b", "rand"],
 }
 
-export const DEFAULT_GENES: Record<Gene, GeneSrc> = { look: "fuse", lineages: "fuse", hp: "fuse", passive: "a", deck: "fuse", consumable: "a" }
+export const DEFAULT_GENES: Record<Gene, GeneSrc> = { lineages: "fuse", passive: "a", deck: "fuse", consumable: "a" }
 
 export interface Parent {
   name: Loc
@@ -47,14 +44,6 @@ export interface BreedOpts {
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x))
 
-function fuseName(a: Loc, b: Loc): Loc {
-  const part = (s: string): [string, string] => {
-    const i = s.indexOf(", ")
-    return i < 0 ? [s, s] : [s.slice(0, i), s.slice(i + 2)]
-  }
-  return { fr: `${part(a.fr)[0]}, ${part(b.fr)[1]}`, en: `${part(a.en)[0]}, ${part(b.en)[1]}` }
-}
-
 function interleave<T>(x: T[], y: T[]): T[] {
   const out: T[] = []
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
@@ -76,6 +65,10 @@ function lineageCard(p: Parent, a: Aspect): Card | null {
   return own.find((c) => c.rarity === "common") ?? own[0] ?? null
 }
 
+export function defaultGenes(a: Parent, b: Parent): Record<Gene, GeneSrc> {
+  return { ...DEFAULT_GENES, consumable: a.consumable ? "a" : b.consumable ? "b" : "rand" }
+}
+
 export function breedHero(rng: Rng, a: Parent, b: Parent, genes: Record<Gene, GeneSrc>, o: BreedOpts): HeroDef {
   const aspects = breedLineages(rng.fork("lineages"), a.aspects, b.aspects, genes.lineages, o.count, o.pool)
   const pick = <T>(src: GeneSrc, x: T, y: T): T => (src === "b" ? y : x)
@@ -89,10 +82,10 @@ export function breedHero(rng: Rng, a: Parent, b: Parent, genes: Record<Gene, Ge
   const passiveUid = o.uid()
   const fromParent = genes.passive === "rand" ? null : pick(genes.passive, a.passive, b.passive)
   const passive = fromParent ? { ...clone(fromParent), uid: passiveUid } : heroPassive(rng.fork("passive"), aspects, o.families, deck, passiveUid, rng.chance(0.25), o.unlocked)
-  const maxHp = genes.hp === "rand" ? rng.fork("hp").int(BALANCE.heroHp[0], BALANCE.heroHp[1]) : genes.hp === "fuse" ? Math.round((a.maxHp + b.maxHp) / 2) : pick(genes.hp, a.maxHp, b.maxHp)
+  const maxHp = Math.max(a.maxHp, b.maxHp)
   const look = rng.fork("look")
-  const name = genes.look === "rand" ? heroName(look, aspects) : genes.look === "fuse" ? fuseName(a.name, b.name) : pick(genes.look, a.name, b.name)
-  const sprite = genes.look === "rand" ? Math.floor(look.next() * 2 ** 31) : genes.look === "fuse" ? Math.imul(a.sprite ^ (b.sprite >>> 3), 2654435761) >>> 1 : pick(genes.look, a.sprite, b.sprite)
+  const name = heroName(look, aspects)
+  const sprite = Math.floor(look.next() * 2 ** 31)
   const cons = genes.consumable === "rand" ? generateConsumable(rng.fork("cons"), o.uid()) : pick(genes.consumable, a.consumable, b.consumable)
   return { name: clone(name), sprite, aspects, maxHp, passive, deck, consumable: cons ? { ...clone(cons), uid: o.uid() } : null }
 }

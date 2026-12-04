@@ -11,7 +11,7 @@ import { buzz } from "../engine/haptics"
 import { Rng, seedFrom } from "../engine/rng"
 import { G, W, persist } from "../engine/services"
 import { chosenLineages, maxLineages, recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/meta"
-import { breedHero, DEFAULT_GENES, type Gene, GENE_SOURCES, GENES, type GeneSrc, type Parent, pantheonParent } from "../game/genesis"
+import { breedHero, DEFAULT_GENES, defaultGenes, type Gene, GENE_SOURCES, GENES, type GeneSrc, type Parent, pantheonParent } from "../game/genesis"
 import { nextUid } from "../game/mods"
 import { accentHue, chooseHero, newRun, rerollHero, rollHero } from "../game/run"
 import { ASPECT_PERK, aspectName, cardText, relicText } from "../game/text"
@@ -630,6 +630,7 @@ export class HeroSelectScene extends Scene {
     back.position.set(8, 8)
     this.root.addChild(back)
     const current: Parent = { ...run.heroChoices![0] }
+    const parents = (): [Parent, Parent] => [gen.sel.length === 2 ? pantheonParent(list[gen.sel[0]]) : current, pantheonParent(list[gen.sel[gen.sel.length - 1]])]
     const chips = (aspects: Aspect[], size = 15, maxW = W) => {
       const row = new Container()
       let x = 0
@@ -695,6 +696,7 @@ export class HeroSelectScene extends Scene {
       })
       const next = button(t("genesisNext"), W - 20, 48, () => {
         gen.edit = true
+        gen.genes = defaultGenes(...parents())
         run.genesisRoll ??= 0
         triggerGlitch(0.5, 160)
         this.rebuild()
@@ -703,13 +705,12 @@ export class HeroSelectScene extends Scene {
       this.root.addChild(next)
       return
     }
-    const a = gen.sel.length === 2 ? pantheonParent(list[gen.sel[0]]) : current
-    const b = pantheonParent(list[gen.sel[gen.sel.length - 1]])
+    const [a, b] = parents()
     let y = 46
-    const labels: Record<Gene, string> = { look: t("geneLook"), lineages: t("geneLineages"), hp: t("geneHp"), passive: t("genePassive"), deck: t("geneDeck"), consumable: t("geneConsumable") }
+    const labels: Record<Gene, string> = { lineages: t("geneLineages"), passive: t("genePassive"), deck: t("geneDeck"), consumable: t("geneConsumable") }
     const midW = 46
     const sideW = (W - 20 - midW - 12) / 2
-    const rowH = Math.max(58, Math.min(78, Math.floor((G.H - y - 72 - 132) / GENES.length)))
+    const rowH = Math.max(58, Math.min(104, Math.floor((G.H - y - 72 - 132) / GENES.length)))
     const cellH = rowH - 18
     const gene = (g: Gene, p: Parent, x: number, cy: number, src: GeneSrc) => {
       const on = gen.genes[g] === src
@@ -722,26 +723,36 @@ export class HeroSelectScene extends Scene {
       }
       const line = (s: string, o: { size?: number; color?: number } = {}) => txt(s, { size: o.size ?? 14, color: o.color ?? (on ? PAPER : 0xd8d4c8), wrap: inner, ay: 0.5, lineHeight: 13 })
       let inspectIt: (() => void) | undefined
-      if (g === "look") {
-        const sp = sprite(heroTexture(p.sprite, p.aspects), 1.5, 0.5, 0.5)
-        add(sp, 18)
-        const nm = txt(p.name[lang].split(",")[0], { size: 14, color: on ? PAPER : palette.accent, wrap: inner - 34, ay: 0.5 })
-        add(nm, 40)
-      } else if (g === "lineages") {
-        const ch = chips(p.aspects, 13, inner)
-        add(ch, 6, cellH / 2 - ch.height / 2)
-      } else if (g === "hp") {
-        add(line(`${t("hp")} ${p.maxHp}`, { size: 16 }))
+      if (g === "lineages") {
+        let cy2 = 6
+        for (const asp of p.aspects) {
+          const ch = aspectChip(asp, undefined, 13)
+          ch.eventMode = "none"
+          add(ch, 6, cy2)
+          cy2 += ch.height + 3
+        }
       } else if (g === "passive") {
-        add(line(p.passive ? p.passive.name[lang] : "—"))
+        const pt = txt(p.passive ? relicText(p.passive, lang) : "—", { size: 12, color: on ? PAPER : 0xd8d4c8, wrap: inner, lineHeight: 12 })
+        add(pt, 6, Math.max(4, cellH / 2 - pt.height / 2))
         if (p.passive) inspectIt = () => inspectRelic(p.passive!)
       } else if (g === "deck") {
-        add(line(`${t("deck")} ${p.deck.length}`, { size: 16 }))
+        const counts = new Map<string, number>()
+        for (const c of p.deck) {
+          const k = c.aspects?.length ? c.aspects.join("+") : c.aspect ?? "neutral"
+          counts.set(k, (counts.get(k) ?? 0) + 1)
+        }
+        const rows = [...counts].sort((x, y2) => y2[1] - x[1])
+        const lines = rows.map(([k, n]) => `${n} × ${k.split("+").map((x) => (x === "neutral" ? t("geneNeutral") : aspectName(x as Aspect, lang))).join(" + ")}`)
+        const dt = txt(lines.join("\n"), { size: 12, color: on ? PAPER : 0xd8d4c8, wrap: inner, lineHeight: 12 })
+        add(dt, 6, Math.max(4, cellH / 2 - dt.height / 2))
         inspectIt = () => showDeck(p.deck, `${p.name[lang]} — ${t("deck")}`)
       } else {
         add(line(p.consumable ? p.consumable.name[lang] : "—"))
         if (p.consumable) inspectIt = () => inspectConsumable(p.consumable!)
       }
+      const mask = new Graphics().rect(0, 0, sideW, cellH).fill(0xffffff)
+      cell.addChild(mask)
+      cell.mask = mask
       cell.position.set(x, cy)
       press(cell, {
         tap: () => {
