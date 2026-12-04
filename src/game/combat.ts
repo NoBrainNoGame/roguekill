@@ -2044,15 +2044,26 @@ export function useConsumable(cs: CombatState, run: RunState, uid: string, targe
 
 export function freeMoveTargets(cs: CombatState): Hex[] {
   if (cs.freeMoves <= 0 || cs.phase !== "player") return []
-  return neighbors(cs.hero.pos).filter((h) => canStand(cs, h))
+  return neighbors(cs.hero.pos).filter((h) => canStand(cs, h) || !!swappableAlly(cs, h))
+}
+
+function swappableAlly(cs: CombatState, h: Hex): Unit | undefined {
+  const a = (cs.allies ?? []).find((x) => x.hp > 0 && eq(x.pos, h))
+  const cell = cellAt(cs, h)
+  return a && cell && WALKABLE.has(cell.t) ? a : undefined
 }
 
 export function freeMove(cs: CombatState, run: RunState, to: Hex): GameEvent[] {
   if (!freeMoveTargets(cs).some((h) => eq(h, to))) return []
   const c = ctxOf(cs, run)
   const from = cs.hero.pos
+  const ally = swappableAlly(cs, to)
   cs.hero.pos = to
   cs.freeMoves -= 1
+  if (ally) {
+    ally.pos = from
+    c.ev.push({ t: "move", id: ally.id, path: [to, from] })
+  }
   c.ev.push({ t: "move", id: cs.hero.id, path: [from, to] })
   pyreAt(c, cs.hero, to)
   enteredWater(c, cs.hero)
@@ -3449,6 +3460,31 @@ function tuneAllies(c: Ctx): void {
   }
 }
 
+function pathToEnemy(cs: CombatState, from: Hex): Hex[] {
+  const near = (h: Hex) => cs.enemies.some((e) => e.hp > 0 && dist(e.pos, h) === 1)
+  if (near(from)) return [from]
+  const prev = new Map<string, Hex | null>([[key(from), null]])
+  let frontier = [from]
+  while (frontier.length) {
+    const next: Hex[] = []
+    for (const h of frontier) {
+      for (const n of neighbors(h)) {
+        const k = key(n)
+        if (prev.has(k) || !canStand(cs, n)) continue
+        prev.set(k, h)
+        if (near(n)) {
+          const path: Hex[] = [n]
+          for (let p = prev.get(k); p; p = prev.get(key(p))) path.unshift(p)
+          return path
+        }
+        next.push(n)
+      }
+    }
+    frontier = next
+  }
+  return [from]
+}
+
 function alliesAct(c: Ctx, only?: Unit): void {
   const cs = c.cs
   for (const a of only ? [only] : [...(cs.allies ?? [])]) {
@@ -3502,20 +3538,10 @@ function alliesAct(c: Ctx, only?: Unit): void {
         if (dist(cs.hero.pos, a.pos) <= 2 + lv) heal(c, cs.hero, p)
         break
       case "drone": {
-        const target = nearestEnemy(cs, a.pos)
-        if (!target) break
-        let pos = a.pos
-        const path: Hex[] = [pos]
-        for (let i = 0; i < 2 + lv && dist(pos, target.pos) > 1; i++) {
-          const next = neighbors(pos)
-            .filter((h) => canStand(cs, h))
-            .sort((x, y) => dist(x, target.pos) - dist(y, target.pos))[0]
-          if (!next || dist(next, target.pos) >= dist(pos, target.pos)) break
-          pos = next
-          path.push(pos)
-        }
+        if (!cs.enemies.some((e) => e.hp > 0)) break
+        const path = pathToEnemy(cs, a.pos).slice(0, 3 + lv)
         if (path.length > 1) {
-          a.pos = pos
+          a.pos = path[path.length - 1]
           c.ev.push({ t: "move", id: a.id, path })
         }
         const adj = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) === 1)

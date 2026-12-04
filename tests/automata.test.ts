@@ -65,6 +65,30 @@ describe("automatons", () => {
     expect(Math.abs(dest.q - decoy.pos.q) + Math.abs(dest.r - decoy.pos.r)).toBeLessThan(Math.abs(dest.q - cs.hero.pos.q) + Math.abs(dest.r - cs.hero.pos.r) + 1)
   })
 
+  it("a drone walks around walls toward the nearest enemy", () => {
+    const run = setup()
+    const cs = run.combat!
+    for (let r = 0; r <= 3; r++) cs.cells[key({ q: 2, r })].t = "rock"
+    cs.enemies = [enemy("e1", 7, 2)]
+    playCard(cs, run, summon("drone", 1), { q: 1, r: 2 })
+    endTurn(cs, run)
+    const d = cs.allies![0]
+    expect(d.pos).not.toEqual({ q: 1, r: 2 })
+  })
+
+  it("the hero swaps places with an automaton instead of being blocked", async () => {
+    const { freeMove, freeMoveTargets } = await import("../src/game/combat")
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("e1", 7, 2)]
+    playCard(cs, run, summon("decoy", 8), { q: 1, r: 2 })
+    cs.freeMoves = 1
+    expect(freeMoveTargets(cs)).toContainEqual({ q: 1, r: 2 })
+    freeMove(cs, run, { q: 1, r: 2 })
+    expect(cs.hero.pos).toEqual({ q: 1, r: 2 })
+    expect(cs.allies![0].pos).toEqual({ q: 0, r: 2 })
+  })
+
   it("enemy attacks destroy automatons and the cap removes the oldest", () => {
     const run = setup()
     const cs = run.combat!
