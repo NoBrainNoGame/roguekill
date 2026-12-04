@@ -6,7 +6,7 @@ export interface Loc {
   en: string
 }
 
-export const ALL_ASPECTS = ["void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune", "quake"] as const
+export const ALL_ASPECTS = ["void", "ember", "crystal", "entropy", "echo", "eye", "hunger", "forge", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune", "quake"] as const
 
 export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy", "clone", "salamander", "golem", "bramble", "spring", "coil", "shade", "singularity", "totem"] as const
 export type AutoKind = (typeof AUTO_KINDS)[number]

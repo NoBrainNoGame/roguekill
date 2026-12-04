@@ -53,7 +53,7 @@ describe("progressive unlocks", () => {
     const m = { ...newMeta(), version: 1, runs: 5 }
     migrateMeta(m)
     expect(m.version).toBe(4)
-    expect(m.unlocked).toContain("aspect:rift")
+    expect(m.unlocked).toContain("aspect:forge")
     expect(m.unlocked).toContain("fx:combust")
   })
 })
@@ -98,10 +98,10 @@ describe("aspect-gated revelations", () => {
     const packs = applyInsight(meta, 10_000)
     expect(packs.length).toBeGreaterThan(0)
     for (const p of packs) for (const a of p.aspects ?? []) expect(["void", "ember", "crystal"]).toContain(a)
-    expect(meta.unlocked).not.toContain("fx:portal")
-    meta.unlocked.push("aspect:rift")
+    expect(meta.unlocked).not.toContain("fx:echo")
+    meta.unlocked.push("aspect:echo")
     applyInsight(meta, 10_000)
-    expect(meta.unlocked).toContain("fx:portal")
+    expect(meta.unlocked).toContain("fx:echo")
   })
 })
 
@@ -129,7 +129,7 @@ describe("assembled cards", () => {
   it("never repeat the same effect twice on a card", async () => {
     const { composeTemplates } = await import("../src/gen/cards")
     for (let s = 1; s <= 50; s++) {
-      const tpls = composeTemplates(new Rng(s), ["neutral", "void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge"], () => true)
+      const tpls = composeTemplates(new Rng(s), ["neutral", "void", "ember", "crystal", "entropy", "echo", "eye", "hunger", "forge"], () => true)
       for (const d of tpls) {
         const keys = d.fx.map((x) => ("fixed" in x ? x.fixed.k : x.s))
         expect(new Set(keys).size).toBe(keys.length)

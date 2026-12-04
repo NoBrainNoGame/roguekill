@@ -6,7 +6,7 @@ import { Rng } from "../src/engine/rng"
 
 const allUnlocked = () => {
   const m = newMeta()
-  m.unlocked = ["aspect:void", "aspect:ember", "aspect:crystal", "aspect:rift", "aspect:entropy", "aspect:forge", "aspect:echo", "aspect:eye", "aspect:hunger", "family:collision", "family:discord", "hero:triple"]
+  m.unlocked = ["aspect:void", "aspect:ember", "aspect:crystal", "aspect:entropy", "aspect:forge", "aspect:echo", "aspect:eye", "aspect:hunger", "family:collision", "family:discord", "hero:triple"]
   return m
 }
 

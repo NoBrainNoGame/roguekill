@@ -38,7 +38,7 @@ export const PACKS: Pack[] = [
   { id: "p-ember2", name: L("Braise : le feu qui se propage", "Ember: fire that spreads"), aspects: ["ember"], items: ["fx:ember", "fx:combust", "fx:stoke", "relic:contagion"] },
   { id: "p-crystal2", name: L("Bastion : la détonation", "Bastion: detonation"), aspects: ["crystal"], items: ["fx:shatter", "relic:crystalBreak"] },
   { id: "p-forge2", name: L("Ménagerie : nouveaux automates", "Menagerie: new automatons"), aspects: ["forge"], items: ["fx:summon:grapple", "fx:summon:repulsor", "fx:summon:aegis", "relic:summoned"] },
-  { id: "p-rift2", name: L("Trou de ver : les passages", "Wormhole: passages"), aspects: ["rift"], items: ["fx:portal", "fx:impact", "relic:riftUsed"] },
+  { id: "p-rift2", name: L("Gravité : les trous de ver", "Gravity: wormholes"), aspects: ["void"], items: ["fx:portal", "fx:impact", "relic:riftUsed"] },
   { id: "p-entropy2", name: L("Fêlure : réactions en chaîne", "Fissure: chain reactions"), aspects: ["entropy"], items: ["fx:fracturedmg", "relic:disintegrate"] },
   { id: "p-void2", name: L("Gravité : les trous noirs", "Gravity: black holes"), aspects: ["void"], items: ["relic:voidFall", "relic:bump"] },
   { id: "p-echo2", name: L("Écho : les Répliques", "Echo: Replicas"), aspects: ["echo"], items: ["fx:echo", "relic:ghostPlayed", "relic:zeroCost"] },
@@ -81,7 +81,7 @@ export const PACKS: Pack[] = [
 ]
 
 export const BASE_ASPECT_LIST: Aspect[] = []
-export const ASPECT_ORDER: Aspect[] = ["void", "ember", "crystal", "rift", "entropy", "forge", "echo", "eye", "hunger", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune", "quake"]
+export const ASPECT_ORDER: Aspect[] = ["void", "ember", "crystal", "entropy", "forge", "echo", "eye", "hunger", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune", "quake"]
 
 export function aspectKillThreshold(i: number): number {
   return Math.round(5 * Math.pow(i + 1, 1.45))
@@ -110,7 +110,7 @@ export const VICTORY_PACKS: Pack[] = [
   { id: "v-1", name: L("Trophée : l'écho du triomphe", "Trophy: echo of triumph"), aspects: ["echo", "crystal"], items: ["fx:replay", "relic:illusion"] },
   { id: "v-2", name: L("Trophée : le goût du sang", "Trophy: taste of blood"), aspects: ["hunger", "forge"], items: ["fx:execute", "fx:activate", "relic:reshuffle"] },
   { id: "v-3", name: L("Trophée : maîtrise du vide", "Trophy: mastery of the void"), aspects: ["void", "eye"], items: ["fx:voidify", "relic:scale"] },
-  { id: "v-4", name: L("Trophée : la lente pourriture", "Trophy: the slow rot"), aspects: ["entropy", "rift"], items: ["fx:decay"] },
+  { id: "v-4", name: L("Trophée : la lente pourriture", "Trophy: the slow rot"), aspects: ["entropy", "void"], items: ["fx:decay"] },
   { id: "v-5", name: L("Trophée : les engrenages sacrés", "Trophy: sacred gears"), aspects: ["forge"], items: ["fx:overclock"] },
   { id: "v-6", name: L("Trophée : la fournaise", "Trophy: the inferno"), aspects: ["ember", "crystal"], items: ["fx:inferno"] },
 ]

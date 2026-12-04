@@ -31,7 +31,6 @@ const ZERO: Mods = {
 
 export function computeMods(run: RunState): Mods {
   const m: Mods = { ...ZERO }
-  if (run.aspects.includes("rift")) m.freeMoves += 1
   if (run.aspects.includes("forge")) m.automatonPower += 1
   for (const r of run.relics) if (r.trigger === "passive" && r.effect.k === "stat") m[r.effect.stat] += r.effect.n
   for (const mu of run.mutations) {

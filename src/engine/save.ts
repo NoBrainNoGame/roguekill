@@ -33,12 +33,30 @@ function write(k: string, v: unknown): void {
   }
 }
 
-export const loadRun = () => read<RunState>(K_RUN)
+const fixAspect = (a: string) => (a === "rift" ? "void" : a)
+function fixAspects<T extends { aspect?: string; aspects?: string[] }>(o: T): T {
+  if (o.aspect) o.aspect = fixAspect(o.aspect)
+  if (o.aspects) o.aspects = [...new Set(o.aspects.map(fixAspect))]
+  return o
+}
+export function migrateHolder(h: { aspects: string[]; deck: object[]; relics: object[] }): void {
+  h.aspects = [...new Set(h.aspects.map(fixAspect))]
+  for (const c of h.deck) fixAspects(c as { aspect?: string })
+  for (const r of h.relics) fixAspects(r as { aspect?: string })
+}
+
+export const loadRun = () => {
+  const r = read<RunState>(K_RUN)
+  if (r) migrateHolder(r as unknown as Parameters<typeof migrateHolder>[0])
+  return r
+}
 export const saveRun = (r: RunState | null) => write(K_RUN, r)
 export const loadMeta = (): MetaState => {
   const m = { ...newMeta(), ...(read<MetaState>(K_META) ?? {}) }
   m.unlocked = m.unlocked.map((u) => (u === "hero:fourth" ? "hero:triple" : u))
   migrateMeta(m)
+  for (const p of m.pantheon ?? []) migrateHolder(p as unknown as Parameters<typeof migrateHolder>[0])
+  m.unlocked = m.unlocked.filter((u) => u !== "aspect:rift")
   return m
 }
 export const saveMeta = (m: MetaState) => write(K_META, m)

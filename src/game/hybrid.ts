@@ -2,7 +2,7 @@ import type { Aspect, Lang, Loc } from "./types"
 
 export type Affliction = "burn" | "fracture" | "bleed" | "corrode" | "mark"
 
-const MOVERS = new Set<Aspect>(["void", "tide", "quake", "choir", "chance", "moon", "rune", "rift", "thunder"])
+const MOVERS = new Set<Aspect>(["void", "tide", "quake", "choir", "chance", "moon", "rune", "thunder"])
 export const LINEAGE_STATUS: Partial<Record<Aspect, Affliction>> = { ember: "burn", entropy: "fracture", blood: "bleed", rust: "corrode", eye: "mark" }
 
 export type Hybrid =

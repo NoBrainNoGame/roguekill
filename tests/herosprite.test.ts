@@ -4,7 +4,7 @@ import { PNG } from "pngjs"
 import { heroPix } from "../src/gfx/sprites"
 
 it("renders a hero sprite sheet", () => {
-  const aspects = ["void", "ember", "crystal", "rift", "entropy", "echo", "eye", "hunger", "forge"]
+  const aspects = ["void", "ember", "crystal", "entropy", "echo", "eye", "hunger", "forge"]
   const cell = 20
   const scale = 4
   const cols = 9
