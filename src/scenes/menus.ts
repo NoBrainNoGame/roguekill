@@ -705,45 +705,74 @@ export class HeroSelectScene extends Scene {
     }
     const a = gen.sel.length === 2 ? pantheonParent(list[gen.sel[0]]) : current
     const b = pantheonParent(list[gen.sel[gen.sel.length - 1]])
-    let y = 52
-    const half = (W - 30) / 2
-    ;[a, b].forEach((p, i) => {
-      const x = 10 + i * (half + 10)
-      this.root.addChild(Object.assign(box(half, 58, { border: SHADOW }), { x, y }))
-      const sp = sprite(heroTexture(p.sprite, p.aspects), 2, 0.5, 0.5)
-      sp.position.set(x + 26, y + 29)
-      this.root.addChild(sp)
-      const tag = txt(i ? "B" : "A", { size: 18, title: true, color: palette.accent })
-      tag.position.set(x + 50, y + 4)
-      this.root.addChild(tag)
-      const nm = txt(i === 0 && gen.sel.length < 2 ? t("genesisCurrent") : p.name[lang].split(",")[0], { size: 14, wrap: half - 70 })
-      nm.position.set(x + 66, y + 6)
-      this.root.addChild(nm)
-      const ch = chips(p.aspects, 13, half - 54)
-      ch.position.set(x + 50, y + 34)
-      this.root.addChild(ch)
-    })
-    y += 66
+    let y = 46
     const labels: Record<Gene, string> = { look: t("geneLook"), lineages: t("geneLineages"), hp: t("geneHp"), passive: t("genePassive"), deck: t("geneDeck"), consumable: t("geneConsumable") }
-    const srcs: GeneSrc[] = ["a", "b", "fuse", "rand"]
-    const ow = 50
-    const ox = W - 10 - srcs.length * (ow + 4) + 4
-    for (const g of GENES) {
-      const lb = txt(labels[g], { size: 15, ay: 0.5, wrap: ox - 16 })
-      lb.position.set(10, y + 15)
-      this.root.addChild(lb)
-      srcs.forEach((src, k) => {
-        if (!GENE_SOURCES[g].includes(src)) return
-        const on = gen.genes[g] === src
-        const pick = () => {
+    const midW = 46
+    const sideW = (W - 20 - midW - 12) / 2
+    const rowH = Math.max(58, Math.min(78, Math.floor((G.H - y - 72 - 132) / GENES.length)))
+    const cellH = rowH - 18
+    const gene = (g: Gene, p: Parent, x: number, cy: number, src: GeneSrc) => {
+      const on = gen.genes[g] === src
+      const cell = new Container()
+      cell.addChild(box(sideW, cellH, { border: on ? palette.accent : SHADOW, fill: on ? palette.accentDim : INK }))
+      const inner = sideW - 12
+      const add = (c: Container, dx = 6, dy = cellH / 2) => {
+        c.position.set(dx, dy)
+        cell.addChild(c)
+      }
+      const line = (s: string, o: { size?: number; color?: number } = {}) => txt(s, { size: o.size ?? 14, color: o.color ?? (on ? PAPER : 0xd8d4c8), wrap: inner, ay: 0.5, lineHeight: 13 })
+      let inspectIt: (() => void) | undefined
+      if (g === "look") {
+        const sp = sprite(heroTexture(p.sprite, p.aspects), 1.5, 0.5, 0.5)
+        add(sp, 18)
+        const nm = txt(p.name[lang].split(",")[0], { size: 14, color: on ? PAPER : palette.accent, wrap: inner - 34, ay: 0.5 })
+        add(nm, 40)
+      } else if (g === "lineages") {
+        const ch = chips(p.aspects, 13, inner)
+        add(ch, 6, cellH / 2 - ch.height / 2)
+      } else if (g === "hp") {
+        add(line(`${t("hp")} ${p.maxHp}`, { size: 16 }))
+      } else if (g === "passive") {
+        add(line(p.passive ? p.passive.name[lang] : "—"))
+        if (p.passive) inspectIt = () => inspectRelic(p.passive!)
+      } else if (g === "deck") {
+        add(line(`${t("deck")} ${p.deck.length}`, { size: 16 }))
+        inspectIt = () => showDeck(p.deck, `${p.name[lang]} — ${t("deck")}`)
+      } else {
+        add(line(p.consumable ? p.consumable.name[lang] : "—"))
+        if (p.consumable) inspectIt = () => inspectConsumable(p.consumable!)
+      }
+      cell.position.set(x, cy)
+      press(cell, {
+        tap: () => {
+          audio.play("ui")
           gen.genes[g] = src
           this.rebuild()
-        }
-        const o = src === "a" || src === "b" ? button(src.toUpperCase(), ow, 30, pick, { size: 16, accent: on }) : iconButton(src === "fuse" ? "dna" : "dice", ow, 30, pick, { accent: on })
-        o.position.set(ox + k * (ow + 4), y)
+        },
+        long: inspectIt,
+      })
+      this.root.addChild(cell)
+    }
+    for (const g of GENES) {
+      const lb = txt(labels[g], { size: 13, color: 0xa9a59b, ax: 0.5 })
+      lb.position.set(W / 2, y)
+      this.root.addChild(lb)
+      const cy = y + 16
+      gene(g, a, 10, cy, "a")
+      gene(g, b, W - 10 - sideW, cy, "b")
+      const mx = 10 + sideW + 6
+      const mids = (["fuse", "rand"] as GeneSrc[]).filter((src) => GENE_SOURCES[g].includes(src))
+      const bh = mids.length === 2 ? (cellH - 4) / 2 : cellH
+      mids.forEach((src, k) => {
+        const o = iconButton(src === "fuse" ? "dna" : "dice", midW, bh, () => {
+          audio.play("ui")
+          gen.genes[g] = src
+          this.rebuild()
+        }, { accent: gen.genes[g] === src })
+        o.position.set(mx, cy + k * (bh + 4))
         this.root.addChild(o)
       })
-      y += 36
+      y += rowH
     }
     const opts = (uid: () => string) => ({ count: run.lineages ?? chosenLineages(G.meta), pool: unlockedAspects(run.unlocked), families: unlockedFamilies(run.unlocked), unlocked: run.unlocked, tpls: run.cardTpls, uid })
     const seed = () => new Rng(seedFrom(run.seed, "genesis", run.genesisRoll ?? 0))
