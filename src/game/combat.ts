@@ -2087,7 +2087,7 @@ export function freeMove(cs: CombatState, run: RunState, to: Hex): GameEvent[] {
   pyreAt(c, cs.hero, to)
   enteredWater(c, cs.hero)
   enterRift(c, cs.hero)
-  heroMoved(c)
+  triggerRelics(c, "move")
   return done(c)
 }
 

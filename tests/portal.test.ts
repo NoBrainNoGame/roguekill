@@ -24,5 +24,5 @@ it("a portal opened under the hero is used at once and is not a move", () => {
   expect(cs.moveCount ?? 0).toBe(0)
   cs.freeMoves = 1
   freeMove(cs, run, { q: 5, r: 1 })
-  expect(cs.moveCount).toBe(1)
+  expect(cs.moveCount ?? 0).toBe(0)
 })

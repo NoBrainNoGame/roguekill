@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
-import { endTurn, freeMove, pulsarRays, pulseCells, spawnMine, timing } from "../src/game/combat"
+import { endTurn, playCard, pulsarRays, pulseCells, spawnMine, timing } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Cell, Species } from "../src/game/types"
+
+const TIMING: any = { uid: "tm", tpl: "t", aspect: "choir", cost: 0, rarity: "common", kind: "skill", target: { kind: "self" }, effects: [{ k: "crescendo" }], icon: 1 }
 
 function setup() {
   const run = newRun(4242, newMeta())
@@ -33,7 +35,7 @@ describe("downbeat", () => {
     expect(pulseCells(cs).length).toBe(7)
     const hp = cs.hero.hp
     cs.moveCount = 2
-    freeMove(cs, run, { q: 1, r: 3 })
+    playCard(cs, run, TIMING, cs.hero.pos)
     expect(cs.hero.hp).toBeLessThan(hp)
     expect(cs.enemies.some((e) => e.mine)).toBe(false)
     expect(cs.phase).toBe("player")
@@ -47,7 +49,7 @@ describe("downbeat", () => {
     const before = pulsarRays(cs, cl)
     expect(before.length).toBeGreaterThan(2)
     cs.moveCount = 2
-    freeMove(cs, run, { q: 1, r: 3 })
+    playCard(cs, run, TIMING, cs.hero.pos)
     expect(cl.g).toBe(3)
     expect(pulsarRays(cs, cl)).not.toEqual(before)
     const target = pulsarRays(cs, cl)[0]

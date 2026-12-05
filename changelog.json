@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.2.2",
+    "date": "2026-12-05",
+    "fr": [
+      "Les déplacements gratuits (case adjacente) ne font plus avancer la jauge de timing : seules les cartes avec une horloge la remplissent."
+    ],
+    "en": [
+      "Free moves (adjacent cell) no longer advance the timing gauge: only cards with a clock fill it."
+    ]
+  },
+  {
     "version": "0.2.1",
     "date": "2026-12-05",
     "fr": [
