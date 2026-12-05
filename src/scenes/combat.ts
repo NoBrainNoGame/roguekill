@@ -1,6 +1,6 @@
 import { cardAspects } from "../game/types"
 import { type Chip, Parallel, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@ghom/booyah"
-import { Container, type FederatedPointerEvent, Graphics, Rectangle, Sprite, type Text, type Texture } from "pixi.js"
+import { Container, type FederatedPointerEvent, type Filter, Graphics, Rectangle, Sprite, type Text, type Texture } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
 import { buzz } from "../engine/haptics"
 import { type Hex, axialToOffset, dist, eq, key } from "../engine/hex"
@@ -53,7 +53,8 @@ import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
 import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardArchetype, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
-import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/palette"
+import { veilFilter, setVeilTime } from "../gfx/veil"
+import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc, MAX_AUTO_LEVEL } from "../game/automata"
 import { relicStrip, showDeck } from "../ui/hud"
@@ -184,6 +185,7 @@ export class CombatScene extends Scene {
       this.tileSprites.set(key(c), s)
     }
     this.animateRifts()
+    this.animateVeil()
     this.intentsReady = true
     this.syncUnits()
     this.refresh()
@@ -579,7 +581,7 @@ export class CombatScene extends Scene {
       const total = bw + 2 + w
       const bx = -total / 2
       hpX = bx + bw + 2 + w / 2
-      v.blockBox.rect(bx, 4, bw, 12).fill({ color: PAPER })
+      v.blockBox.rect(bx, 4, bw, 12).fill({ color: u.side === "enemy" ? PAPER : MECH })
       v.blockTxt.position.set(bx + bw / 2, 10)
       v.blockTxt.visible = true
       const pts: number[] = []
@@ -588,38 +590,40 @@ export class CombatScene extends Scene {
         pts.push(Math.cos(ang) * 19, Math.sin(ang) * 20 - 2)
       }
       v.aura.poly(pts, true).stroke({ color: INK, width: 4 })
-      v.aura.poly(pts, true).stroke({ color: PAPER, width: 2 })
+      v.aura.poly(pts, true).stroke({ color: u.side === "enemy" ? PAPER : MECH, width: 2 })
     } else v.blockTxt.visible = false
     v.hp.position.set(hpX, 10)
     v.hpBox.clear()
     const mine = u.side !== "enemy"
-    v.hpBox.rect(hpX - w / 2, 4, w, 12).fill({ color: mine ? palette.accentDim : INK })
-    v.hpBox.rect(hpX - w / 2, 4, w, 12).stroke({ color: mine ? palette.accent : PAPER, width: 1 })
+    const ally = u.side === "ally"
+    v.hpBox.rect(hpX - w / 2, 4, w, 12).fill({ color: ally ? MECH_DIM : mine ? palette.accentDim : INK })
+    v.hpBox.rect(hpX - w / 2, 4, w, 12).stroke({ color: ally ? MECH : mine ? palette.accent : PAPER, width: 1 })
     const bottomW = u.block > 0 ? v.blockTxt.width + 6 + 2 + w : w
     v.bottom.scale.set(bottomW > BAND_W ? BAND_W / bottomW : 1)
     v.bottom.y = (1 - v.bottom.scale.y) * 10
     for (const ch of v.extras.removeChildren()) ch.destroy({ children: true })
     const mid: [string, number, boolean][] = []
-    if (u.burn > 0) mid.push(["burn", u.burn, true])
-    if (u.fracture > 0) mid.push(["fracture", u.fracture, false])
+    const foe = u.side === "enemy"
+    if (u.burn > 0) mid.push(["burn", u.burn, foe])
+    if (u.fracture > 0) mid.push(["fracture", u.fracture, foe])
     if (u.stun > 0 && u.side !== "enemy") mid.push(["stun", u.stun, false])
-    if (u.charm) mid.push(["charm", u.charm, true])
-    if (u.bleed) mid.push(["drop", u.bleed, true])
-    if (u.corrode) mid.push(["corruption", u.corrode, false])
-    if (u.root) mid.push(["leaf", u.root, false])
-    if (u.mark) mid.push(["eye", u.mark, true])
-    if (u.chill) mid.push(["crystal", u.chill, false])
+    if (u.charm) mid.push(["charm", u.charm, foe])
+    if (u.bleed) mid.push(["drop", u.bleed, foe])
+    if (u.corrode) mid.push(["corruption", u.corrode, foe])
+    if (u.root) mid.push(["leaf", u.root, foe])
+    if (u.mark) mid.push(["eye", u.mark, foe])
+    if (u.chill) mid.push(["crystal", u.chill, foe])
     if (u.side === "hero") {
       const cs = this.cs
       if (cs.charge) mid.push(["spark", cs.charge, true])
       if (cs.veil) mid.push(["veiled", 1, true])
       if (cs.runes?.length) mid.push(["crystal", cs.runes.length, true])
       if (cs.loaded) mid.push(["gold", 1, true])
-      if (cs.moonOff !== undefined) mid.push(["moon", moonPhase(cs), moonPhase(cs) === 2])
+      if (cs.moonOff !== undefined) mid.push(["moon", moonPhase(cs), true])
     }
     if (mid.length) {
-      const band = statBand(mid)
-      band.y = -2
+      const band = statBand(mid, 0.8)
+      band.y = 22
       v.extras.addChild(band)
     }
     if (u.side === "hero") {
@@ -630,17 +634,17 @@ export class CombatScene extends Scene {
       if (this.cs.bonusDraw) top.push(["deck", this.cs.bonusDraw, false])
       if (top.length) {
         const band = statBand(top)
-        band.y = -14
+        band.y = -25
         v.extras.addChild(band)
       }
     }
     v.shield.clear()
     const ang = [0, -60, -120, 180, 120, 60][u.facing] * (Math.PI / 180)
     if (u.side === "enemy" && hasTrait(this.cs, u, "shielded")) {
-      v.shield.arc(0, -2, 17, ang - 1.1, ang + 1.1).stroke({ color: palette.accent, width: 3 })
+      v.shield.arc(0, -2, 17, ang - 1.1, ang + 1.1).stroke({ color: PAPER, width: 3 })
     } else if (u.side === "enemy" && computeMods(this.run).backstabBonus) {
       v.shield.arc(0, -2, 17, ang - 0.5, ang + 0.5).stroke({ color: PAPER, width: 2 })
-      v.shield.arc(0, -2, 17, ang + Math.PI - 1.4, ang + Math.PI + 1.4).stroke({ color: palette.accent, width: 1 })
+      v.shield.arc(0, -2, 17, ang + Math.PI - 1.4, ang + Math.PI + 1.4).stroke({ color: MECH, width: 1 })
     }
   }
 
@@ -805,6 +809,58 @@ export class CombatScene extends Scene {
     G.app.ticker.add(tick)
   }
 
+  private animateVeil(): void {
+    const units = this.units
+    let heroF: Filter | null = null
+    let echoF: Filter | null = null
+    let echo: Sprite | null = null
+    let body: Sprite | null = null
+    const tick = () => {
+      if (units.destroyed) {
+        G.app.ticker.remove(tick)
+        heroF?.destroy()
+        echoF?.destroy()
+        return
+      }
+      const v = this.views.get("hero")
+      const on = !!this.cs.veil && !!v && !v.c.destroyed && this.cs.phase === "player"
+      if (body && (body.destroyed || body !== v?.body || !on)) {
+        if (!body.destroyed) body.filters = null
+        body = null
+      }
+      if (!on) {
+        if (echo) echo.visible = false
+        return
+      }
+      const now = performance.now()
+      const sc = 2 * G.scale
+      heroF ??= veilFilter(palette.accent, false, sc)
+      echoF ??= veilFilter(0xf4f7ff, true, sc)
+      if (heroF && !body) {
+        body = v!.body
+        body.filters = [heroF]
+      }
+      if (heroF) setVeilTime(heroF, now, palette.accent)
+      const at = this.cs.lastSeen
+      if (!echo || echo.destroyed) {
+        echo = new Sprite(v!.body.texture)
+        echo.anchor.set(0.5)
+        echo.scale.set(2)
+        if (echoF) echo.filters = [echoF]
+        else echo.alpha = 0.4
+        units.addChildAt(echo, 0)
+      }
+      echo.visible = !!at && (at.q !== this.cs.hero.pos.q || at.r !== this.cs.hero.pos.r)
+      if (at) {
+        const p = this.px(at)
+        echo.texture = v!.body.texture
+        echo.position.set(p.x, p.y + v!.body.y)
+      }
+      if (echoF) setVeilTime(echoF, now + 700)
+    }
+    G.app.ticker.add(tick)
+  }
+
   private drawRiftLinks(): void {
     const cs = this.cs
     const g = new Graphics()
@@ -822,7 +878,7 @@ export class CombatScene extends Scene {
         const e = Math.min(d + 4, len - pad)
         g.moveTo(a.x + ux * d, a.y + uy * d).lineTo(a.x + ux * e, a.y + uy * e)
       }
-      g.stroke({ width: 2, color: palette.accent, alpha: 0.55 })
+      g.stroke({ width: 2, color: TERRAIN_COL, alpha: 0.7 })
     }
     this.overlays.addChild(g)
   }
@@ -888,16 +944,16 @@ export class CombatScene extends Scene {
       if (!v) continue
       const c = new Container()
       const g = new Graphics()
-      const ic = sprite(glyphTexture(AUTO[a.auto ?? "turret"].glyph, "accent"), 1, 0, 0.5)
+      const ic = sprite(glyphTexture(AUTO[a.auto ?? "turret"].glyph, "mech"), 1, 0, 0.5)
       ic.position.set(2, 0)
       const p = (a.power ?? 0) + computeMods(this.run).automatonPower
       const tt = txt(a.auto === "decoy" ? "!" : String(p), { size: 12, ay: 0.5, color: PAPER })
       tt.position.set(ic.width + 4, -1)
       const wdt = ic.width + tt.width + 7
       if (wdt > BAND_W) c.scale.set(BAND_W / wdt)
-      g.rect(0, -6, wdt, 12).fill({ color: palette.accentDim, alpha: 0.9 })
+      g.rect(0, -6, wdt, 12).fill({ color: MECH_DIM, alpha: 0.9 })
       c.addChild(g, ic, tt)
-      c.position.set(v.c.x - (wdt * c.scale.x) / 2, v.c.y - 14)
+      c.position.set(v.c.x - (wdt * c.scale.x) / 2, v.c.y - 25)
       this.intents.addChild(c)
     }
     cs.enemies.forEach((u, idx) => {
@@ -909,7 +965,7 @@ export class CombatScene extends Scene {
       let x = 0
       const g = new Graphics()
       c.addChild(g)
-      const addIcon = (name: string, n?: number, color: "accent" | "paper" = "accent") => {
+      const addIcon = (name: string, n?: number, color: "paper" = "paper") => {
         const s = sprite(glyphTexture(name, color), 1, 0, 0.5)
         s.position.set(x + 2, 0)
         c.addChild(s)
@@ -944,7 +1000,7 @@ export class CombatScene extends Scene {
       g.rect(0, -6, x, 12).fill({ color: INK, alpha: 0.85 })
       g.rect(0, -6, x, 12).stroke({ color: SHADOW, width: 1 })
       if (x > BAND_W) c.scale.set(BAND_W / x)
-      c.position.set(v.c.x - (x * c.scale.x) / 2, v.c.y - 14)
+      c.position.set(v.c.x - (x * c.scale.x) / 2, v.c.y - 25)
       this.intents.addChild(c)
     })
   }
@@ -2081,7 +2137,7 @@ export class CombatScene extends Scene {
         const len = Math.hypot(nx, ny) || 1
         pts.push(a.x + (b.x - a.x) * k + (nx / len) * j, a.y - 6 + (b.y - a.y) * k + (ny / len) * j)
       }
-      g.poly(pts, false).stroke({ width: 6, color: palette.accent, alpha: 0.45 })
+      g.poly(pts, false).stroke({ width: 6, color: MECH, alpha: 0.45 })
       g.poly(pts, false).stroke({ width: 2, color: PAPER })
     }
     const flash = new Graphics()
@@ -2550,7 +2606,7 @@ export class CombatScene extends Scene {
         const a = this.px(e.from)
         const b = this.px(e.to)
         const g = new Graphics()
-        g.rect(-3, -3, 6, 6).fill({ color: e.enemy ? PAPER : palette.accent })
+        g.rect(-3, -3, 6, 6).fill({ color: e.enemy ? PAPER : MECH })
         return new Sequence([
           safeLambda(() => {
             audio.play("shoot")
@@ -2632,7 +2688,7 @@ export class CombatScene extends Scene {
             for (let i = 0; i <= n; i++) {
               const x = from.c.x + ((to.c.x - from.c.x) * i) / n + (Math.random() - 0.5) * 6
               const y = from.c.y + ((to.c.y - from.c.y) * i) / n + (Math.random() - 0.5) * 6
-              if (i / n <= k) g.rect(x - 2, y - 2, 4, 4).fill({ color: palette.accent })
+              if (i / n <= k) g.rect(x - 2, y - 2, 4, 4).fill({ color: PAPER })
             }
           }, linear),
           safeLambda(() => g.destroy()),
@@ -2881,7 +2937,7 @@ function cardTextShort(card: Card, mods: ReturnType<typeof computeMods>): string
 
 const BAND_W = 42
 
-function statBand(items: [string, number, boolean][]): Container {
+function statBand(items: [string, number, boolean][], max = 1): Container {
   const band = new Container()
   let x = 0
   for (const [g, n, accent] of items) {
@@ -2891,22 +2947,22 @@ function statBand(items: [string, number, boolean][]): Container {
     x += chip.width + 1
   }
   const w = x - 1
-  const k = w > BAND_W ? BAND_W / w : 1
+  const k = Math.min(max, w > BAND_W ? BAND_W / w : 1)
   band.scale.set(k)
   band.x = -(w * k) / 2
   return band
 }
 
-function statChip(glyphName: string, n: number, accent: boolean): Container {
+function statChip(glyphName: string, n: number, mech: boolean): Container {
   const c = new Container()
   const g = new Graphics()
-  const ic = sprite(glyphTexture(glyphName, accent ? "accent" : "paper"), 1, 0, 0.5)
+  const ic = sprite(glyphTexture(glyphName, mech ? "mech" : "paper"), 1, 0, 0.5)
   ic.position.set(2, 0)
   const tt = txt(String(n), { size: 13, ay: 0.5, color: PAPER })
   tt.position.set(ic.width + 3, -1)
   const w = ic.width + tt.width + 5
   g.rect(0, -6, w, 12).fill({ color: INK, alpha: 0.9 })
-  g.rect(0, -6, w, 12).stroke({ color: accent ? palette.accent : PAPER, width: 1 })
+  g.rect(0, -6, w, 12).stroke({ color: mech ? MECH : PAPER, width: 1 })
   c.addChild(g, ic, tt)
   return c
 }

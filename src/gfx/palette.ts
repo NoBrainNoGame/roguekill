@@ -1,6 +1,10 @@
 export const INK = 0x07070b
 export const PAPER = 0xe9e5d9
 export const SHADOW = 0x22212a
+export const MECH = 0x3fa2ff
+export const MECH_DIM = 0x0f2f55
+export const TERRAIN = 0x8d8a99
+export const TERRAIN_DIM = 0x4b4957
 
 export const palette = {
   accent: 0xff4fa0,

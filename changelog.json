@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-05",
+    "fr": [
+      "Code couleur du plateau : tes mécaniques (portée, cibles, alliés, statuts posés, bouclier) sont en bleu, celles des ennemis en blanc.",
+      "Tous les terrains sont en nuances de gris, quelle que soit ta couleur, même ceux que tu crées.",
+      "Les rochers deviennent des planètes.",
+      "Voile : ton héros ondule comme un fantôme et une image rémanente blanche reste sur la case où l'ennemi t'a vu.",
+      "Les statuts s'affichent sous les unités et ne cachent plus le héros."
+    ],
+    "en": [
+      "Board color code: your mechanics (range, targets, allies, applied statuses, block) are blue, enemy ones are white.",
+      "All terrains use shades of grey, whatever your color, even the ones you create.",
+      "Rocks are now planets.",
+      "Veil: your hero ripples like a ghost and a white afterimage stays on the cell where enemies last saw you.",
+      "Statuses now sit below units and no longer hide the hero."
+    ]
+  },
+  {
     "version": "0.2.2",
     "date": "2026-12-05",
     "fr": [

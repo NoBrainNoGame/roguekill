@@ -4,7 +4,7 @@ import { Rng } from "../engine/rng"
 import { C, type Col, Pix, type Prob, creaturePix, creatureSprite, outline, relicObjectPix } from "./pixcore"
 export { C, Pix }
 import type { Terrain } from "../game/types"
-import { INK, PAPER, SHADOW, palette } from "./palette"
+import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN, TERRAIN_DIM, palette } from "./palette"
 
 function toTexture(p: Pix): Texture {
   const cv = document.createElement("canvas")
@@ -12,7 +12,7 @@ function toTexture(p: Pix): Texture {
   cv.height = p.h
   const ctx = cv.getContext("2d")!
   const img = ctx.createImageData(p.w, p.h)
-  const cols = [0, INK, PAPER, palette.accent, palette.accentDim, SHADOW]
+  const cols = [0, INK, PAPER, palette.accent, palette.accentDim, SHADOW, MECH, MECH_DIM, TERRAIN, TERRAIN_DIM]
   for (let i = 0; i < p.data.length; i++) {
     const c = p.data[i]
     if (!c) continue
@@ -279,15 +279,15 @@ export function heroTexture(seed: number, aspects: string[]): Texture {
 }
 
 export function speciesTexture(sp: { id?: string; sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }): Texture {
-  if (sp.id === "core") return automatonTexture("core")
-  if (sp.id === "mine") return automatonTexture("mine")
+  if (sp.id === "core") return automatonTexture("core", true)
+  if (sp.id === "mine") return automatonTexture("mine", true)
   return cached(`sp:${sp.sprite}:${sp.body}:${sp.tier}:${sp.behaviors.join(",")}:${sp.traits.join(",")}`, () => creatureSprite({ seed: sp.sprite, body: sp.body, tier: sp.tier as "normal", behaviors: sp.behaviors, traits: sp.traits }))
 }
 
 export function creatureTexture(seed: number, size: number, body: number, kind: "enemy" | "hero" | "boss"): Texture {
   return cached(`cr:${seed}:${size}:${body}:${kind}`, () => {
     if (kind === "hero") return creaturePix(seed, size, [1, 4, 1, 3][seed % 4], C.ACC, C.INK)
-    if (kind === "boss") return creaturePix(seed, size, body, C.PAPER, C.ACC)
+    if (kind === "boss") return creaturePix(seed, size, body, C.PAPER, C.INK)
     return creaturePix(seed, size, body, C.PAPER, C.INK)
   })
 }
@@ -458,15 +458,15 @@ function holePix(v: number, core: number): Pix {
     for (let x = 0; x < HEX_W; x++) {
       if (!inMask(x, y)) continue
       if (isEdge(x, y)) {
-        if ((x + y) % 3 === 0) p.set(x, y, C.DIM)
+        if ((x + y) % 3 === 0) p.set(x, y, C.TDIM)
         continue
       }
       const { d, ang } = holeD(x, y)
       const swirl = Math.sin(ang * 3 - d * 1.1 + v * 1.6)
       if (d < core) p.set(x, y, C.INK)
-      else if (d < core + 1.2) p.set(x, y, swirl > -0.5 ? C.PAPER : C.ACC)
-      else if (d < core + 3 && swirl > 0) p.set(x, y, C.ACC)
-      else if (d < 11 && swirl > 0.5) p.set(x, y, (x + y) % 2 === 0 ? C.DIM : C.SHADOW)
+      else if (d < core + 1.2) p.set(x, y, swirl > -0.5 ? C.TER : C.TER)
+      else if (d < core + 3 && swirl > 0) p.set(x, y, C.TER)
+      else if (d < 11 && swirl > 0.5) p.set(x, y, (x + y) % 2 === 0 ? C.TDIM : C.SHADOW)
       else if (d > 9 && (x * 3 + y * 5) % 4 === 0) p.set(x, y, C.SHADOW)
     }
   return p
@@ -486,14 +486,14 @@ function riftPix(pair: number, frame: number): Pix {
       let c: Col | 0 = 0
       if (pair === 0) {
         const w = (d / 1.8 - ph + 4) % 1
-        if (w < 0.35) c = d < 2 ? C.PAPER : C.ACC
+        if (w < 0.35) c = d < 2 ? C.TER : C.TER
       } else if (pair === 1) {
-        if (Math.sin(ang * 3 - d * 1.3 + ph * Math.PI * 2) > 0.55) c = d < 2.5 ? C.PAPER : C.ACC
+        if (Math.sin(ang * 3 - d * 1.3 + ph * Math.PI * 2) > 0.55) c = d < 2.5 ? C.TER : C.TER
       } else {
         const lag = (ph * Math.PI * 2 - ang + Math.PI * 4) % (Math.PI * 2)
-        if (lag < 0.5) c = C.PAPER
-        else if (lag < 1.4) c = C.ACC
-        else if (lag < 2.2 && (x + y) % 2 === 0) c = C.DIM
+        if (lag < 0.5) c = C.TER
+        else if (lag < 1.4) c = C.TER
+        else if (lag < 2.2 && (x + y) % 2 === 0) c = C.TDIM
       }
       if (c) p.set(x, y, c)
     }
@@ -514,7 +514,7 @@ export function tileTexture(t: Terrain, deco: number): Texture {
     for (let y = 0; y < HEX_H; y++)
       for (let x = 0; x < HEX_W; x++) {
         if (!inMask(x, y)) continue
-        if (isEdge(x, y)) p.set(x, y, (x + y) % 2 === 0 ? C.PAPER : C.SHADOW)
+        if (isEdge(x, y)) p.set(x, y, (x + y) % 2 === 0 ? C.TER : C.SHADOW)
         else p.set(x, y, C.INK)
       }
     for (let i = 0; i < 2 + v; i++) {
@@ -525,19 +525,45 @@ export function tileTexture(t: Terrain, deco: number): Texture {
     const cx = HEX_W / 2
     const cy = HEX_H / 2
     if (t === "rock") {
+      const R = 9 + (v % 2) * 0.6
+      const L = [-0.55, -0.62, 0.56]
+      const tilt = (v - 1.5) * 0.35
       for (let y = 0; y < HEX_H; y++)
         for (let x = 0; x < HEX_W; x++) {
-          const d = Math.hypot(x + 0.5 - cx, (y + 0.5 - cy) * 1.15)
-          if (d < 8.5 + rng.next() * 0.8) p.set(x, y, d > 7 ? C.INK : (x + y) % 2 === 0 || y < cy - 2 ? C.PAPER : C.SHADOW)
+          const dx = (x + 0.5 - cx) / R
+          const dy = ((y + 0.5 - cy) * 1.1) / R
+          const r2 = dx * dx + dy * dy
+          if (r2 > 1) continue
+          const nz = Math.sqrt(1 - r2)
+          const lit = dx * L[0] + dy * L[1] + nz * L[2]
+          if (r2 > 0.8) {
+            p.set(x, y, lit > 0.1 ? C.TER : (x + y) % 2 === 0 ? C.TDIM : C.SHADOW)
+            continue
+          }
+          const lat = dy + dx * tilt
+          const band = Math.sin(lat * 7 + Math.sin(dx * 4 + v * 1.7) * 1.3 + v) + Math.sin(dx * 3.1 - lat * 2 + v * 2.3) * 0.5
+          const k = lit + band * 0.18 + (((x + y) % 2) - 0.5) * 0.12
+          p.set(x, y, k > 0.7 ? C.TER : k > 0.32 ? C.TDIM : k > -0.25 ? C.SHADOW : C.INK)
         }
-      for (let i = 0; i < 4; i++) p.set(Math.round(cx - 2 + i), Math.round(cy - 1 + (i % 2)), C.INK)
+      if (v === 1 || v === 3)
+        for (let a = 0; a < 80; a++) {
+          const ang = (a / 80) * Math.PI * 2
+          const rx = Math.cos(ang) * (R + 3.5)
+          const ry = Math.sin(ang) * (R + 3.5) * 0.28
+          const x = Math.round(cx - 0.5 + rx)
+          const y = Math.round(cy - 0.5 + ry + rx * tilt * 0.4)
+          const front = Math.sin(ang) > 0
+          if (!inMask(x, y)) continue
+          const behind = Math.hypot((x + 0.5 - cx) / R, ((y + 0.5 - cy) * 1.1) / R) < 1
+          if (front || !behind) p.set(x, y, (a % 3 === 0) ? C.TDIM : C.TER)
+        }
     }
     if (t === "crystal") {
       for (let y = 0; y < HEX_H; y++)
         for (let x = 0; x < HEX_W; x++) {
           const dx = Math.abs(x + 0.5 - cx)
           const dy = y + 0.5 - cy
-          if (dx * 1.6 + Math.abs(dy) < 9) p.set(x, y, dx * 1.6 + Math.abs(dy) > 7.5 ? C.PAPER : dx < 1 || dy < -3 ? C.ACC : C.DIM)
+          if (dx * 1.6 + Math.abs(dy) < 9) p.set(x, y, dx * 1.6 + Math.abs(dy) > 7.5 ? C.TER : dx < 1 || dy < -3 ? C.TER : C.TDIM)
         }
     }
     if (t === "ember") {
@@ -545,7 +571,7 @@ export function tileTexture(t: Terrain, deco: number): Texture {
         const x = rng.int(5, HEX_W - 6)
         const y0 = rng.int(9, HEX_H - 6)
         const hgt = rng.int(2, 5)
-        for (let k = 0; k < hgt; k++) p.set(x + (k % 2 && rng.chance(0.5) ? 1 : 0), y0 - k, k === hgt - 1 ? C.PAPER : C.ACC)
+        for (let k = 0; k < hgt; k++) p.set(x + (k % 2 && rng.chance(0.5) ? 1 : 0), y0 - k, k === hgt - 1 ? C.TER : C.TER)
       }
     }
     if (t === "water") {
@@ -553,7 +579,7 @@ export function tileTexture(t: Terrain, deco: number): Texture {
         for (let x = 0; x < HEX_W; x++) {
           if (!inMask(x, y)) continue
           const w = Math.sin((x + y * 0.4 + v * 3) * 0.9)
-          if ((y + (x > cx ? 1 : 0)) % 4 === 1 && w > 0.2 && Math.abs(x + 0.5 - cx) < 11) p.set(x, y, w > 0.75 ? C.PAPER : C.ACC)
+          if ((y + (x > cx ? 1 : 0)) % 4 === 1 && w > 0.2 && Math.abs(x + 0.5 - cx) < 11) p.set(x, y, w > 0.75 ? C.TER : C.TER)
         }
     }
     if (t === "star") {
@@ -562,46 +588,46 @@ export function tileTexture(t: Terrain, deco: number): Texture {
           const dx = Math.abs(x + 0.5 - cx)
           const dy = Math.abs(y + 0.5 - cy)
           const d = Math.hypot(dx, dy)
-          if (d < 4.2) p.set(x, y, d < 2.6 ? C.PAPER : C.ACC)
-          else if ((dx < 0.9 && dy < 11) || (dy < 0.9 && dx < 13)) p.set(x, y, C.PAPER)
-          else if (Math.abs(dx - dy) < 0.8 && d < 8) p.set(x, y, C.ACC)
+          if (d < 4.2) p.set(x, y, d < 2.6 ? C.TER : C.TER)
+          else if ((dx < 0.9 && dy < 11) || (dy < 0.9 && dx < 13)) p.set(x, y, C.TER)
+          else if (Math.abs(dx - dy) < 0.8 && d < 8) p.set(x, y, C.TER)
         }
     }
     if (t === "pulsar") {
       for (let y = 0; y < HEX_H; y++)
         for (let x = 0; x < HEX_W; x++) {
           const d = Math.hypot(x + 0.5 - cx, (y + 0.5 - cy) * 1.15)
-          if (d < 3) p.set(x, y, C.PAPER)
-          else if (d > 5.2 && d < 6.2) p.set(x, y, C.ACC)
-          else if (d > 8.4 && d < 9.2 && (x + y) % 2 === 0) p.set(x, y, C.DIM)
+          if (d < 3) p.set(x, y, C.TER)
+          else if (d > 5.2 && d < 6.2) p.set(x, y, C.TER)
+          else if (d > 8.4 && d < 9.2 && (x + y) % 2 === 0) p.set(x, y, C.TDIM)
         }
-      for (let i = -11; i <= 11; i++) if (Math.abs(i) > 3) p.set(Math.round(cx - 0.5 + i * 0.35), Math.round(cy - 0.5 + i), C.ACC)
+      for (let i = -11; i <= 11; i++) if (Math.abs(i) > 3) p.set(Math.round(cx - 0.5 + i * 0.35), Math.round(cy - 0.5 + i), C.TER)
     }
     if (t === "trap") {
       for (let i = -4; i <= 4; i++) {
-        p.set(cx + i, cy + i, C.DIM)
-        p.set(cx + i, cy - i, C.DIM)
+        p.set(cx + i, cy + i, C.TDIM)
+        p.set(cx + i, cy - i, C.TDIM)
       }
     }
     if (t === "bomb") {
-      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, y) < 4.2) p.set(cx + x, cy + y + 1, Math.hypot(x + 1.5, y + 1.5) < 1.2 ? C.PAPER : C.INK)
-      p.set(cx + 1, cy - 4, C.PAPER)
-      p.set(cx + 2, cy - 5, C.ACC)
+      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, y) < 4.2) p.set(cx + x, cy + y + 1, Math.hypot(x + 1.5, y + 1.5) < 1.2 ? C.TER : C.INK)
+      p.set(cx + 1, cy - 4, C.TER)
+      p.set(cx + 2, cy - 5, C.TER)
     }
     if (t === "seed") {
-      for (let y = 0; y < 6; y++) for (let x = -1; x <= 0; x++) p.set(cx + x, cy + 2 - y, C.ACC)
-      for (const [dx, dy] of [[-3, -3], [-2, -4], [-4, -4], [1, -5], [2, -6], [3, -5]]) p.set(cx + dx, cy + dy, C.PAPER)
-      for (let x = -3; x <= 2; x++) p.set(cx + x, cy + 3, C.DIM)
+      for (let y = 0; y < 6; y++) for (let x = -1; x <= 0; x++) p.set(cx + x, cy + 2 - y, C.TER)
+      for (const [dx, dy] of [[-3, -3], [-2, -4], [-4, -4], [1, -5], [2, -6], [3, -5]]) p.set(cx + dx, cy + dy, C.TER)
+      for (let x = -3; x <= 2; x++) p.set(cx + x, cy + 3, C.TDIM)
     }
     if (t === "sanctum") {
       for (let a = 0; a < 32; a++) {
         const ang = (a / 32) * Math.PI * 2
-        p.set(Math.round(cx - 0.5 + Math.cos(ang) * 6), Math.round(cy - 0.5 + Math.sin(ang) * 6), C.PAPER)
+        p.set(Math.round(cx - 0.5 + Math.cos(ang) * 6), Math.round(cy - 0.5 + Math.sin(ang) * 6), C.TER)
       }
-      p.set(cx - 1, cy - 1, C.PAPER)
-      p.set(cx, cy - 1, C.PAPER)
-      p.set(cx - 1, cy, C.PAPER)
-      p.set(cx, cy, C.PAPER)
+      p.set(cx - 1, cy - 1, C.TER)
+      p.set(cx, cy - 1, C.TER)
+      p.set(cx - 1, cy, C.TER)
+      p.set(cx, cy, C.TER)
     }
     return p
   })
@@ -617,27 +643,27 @@ export function overlayTexture(kind: "target" | "danger" | "select" | "path" | "
         const inner = !edge && (!inMask(x - 2, y) || !inMask(x + 2, y) || !inMask(x, y - 2) || !inMask(x, y + 2))
         switch (kind) {
           case "target":
-            if (edge || inner) p.set(x, y, C.ACC)
+            if (edge || inner) p.set(x, y, C.MECH)
             break
           case "move":
-            if (edge) p.set(x, y, (x + y) % 2 === 0 ? C.ACC : 0)
+            if (edge) p.set(x, y, (x + y) % 2 === 0 ? C.MECH : 0)
             break
           case "select":
-            if (edge || inner) p.set(x, y, C.PAPER)
+            if (edge || inner) p.set(x, y, C.MECH)
             break
           case "range":
-            if (!edge && (x + y) % 4 === 0 && y % 2 === 0) p.set(x, y, C.DIM)
+            if (!edge && (x + y) % 4 === 0 && y % 2 === 0) p.set(x, y, C.MECH)
             break
           case "affect":
-            if (!edge && (x + y) % 2 === 0) p.set(x, y, C.ACC)
+            if (!edge && (x + y) % 2 === 0) p.set(x, y, C.MECH)
             break
           case "danger":
             if (edge) p.set(x, y, C.PAPER)
             else if ((x + y) % 4 === 0 || (x + y) % 4 === 1) p.set(x, y, C.PAPER)
             break
           case "fall":
-            if (edge) p.set(x, y, (x + y) % 3 === 0 ? 0 : C.ACC)
-            else if ((x * 3 + y * 5) % 11 < 2 || Math.abs((x - HEX_W / 2) - (y - HEX_H / 2) * 0.6) < 1) p.set(x, y, C.ACC)
+            if (edge) p.set(x, y, (x + y) % 3 === 0 ? 0 : C.PAPER)
+            else if ((x * 3 + y * 5) % 11 < 2 || Math.abs((x - HEX_W / 2) - (y - HEX_H / 2) * 0.6) < 1) p.set(x, y, C.PAPER)
             break
           case "track":
             if (edge) p.set(x, y, C.PAPER)
@@ -649,7 +675,7 @@ export function overlayTexture(kind: "target" | "danger" | "select" | "path" | "
           case "rush": {
             const dx = Math.abs(x + 0.5 - HEX_W / 2)
             const dy = Math.abs(y + 0.5 - HEX_H / 2)
-            if (dx + dy < 4.2) p.set(x, y, dx + dy < 2.2 ? C.PAPER : C.ACC)
+            if (dx + dy < 4.2) p.set(x, y, dx + dy < 2.2 ? C.INK : C.PAPER)
             break
           }
         }
@@ -809,21 +835,21 @@ export function itemTexture(kind: string): Texture {
   })
 }
 
-export function automatonTexture(kind: string): Texture {
-  return cached(`auto:${kind}`, () => {
+export function automatonTexture(kind: string, foe = false): Texture {
+  return cached(`auto:${kind}:${foe}`, () => {
     const art = AUTO_ART[kind] ?? AUTO_ART.turret
     const p = new Pix(art[0].length, art.length)
-    art.forEach((row, y) => [...row].forEach((ch, x) => ch !== "." && p.set(x, y, ch === "a" ? C.ACC : C.PAPER)))
+    art.forEach((row, y) => [...row].forEach((ch, x) => ch !== "." && p.set(x, y, ch === "a" ? (foe ? C.SHADOW : C.MECH) : C.PAPER)))
     return outline(p)
   })
 }
 
-export function glyphTexture(name: string, color: "paper" | "accent" | "ink" = "paper"): Texture {
+export function glyphTexture(name: string, color: "paper" | "accent" | "ink" | "mech" = "paper"): Texture {
   return cached(`gl:${name}:${color}`, () => {
     const g = GLYPHS[name] ?? GLYPHS.veiled
     const w = Math.max(...g.map((r) => r.length))
     const p = new Pix(w, g.length)
-    const c: Col = color === "paper" ? C.PAPER : color === "accent" ? C.ACC : C.INK
+    const c: Col = color === "paper" ? C.PAPER : color === "accent" ? C.ACC : color === "mech" ? C.MECH : C.INK
     g.forEach((row, y) => [...row].forEach((ch, x) => ch === "#" && p.set(x, y, c)))
     return p
   })

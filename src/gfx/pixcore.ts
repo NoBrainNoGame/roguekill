@@ -1,6 +1,6 @@
 import { Rng } from "../engine/rng"
 
-export const C = { T: 0, INK: 1, PAPER: 2, ACC: 3, DIM: 4, SHADOW: 5 } as const
+export const C = { T: 0, INK: 1, PAPER: 2, ACC: 3, DIM: 4, SHADOW: 5, MECH: 6, MDIM: 7, TER: 8, TDIM: 9 } as const
 export type Col = (typeof C)[keyof typeof C]
 
 export class Pix {
@@ -162,7 +162,10 @@ const M = 3
 export function creatureSprite(o: CreatureSpec): Pix {
   const size = o.tier === "boss" ? 16 : o.tier === "minion" ? 10 : 12
   const fill: Col = o.tier === "hero" ? C.ACC : C.PAPER
-  const eyeCol: Col = o.tier === "boss" || o.tier === "elite" || o.traits?.includes("berserk") ? C.ACC : C.INK
+  const hero = o.tier === "hero"
+  const eyeCol: Col = C.INK
+  const MK: Col = hero ? C.ACC : C.SHADOW
+  const MD: Col = hero ? C.DIM : C.TDIM
   const base = creaturePix(o.seed, size, o.body, fill, eyeCol)
   const W = base.w - 2 + M * 2
   const H = base.h - 2 + M * 2
@@ -209,20 +212,20 @@ export function creatureSprite(o: CreatureSpec): Pix {
   if (traits.has("flying")) {
     const r = rowAt(bot)
     const half = Math.max(2, Math.floor((r.r - r.l) / 2))
-    for (let x = mid - half; x <= mid + half; x++) if ((x - mid) % 2 === 0) p.set(x, bot + 2, C.ACC)
-    for (let x = mid - half + 1; x <= mid + half - 1; x++) if ((x - mid) % 2 !== 0) p.set(x, bot + 3, C.DIM)
+    for (let x = mid - half; x <= mid + half; x++) if ((x - mid) % 2 === 0) p.set(x, bot + 2, MK)
+    for (let x = mid - half + 1; x <= mid + half - 1; x++) if ((x - mid) % 2 !== 0) p.set(x, bot + 3, MD)
   }
-  if (traits.has("veiled")) for (const [x, y] of bodyPix()) if ((x + y) % 2 === 0) p.set(x, y, C.DIM)
-  if (traits.has("mirage")) for (const [x, y] of bodyPix()) if (!p.get(x - 2, y)) p.set(x - 2, y, C.DIM)
+  if (traits.has("veiled")) for (const [x, y] of bodyPix()) if ((x + y) % 2 === 0) p.set(x, y, MD)
+  if (traits.has("mirage")) for (const [x, y] of bodyPix()) if (!p.get(x - 2, y)) p.set(x - 2, y, MD)
   if (traits.has("explosive")) for (let i = 0; i < 4; i++) {
     const [x, y] = rng.pick(bodyPix())
-    p.set(x, y, C.ACC)
+    p.set(x, y, MK)
   }
   if (traits.has("regen")) for (let i = 0; i < 3; i++) {
     const [x, y] = rng.pick(bodyPix().filter(([, y]) => y > midY))
-    p.set(x, y, C.ACC)
+    p.set(x, y, MK)
   }
-  if (traits.has("berserk")) for (let k = 0; k < 4; k++) if (has(midY - 1 + k, mid - 2 + k)) p.set(mid - 2 + k, midY - 1 + k, C.ACC)
+  if (traits.has("berserk")) for (let k = 0; k < 4; k++) if (has(midY - 1 + k, mid - 2 + k)) p.set(mid - 2 + k, midY - 1 + k, MK)
   if (traits.has("splitting")) for (let y = top + 1; y < bot; y++) if (has(y, mid)) p.set(mid, y, C.INK)
   if (traits.has("heavy")) {
     const r = rowAt(bot)
@@ -235,7 +238,7 @@ export function creatureSprite(o: CreatureSpec): Pix {
   }
   if (traits.has("pyrophore")) {
     const r = rowAt(bot)
-    for (let x = r.l; x <= r.r; x += 2) p.set(x, bot + 1, C.ACC)
+    for (let x = r.l; x <= r.r; x += 2) p.set(x, bot + 1, MK)
   }
   if (traits.has("thorns")) for (const r of rows) if ((r.y - top) % 2 === 0) {
     p.set(r.l - 1, r.y, C.PAPER)
@@ -247,8 +250,8 @@ export function creatureSprite(o: CreatureSpec): Pix {
       p.set(x, y, C.PAPER)
       if (Math.abs(y - midY) <= 2) p.set(x - 1, y, C.PAPER)
     }
-    p.set(x - 1, midY, C.ACC)
-    p.set(x, midY, C.ACC)
+    p.set(x - 1, midY, MK)
+    p.set(x, midY, MK)
   }
 
   const prim = beh[0]
@@ -265,7 +268,7 @@ export function creatureSprite(o: CreatureSpec): Pix {
         const x = Math.min(W - 1, maxR + 2)
         for (let y = midY - 3; y <= midY + 3; y++) p.set(x - (Math.abs(y - midY) >= 3 ? 1 : 0), y, C.PAPER)
         for (let y = midY - 2; y <= midY + 2; y++) if (!has(y, x - 1)) p.set(x - 1, y, C.SHADOW)
-        p.set(x - 1, midY, C.ACC)
+        p.set(x - 1, midY, MK)
         break
       }
       case "mortar":
@@ -273,8 +276,8 @@ export function creatureSprite(o: CreatureSpec): Pix {
           p.set(mid - 1, y, C.PAPER)
           p.set(mid, y, C.PAPER)
         }
-        p.set(mid - 1, top - 3, C.ACC)
-        p.set(mid, top - 3, C.ACC)
+        p.set(mid - 1, top - 3, MK)
+        p.set(mid, top - 3, MK)
         break
       case "charger": {
         const r = rowAt(top)
@@ -286,35 +289,35 @@ export function creatureSprite(o: CreatureSpec): Pix {
       case "guardian": {
         const r = rowAt(bot - 2)
         for (let y = bot - 3; y <= bot; y++) for (let x = mid - 2; x <= mid + 1; x++) p.set(x, y, y === bot - 3 || x === mid - 2 || x === mid + 1 ? C.PAPER : C.SHADOW)
-        p.set(mid - 1, bot - 2, C.ACC)
-        p.set(mid, bot - 2, C.ACC)
+        p.set(mid - 1, bot - 2, MK)
+        p.set(mid, bot - 2, MK)
         void r
         break
       }
       case "summoner":
-        sym(1, top, C.ACC)
-        sym(2, top - 1, C.ACC)
+        sym(1, top, MK)
+        sym(2, top - 1, MK)
         sym(1, top - 1, C.PAPER)
         break
       case "hexer":
         for (let k = 0; k < 3; k++) for (let x = mid - 2 + k; x <= mid + 1 - k; x++) p.set(x, top - 1 - k, C.SHADOW)
-        p.set(mid - 1, top - 3, C.ACC)
+        p.set(mid - 1, top - 3, MK)
         break
       case "pyro":
-        for (const [dx, dy] of [[0, -1], [-1, -2], [1, -2], [0, -3], [-1, -1]]) p.set(mid + dx, top + dy, dy === -3 ? C.PAPER : C.ACC)
+        for (const [dx, dy] of [[0, -1], [-1, -2], [1, -2], [0, -3], [-1, -1]]) p.set(mid + dx, top + dy, dy === -3 ? C.PAPER : MK)
         break
       case "blinker":
-        for (const [x, y] of bodyPix()) if (!p.get(x + 2, y)) p.set(x + 2, y, C.DIM)
+        for (const [x, y] of bodyPix()) if (!p.get(x + 2, y)) p.set(x + 2, y, MD)
         break
       case "kamikaze":
         p.set(mid, top - 1, C.SHADOW)
         p.set(mid + 1, top - 2, C.SHADOW)
-        p.set(mid + 2, top - 3, C.ACC)
+        p.set(mid + 2, top - 3, MK)
         break
       case "leech":
         for (let y = bot + 1; y <= bot + 3; y++) {
-          p.set(mid - 2, y, y === bot + 3 ? C.ACC : C.PAPER)
-          p.set(mid + 1, y, y === bot + 3 ? C.ACC : C.PAPER)
+          p.set(mid - 2, y, y === bot + 3 ? MK : C.PAPER)
+          p.set(mid + 1, y, y === bot + 3 ? MK : C.PAPER)
         }
         break
       case "shover": {
@@ -337,21 +340,21 @@ export function creatureSprite(o: CreatureSpec): Pix {
         break
       }
       case "healer":
-        for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) p.set(mid + dx, midY + 1 + dy, C.ACC)
+        for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) p.set(mid + dx, midY + 1 + dy, MK)
         break
     }
   }
 
   if (o.tier === "elite") {
     const r = rowAt(top)
-    sym(r.l, top - 1, C.ACC)
-    p.set(mid, top - 1, C.ACC)
-    p.set(mid - 1, top - 1, C.ACC)
+    sym(r.l, top - 1, MK)
+    p.set(mid, top - 1, MK)
+    p.set(mid - 1, top - 1, MK)
   }
   if (o.tier === "boss") {
     const r = rowAt(top)
-    for (let x = r.l; x <= W - 1 - r.l; x++) p.set(x, top - 1, C.ACC)
-    for (const x of [r.l, mid - 1, mid, W - 1 - r.l]) p.set(x, top - 2, C.ACC)
+    for (let x = r.l; x <= W - 1 - r.l; x++) p.set(x, top - 1, MK)
+    for (const x of [r.l, mid - 1, mid, W - 1 - r.l]) p.set(x, top - 2, MK)
     sym(r.l, top - 3, C.PAPER)
   }
   return outline(crop(p))
