@@ -1246,7 +1246,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "chord", "moonward", "vanish", "waltz", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
   const power = usesPower ? (cs.empower ?? 0) : 0
   if (power) cs.empower = 0
-  const atk = attackBonusNow(cs, run, c.mods) + ((cs.veil ?? 0) > 0 && hasPerk(cs, "shadow") ? 3 : 0)
+  const atk = attackBonusNow(cs, run, c.mods) + ((cs.veil ?? 0) > 0 && hasPerk(cs, "shadow") ? 2 : 0)
   let zone = 0
   const hitN = (n: number) => {
     const parts: Loc[] = []
@@ -1562,8 +1562,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         clog(c, "good", (l) => (l === "fr" ? "Tu te fonds dans l'ombre : les ennemis visent ta dernière position connue." : "You melt into shadow: enemies aim at your last known position."))
         break
       case "ambush":
-        c.fxNote = (cs.veil ?? 0) > 0 ? { fr: "×2 Embuscade (tu es Voilé)", en: "×2 Ambush (you are Veiled)" } : { fr: "Embuscade : pas Voilé, pas de bonus", en: "Ambush: not Veiled, no bonus" }
-        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) * ((cs.veil ?? 0) > 0 ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        c.fxNote = (cs.veil ?? 0) > 0 ? { fr: "+50 % Embuscade (tu es Voilé)", en: "+50% Ambush (you are Veiled)" } : { fr: "Embuscade : pas Voilé, pas de bonus", en: "Ambush: not Veiled, no bonus" }
+        for (const u of alive) dealtTotal += damage(c, u, Math.ceil(hitN(e.n) * ((cs.veil ?? 0) > 0 ? 1.5 : 1)), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       case "resonance":
         c.fxNote = { fr: `+${2 * timing(cs)} jauge de timing (${timing(cs)} case(s))`, en: `+${2 * timing(cs)} timing gauge (${timing(cs)} cell(s))` }
@@ -3020,7 +3020,7 @@ function springTrap(c: Ctx, u: Unit): void {
   if (!cl || cl.t !== "trap" || u.side !== "enemy" || u.hp <= 0) return
   cl.t = "floor"
   c.ev.push({ t: "terrain", at: u.pos, terrain: "floor" })
-  damage(c, u, BALANCE.trap + (hasPerk(c.cs, "shadow") ? 3 : 0), { kind: "normal", indirect: true, label: { fr: "Piège", en: "Trap" } })
+  damage(c, u, BALANCE.trap + (hasPerk(c.cs, "shadow") ? 2 : 0), { kind: "normal", indirect: true, label: { fr: "Piège", en: "Trap" } })
   chainHook(c, "trap")
   if (u.hp > 0) rootUnit(c, u)
   const bombs = neighbors(u.pos).map((h) => cellAt(c.cs, h)).filter((b): b is Cell => b?.t === "bomb")
