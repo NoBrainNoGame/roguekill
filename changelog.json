@@ -1,0 +1,76 @@
+[
+  {
+    "version": "0.2.0",
+    "date": "2026-12-05",
+    "fr": [
+      "Nouveau menu « Versions » : l'historique des changements du jeu.",
+      "L'alerte de mise à jour affiche le nombre de versions en attente et leur contenu avant d'actualiser.",
+      "Sur Android, l'alerte renvoie vers le Play Store quand l'application elle-même doit être mise à jour."
+    ],
+    "en": [
+      "New \"Versions\" menu: the game's change history.",
+      "The update alert shows how many versions are waiting and what they contain before refreshing.",
+      "On Android, the alert opens the Play Store when the app itself needs an update."
+    ]
+  },
+  {
+    "version": "0.1.4",
+    "date": "2026-12-05",
+    "fr": [
+      "Ombre affaiblie : Furtivité donne +2 dégâts (au lieu de +3), Embuscade +50 % quand tu es Voilé (au lieu du double).",
+      "Voile et Pas de l'ombre donnent moins d'Armure."
+    ],
+    "en": [
+      "Shadow weakened: Stealth gives +2 damage (was +3), Ambush +50% while Veiled (was double).",
+      "Veil and Shadowstep give less Block."
+    ]
+  },
+  {
+    "version": "0.1.3",
+    "date": "2026-12-05",
+    "fr": [
+      "Icône d'horloge sur les cartes qui font avancer la jauge de timing.",
+      "L'effet Crescendo s'appelle désormais « Timing ».",
+      "Sons dédiés pour la jauge et le timeout, tic-tac qui ralentit la musique quand la carte choisie déclencherait un timeout."
+    ],
+    "en": [
+      "Clock icon on cards that advance the timing gauge.",
+      "The Crescendo effect is now called \"Timing\".",
+      "Dedicated sounds for the gauge and timeout, plus a ticking that slows the music when the selected card would trigger a timeout."
+    ]
+  },
+  {
+    "version": "0.1.2",
+    "date": "2026-12-05",
+    "fr": [
+      "Boss repensés autour du terrain et du timing, traits adoucis et PV réduits.",
+      "Malédiction en ligne de vue, rage du boss retardée, fureur plafonnée à 2."
+    ],
+    "en": [
+      "Bosses reworked around terrain and timing, softer traits and lower HP.",
+      "Line-of-sight curse, delayed boss rage, fury capped at 2."
+    ]
+  },
+  {
+    "version": "0.1.1",
+    "date": "2026-12-04",
+    "fr": [
+      "Nouvelle lignée Givre.",
+      "Le nombre de lignées se débloque avec les victoires, et la Genèse permet de créer un héros.",
+      "Percée devient un mot-clé : les dégâts traversent l'Armure et les boucliers.",
+      "Bulles d'aide sur les mots-clés, résumés de cartes et d'ennemis plus courts."
+    ],
+    "en": [
+      "New Frost lineage.",
+      "The number of lineages unlocks with victories, and Genesis lets you create a hero.",
+      "Breach becomes a keyword: damage goes through Block and shields.",
+      "Keyword tooltips, shorter card and enemy summaries."
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-12-02",
+    "fr": ["Première version publique de RogueKill."],
+    "en": ["First public release of RogueKill."]
+  }
+]

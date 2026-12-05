@@ -12,7 +12,7 @@
   "navigationDividerColorDark": "#07070b",
   "backgroundColor": "#07070b",
   "enableNotifications": false,
-  "startUrl": "/",
+  "startUrl": "/?twa=1",
   "iconUrl": "https://roguekill.nobrainnogame.ghom.fr/icons/icon-512.png",
   "maskableIconUrl": "https://roguekill.nobrainnogame.ghom.fr/icons/icon-512.png",
   "splashScreenFadeOutDuration": 300,

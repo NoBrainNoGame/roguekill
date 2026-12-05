@@ -63,3 +63,8 @@ Assumé : le jeu reste gratuit sur le web et le code est public sur GitHub. Le 1
 ## Pages légales
 
 `public/legal/` : `privacy.html`, `terms.html`, `legal.html`, `credits.html`. Accessibles en jeu via Menu > Crédits & légal.
+
+## Mises à jour et changelog
+
+- Le contenu du jeu est servi par le site : un push sur `main` met à jour l'app Android sans passer par le Play Store. L'alerte en jeu propose alors d'actualiser.
+- `startUrl` vaut `/?twa=<appVersionCode>` : le jeu sait qu'il tourne dans l'app et connaît la version de sa coque. À chaque nouvel APK, augmenter `appVersionCode` et le nombre dans `startUrl`, puis ajouter `"store": <appVersionCode>` à l'entrée de `changelog.json` : l'alerte renverra alors les joueurs à l'ancienne coque vers le Play Store.

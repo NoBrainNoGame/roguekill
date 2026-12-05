@@ -1,5 +1,6 @@
 import { applyRunAccent } from "../scenes/menus"
-import { BUILD } from "../engine/version"
+import { BUILD, updateInfo } from "../engine/version"
+import { showVersions } from "./versions"
 import { Container, Graphics, Rectangle } from "pixi.js"
 import { audio } from "../engine/audio"
 import { setHaptics } from "../engine/haptics"
@@ -244,7 +245,7 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
   head.position.set(W / 2, 22)
   layer.addChild(head)
   let y = 70
-  const count = 10 + (run && run.deck.length ? 1 : 0) + (run ? 2 : 0)
+  const count = 11 + (run && run.deck.length ? 1 : 0) + (run ? 2 : 0)
   const step = Math.max(34, Math.min(50, Math.floor((G.H - 110 - y) / count)))
   const add = (label: string, fn: () => void, accent = false, icon?: string) => {
     const b = button(label, 240, step - 8, fn, { accent, size: step < 44 ? 17 : undefined, icon })
@@ -304,6 +305,10 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     close()
     showColors(() => showMenu(onTitle, onAbandon, extra), extra)
   }, false, "palette")
+  add(updateInfo() ? (getLang() === "fr" ? "Versions · mise à jour !" : "Versions · update!") : "Versions", () => {
+    close()
+    showVersions(false, () => showMenu(onTitle, onAbandon, extra))
+  }, !!updateInfo(), "book")
   add(getLang() === "fr" ? "Crédits & légal" : "Credits & legal", () => {
     close()
     showCredits(() => showMenu(onTitle, onAbandon, extra))

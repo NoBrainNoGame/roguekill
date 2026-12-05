@@ -4,6 +4,7 @@ import { execSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string }
+const changelog = JSON.parse(readFileSync("changelog.json", "utf8")) as { version: string }[]
 const sha = (process.env.VERCEL_GIT_COMMIT_SHA ?? (() => {
   try {
     return execSync("git rev-parse HEAD").toString().trim()
@@ -20,7 +21,7 @@ export default defineConfig({
     {
       name: "build-version",
       generateBundle() {
-        this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ build: BUILD }) })
+        this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ build: BUILD, version: pkg.version, changelog }) })
       },
     },
     VitePWA({
