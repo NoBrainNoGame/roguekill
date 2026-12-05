@@ -370,14 +370,14 @@ function linkLabel(card: Card, run: RunState): string | null {
   return null
 }
 
-function linkText(card: Card, run: RunState, x: number, y: number, parent: Container): void {
+function linkText(card: Card, run: RunState, x: number, y: number, parent: Container): Container | null {
   const link = linkLabel(card, run)
-  if (!link) return
+  if (!link) return null
   const lt = txt(link, { size: 13, ax: 0.5, color: palette.accent, wrap: CARD_W + 8, align: "center" })
   lt.position.set(x, y)
   parent.addChild(lt)
   const r = deckReactions(card, run.deck)
-  if (!r.length) return
+  if (!r.length) return lt
   const lang = getLang()
   const show = () =>
     inspect(lang === "fr" ? "Réaction" : "Reaction", [
@@ -385,6 +385,7 @@ function linkText(card: Card, run: RunState, x: number, y: number, parent: Conta
       ...r.map((id) => `${REACTION[id].name[lang]} — ${REACTION[id].desc[lang]}`),
     ])
   press(lt, { tap: show, long: show })
+  return lt
 }
 
 export function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: number, onDone: (card: Card) => void): void {
@@ -990,13 +991,15 @@ export class RewardScene extends MapScene {
   }
 }
 
-function makeRow(iconTex: ReturnType<typeof relicTexture> | null, label: string, sub: string, taken: boolean): Container {
+type RowData = [ReturnType<typeof relicTexture> | null, string, string]
+
+function makeRow(iconTex: RowData[0], label: string, sub: string, taken: boolean, minH = 0): Container {
   const c = new Container()
   const l = txt(label, { size: 19, color: taken ? SHADOW : PAPER, wrap: W - 130 })
   l.position.set(50, 6)
   const s2 = txt(sub, { size: 14, color: taken ? SHADOW : 0xa9a59b, wrap: W - 110, lineHeight: 13 })
   s2.position.set(50, 6 + l.height + 1)
-  const h = Math.max(48, s2.y + (sub ? s2.height : 0) + 6)
+  const h = Math.max(48, minH, s2.y + (sub ? s2.height : 0) + 6)
   c.addChild(box(W - 40, h, { border: taken ? SHADOW : PAPER }))
   if (iconTex) {
     const s = sprite(iconTex, 2.5, 0.5, 0.5)
@@ -1013,18 +1016,50 @@ function makeRow(iconTex: ReturnType<typeof relicTexture> | null, label: string,
   return c
 }
 
+function shopRow([icon, label, sub]: RowData, price: string, sold: boolean, affordable: boolean, minH = 0): Container {
+  const c = new Container()
+  const l = txt(label, { size: 18, color: sold ? SHADOW : PAPER, wrap: W - 140 })
+  l.position.set(46, 4)
+  const st = txt(sub, { size: 14, color: 0xa9a59b, wrap: W - 140, lineHeight: 13 })
+  st.position.set(46, 4 + l.height + 2)
+  const rowH = Math.max(46, minH, st.y + st.height + 6)
+  c.addChild(box(W - 40, rowH, { border: sold ? SHADOW : affordable ? PAPER : 0x6a5555 }))
+  if (icon) {
+    const s = sprite(icon, 2.5, 0.5, 0.5)
+    s.position.set(24, rowH / 2)
+    c.addChild(s)
+  }
+  c.addChild(l, st)
+  const p = txt(price, { size: 20, ax: 1, color: sold ? SHADOW : affordable ? palette.accent : 0x8a5555 })
+  p.position.set(W - 52, 12)
+  c.addChild(p)
+  return c
+}
+
+function rollHeight(build: (minH: number) => Container, fake: () => (minH: number) => Container, n = 8): number {
+  let h = 0
+  for (let i = 0; i <= n; i++) {
+    const c = i === 0 ? build(0) : fake()(0)
+    h = Math.max(h, c.height)
+    c.destroy({ children: true })
+  }
+  return Math.ceil(h)
+}
+
 function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = null): number {
   const run = G.run!
   const r = run.reward!
   let y = y0
   const fakes = new Fakes(run)
   let slot = 0
-  const row = (iconTex: ReturnType<typeof relicTexture> | null, label: string, sub: string, taken: boolean, onTap: () => void, onLong?: () => void, fake?: () => Container) => {
-    const c = makeRow(iconTex, label, sub, taken)
+  const row = (iconTex: RowData[0], label: string, sub: string, taken: boolean, onTap: () => void, onLong?: () => void, fake?: () => RowData) => {
+    const rolling = roll && fake && !taken
+    const minH = rolling ? rollHeight((m) => makeRow(iconTex, label, sub, taken, m), () => (m) => makeRow(...fake(), false, m)) : 0
+    const c = makeRow(iconTex, label, sub, taken, minH)
     c.position.set(20, y)
     press(c, { tap: onTap, long: onLong })
     scene.root.addChild(c)
-    if (roll && fake) roll.wrap(c, 450 + slot++ * 380, fake)
+    if (rolling) roll.wrap(c, 450 + slot++ * 380, () => makeRow(...fake(), false, minH))
     y += c.height + 8
   }
   if (r.gold > 0) {
@@ -1036,7 +1071,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       persist()
       scene.rebuild()
       toast(`+${r.gold}`, 70)
-    }, undefined, () => makeRow(glyphTexture("gold"), t("gold", { n: fakes.number(5, 70) }), "", false))
+    }, undefined, () => [glyphTexture("gold"), t("gold", { n: fakes.number(5, 70) }), ""])
   }
   if (r.relics.length >= 2) {
     const head = txt(r.relicTaken ? "" : t("chooseRelic"), { size: 18, ax: 0.5, color: 0xa9a59b })
@@ -1081,7 +1116,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       scene.rebuild()
     }, () => inspectRelic2(rel), () => {
       const f = fakes.relic()
-      return makeRow(relicTex(f), f.name[getLang()], relicText(f, getLang()), false)
+      return [relicTex(f), f.name[getLang()], relicText(f, getLang())]
     })
   }
   if (r.consumable) {
@@ -1096,7 +1131,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       } else audio.play("error")
     }, () => inspectConsumable(k), () => {
       const f = fakes.consumable()
-      return makeRow(potionTex(f), f.name[getLang()], cardText(f.card, getLang()), false)
+      return [potionTex(f), f.name[getLang()], cardText(f.card, getLang())]
     })
   }
   if (r.cards.length) {
@@ -1124,9 +1159,10 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       })
       scene.root.addChild(cv)
       roll?.wrap(cv, 450 + (slot + i) * 380, () => cardView(fakes.card(), { mods }))
-      linkText(card, run, gap + i * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 2, scene.root)
+      const lt = linkText(card, run, gap + i * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 2, scene.root)
+      roll?.reveal(450 + (slot + i) * 380, lt)
     })
-    y += CARD_H + (r.cards.some((cd) => linkLabel(cd, run)) ? 34 : 10)
+    y += CARD_H + (roll || r.cards.some((cd) => linkLabel(cd, run)) ? 34 : 10)
   }
   if (freeRewardsLeft(run) > 0) {
     const all = button(t("takeAll"), 200, 42, () => {
@@ -1208,58 +1244,56 @@ export class ShopScene extends MapScene {
         long: () => inspectCard(it.card!, mods),
       })
       this.root.addChild(cv)
+      const lock = 450 + slot * 300
       if (!it.sold) roll?.wrap(cv, 450 + slot++ * 300, () => cardView(fakes.card(), { mods }))
       const p = txt(it.sold ? t("sold") : String(it.price), { size: 18, ax: 0.5, color: it.sold ? SHADOW : run.gold >= it.price ? PAPER : 0x8a5555 })
       p.position.set(gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 2)
       this.root.addChild(p)
-      if (!it.sold) linkText(it.card!, run, gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 22, this.root)
-    })
-    y += CARD_H + (cards.some(({ it }) => !it.sold && linkLabel(it.card!, run)) ? 50 : 30)
-    for (const { it, i } of items.map((it, i) => ({ it, i })).filter((x) => x.it.kind !== "card")) {
-      const c = new Container()
-      const affordable = run.gold >= it.price && !it.sold
-      let icon = null
-      let label = ""
-      let sub = ""
-      if (it.kind === "relic") {
-        icon = relicTex(it.relic!)
-        label = it.relic!.name[getLang()]
-        sub = relicText(it.relic!, getLang())
-      } else if (it.kind === "consumable") {
-        icon = potionTex(it.consumable!)
-        label = it.consumable!.name[getLang()]
-        sub = cardText(it.consumable!.card, getLang())
-      } else {
-        icon = glyphTexture("skull")
-        label = t("shopRemove")
-        sub = t("restRemoveHint")
+      if (!it.sold) {
+        const lt = linkText(it.card!, run, gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 22, this.root)
+        if (roll) {
+          roll.custom(
+            lock,
+            () => {
+              p.text = String(fakes.number(Math.round(it.price * 0.6), Math.round(it.price * 1.5)))
+              p.alpha = 0.55
+            },
+            () => {
+              p.text = String(it.price)
+              p.alpha = 1
+            },
+          )
+          roll.reveal(lock, lt)
+        }
       }
-      const l = txt(label, { size: 18, color: it.sold ? SHADOW : PAPER, wrap: W - 140 })
-      l.position.set(46, 4)
-      const st = txt(sub, { size: 14, color: 0xa9a59b, wrap: W - 140, lineHeight: 13 })
-      st.position.set(46, 4 + l.height + 2)
-      const rowH = Math.max(46, st.y + st.height + 6)
-      c.addChild(box(W - 40, rowH, { border: it.sold ? SHADOW : affordable ? PAPER : 0x6a5555 }))
-      const s = sprite(icon, 2.5, 0.5, 0.5)
-      s.position.set(24, rowH / 2)
-      c.addChild(s, l, st)
-      const p = txt(it.sold ? t("sold") : String(it.price), { size: 20, ax: 1, color: it.sold ? SHADOW : affordable ? palette.accent : 0x8a5555 })
-      p.position.set(W - 52, 12)
-      c.addChild(p)
+    })
+    y += CARD_H + (roll || cards.some(({ it }) => !it.sold && linkLabel(it.card!, run)) ? 50 : 30)
+    for (const { it, i } of items.map((it, i) => ({ it, i })).filter((x) => x.it.kind !== "card")) {
+      const affordable = run.gold >= it.price && !it.sold
+      let data: RowData
+      if (it.kind === "relic") data = [relicTex(it.relic!), it.relic!.name[getLang()], relicText(it.relic!, getLang())]
+      else if (it.kind === "consumable") data = [potionTex(it.consumable!), it.consumable!.name[getLang()], cardText(it.consumable!.card, getLang())]
+      else data = [glyphTexture("skull"), t("shopRemove"), t("restRemoveHint")]
+      const fake: (() => RowData) | null =
+        roll && !it.sold && it.kind === "relic"
+          ? () => {
+              const f = fakes.relic()
+              return [relicTex(f), f.name[getLang()], relicText(f, getLang())]
+            }
+          : roll && !it.sold && it.kind === "consumable"
+            ? () => {
+                const f = fakes.consumable()
+                return [potionTex(f), f.name[getLang()], cardText(f.card, getLang())]
+              }
+            : null
+      const fakePrice = () => fakes.number(Math.round(it.price * 0.6), Math.round(it.price * 1.5))
+      const minH = fake ? rollHeight((m) => shopRow(data, String(it.price), !!it.sold, affordable, m), () => (m) => shopRow(fake(), String(fakePrice()), false, true, m)) : 0
+      const c = shopRow(data, it.sold ? t("sold") : String(it.price), !!it.sold, affordable, minH)
       c.position.set(20, y)
       press(c, { tap: () => this.buy(i), long: () => (it.relic ? inspectRelic2(it.relic) : it.consumable ? inspectConsumable(it.consumable) : null) })
       this.root.addChild(c)
-      if (!it.sold && it.kind === "relic")
-        roll?.wrap(c, 450 + slot++ * 300, () => {
-          const f = fakes.relic()
-          return makeRow(relicTex(f), f.name[getLang()], relicText(f, getLang()), false)
-        })
-      if (!it.sold && it.kind === "consumable")
-        roll?.wrap(c, 450 + slot++ * 300, () => {
-          const f = fakes.consumable()
-          return makeRow(potionTex(f), f.name[getLang()], cardText(f.card, getLang()), false)
-        })
-      y += rowH + 6
+      if (fake) roll?.wrap(c, 450 + slot++ * 300, () => shopRow(fake(), String(fakePrice()), false, true, minH))
+      y += c.height + 6
     }
     const leave = button(t("leave"), 200, 44, () => {
       advance(run)

@@ -56,6 +56,20 @@ export class Roulette {
     })
   }
 
+  reveal(lockAt: number, ...objs: (Container | null | undefined)[]): void {
+    const list = objs.filter((o): o is Container => !!o)
+    for (const o of list) o.visible = false
+    this.slots.push({
+      lockAt,
+      next: Infinity,
+      locked: false,
+      spin: () => {},
+      land: () => {
+        for (const o of list) if (!o.destroyed) o.visible = true
+      },
+    })
+  }
+
   custom(lockAt: number, spin: () => void, land: () => void): void {
     spin()
     this.slots.push({ lockAt, next: 0, locked: false, spin, land })

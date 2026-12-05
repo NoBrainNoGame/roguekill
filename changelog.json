@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.3.5",
+    "date": "2026-12-05",
+    "fr": [
+      "Les tirages ne trahissent plus le résultat : chaque encart garde la même taille pendant le roll.",
+      "Les prix et les liens des cartes du bazar tournent aussi pendant le tirage."
+    ],
+    "en": [
+      "Rolls no longer give away the result: each slot keeps the same size while spinning.",
+      "Bazaar prices and card links now spin during the roll too."
+    ]
+  },
+  {
     "version": "0.3.4",
     "date": "2026-12-05",
     "fr": [
