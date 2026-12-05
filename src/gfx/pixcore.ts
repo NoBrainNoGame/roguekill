@@ -357,6 +357,15 @@ export function creatureSprite(o: CreatureSpec): Pix {
     for (const x of [r.l, mid - 1, mid, W - 1 - r.l]) p.set(x, top - 2, MK)
     sym(r.l, top - 3, C.PAPER)
   }
+  if (!hero) {
+    const solid = (x: number, y: number) => { const c = p.get(x, y); return !!c && c !== C.INK }
+    const shade: [number, number][] = []
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (p.get(x, y) !== fill) continue
+      if ((x >= mid && !solid(x + 1, y)) || (y > midY && !solid(x, y + 1)) || (x >= mid + 1 && y > midY + 1 && !solid(x + 1, y + 1))) shade.push([x, y])
+    }
+    for (const [x, y] of shade) p.set(x, y, C.TER)
+  }
   return outline(crop(p))
 }
 

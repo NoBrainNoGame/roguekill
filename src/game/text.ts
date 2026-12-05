@@ -1,7 +1,8 @@
 import { cardAspects } from "./types"
 import { ASPECT_LABEL } from "../gen/lexicon"
 import { ARCHETYPE, archetypeKey, tagLabel } from "./tags"
-import { autoName, autoStat } from "./automata"
+import { AUTO, autoName, autoStat } from "./automata"
+import { BALANCE } from "./balance"
 import type { Mods } from "./mods"
 import type { Behavior, Card, Effect, Intent, Lang, Loc, Mutation, Relic, StatKey, StatMod, Targeting, Terrain, Trait } from "./types"
 
@@ -209,6 +210,22 @@ function crystalSuffix(v: "heal" | "block" | undefined, lang: Lang): string {
   return lang === "fr" ? (v === "heal" ? " de soin" : " d'armure") : v === "heal" ? " healing" : " armor"
 }
 
+export function summonFace(card: Card, lang: Lang, mods?: Mods): { title: string; lines: string[]; desc: string } | null {
+  const e = card.effects.find((x) => x.k === "summon" || x.k === "crystal")
+  if (!e) return null
+  const hp = lang === "fr" ? "PV" : "HP"
+  if (e.k === "summon") {
+    const p = e.n + (mods?.automatonPower ?? 0)
+    const st = autoStat(e.auto, p, lang)
+    return { title: autoName(e.auto, lang), lines: [`${AUTO[e.auto].hp(e.n)} ${hp}`, st.charAt(0).toUpperCase() + st.slice(1)], desc: AUTO[e.auto].desc[lang].replace(/\{n\}/g, String(p)).replace(/^[^:]+:\s*/, "") }
+  }
+  if (e.k !== "crystal") return null
+  const many = card.target.kind === "arc" ? "3 " : card.target.kind === "nova" ? " " : ""
+  const name = (lang === "fr" ? (many ? `${many}Cristaux` : "Cristal") : many ? `${many}Crystals` : "Crystal").trim()
+  const burst = e.v === "heal" ? (lang === "fr" ? "Éclat : soin" : "Burst: heal") : e.v === "block" ? (lang === "fr" ? "Éclat : Armure" : "Burst: Block") : lang === "fr" ? "Éclat : dégâts" : "Burst: damage"
+  return { title: name, lines: [`${BALANCE.crystalHp} ${hp}`, burst], desc: TERRAIN.crystal.desc[lang] }
+}
+
 function multWord(x: number, lang: Lang): string {
   const fr = ["", "", "Double", "Triple", "Quadruple", "Quintuple", "Sextuple"]
   const en = ["", "", "Double", "Triple", "Quadruple", "Quintuple", "Sextuple"]
@@ -334,14 +351,14 @@ const FILLER: Record<Lang, Set<string>> = {
 
 export type LineToken = { t: string } | { icon: string }
 
-export function compactLine(line: string, lang: Lang): LineToken[] {
+export function compactLine(line: string, lang: Lang, icons = true): LineToken[] {
   const out: LineToken[] = []
   for (const raw of line.replace(/\.$/, "").replace(/[()]/g, " ").replace(/,/g, " ").split(/\s+/)) {
     if (!raw) continue
     const m = raw.match(/^([^,.:()]+)([,.:()]*)$/)
     const word = m ? m[1] : raw
     const tail = m ? m[2] : ""
-    const hit = ICON_WORDS[lang].find(([re]) => re.test(word))
+    const hit = icons && ICON_WORDS[lang].find(([re]) => re.test(word))
     if (hit) {
       out.push({ icon: hit[1] })
       if (tail.replace(/[,.]/g, "")) out.push({ t: tail.replace(/[,.]/g, "") })

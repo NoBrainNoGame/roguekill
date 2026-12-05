@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.6.0",
+    "date": "2026-12-05",
+    "fr": [
+      "Les cartes d'invocation n'ont plus d'effet en plus : elles invoquent, c'est tout.",
+      "La carte affiche le nom de l'invocation, ses PV et ce qu'elle fait.",
+      "Le mot « Cristal » reste écrit en entier quand il tient sur la carte.",
+      "Les ennemis et les boss ont maintenant du relief, comme le héros.",
+      "Sur ordinateur, le détail des traits s'ouvre bien dans la fiche ennemi."
+    ],
+    "en": [
+      "Summon cards no longer carry extra effects: they only summon.",
+      "The card shows the summon's name, HP and what it does.",
+      "The word \"Crystal\" stays spelled out when it fits on the card.",
+      "Enemies and bosses now have relief, like the hero.",
+      "On desktop, trait details now open in the enemy sheet."
+    ]
+  },
+  {
     "version": "0.5.5",
     "date": "2026-12-05",
     "fr": [

@@ -251,3 +251,23 @@ describe("move cards are epic only", () => {
     expect(seen).toBeGreaterThan(0)
   })
 })
+
+describe("summon cards only summon", () => {
+  it("never adds another effect to a summon or crystal card", async () => {
+    const { generateCard, composeTemplates } = await import("../src/gen/cards")
+    let seen = 0
+    for (let seed = 1; seed <= 20; seed++) {
+      const aspects = ["forge", "crystal", "ember", "echo"] as const
+      const tpls = composeTemplates(new Rng(seed), [...aspects], () => true)
+      for (let i = 0; i < 200; i++) {
+        const rarity = (["common", "rare", "epic"] as const)[i % 3]
+        const multi = i % 2 === 0
+        const c = generateCard(new Rng(seed * 1000 + i), multi ? { uid: "c" + i, rarity, tpls, aspects: [aspects[i % 4], aspects[(i + 1) % 4]] } : { uid: "c" + i, aspect: aspects[i % 4], rarity, tpls })
+        if (!c.effects.some((e) => e.k === "summon" || e.k === "crystal")) continue
+        seen++
+        if (c.effects.length !== 1) throw new Error(JSON.stringify(c))
+      }
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
+})

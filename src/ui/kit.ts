@@ -7,7 +7,7 @@ import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { AUTO, autoDesc } from "../game/automata"
 import { gaugeSteps } from "../game/combat"
-import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { aspectIconTexture, aspectTexture, cardIcon, glyphTexture } from "../gfx/sprites"
@@ -207,9 +207,10 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     c.addChild(area)
   } else area.destroy()
   if (o.hide?.text) return c
-  const mv = mainValue(card, o.mods)
+  const sf = summonFace(card, getLang(), o.mods)
+  const mv = sf ? null : mainValue(card, o.mods)
   const room = footTop - top
-  const lines = cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
+  const lines = sf ? sf.lines : cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
   const tfr = targetFooter(card.target).range
   const kw0 = targetKeyword(card, getLang())
   const fr = getLang() === "fr"
@@ -224,7 +225,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
       kw.push(`${fr ? "Po." : "Rng"} ${tfr} · ${short}`)
     }
   } else if (kw0) kw.push(kw0)
-  const title = cardArchetype(card, getLang()).toUpperCase()
+  const title = (sf ? sf.title : cardArchetype(card, getLang())).toUpperCase()
   let size = o.big ? 22 : o.tall ? 15 : 14
   let desc = linesBlock(lines, size, w - 6, playable, kw, title, mv)
   while (desc.height > room && size > 10) {
@@ -276,6 +277,13 @@ export function fitLine(line: string, size: number, maxW: number, color: number 
   }
   plain.destroy()
   const lang = getLang()
+  const words = compactLine(line, lang, false).map((tk) => ("t" in tk ? tk.t : "")).join(" ")
+  const short = txt(words, { size, color })
+  if (short.width <= maxW) {
+    c.addChild(short)
+    return c
+  }
+  short.destroy()
   const scale = Math.max(1, Math.round(size / 7))
   let x = 0
   const mid = Math.round(size * 0.5)
@@ -342,9 +350,15 @@ function scrollStack(dy: number): void {
   for (const p of stackPanels) p.panel.y = p.baseY + stackOffset
 }
 
+const linkedLayers = new WeakSet<Container>()
+
 function closeLayer(layer: Container): void {
-  if (!layer.destroyed) layer.destroy({ children: true })
-  inspectorStack = inspectorStack.filter((l) => l !== layer)
+  const i = inspectorStack.indexOf(layer)
+  let j = i + 1
+  while (j < inspectorStack.length && linkedLayers.has(inspectorStack[j])) j++
+  const gone = i < 0 ? [layer] : inspectorStack.slice(i, j)
+  for (const l of gone) if (!l.destroyed) l.destroy({ children: true })
+  inspectorStack = inspectorStack.filter((l) => !gone.includes(l))
 }
 
 export interface InspectChip {
@@ -394,12 +408,15 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
   if (!o.stack) closeInspector()
   audio.play("ui")
   const layer = new Container()
-  const catcher = new Graphics()
   const linked = o.stack && o.top !== undefined
-  catcher.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: linked ? 0.001 : 0.55 })
-  layer.addChild(catcher)
+  if (linked) linkedLayers.add(layer)
+  else {
+    const catcher = new Graphics()
+    catcher.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.55 })
+    layer.addChild(catcher)
+    press(catcher, { tap: () => closeLayer(layer), allowWhenLocked: true, ...kinetic(catcher, scrollStack) })
+  }
   const closeIt = () => (linked ? closeInspector() : closeLayer(layer))
-  press(catcher, { tap: closeIt, allowWhenLocked: true, ...kinetic(catcher, scrollStack) })
   const panel = new Container()
   const pad = 10
   const inner = new Container()
@@ -473,6 +490,8 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
     { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: cardAspects(card).map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) },
     { text: cardLines(card, lang, mods).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 18 },
   ]
+  const sf = summonFace(card, lang, mods)
+  if (sf) lines.push({ text: `${sf.lines.join(" · ")}. ${sf.desc}`, size: 16, color: palette.accent })
   const TARGET_KEYS = new Set(["self", "adjacent", "line", "ranged", "arc", "beam", "nova", "cell", "blink", "dash"])
   const chips: InspectChip[] = []
   for (const e of card.effects) if (e.k === "summon") chips.push({ label: AUTO[e.auto].name[lang], act: () => inspect(AUTO[e.auto].name[lang], [autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang)], { stack: true }) })

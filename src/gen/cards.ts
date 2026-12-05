@@ -356,7 +356,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "combust", aspect: "ember", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("combust", 1, 1, 2)] } },
   { id: "inferno", aspect: "ember", kind: "skill", main: { targets: ["ranged", "adjacent"], specs: (r) => [F({ k: "inferno" }), S("burn", 1, r.int(0, 1))], costs: [1, 2], minRarity: "rare" } },
   { id: "stoke", aspect: "ember", kind: "skill", main: { targets: ["self"], specs: () => [S("stoke", 0.7, 1), S("block", 0.3, 0)], costs: [0, 1] } },
-  { id: "crystal", aspect: "crystal", kind: "skill", main: { targets: ["empty", "empty", "arc", "nova"], specs: (r) => [F(r.chance(0.5) ? { k: "crystal" } : { k: "crystal", v: r.pick(["heal", "block"] as const) }), S("block", 1, 0)], costs: [0, 1] } },
+  { id: "crystal", aspect: "crystal", kind: "skill", main: { targets: ["empty", "empty", "arc", "nova"], specs: (r) => [F(r.chance(0.5) ? { k: "crystal" } : { k: "crystal", v: r.pick(["heal", "block"] as const) })], costs: [0, 1] } },
   { id: "blockdmg", aspect: "crystal", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("block", 1), F({ k: "blockdmg" })] } },
   { id: "shatter", aspect: "crystal", kind: "attack", main: { targets: ["self"], specs: () => [S("shatter", 0.6, 1), S("block", 0.4, 0)], costs: [0, 1] } },
   { id: "blink", aspect: "void", kind: "move", main: { targets: ["blink"], specs: (r) => [r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 2)], costs: [0, 1] } },
@@ -494,6 +494,8 @@ function descToTpl(d: TplDesc): Tpl {
   }
 }
 
+const isSummonSpecs = (specs: FxSpec[]) => specs.some((x) => ("fixed" in x ? x.fixed.k === "crystal" : x.s === "summon"))
+
 const specHasDmg = (specs: FxSpec[]) => specs.some((x) => ("fixed" in x ? x.fixed.k === "dmg" : x.s === "dmg" || x.s === "execute"))
 
 function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => boolean, id: string): TplDesc | null {
@@ -516,8 +518,10 @@ function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => bo
   const ownPool = own.filter(riderOk)
   if (needOwn && !ownPool.length) return null
   const riders: FxDef[] = []
+  const summon = isSummonSpecs(specs)
+  if (summon && needOwn) return null
   if (needOwn) riders.push(rng.pick(ownPool))
-  const extra = specs.length >= 2 ? 0.25 : 0.55
+  const extra = summon ? 0 : specs.length >= 2 ? 0.25 : 0.55
   if (rng.chance(extra)) {
     const more = pool.filter((d) => !riders.includes(d) && !riders.some((r) => keyOf(r.rider!.spec(new Rng(1))) === keyOf(d.rider!.spec(new Rng(1)))))
     if (more.length) riders.push(rng.pick(more))
@@ -532,7 +536,7 @@ function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => bo
   if (!specs.length) specs.push(S("block", 1))
   let kind: CardKind = main.kind
   if (specHasDmg(specs) && kind === "skill") kind = "attack"
-  const costs = main.main!.costs ?? (riders.length ? [1, 2] : [1, 1, 2])
+  const costs = main.id === "crystal" ? (tk === "empty" ? [0] : [1]) : main.main!.costs ?? (riders.length ? [1, 2] : [1, 1, 2])
   const exhaust = main.main!.exhaust ?? (tk === "nova" && main.id === "crystal" ? 1 : undefined)
   const minRarity = main.main!.minRarity ?? (tk === "nova" && main.id === "crystal" ? "rare" : undefined)
   return { id, aspect, kind, costs, target, fx: specs, exhaust, minRarity, tk }
@@ -542,7 +546,7 @@ const BASIC_KEYS = new Set(["block", "draw", "dmg", "move"])
 
 export function composeMulti(rng: Rng, aspects: Aspect[], fxOk: (d: FxDef) => boolean, id: string): TplDesc | null {
   const base = composeOne(rng, aspects[0], fxOk, id)
-  if (!base || !base.tk) return null
+  if (!base || !base.tk || isSummonSpecs(base.fx)) return null
   const tk = base.tk as TK
   const unit = UNIT_TK.has(tk)
   const keyOf = (x: FxSpec) => ("fixed" in x ? x.fixed.k : x.s)
@@ -556,7 +560,7 @@ export function composeMulti(rng: Rng, aspects: Aspect[], fxOk: (d: FxDef) => bo
       if (d.rider && (d.rider.needs === "any" || (d.rider.needs === "unit" && unit) || (d.rider.needs === "dmg" && unit && dmg))) options.push([d.rider.spec(rng)])
       if (d.main && (d.main.targets.includes(tk) || (d.main.targets.length === 1 && d.main.targets[0] === "self"))) options.push(d.main.specs(rng))
     }
-    const ok = options.filter((o) => o.every((x) => !has.has(keyOf(x))) && o.some((x) => !BASIC_KEYS.has(keyOf(x))))
+    const ok = options.filter((o) => !isSummonSpecs(o) && o.every((x) => !has.has(keyOf(x))) && o.some((x) => !BASIC_KEYS.has(keyOf(x))))
     if (!ok.length) return null
     for (const sp of rng.pick(ok)) {
       fx.push("fixed" in sp ? sp : { ...sp, w: sp.w * 0.7 })
