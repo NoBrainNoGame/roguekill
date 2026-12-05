@@ -238,21 +238,136 @@ export function showColors(onClose?: () => void, extra?: () => void): void {
   render()
 }
 
-export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () => void): void {
+type MenuCat = "display" | "audio" | "game"
+
+export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () => void, cat?: MenuCat): void {
   const { layer, close } = overlayBase()
   const run = G.run
-  const head = txt(t("menu"), { size: 26, title: true, ax: 0.5, color: palette.accent })
+  const fr = getLang() === "fr"
+  const again = (c: MenuCat | undefined = cat) => showMenu(onTitle, onAbandon, extra, c)
+  const CATS: Record<MenuCat, { label: string; icon: string }> = {
+    display: { label: fr ? "Affichage" : "Display", icon: "palette" },
+    audio: { label: fr ? "Son & vibrations" : "Sound & haptics", icon: "note" },
+    game: { label: fr ? "Jeu & données" : "Game & data", icon: "gear" },
+  }
+  const head = txt(cat ? CATS[cat].label : t("menu"), { size: 26, title: true, ax: 0.5, color: palette.accent })
   head.position.set(W / 2, 22)
   layer.addChild(head)
   let y = 70
-  const count = 11 + (run && run.deck.length ? 1 : 0) + (run ? 2 : 0)
-  const step = Math.max(34, Math.min(50, Math.floor((G.H - 110 - y) / count)))
+  const step = 48
   const add = (label: string, fn: () => void, accent = false, icon?: string) => {
-    const b = button(label, 240, step - 8, fn, { accent, size: step < 44 ? 17 : undefined, icon })
+    const b = button(label, 240, step - 8, fn, { accent, icon })
     b.position.set(W / 2 - 120, y)
     layer.addChild(b)
     y += step
+    return b
   }
+  const confirmBtn = (label: string, confirm: string, icon: string, fn: () => void) => {
+    let armed = false
+    const b = add(label, () => {
+      if (!armed) {
+        armed = true
+        ;(b.children[1] as ReturnType<typeof txt>).text = confirm
+        audio.play("error")
+        return
+      }
+      fn()
+    }, false, icon)
+  }
+  const sub = (c: MenuCat, badge = false) =>
+    add(`${CATS[c].label}${badge ? " !" : ""}  ›`, () => {
+      close()
+      again(c)
+    }, badge, CATS[c].icon)
+  const backBtn = () => {
+    const done = button(t("back"), 160, 40, () => {
+      close()
+      again(undefined)
+    }, { icon: "back" })
+    done.position.set(W / 2 - 80, G.H - 52)
+    layer.addChild(done)
+  }
+
+  if (cat === "display") {
+    add(t("language"), () => {
+      G.settings.lang = getLang() === "fr" ? "en" : "fr"
+      setLang(G.settings.lang)
+      persist()
+      close()
+      extra?.()
+      again()
+    }, false, "globe")
+    const hueNow = HUES.find(([h]) => h === (G.settings.hue ?? null)) ?? HUES[0]
+    add(t("accentColor", { v: hueNow[fr ? 1 : 2] }), () => {
+      close()
+      showColors(() => again(), extra)
+    }, false, "palette")
+    const steps = [0, 16, 32, 48]
+    const cur = G.settings.extraTop ?? 0
+    add(t("topMargin", { v: cur ? `${t("auto")} +${cur}` : t("auto") }), () => {
+      G.settings.extraTop = steps[(steps.indexOf(cur) + 1) % steps.length]
+      persist()
+      close()
+      applyLayout()
+      window.dispatchEvent(new Event("resize"))
+      extra?.()
+      again()
+    }, false, "margin")
+    backBtn()
+    return
+  }
+  if (cat === "audio") {
+    add(t("sound", { v: G.settings.sound ? t("on") : t("off") }), () => {
+      G.settings.sound = !G.settings.sound
+      audio.setEnabled(G.settings.sound)
+      persist()
+      close()
+      again()
+    }, false, G.settings.sound ? "note" : "mute")
+    const customScales = (G.settings.scales ?? []).some((x) => x)
+    add(t("scaleMenu", { v: customScales ? t("scaleCustom") : t("auto") }), () => {
+      close()
+      showScales(() => again())
+    }, false, "piano")
+    add(t("haptics", { v: G.settings.haptics ? t("on") : t("off") }), () => {
+      G.settings.haptics = !G.settings.haptics
+      setHaptics(G.settings.haptics)
+      persist()
+      close()
+      again()
+    }, false, "vibe")
+    backBtn()
+    return
+  }
+  if (cat === "game") {
+    add(updateInfo() ? (fr ? "Versions · mise à jour !" : "Versions · update!") : "Versions", () => {
+      close()
+      showVersions(false, () => again())
+    }, !!updateInfo(), "book")
+    add(fr ? "Crédits & légal" : "Credits & legal", () => {
+      close()
+      showCredits(() => again())
+    }, false, "book")
+    add(t("reloadGame"), () => {
+      persist()
+      const idle = (window as unknown as { __rkIdle?: { reload: () => void } }).__rkIdle
+      if (idle) idle.reload()
+      else location.reload()
+    }, false, "reset")
+    y += 12
+    confirmBtn(t("wipeSave"), t("wipeConfirm"), "trash", () => {
+      G.run = null
+      G.meta = newMeta()
+      persist()
+      location.reload()
+    })
+    const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 15, color: SHADOW + 0x555555, ax: 0.5 })
+    foot.position.set(W / 2, y + 8)
+    layer.addChild(foot)
+    backBtn()
+    return
+  }
+
   add(t("resume"), close, true, "play")
   if (run && run.deck.length)
     add(t("vessel"), () => {
@@ -263,96 +378,21 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     close()
     showCodex("glossary")
   }, false, "book")
-  add(t("language"), () => {
-    G.settings.lang = getLang() === "fr" ? "en" : "fr"
-    setLang(G.settings.lang)
-    persist()
-    close()
-    extra?.()
-  }, false, "globe")
-  add(t("sound", { v: G.settings.sound ? t("on") : t("off") }), () => {
-    G.settings.sound = !G.settings.sound
-    audio.setEnabled(G.settings.sound)
-    persist()
-    close()
-    showMenu(onTitle, onAbandon, extra)
-  }, false, G.settings.sound ? "note" : "mute")
-  const customScales = (G.settings.scales ?? []).some((x) => x)
-  add(t("scaleMenu", { v: customScales ? t("scaleCustom") : t("auto") }), () => {
-    close()
-    showScales(() => showMenu(onTitle, onAbandon, extra))
-  }, false, "piano")
-  add(t("haptics", { v: G.settings.haptics ? t("on") : t("off") }), () => {
-    G.settings.haptics = !G.settings.haptics
-    setHaptics(G.settings.haptics)
-    persist()
-    close()
-    showMenu(onTitle, onAbandon, extra)
-  }, false, "vibe")
-  const steps = [0, 16, 32, 48]
-  const cur = G.settings.extraTop ?? 0
-  add(t("topMargin", { v: cur ? `${t("auto")} +${cur}` : t("auto") }), () => {
-    G.settings.extraTop = steps[(steps.indexOf(cur) + 1) % steps.length]
-    persist()
-    close()
-    applyLayout()
-    window.dispatchEvent(new Event("resize"))
-    extra?.()
-    showMenu(onTitle, onAbandon, extra)
-  }, false, "margin")
-  const hueNow = HUES.find(([h]) => h === (G.settings.hue ?? null)) ?? HUES[0]
-  add(t("accentColor", { v: hueNow[getLang() === "fr" ? 1 : 2] }), () => {
-    close()
-    showColors(() => showMenu(onTitle, onAbandon, extra), extra)
-  }, false, "palette")
-  add(updateInfo() ? (getLang() === "fr" ? "Versions · mise à jour !" : "Versions · update!") : "Versions", () => {
-    close()
-    showVersions(false, () => showMenu(onTitle, onAbandon, extra))
-  }, !!updateInfo(), "book")
-  add(getLang() === "fr" ? "Crédits & légal" : "Credits & legal", () => {
-    close()
-    showCredits(() => showMenu(onTitle, onAbandon, extra))
-  }, false, "book")
-  add(t("reloadGame"), () => {
-    persist()
-    const idle = (window as unknown as { __rkIdle?: { reload: () => void } }).__rkIdle
-    if (idle) idle.reload()
-    else location.reload()
-  }, false, "reset")
+  y += 8
+  sub("display")
+  sub("audio")
+  sub("game", !!updateInfo())
   if (run) {
+    y += 8
     add(t("backToTitle"), () => {
       close()
       onTitle()
     }, false, "back")
-    let armed = false
-    const ab = button(t("abandon"), 240, 42, () => {
-      if (!armed) {
-        armed = true
-        ;(ab.children[1] as ReturnType<typeof txt>).text = t("abandonConfirm")
-        return
-      }
+    confirmBtn(t("abandon"), t("abandonConfirm"), "flag", () => {
       close()
       onAbandon()
-    }, { icon: "flag" })
-    ab.position.set(W / 2 - 120, y)
-    layer.addChild(ab)
-    y += 50
+    })
   }
-  let wipeArmed = false
-  const wipe = button(t("wipeSave"), 240, 42, () => {
-    if (!wipeArmed) {
-      wipeArmed = true
-      ;(wipe.children[1] as ReturnType<typeof txt>).text = t("wipeConfirm")
-      audio.play("error")
-      return
-    }
-    G.run = null
-    G.meta = newMeta()
-    persist()
-    location.reload()
-  }, { size: 16, icon: "trash" })
-  wipe.position.set(W / 2 - 120, Math.max(y, G.H - 100))
-  layer.addChild(wipe)
   const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 15, color: SHADOW + 0x555555, ax: 0.5 })
   foot.position.set(W / 2, G.H - 30)
   layer.addChild(foot)

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.4",
+    "date": "2026-12-05",
+    "fr": [
+      "Le menu des réglages est rangé en catégories : Affichage, Son & vibrations, Jeu & données."
+    ],
+    "en": [
+      "The settings menu is sorted into categories: Display, Sound & haptics, Game & data."
+    ]
+  },
+  {
     "version": "0.3.3",
     "date": "2026-12-05",
     "fr": [
