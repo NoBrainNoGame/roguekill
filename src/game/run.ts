@@ -14,7 +14,7 @@ import { aspectName, cardArchetype, cardText } from "./text"
 import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
 import { chosenLineages, type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
-import type { Aspect, Card, Door, Legacy, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
+import type { ArcadeKind, Aspect, Card, Mutation, Door, Legacy, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
 
 export const STEPS_PER_ACT = 6
 import { MAX_DECK } from "./balance"
@@ -820,6 +820,14 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       run.reward = { cards: [], relics: [newRelic(run, rng, "epic")], gold: 0 }
       out = res("L'aiguille ne tremble pas. Tu ressors indemne, les mains pleines.", "The needle never trembles. You come out unharmed, hands full.")
       break
+    case "arcade_invaders:play":
+    case "arcade_maze:play":
+    case "arcade_bomber:play":
+    case "arcade_rocks:play":
+      run.arcade = { kind: e.tpl.slice(7) as ArcadeKind, seed: e.seed }
+      run.screen = "arcade"
+      out = res("Une pièce invisible tombe dans la fente.", "An invisible coin drops into the slot.")
+      break
     default:
       out = res("Tu passes ton chemin.", "You move on.")
   }
@@ -836,4 +844,51 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     journal(run, "skull", "bad", (l) => (l === "fr" ? `Succombe : ${e.title.fr}.` : `Succumbs: ${e.title.en}.`))
   }
   return out
+}
+
+export function arcadeTier(score: number, max: number): 0 | 1 | 2 | 3 | 4 {
+  if (max > 0 && score >= max) return 4
+  const r = max > 0 ? score / max : 0
+  return r >= 0.75 ? 3 : r >= 0.5 ? 2 : r >= 0.25 ? 1 : 0
+}
+
+export function finishArcade(run: RunState, score: number, max: number, livesLost: number): { tier: 0 | 1 | 2 | 3 | 4; banes: Mutation[] } {
+  const a = run.arcade
+  const rng = new Rng(seedFrom(a?.seed ?? run.seed, "arcade", score))
+  const tier = arcadeTier(score, max)
+  const banes: Mutation[] = []
+  for (let i = 0; i < livesLost; i++) {
+    const mu = generateMutation(rng, nextUid(run, "m"), true)
+    applyMutation(run, mu)
+    banes.push(mu)
+  }
+  const gb = computeMods(run).goldBonus
+  const reward: RewardState = { cards: [], relics: [], gold: 0, chest: true, chestTier: tier }
+  if (tier === 0) reward.gold = rng.int(10, 20) + gb
+  else if (tier === 1) {
+    reward.gold = rng.int(15, 25) + gb
+    reward.relics = [newRelic(run, rng, "common")]
+  } else if (tier === 2) {
+    reward.gold = rng.int(20, 30) + gb
+    reward.relics = [newRelic(run, rng, "rare")]
+    reward.consumable = generateConsumable(rng, nextUid(run, "k"))
+  } else if (tier === 3) {
+    reward.gold = rng.int(25, 35) + gb
+    reward.relics = [newRelic(run, rng, "epic")]
+    reward.cards = rewardCards(run, rng, 3, true)
+  } else {
+    reward.gold = rng.int(35, 50) + gb
+    const r1 = newRelic(run, rng, "rare")
+    run.relics.push(r1)
+    const r2 = newRelic(run, rng, "epic")
+    run.relics.pop()
+    reward.relics = [r1, r2]
+    reward.relicsAll = true
+    reward.mutations = [generateMutation(rng, nextUid(run, "m"), false, true), generateMutation(rng, nextUid(run, "m"), false, true)]
+  }
+  run.reward = reward
+  run.screen = "treasure"
+  delete run.arcade
+  journal(run, "dice", tier >= 3 ? "good" : "info", (l) => (l === "fr" ? `Borne d'arcade : ${score}/${max}${livesLost ? `, ${livesLost} vie${livesLost > 1 ? "s" : ""} perdue${livesLost > 1 ? "s" : ""}` : ""}.` : `Arcade cabinet: ${score}/${max}${livesLost ? `, ${livesLost} li${livesLost > 1 ? "ves" : "fe"} lost` : ""}.`))
+  return { tier, banes }
 }

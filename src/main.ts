@@ -11,6 +11,7 @@ import { detectLang, setLang } from "./engine/i18n"
 import { initApp } from "./engine/pixi"
 import { loadMeta, loadRun, loadSettings, saveRun } from "./engine/save"
 import { G, screenFor } from "./engine/services"
+import { ArcadeScene } from "./scenes/arcade"
 import { CombatScene } from "./scenes/combat"
 import { DoorsScene, engraveOverlay, EventScene, PickScene, RestScene, RewardScene, ShopScene } from "./scenes/map"
 import { EndScene, HeroSelectScene, RevealScene, TitleScene } from "./scenes/menus"
@@ -48,6 +49,7 @@ async function boot(): Promise<void> {
     shop: () => new ShopScene(),
     rest: () => new RestScene(),
     event: () => new EventScene(),
+    arcade: () => new ArcadeScene(),
     pick: () => new PickScene(),
     gameover: () => new EndScene(),
     victory: () => new EndScene(),

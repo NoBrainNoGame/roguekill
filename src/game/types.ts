@@ -557,6 +557,14 @@ export interface RewardState {
   mutations?: Mutation[]
 }
 
+export type ArcadeKind = "invaders" | "maze" | "bomber" | "rocks"
+
+export interface ArcadeState {
+  kind: ArcadeKind
+  seed: number
+  started?: boolean
+}
+
 export type Screen =
   | "heroSelect"
   | "doors"
@@ -566,6 +574,7 @@ export type Screen =
   | "rest"
   | "event"
   | "treasure"
+  | "arcade"
   | "gameover"
   | "victory"
 
@@ -620,6 +629,7 @@ export interface RunState {
   reward?: RewardState
   shop?: ShopItem[]
   event?: EventState
+  arcade?: ArcadeState
   pick?: { purpose: PickPurpose; then: Screen; payload?: Card; shopIndex?: number }
   stats: RunStats
   uid: number

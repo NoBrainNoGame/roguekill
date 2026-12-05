@@ -237,6 +237,34 @@ export const RIFT_EVENT: EventTpl = {
   }),
 }
 
+const ARCADE_INFO: Record<string, { fr: string; en: string; tfr: string; ten: string }> = {
+  invaders: { fr: "Invasion", en: "Invasion", tfr: "rangées de créatures qui descendent vers toi en crachant du feu", ten: "rows of creatures marching down at you, spitting fire" },
+  maze: { fr: "Labyrinthe glouton", en: "Greedy Maze", tfr: "couloirs pleins d'éclats, et des chasseurs qui rôdent", ten: "corridors full of shards, with hunters on the prowl" },
+  bomber: { fr: "Bombardier", en: "Bombardier", tfr: "une arène de piliers et de coffres, des bombes à volonté", ten: "an arena of pillars and chests, bombs at will" },
+  rocks: { fr: "Champ d'astéroïdes", en: "Asteroid Field", tfr: "des créatures pétrifiées qui dérivent et se brisent", ten: "petrified creatures drifting and shattering" },
+}
+
+const arcadeTpl = (kind: string): EventTpl => ({
+  id: `arcade_${kind}`,
+  build: (rng) => {
+    const a = ARCADE_INFO[kind]
+    const who = cosmicName(rng, 2)
+    return {
+      title: { fr: `Borne : ${a.fr}`, en: `Cabinet: ${a.en}` },
+      text: {
+        fr: `Une borne d'arcade grésille dans le noir. L'écran affiche ton visage et ${a.tfr}. Sur le flanc, gravé : « ${who} paie bien les meilleurs. Les perdants, on les garde un peu. »`,
+        en: `An arcade cabinet crackles in the dark. The screen shows your face and ${a.ten}. Carved on its side: "${who} pays the best ones well. Losers are kept for a while."`,
+      },
+      choices: [
+        { id: "play", label: { fr: "Jouer", en: "Play" }, hint: { fr: "Le score décide du coffre. Chaque vie perdue : une mutation néfaste.", en: "Score decides the chest. Each life lost: a harmful mutation." } },
+        leave(),
+      ],
+    }
+  },
+})
+
+EVENT_TPLS.push(...["invaders", "maze", "bomber", "rocks"].map(arcadeTpl))
+
 const K = (id: string, need: KeyId, fr: string, en: string, hfr: string, hen: string) => ({ id, need, label: { fr, en }, hint: { fr: hfr, en: hen } })
 
 export const KEY_CHOICES: Record<string, { id: string; need: KeyId; label: Loc; hint: Loc }[]> = {
@@ -263,7 +291,7 @@ export function keyEventFor(tplId: string | undefined, keys: string[]): KeyId | 
 
 export function pickEventTpl(rng: Rng, unlocked: string[], keys: string[]): string {
   const pool = EVENT_TPLS.filter((e) => !e.unlock || unlocked.includes(e.unlock))
-  return rng.weighted(pool.map((e) => [e.id, keyEventFor(e.id, keys) ? 1.5 : 1] as [string, number]))
+  return rng.weighted(pool.map((e) => [e.id, keyEventFor(e.id, keys) ? 1.5 : e.id.startsWith("arcade_") ? 0.6 : 1] as [string, number]))
 }
 
 export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[] }, forceRift = false, tplId?: string): EventState {

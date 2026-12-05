@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-05",
+    "fr": [
+      "Nouveaux évènements : des bornes d'arcade avec 4 mini-jeux courts, joués par ton héros contre les créatures de l'acte.",
+      "Invasion, Labyrinthe glouton, Bombardier et Champ d'astéroïdes : le score décide de la rareté du coffre.",
+      "Chaque vie perdue en mini-jeu donne une mutation néfaste.",
+      "Un score parfait donne un coffre cosmique : deux reliques et deux mutations bénéfiques."
+    ],
+    "en": [
+      "New events: arcade cabinets with 4 short mini-games, played by your hero against the act's creatures.",
+      "Invasion, Greedy Maze, Bombardier and Asteroid Field: your score sets the chest rarity.",
+      "Each life lost in a mini-game gives a harmful mutation.",
+      "A perfect score gives a cosmic chest: two relics and two beneficial mutations."
+    ]
+  },
+  {
     "version": "0.4.1",
     "date": "2026-12-05",
     "fr": [

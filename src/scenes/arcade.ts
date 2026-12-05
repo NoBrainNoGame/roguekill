@@ -1,0 +1,992 @@
+import { Container, Graphics, Sprite, type FederatedPointerEvent, type Texture } from "pixi.js"
+import { audio } from "../engine/audio"
+import { buzz } from "../engine/haptics"
+import { getLang, t, type UiKey } from "../engine/i18n"
+import { Scene } from "../engine/pixi"
+import { Rng, seedFrom } from "../engine/rng"
+import { G, W, persist } from "../engine/services"
+import { finishArcade } from "../game/run"
+import { mutationText } from "../game/text"
+import type { ArcadeKind, Mutation } from "../game/types"
+import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
+import { glyphTexture, heroTexture, itemTexture, mutationTexture, speciesTexture } from "../gfx/sprites"
+import { box, button, sprite, txt } from "../ui/kit"
+
+type Pt = { x: number; y: number }
+type Dir = 0 | 1 | 2 | 3 | -1
+const DX = [1, 0, -1, 0]
+const DY = [0, 1, 0, -1]
+
+interface Ctx {
+  rng: Rng
+  x0: number
+  y0: number
+  w: number
+  h: number
+  layer: Container
+  hero: Texture
+  foes: Texture[]
+  hurt: () => boolean
+  invuln: () => boolean
+  burst: (x: number, y: number, color: number, n?: number) => void
+}
+
+function spr(tex: Texture, size: number): Sprite {
+  const s = new Sprite(tex)
+  s.anchor.set(0.5)
+  s.scale.set(size / Math.max(tex.width, tex.height))
+  return s
+}
+
+function dot(color: number, w: number, h: number): Graphics {
+  return new Graphics().rect(-w / 2, -h / 2, w, h).fill(color)
+}
+
+abstract class Mini {
+  score = 0
+  max = 1
+  duration = 40
+  constructor(protected c: Ctx) {}
+  abstract update(dt: number, elapsed: number): void
+  down(_p: Pt): void {}
+  move(_p: Pt): void {}
+  up(): void {}
+}
+
+const swipeDir = (dx: number, dy: number): Dir => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : dy > 0 ? 1 : 3)
+
+class Invaders extends Mini {
+  private foes: { s: Sprite; col: number; row: number; alive: boolean }[] = []
+  private fx = 0
+  private fy = 0
+  private dir = 1
+  private hero: Sprite
+  private tx: number
+  private shots: { g: Graphics; vy: number; foe: boolean }[] = []
+  private cd = 0.4
+  private foeCd = 1.2
+  private readonly cols = 6
+  private readonly rows = 3
+  private readonly sx = 44
+  private readonly sy = 38
+
+  constructor(c: Ctx) {
+    super(c)
+    this.duration = 40
+    this.max = this.cols * this.rows
+    this.fx = c.x0 + (c.w - (this.cols - 1) * this.sx) / 2
+    this.fy = c.y0 + 34
+    for (let row = 0; row < this.rows; row++)
+      for (let col = 0; col < this.cols; col++) {
+        const s = spr(c.foes[row % c.foes.length], 28)
+        c.layer.addChild(s)
+        this.foes.push({ s, col, row, alive: true })
+      }
+    this.hero = spr(c.hero, 34)
+    this.tx = c.x0 + c.w / 2
+    this.hero.position.set(this.tx, c.y0 + c.h - 28)
+    c.layer.addChild(this.hero)
+    this.place()
+  }
+
+  private place(): void {
+    for (const f of this.foes) f.s.position.set(this.fx + f.col * this.sx, this.fy + f.row * this.sy)
+  }
+
+  down(p: Pt): void {
+    this.tx = p.x
+  }
+
+  move(p: Pt): void {
+    this.tx = p.x
+  }
+
+  update(dt: number, elapsed: number): void {
+    const c = this.c
+    const alive = this.foes.filter((f) => f.alive)
+    const prog = this.score / this.max
+    const speed = 30 + 90 * prog + elapsed * 0.8
+    this.fx += this.dir * speed * dt
+    if (alive.length) {
+      const minX = Math.min(...alive.map((f) => this.fx + f.col * this.sx))
+      const maxX = Math.max(...alive.map((f) => this.fx + f.col * this.sx))
+      if ((this.dir > 0 && maxX > c.x0 + c.w - 16) || (this.dir < 0 && minX < c.x0 + 16)) {
+        this.dir = -this.dir
+        this.fy += 14
+      }
+    }
+    this.place()
+    const hx = Math.max(c.x0 + 16, Math.min(c.x0 + c.w - 16, this.tx))
+    const step = 520 * dt
+    this.hero.x += Math.max(-step, Math.min(step, hx - this.hero.x))
+    this.hero.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
+    this.cd -= dt
+    if (this.cd <= 0) {
+      this.cd = 0.3
+      const g = dot(PAPER, 3, 10)
+      g.position.set(this.hero.x, this.hero.y - 18)
+      c.layer.addChild(g)
+      this.shots.push({ g, vy: -470, foe: false })
+      audio.play("tick")
+    }
+    this.foeCd -= dt
+    if (this.foeCd <= 0 && alive.length) {
+      this.foeCd = 1.05 - 0.55 * prog + c.rng.float(0, 0.3)
+      const bottoms = new Map<number, (typeof alive)[number]>()
+      for (const f of alive) if (!bottoms.has(f.col) || bottoms.get(f.col)!.row < f.row) bottoms.set(f.col, f)
+      const shooter = c.rng.pick([...bottoms.values()])
+      const g = dot(palette.accent, 5, 9)
+      g.position.set(shooter.s.x, shooter.s.y + 14)
+      c.layer.addChild(g)
+      this.shots.push({ g, vy: 190 + 80 * prog, foe: true })
+    }
+    for (const sh of [...this.shots]) {
+      sh.g.y += sh.vy * dt
+      let gone = sh.g.y < c.y0 - 10 || sh.g.y > c.y0 + c.h + 10
+      if (!sh.foe) {
+        const hit = alive.find((f) => f.alive && Math.abs(f.s.x - sh.g.x) < 15 && Math.abs(f.s.y - sh.g.y) < 15)
+        if (hit) {
+          hit.alive = false
+          hit.s.visible = false
+          this.score++
+          c.burst(hit.s.x, hit.s.y, PAPER)
+          audio.play("hit")
+          gone = true
+        }
+      } else if (Math.abs(sh.g.x - this.hero.x) < 12 && Math.abs(sh.g.y - this.hero.y) < 15 && c.hurt()) {
+        c.burst(this.hero.x, this.hero.y, palette.accent)
+        gone = true
+      }
+      if (gone) {
+        sh.g.destroy()
+        this.shots.splice(this.shots.indexOf(sh), 1)
+      }
+    }
+    const low = alive.length ? Math.max(...alive.map((f) => f.s.y)) : 0
+    if (low > this.hero.y - 34) {
+      c.hurt()
+      this.fy -= 90
+    }
+  }
+}
+
+class Walker {
+  cx: number
+  cy: number
+  tx: number
+  ty: number
+  t = 1
+  dir: Dir = -1
+  want: Dir = -1
+  constructor(
+    x: number,
+    y: number,
+    public speed: number,
+  ) {
+    this.cx = this.tx = x
+    this.cy = this.ty = y
+  }
+
+  get x(): number {
+    return this.cx + (this.tx - this.cx) * Math.min(1, this.t)
+  }
+
+  get y(): number {
+    return this.cy + (this.ty - this.cy) * Math.min(1, this.t)
+  }
+
+  get cell(): [number, number] {
+    return this.t < 0.5 ? [this.cx, this.cy] : [this.tx, this.ty]
+  }
+
+  reset(x: number, y: number): void {
+    this.cx = this.tx = x
+    this.cy = this.ty = y
+    this.t = 1
+    this.dir = -1
+    this.want = -1
+  }
+
+  step(dt: number, choose: (w: Walker) => Dir): boolean {
+    if (this.t < 1) {
+      this.t += this.speed * dt
+      if (this.t < 1) return false
+    }
+    this.cx = this.tx
+    this.cy = this.ty
+    const d = choose(this)
+    this.dir = d
+    if (d < 0) {
+      this.t = 1
+      return true
+    }
+    this.tx = this.cx + DX[d]
+    this.ty = this.cy + DY[d]
+    this.t = 0
+    return true
+  }
+}
+
+abstract class GridGame extends Mini {
+  protected cols = 9
+  protected rows = 11
+  protected cell = 32
+  protected ox = 0
+  protected oy = 0
+  protected wall: boolean[][] = []
+
+  protected setup(cols: number, rows: number): void {
+    const c = this.c
+    this.cols = cols
+    this.rows = rows
+    this.cell = Math.floor(Math.min(c.w / cols, c.h / rows))
+    this.ox = c.x0 + (c.w - this.cell * cols) / 2
+    this.oy = c.y0 + (c.h - this.cell * rows) / 2
+    this.wall = Array.from({ length: rows }, () => Array.from({ length: cols }, () => true))
+  }
+
+  protected px(x: number): number {
+    return this.ox + (x + 0.5) * this.cell
+  }
+
+  protected py(y: number): number {
+    return this.oy + (y + 0.5) * this.cell
+  }
+
+  protected drawWalls(fill: number, edge: number): void {
+    const g = new Graphics()
+    for (let y = 0; y < this.rows; y++)
+      for (let x = 0; x < this.cols; x++) if (this.wall[y][x]) g.rect(this.ox + x * this.cell + 2, this.oy + y * this.cell + 2, this.cell - 4, this.cell - 4)
+    g.fill(fill).stroke({ color: edge, width: 2 })
+    this.c.layer.addChild(g)
+  }
+
+  protected isWall(x: number, y: number): boolean {
+    return x < 0 || y < 0 || x >= this.cols || y >= this.rows || this.wall[y][x]
+  }
+}
+
+class Maze extends GridGame {
+  private pellets = new Map<string, Sprite>()
+  private hero: Walker
+  private heroS: Sprite
+  private foes: { w: Walker; s: Sprite; home: [number, number] }[] = []
+  private start: [number, number]
+  private p0: Pt | null = null
+
+  constructor(c: Ctx) {
+    super(c)
+    this.duration = 45
+    this.setup(9, 11)
+    this.carve()
+    this.drawWalls(palette.accentDim, palette.accent)
+    this.start = [5, this.rows - 2]
+    for (let y = 0; y < this.rows; y++)
+      for (let x = 0; x < this.cols; x++) {
+        if (this.wall[y][x] || (x === this.start[0] && y === this.start[1])) continue
+        const s = spr(glyphTexture("gold", "accent"), 12)
+        s.position.set(this.px(x), this.py(y))
+        c.layer.addChild(s)
+        this.pellets.set(`${x},${y}`, s)
+      }
+    this.max = this.pellets.size
+    this.hero = new Walker(this.start[0], this.start[1], 5.6)
+    this.heroS = spr(c.hero, this.cell * 0.9)
+    c.layer.addChild(this.heroS)
+    const homes: [number, number][] = [
+      [1, 1],
+      [this.cols - 2, 1],
+      [this.cols - 2, 5],
+    ]
+    homes.forEach((h, i) => {
+      const s = spr(c.foes[i % c.foes.length], this.cell * 0.85)
+      c.layer.addChild(s)
+      this.foes.push({ w: new Walker(h[0], h[1], 3.2), s, home: h })
+    })
+  }
+
+  private carve(): void {
+    const rng = this.c.rng
+    const rw = (this.cols - 1) / 2
+    const rh = (this.rows - 1) / 2
+    const seen = new Set<string>()
+    const stack: [number, number][] = [[0, 0]]
+    seen.add("0,0")
+    this.wall[1][1] = false
+    while (stack.length) {
+      const [x, y] = stack[stack.length - 1]
+      const opts = [0, 1, 2, 3].filter((d) => {
+        const nx = x + DX[d]
+        const ny = y + DY[d]
+        return nx >= 0 && ny >= 0 && nx < rw && ny < rh && !seen.has(`${nx},${ny}`)
+      })
+      if (!opts.length) {
+        stack.pop()
+        continue
+      }
+      const d = rng.pick(opts)
+      const nx = x + DX[d]
+      const ny = y + DY[d]
+      seen.add(`${nx},${ny}`)
+      this.wall[2 * y + 1 + DY[d]][2 * x + 1 + DX[d]] = false
+      this.wall[2 * ny + 1][2 * nx + 1] = false
+      stack.push([nx, ny])
+    }
+    for (let y = 1; y < this.rows - 1; y += 2)
+      for (let x = 1; x < this.cols - 1; x += 2) {
+        const open = [0, 1, 2, 3].filter((d) => !this.wall[y + DY[d]][x + DX[d]])
+        if (open.length > 1) continue
+        const shut = [0, 1, 2, 3].filter((d) => this.wall[y + DY[d]][x + DX[d]] && !this.isWall(x + 2 * DX[d], y + 2 * DY[d]))
+        if (shut.length) {
+          const d = rng.pick(shut)
+          this.wall[y + DY[d]][x + DX[d]] = false
+        }
+      }
+    for (let i = 0; i < 3; i++) {
+      const x = 2 * rng.int(0, rw - 2) + 2
+      const y = 2 * rng.int(0, rh - 1) + 1
+      this.wall[y][x] = false
+    }
+  }
+
+  down(p: Pt): void {
+    this.p0 = p
+  }
+
+  move(p: Pt): void {
+    if (!this.p0) return
+    const dx = p.x - this.p0.x
+    const dy = p.y - this.p0.y
+    if (Math.hypot(dx, dy) < 16) return
+    this.hero.want = swipeDir(dx, dy)
+    this.p0 = p
+  }
+
+  up(): void {
+    this.p0 = null
+  }
+
+  private open = (x: number, y: number, d: number) => !this.isWall(x + DX[d], y + DY[d])
+
+  update(dt: number, elapsed: number): void {
+    const c = this.c
+    const prog = this.score / this.max
+    if (this.hero.t >= 1 && this.hero.want >= 0) this.hero.t = 1
+    const arrived = this.hero.step(dt, (w) => {
+      if (w.want >= 0 && this.open(w.cx, w.cy, w.want)) return w.want
+      if (w.dir >= 0 && this.open(w.cx, w.cy, w.dir)) return w.dir
+      return -1
+    })
+    if (arrived) {
+      const k = `${this.hero.cx},${this.hero.cy}`
+      const s = this.pellets.get(k)
+      if (s) {
+        s.destroy()
+        this.pellets.delete(k)
+        this.score++
+        audio.play("tick")
+      }
+    }
+    this.heroS.position.set(this.px(this.hero.x), this.py(this.hero.y))
+    this.heroS.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
+    for (const f of this.foes) {
+      f.w.speed = 3.1 + 1.8 * prog + elapsed * 0.02
+      f.w.step(dt, (w) => {
+        const back = w.dir >= 0 ? (w.dir + 2) % 4 : -1
+        let opts = [0, 1, 2, 3].filter((d) => this.open(w.cx, w.cy, d) && d !== back)
+        if (!opts.length) opts = [0, 1, 2, 3].filter((d) => this.open(w.cx, w.cy, d))
+        if (!opts.length) return -1
+        if (c.rng.chance(0.6)) {
+          const dist = (d: number) => Math.abs(w.cx + DX[d] - this.hero.tx) + Math.abs(w.cy + DY[d] - this.hero.ty)
+          return opts.reduce((a, b) => (dist(b) < dist(a) ? b : a)) as Dir
+        }
+        return c.rng.pick(opts) as Dir
+      })
+      f.s.position.set(this.px(f.w.x), this.py(f.w.y))
+      if (Math.hypot(f.w.x - this.hero.x, f.w.y - this.hero.y) < 0.6 && c.hurt()) {
+        c.burst(this.heroS.x, this.heroS.y, palette.accent)
+        this.hero.reset(this.start[0], this.start[1])
+        for (const o of this.foes) o.w.reset(o.home[0], o.home[1])
+        break
+      }
+    }
+  }
+}
+
+class Bomber extends GridGame {
+  private crates = new Map<string, Sprite>()
+  private hero: Walker
+  private heroS: Sprite
+  private foes: { w: Walker; s: Sprite; alive: boolean }[] = []
+  private bombs: { x: number; y: number; fuse: number; s: Sprite }[] = []
+  private flames: { x: number; y: number; life: number; g: Graphics }[] = []
+  private p0: Pt | null = null
+  private moved = false
+
+  constructor(c: Ctx) {
+    super(c)
+    this.duration = 45
+    this.setup(9, 11)
+    for (let y = 1; y < this.rows - 1; y++) for (let x = 1; x < this.cols - 1; x++) this.wall[y][x] = x % 2 === 0 && y % 2 === 0
+    this.drawWalls(SHADOW, PAPER)
+    const free: [number, number][] = []
+    for (let y = 1; y < this.rows - 1; y++) for (let x = 1; x < this.cols - 1; x++) if (!this.wall[y][x] && x + y > 3) free.push([x, y])
+    c.rng.shuffle(free)
+    const foeCells = free.filter(([x, y]) => x + y >= 7).slice(0, 5)
+    for (const [x, y] of foeCells) {
+      const s = spr(c.foes[this.foes.length % c.foes.length], this.cell * 0.85)
+      this.foes.push({ w: new Walker(x, y, 2.3), s, alive: true })
+    }
+    for (const [x, y] of free) {
+      if (foeCells.some(([a, b]) => a === x && b === y) || !c.rng.chance(0.42)) continue
+      const s = spr(itemTexture("chestBase0"), this.cell * 0.8)
+      s.position.set(this.px(x), this.py(y))
+      c.layer.addChild(s)
+      this.crates.set(`${x},${y}`, s)
+    }
+    for (const f of this.foes) c.layer.addChild(f.s)
+    this.max = this.foes.length
+    this.hero = new Walker(1, 1, 4.6)
+    this.heroS = spr(c.hero, this.cell * 0.9)
+    c.layer.addChild(this.heroS)
+  }
+
+  private blocked(x: number, y: number): boolean {
+    return this.isWall(x, y) || this.crates.has(`${x},${y}`) || this.bombs.some((b) => b.x === x && b.y === y)
+  }
+
+  down(p: Pt): void {
+    this.p0 = p
+    this.moved = false
+  }
+
+  move(p: Pt): void {
+    if (!this.p0) return
+    const dx = p.x - this.p0.x
+    const dy = p.y - this.p0.y
+    if (Math.hypot(dx, dy) < 14) return
+    this.moved = true
+    this.hero.want = swipeDir(dx, dy)
+  }
+
+  up(): void {
+    if (this.p0 && !this.moved) this.drop()
+    this.p0 = null
+    this.hero.want = -1
+  }
+
+  private drop(): void {
+    if (this.bombs.length >= 2) return
+    const [x, y] = this.hero.cell
+    if (this.bombs.some((b) => b.x === x && b.y === y)) return
+    const s = spr(glyphTexture("boom", "accent"), this.cell * 0.7)
+    s.position.set(this.px(x), this.py(y))
+    this.c.layer.addChildAt(s, 1)
+    this.bombs.push({ x, y, fuse: 1.6, s })
+    audio.play("ui")
+  }
+
+  private explode(b: (typeof this.bombs)[number]): void {
+    b.s.destroy()
+    this.bombs.splice(this.bombs.indexOf(b), 1)
+    audio.play("blast")
+    buzz(20)
+    const cells: [number, number][] = [[b.x, b.y]]
+    for (let d = 0; d < 4; d++)
+      for (let r = 1; r <= 2; r++) {
+        const x = b.x + DX[d] * r
+        const y = b.y + DY[d] * r
+        if (this.isWall(x, y)) break
+        cells.push([x, y])
+        const k = `${x},${y}`
+        const cr = this.crates.get(k)
+        if (cr) {
+          cr.destroy()
+          this.crates.delete(k)
+          this.c.burst(this.px(x), this.py(y), PAPER, 5)
+          break
+        }
+      }
+    for (const [x, y] of cells) {
+      const g = new Graphics().rect(-this.cell / 2 + 3, -this.cell / 2 + 3, this.cell - 6, this.cell - 6).fill({ color: palette.accent, alpha: 0.75 })
+      g.position.set(this.px(x), this.py(y))
+      this.c.layer.addChild(g)
+      this.flames.push({ x, y, life: 0.45, g })
+      const other = this.bombs.find((o) => o.x === x && o.y === y)
+      if (other) other.fuse = Math.min(other.fuse, 0.06)
+    }
+  }
+
+  update(dt: number, elapsed: number): void {
+    const c = this.c
+    this.hero.step(dt, (w) => (w.want >= 0 && !this.blocked(w.cx + DX[w.want], w.cy + DY[w.want]) ? w.want : -1))
+    this.heroS.position.set(this.px(this.hero.x), this.py(this.hero.y))
+    this.heroS.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
+    for (const b of [...this.bombs]) {
+      b.fuse -= dt
+      b.s.scale.set((this.cell * 0.7) / 9 * (1 + 0.15 * Math.sin(elapsed * 20)))
+      if (b.fuse <= 0) this.explode(b)
+    }
+    for (const f of [...this.flames]) {
+      f.life -= dt
+      f.g.alpha = Math.max(0, f.life / 0.45)
+      if (f.life <= 0) {
+        f.g.destroy()
+        this.flames.splice(this.flames.indexOf(f), 1)
+      }
+    }
+    const inFlame = (cell: [number, number]) => this.flames.some((f) => f.x === cell[0] && f.y === cell[1] && f.life > 0.1)
+    if (inFlame(this.hero.cell) && c.hurt()) c.burst(this.heroS.x, this.heroS.y, palette.accent)
+    for (const f of this.foes) {
+      if (!f.alive) continue
+      f.w.speed = 2.2 + elapsed * 0.03
+      f.w.step(dt, (w) => {
+        const opts = [0, 1, 2, 3].filter((d) => !this.blocked(w.cx + DX[d], w.cy + DY[d]))
+        if (!opts.length) return -1
+        if (w.dir >= 0 && opts.includes(w.dir) && c.rng.chance(0.65)) return w.dir
+        return c.rng.pick(opts) as Dir
+      })
+      f.s.position.set(this.px(f.w.x), this.py(f.w.y))
+      if (inFlame(f.w.cell)) {
+        f.alive = false
+        f.s.visible = false
+        this.score++
+        c.burst(f.s.x, f.s.y, PAPER, 10)
+        audio.play("death")
+        continue
+      }
+      if (Math.hypot(f.w.x - this.hero.x, f.w.y - this.hero.y) < 0.6 && c.hurt()) c.burst(this.heroS.x, this.heroS.y, palette.accent)
+    }
+  }
+}
+
+class Rocks extends Mini {
+  private ship: Sprite
+  private flame: Graphics
+  x: number
+  y: number
+  private vx = 0
+  private vy = 0
+  private ang = -Math.PI / 2
+  private hold: Pt | null = null
+  private cd = 0
+  private shots: { g: Graphics; vx: number; vy: number; life: number }[] = []
+  private rocks: { s: Sprite; x: number; y: number; vx: number; vy: number; size: number; r: number; spin: number; tex: Texture }[] = []
+
+  constructor(c: Ctx) {
+    super(c)
+    this.duration = 45
+    this.x = c.x0 + c.w / 2
+    this.y = c.y0 + c.h / 2
+    this.flame = new Graphics().poly([-5, 12, 5, 12, 0, 24]).fill(palette.accent)
+    this.ship = spr(c.hero, 30)
+    const sc = new Container()
+    sc.addChild(this.flame, this.ship)
+    c.layer.addChild(sc)
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + c.rng.float(-0.4, 0.4)
+      const rx = this.x + Math.cos(a) * c.w * 0.42
+      const ry = this.y + Math.sin(a) * c.h * 0.4
+      const v = c.rng.float(30, 55)
+      const va = c.rng.float(0, Math.PI * 2)
+      this.spawn(c.foes[i % c.foes.length], 3, rx, ry, Math.cos(va) * v, Math.sin(va) * v)
+    }
+    this.max = 4 * 7
+  }
+
+  private spawn(tex: Texture, size: number, x: number, y: number, vx: number, vy: number): void {
+    const r = [0, 9, 15, 24][size]
+    const s = spr(tex, r * 2.3)
+    s.position.set(x, y)
+    this.c.layer.addChildAt(s, 0)
+    this.rocks.push({ s, x, y, vx, vy, size, r, spin: this.c.rng.float(-2, 2), tex })
+  }
+
+  down(p: Pt): void {
+    this.hold = p
+  }
+
+  move(p: Pt): void {
+    if (this.hold) this.hold = p
+  }
+
+  up(): void {
+    this.hold = null
+  }
+
+  private wrap(o: { x: number; y: number }): void {
+    const c = this.c
+    if (o.x < c.x0) o.x += c.w
+    if (o.x > c.x0 + c.w) o.x -= c.w
+    if (o.y < c.y0) o.y += c.h
+    if (o.y > c.y0 + c.h) o.y -= c.h
+  }
+
+  update(dt: number, elapsed: number): void {
+    const c = this.c
+    if (this.hold) {
+      const want = Math.atan2(this.hold.y - this.y, this.hold.x - this.x)
+      let d = want - this.ang
+      while (d > Math.PI) d -= Math.PI * 2
+      while (d < -Math.PI) d += Math.PI * 2
+      this.ang += Math.max(-8 * dt, Math.min(8 * dt, d))
+      const far = Math.hypot(this.hold.x - this.x, this.hold.y - this.y) > 40
+      if (far) {
+        this.vx += Math.cos(this.ang) * 240 * dt
+        this.vy += Math.sin(this.ang) * 240 * dt
+      }
+      this.flame.visible = far && Math.floor(elapsed * 20) % 2 === 0
+      this.cd -= dt
+      if (this.cd <= 0) {
+        this.cd = 0.2
+        const g = dot(PAPER, 4, 4)
+        g.position.set(this.x + Math.cos(this.ang) * 16, this.y + Math.sin(this.ang) * 16)
+        c.layer.addChild(g)
+        this.shots.push({ g, vx: Math.cos(this.ang) * 400 + this.vx, vy: Math.sin(this.ang) * 400 + this.vy, life: 0.75 })
+        audio.play("tick")
+      }
+    } else this.flame.visible = false
+    const sp = Math.hypot(this.vx, this.vy)
+    if (sp > 210) {
+      this.vx *= 210 / sp
+      this.vy *= 210 / sp
+    }
+    const fr = Math.exp(-0.9 * dt)
+    this.vx *= fr
+    this.vy *= fr
+    this.x += this.vx * dt
+    this.y += this.vy * dt
+    this.wrap(this)
+    const sc = this.ship.parent!
+    sc.position.set(this.x, this.y)
+    sc.rotation = this.ang + Math.PI / 2
+    sc.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
+    for (const r of this.rocks) {
+      r.x += r.vx * dt
+      r.y += r.vy * dt
+      this.wrap(r)
+      r.s.position.set(r.x, r.y)
+      r.s.rotation += r.spin * dt
+    }
+    for (const sh of [...this.shots]) {
+      sh.g.x += sh.vx * dt
+      sh.g.y += sh.vy * dt
+      this.wrap(sh.g)
+      sh.life -= dt
+      const hit = this.rocks.find((r) => Math.hypot(r.x - sh.g.x, r.y - sh.g.y) < r.r + 3)
+      if (hit) this.smash(hit)
+      if (hit || sh.life <= 0) {
+        sh.g.destroy()
+        this.shots.splice(this.shots.indexOf(sh), 1)
+      }
+    }
+    for (const r of this.rocks)
+      if (Math.hypot(r.x - this.x, r.y - this.y) < r.r + 9 && c.hurt()) {
+        c.burst(this.x, this.y, palette.accent)
+        break
+      }
+  }
+
+  private smash(r: (typeof this.rocks)[number]): void {
+    const c = this.c
+    this.rocks.splice(this.rocks.indexOf(r), 1)
+    r.s.destroy()
+    this.score++
+    c.burst(r.x, r.y, PAPER, 4 + r.size * 2)
+    audio.play(r.size > 1 ? "hit" : "death")
+    if (r.size <= 1) return
+    const sp = Math.hypot(r.vx, r.vy) * 1.25 + 25
+    const base = Math.atan2(r.vy, r.vx)
+    for (const s of [-1, 1]) {
+      const a = base + s * c.rng.float(0.5, 1.1)
+      this.spawn(r.tex, r.size - 1, r.x, r.y, Math.cos(a) * sp, Math.sin(a) * sp)
+    }
+  }
+}
+
+const GAMES: Record<ArcadeKind, { make: (c: Ctx) => Mini; name: { fr: string; en: string }; how: { fr: string; en: string } }> = {
+  invaders: {
+    make: (c) => new Invaders(c),
+    name: { fr: "Invasion", en: "Invasion" },
+    how: { fr: "Glisse le doigt pour te déplacer. Tu tires tout seul. Abats toute la horde.", en: "Slide your finger to move. You fire on your own. Shoot down the whole horde." },
+  },
+  maze: {
+    make: (c) => new Maze(c),
+    name: { fr: "Labyrinthe glouton", en: "Greedy Maze" },
+    how: { fr: "Balaie l'écran pour changer de direction. Ramasse tous les éclats, évite les chasseurs.", en: "Swipe to change direction. Collect every shard, avoid the hunters." },
+  },
+  bomber: {
+    make: (c) => new Bomber(c),
+    name: { fr: "Bombardier", en: "Bombardier" },
+    how: { fr: "Maintiens et glisse pour marcher. Touche pour poser une bombe. Fais sauter toutes les créatures.", en: "Hold and slide to walk. Tap to drop a bomb. Blow up every creature." },
+  },
+  rocks: {
+    make: (c) => new Rocks(c),
+    name: { fr: "Champ d'astéroïdes", en: "Asteroid Field" },
+    how: { fr: "Maintiens le doigt : tu pivotes vers lui, accélères et tires. Brise chaque fragment.", en: "Hold your finger: you turn toward it, thrust and fire. Shatter every fragment." },
+  },
+}
+
+export class ArcadeScene extends Scene {
+  private game: Mini | null = null
+  private phase: "intro" | "play" | "end" = "intro"
+  private lives = 3
+  private inv = 0
+  private elapsed = 0
+  private last = 0
+  private shake = 0
+  private play_!: Container
+  private hud!: { score: ReturnType<typeof txt>; hearts: Sprite[]; bar: Graphics; barW: number }
+  private parts: { g: Graphics; vx: number; vy: number; life: number }[] = []
+
+  build(): void {
+    const run = G.run!
+    const a = run.arcade
+    if (!a) {
+      run.screen = "event"
+      this.go()
+      return
+    }
+    const info = GAMES[a.kind]
+    const lang = getLang()
+    const x0 = 10
+    const y0 = 74
+    const w = W - 20
+    const h = G.H - y0 - 14
+    const frame = box(w + 4, h + 4, { fill: INK, border: palette.accent })
+    frame.position.set(x0 - 2, y0 - 2)
+    this.root.addChild(frame)
+    const title = txt(info.name[lang].toUpperCase(), { size: 18, title: true, ax: 0.5, color: palette.accent })
+    title.position.set(W / 2, 10)
+    this.root.addChild(title)
+    const score = txt("", { size: 22, ax: 0, color: PAPER })
+    score.position.set(12, 38)
+    this.root.addChild(score)
+    const hearts: Sprite[] = []
+    for (let i = 0; i < 3; i++) {
+      const s = sprite(glyphTexture("heart", "accent"), 2)
+      s.position.set(W - 20 - i * 24, 50)
+      this.root.addChild(s)
+      hearts.push(s)
+    }
+    const bar = new Graphics()
+    this.root.addChild(bar)
+    this.hud = { score, hearts, bar, barW: w }
+    this.play_ = new Container()
+    const mask = new Graphics().rect(x0, y0, w, h).fill(0xffffff)
+    this.root.addChild(this.play_, mask)
+    this.play_.mask = mask
+    const rng = new Rng(seedFrom(a.seed, a.kind))
+    const best = run.bestiary[Math.max(0, run.act - 1)] ?? run.bestiary[0]
+    const foes = rng.shuffle([...best.species]).map((sp) => speciesTexture(sp))
+    if (!foes.length) foes.push(speciesTexture(best.minion))
+    const ctx: Ctx = {
+      rng,
+      x0,
+      y0,
+      w,
+      h,
+      layer: this.play_,
+      hero: heroTexture(run.heroSprite, run.aspects),
+      foes,
+      hurt: () => this.hurt(),
+      invuln: () => this.inv > 0,
+      burst: (x, y, color, n = 8) => this.burst(x, y, color, n),
+    }
+    this.game = info.make(ctx)
+    this.refreshHud()
+    const hit = new Graphics().rect(0, 0, W, G.H).fill({ color: 0, alpha: 0.001 })
+    hit.eventMode = "static"
+    const local = (e: FederatedPointerEvent): Pt => this.root.toLocal(e.global)
+    let held = false
+    hit.on("pointerdown", (e) => {
+      if (this.phase !== "play") return
+      held = true
+      this.game?.down(local(e))
+    })
+    hit.on("globalpointermove", (e) => {
+      if (held && this.phase === "play") this.game?.move(local(e))
+    })
+    const release = () => {
+      if (!held) return
+      held = false
+      if (this.phase === "play") this.game?.up()
+    }
+    hit.on("pointerup", release)
+    hit.on("pointerupoutside", release)
+    this.root.addChild(hit)
+    if (a.started) {
+      this.finish(true)
+      return
+    }
+    this.intro(info.name[lang], info.how[lang])
+  }
+
+  private intro(name: string, how: string): void {
+    const o = new Container()
+    o.addChild(new Graphics().rect(0, 0, W, G.H).fill({ color: INK, alpha: 0.82 }))
+    const lang = getLang()
+    const hs = sprite(heroTexture(G.run!.heroSprite, G.run!.aspects), 4)
+    hs.position.set(W / 2, G.H / 2 - 150)
+    const n = txt(name, { size: 30, title: true, ax: 0.5, color: palette.accent, align: "center", wrap: W - 40 })
+    n.position.set(W / 2, G.H / 2 - 100)
+    const d = txt(how, { size: 20, ax: 0.5, align: "center", wrap: W - 50 })
+    d.position.set(W / 2, G.H / 2 - 40)
+    const rules = txt(
+      lang === "fr" ? `${this.game!.duration} secondes, 3 vies.\nChaque vie perdue : une mutation néfaste.\nScore parfait : coffre cosmique.` : `${this.game!.duration} seconds, 3 lives.\nEach life lost: a harmful mutation.\nPerfect score: cosmic chest.`,
+      { size: 18, ax: 0.5, align: "center", wrap: W - 50, color: 0xb8b3a6 },
+    )
+    rules.position.set(W / 2, d.y + d.height + 20)
+    const go = txt(lang === "fr" ? "Toucher pour commencer" : "Tap to start", { size: 22, ax: 0.5, color: palette.accent })
+    go.position.set(W / 2, rules.y + rules.height + 34)
+    o.addChild(hs, n, d, rules, go)
+    o.eventMode = "static"
+    o.on("pointertap", () => {
+      o.destroy({ children: true })
+      const run = G.run!
+      if (run.arcade) run.arcade.started = true
+      persist()
+      this.phase = "play"
+      this.last = performance.now()
+      audio.play("door")
+    })
+    this.root.addChild(o)
+    let tt = 0
+    const blink = () => {
+      if (o.destroyed) return
+      tt++
+      go.alpha = tt % 2 ? 0.35 : 1
+      window.setTimeout(blink, 450)
+    }
+    blink()
+  }
+
+  private hurt(): boolean {
+    if (this.inv > 0 || this.phase !== "play") return false
+    this.lives--
+    this.inv = 1.6
+    this.shake = 0.3
+    audio.play("heroHit")
+    buzz([30, 40, 30])
+    this.refreshHud()
+    if (this.lives <= 0) this.finish()
+    return true
+  }
+
+  private burst(x: number, y: number, color: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const g = dot(color, 3, 3)
+      g.position.set(x, y)
+      const a = Math.random() * Math.PI * 2
+      const v = 40 + Math.random() * 110
+      this.play_.addChild(g)
+      this.parts.push({ g, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.3 + Math.random() * 0.3 })
+    }
+  }
+
+  private refreshHud(): void {
+    const g = this.game
+    if (!g) return
+    this.hud.score.text = `${g.score} / ${g.max}`
+    this.hud.hearts.forEach((s, i) => (s.alpha = i < this.lives ? 1 : 0.2))
+    const left = Math.max(0, 1 - this.elapsed / g.duration)
+    this.hud.bar.clear()
+    this.hud.bar.rect(10, 66, this.hud.barW, 4).fill(SHADOW)
+    this.hud.bar.rect(10, 66, this.hud.barW * left, 4).fill(left < 0.2 ? palette.accent : PAPER)
+  }
+
+  protected _onTick(): void {
+    super._onTick()
+    const now = performance.now()
+    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000))
+    this.last = now
+    for (const p of [...this.parts]) {
+      p.life -= dt
+      p.g.x += p.vx * dt
+      p.g.y += p.vy * dt
+      p.g.alpha = Math.max(0, p.life * 2)
+      if (p.life <= 0) {
+        p.g.destroy()
+        this.parts.splice(this.parts.indexOf(p), 1)
+      }
+    }
+    if (this.phase !== "play" || !this.game) return
+    this.elapsed += dt
+    this.inv = Math.max(0, this.inv - dt)
+    this.shake = Math.max(0, this.shake - dt)
+    this.play_.position.set(this.shake ? (Math.random() - 0.5) * 8 : 0, this.shake ? (Math.random() - 0.5) * 8 : 0)
+    const before = this.game.score
+    this.game.update(dt, this.elapsed)
+    if (this.phase !== "play") return
+    if (this.game.score !== before || Math.floor(this.elapsed * 10) !== Math.floor((this.elapsed - dt) * 10)) this.refreshHud()
+    if (this.game.score >= this.game.max || this.elapsed >= this.game.duration) this.finish()
+  }
+
+  private finish(aborted = false): void {
+    if (this.phase === "end") return
+    this.phase = "end"
+    const run = G.run!
+    const g = this.game!
+    const score = aborted ? 0 : g.score
+    const lost = aborted ? 0 : 3 - this.lives
+    const max = g.max
+    const res = finishArcade(run, score, max, lost)
+    persist()
+    if (res.tier === 4) audio.play("relic")
+    else if (lost >= 3) audio.play("death")
+    else audio.play("reward")
+    this.showEnd(score, max, lost, res.tier, res.banes, aborted)
+  }
+
+  private showEnd(score: number, max: number, lost: number, tier: number, banes: Mutation[], aborted: boolean): void {
+    const lang = getLang()
+    const o = new Container()
+    o.addChild(new Graphics().rect(0, 0, W, G.H).fill({ color: INK, alpha: 0.88 }))
+    o.eventMode = "static"
+    let y = 90
+    const head = aborted
+      ? lang === "fr" ? "Partie interrompue" : "Game interrupted"
+      : score >= max
+        ? lang === "fr" ? "SCORE PARFAIT !" : "PERFECT SCORE!"
+        : lost >= 3
+          ? lang === "fr" ? "Partie perdue" : "Game over"
+          : lang === "fr" ? "Temps écoulé" : "Time's up"
+    const h = txt(head, { size: 28, title: true, ax: 0.5, color: palette.accent, align: "center", wrap: W - 30 })
+    h.position.set(W / 2, y)
+    o.addChild(h)
+    y += h.height + 14
+    const sc = txt(`${score} / ${max}`, { size: 40, ax: 0.5 })
+    sc.position.set(W / 2, y)
+    o.addChild(sc)
+    y += sc.height + 10
+    const chest = sprite(itemTexture(`chestBase${tier}`), 3)
+    chest.position.set(W / 2, y + 24)
+    o.addChild(chest)
+    y += 56
+    const cn = txt(t(`chest${tier}` as UiKey), { size: 22, ax: 0.5, color: tier >= 3 ? palette.accent : PAPER })
+    cn.position.set(W / 2, y)
+    o.addChild(cn)
+    y += 40
+    if (banes.length) {
+      const bt = txt(lang === "fr" ? `${lost} vie${lost > 1 ? "s" : ""} perdue${lost > 1 ? "s" : ""} :` : `${lost} li${lost > 1 ? "ves" : "fe"} lost:`, { size: 19, ax: 0.5, color: 0xb8b3a6 })
+      bt.position.set(W / 2, y)
+      o.addChild(bt)
+      y += 28
+      for (const mu of banes) {
+        const ic = sprite(mutationTexture(mu.icon), 2)
+        ic.position.set(30, y + 12)
+        const nm = txt(`${mu.name[lang]} — ${mutationText(mu, lang).join(" · ")}`, { size: 17, wrap: W - 70, color: PAPER })
+        nm.position.set(50, y)
+        o.addChild(ic, nm)
+        y += Math.max(30, nm.height + 8)
+      }
+    }
+    const b = button(lang === "fr" ? "Ouvrir le coffre" : "Open the chest", W - 80, 56, () => {
+      persist()
+      this.go()
+    }, { accent: true })
+    b.position.set(40, Math.max(y + 16, G.H - 110))
+    o.addChild(b)
+    this.root.addChild(o)
+  }
+}
