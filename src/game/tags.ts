@@ -57,7 +57,7 @@ export const ARCHETYPE: Record<string, Loc> = {
 
 const ARCH_GROUP: Record<string, string> = {
   summon: "summon", activate: "summon", repair: "summon",
-  crystal: "terrain", voidify: "terrain", ember: "terrain", wormhole: "terrain",
+  crystal: "summon", voidify: "terrain", ember: "terrain", wormhole: "terrain",
   dmg: "attack", blockdmg: "attack", fracturedmg: "attack", combust: "attack", execute: "attack", impact: "attack", shatter: "attack",
   block: "defense",
   heal: "heal", lifesteal: "heal",

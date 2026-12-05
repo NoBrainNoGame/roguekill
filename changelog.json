@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.5.4",
+    "date": "2026-12-05",
+    "fr": [
+      "Les cartes qui créent des cristaux sont maintenant des cartes d’Invocation, plus de Terrain."
+    ],
+    "en": [
+      "Cards that create crystals are now Summon cards instead of Terrain."
+    ]
+  },
+  {
     "version": "0.5.3",
     "date": "2026-12-05",
     "fr": [
