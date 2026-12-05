@@ -464,7 +464,7 @@ function holePix(v: number, core: number): Pix {
       const { d, ang } = holeD(x, y)
       const swirl = Math.sin(ang * 3 - d * 1.1 + v * 1.6)
       if (d < core) p.set(x, y, C.INK)
-      else if (d < core + 1.2) p.set(x, y, swirl > -0.5 ? C.TER : C.TER)
+      else if (d < core + 1.2) p.set(x, y, swirl > -0.5 ? C.PAPER : C.TER)
       else if (d < core + 3 && swirl > 0) p.set(x, y, C.TER)
       else if (d < 11 && swirl > 0.5) p.set(x, y, (x + y) % 2 === 0 ? C.TDIM : C.SHADOW)
       else if (d > 9 && (x * 3 + y * 5) % 4 === 0) p.set(x, y, C.SHADOW)
@@ -486,12 +486,12 @@ function riftPix(pair: number, frame: number): Pix {
       let c: Col | 0 = 0
       if (pair === 0) {
         const w = (d / 1.8 - ph + 4) % 1
-        if (w < 0.35) c = d < 2 ? C.TER : C.TER
+        if (w < 0.35) c = d < 2 ? C.PAPER : C.TER
       } else if (pair === 1) {
-        if (Math.sin(ang * 3 - d * 1.3 + ph * Math.PI * 2) > 0.55) c = d < 2.5 ? C.TER : C.TER
+        if (Math.sin(ang * 3 - d * 1.3 + ph * Math.PI * 2) > 0.55) c = d < 2.5 ? C.PAPER : C.TER
       } else {
         const lag = (ph * Math.PI * 2 - ang + Math.PI * 4) % (Math.PI * 2)
-        if (lag < 0.5) c = C.TER
+        if (lag < 0.5) c = C.PAPER
         else if (lag < 1.4) c = C.TER
         else if (lag < 2.2 && (x + y) % 2 === 0) c = C.TDIM
       }
@@ -514,7 +514,7 @@ export function tileTexture(t: Terrain, deco: number): Texture {
     for (let y = 0; y < HEX_H; y++)
       for (let x = 0; x < HEX_W; x++) {
         if (!inMask(x, y)) continue
-        if (isEdge(x, y)) p.set(x, y, (x + y) % 2 === 0 ? C.TER : C.SHADOW)
+        if (isEdge(x, y)) p.set(x, y, (x + y) % 2 === 0 ? C.PAPER : C.SHADOW)
         else p.set(x, y, C.INK)
       }
     for (let i = 0; i < 2 + v; i++) {
@@ -543,7 +543,7 @@ export function tileTexture(t: Terrain, deco: number): Texture {
           const lat = dy + dx * tilt
           const band = Math.sin(lat * 7 + Math.sin(dx * 4 + v * 1.7) * 1.3 + v) + Math.sin(dx * 3.1 - lat * 2 + v * 2.3) * 0.5
           const k = lit + band * 0.18 + (((x + y) % 2) - 0.5) * 0.12
-          p.set(x, y, k > 0.7 ? C.TER : k > 0.32 ? C.TDIM : k > -0.25 ? C.SHADOW : C.INK)
+          p.set(x, y, k > 0.98 ? C.PAPER : k > 0.7 ? C.TER : k > 0.32 ? C.TDIM : k > -0.25 ? C.SHADOW : C.INK)
         }
       if (v === 1 || v === 3)
         for (let a = 0; a < 80; a++) {
@@ -563,7 +563,7 @@ export function tileTexture(t: Terrain, deco: number): Texture {
         for (let x = 0; x < HEX_W; x++) {
           const dx = Math.abs(x + 0.5 - cx)
           const dy = y + 0.5 - cy
-          if (dx * 1.6 + Math.abs(dy) < 9) p.set(x, y, dx * 1.6 + Math.abs(dy) > 7.5 ? C.TER : dx < 1 || dy < -3 ? C.TER : C.TDIM)
+          if (dx * 1.6 + Math.abs(dy) < 9) p.set(x, y, dx * 1.6 + Math.abs(dy) > 7.5 ? C.PAPER : dx < 1 || dy < -3 ? C.TER : C.TDIM)
         }
     }
     if (t === "ember") {
@@ -571,7 +571,7 @@ export function tileTexture(t: Terrain, deco: number): Texture {
         const x = rng.int(5, HEX_W - 6)
         const y0 = rng.int(9, HEX_H - 6)
         const hgt = rng.int(2, 5)
-        for (let k = 0; k < hgt; k++) p.set(x + (k % 2 && rng.chance(0.5) ? 1 : 0), y0 - k, k === hgt - 1 ? C.TER : C.TER)
+        for (let k = 0; k < hgt; k++) p.set(x + (k % 2 && rng.chance(0.5) ? 1 : 0), y0 - k, k === hgt - 1 ? C.PAPER : C.TER)
       }
     }
     if (t === "water") {
@@ -579,7 +579,7 @@ export function tileTexture(t: Terrain, deco: number): Texture {
         for (let x = 0; x < HEX_W; x++) {
           if (!inMask(x, y)) continue
           const w = Math.sin((x + y * 0.4 + v * 3) * 0.9)
-          if ((y + (x > cx ? 1 : 0)) % 4 === 1 && w > 0.2 && Math.abs(x + 0.5 - cx) < 11) p.set(x, y, w > 0.75 ? C.TER : C.TER)
+          if ((y + (x > cx ? 1 : 0)) % 4 === 1 && w > 0.2 && Math.abs(x + 0.5 - cx) < 11) p.set(x, y, w > 0.75 ? C.PAPER : C.TER)
         }
     }
     if (t === "star") {
@@ -588,8 +588,8 @@ export function tileTexture(t: Terrain, deco: number): Texture {
           const dx = Math.abs(x + 0.5 - cx)
           const dy = Math.abs(y + 0.5 - cy)
           const d = Math.hypot(dx, dy)
-          if (d < 4.2) p.set(x, y, d < 2.6 ? C.TER : C.TER)
-          else if ((dx < 0.9 && dy < 11) || (dy < 0.9 && dx < 13)) p.set(x, y, C.TER)
+          if (d < 4.2) p.set(x, y, d < 2.6 ? C.PAPER : C.TER)
+          else if ((dx < 0.9 && dy < 11) || (dy < 0.9 && dx < 13)) p.set(x, y, C.PAPER)
           else if (Math.abs(dx - dy) < 0.8 && d < 8) p.set(x, y, C.TER)
         }
     }
@@ -597,7 +597,7 @@ export function tileTexture(t: Terrain, deco: number): Texture {
       for (let y = 0; y < HEX_H; y++)
         for (let x = 0; x < HEX_W; x++) {
           const d = Math.hypot(x + 0.5 - cx, (y + 0.5 - cy) * 1.15)
-          if (d < 3) p.set(x, y, C.TER)
+          if (d < 3) p.set(x, y, C.PAPER)
           else if (d > 5.2 && d < 6.2) p.set(x, y, C.TER)
           else if (d > 8.4 && d < 9.2 && (x + y) % 2 === 0) p.set(x, y, C.TDIM)
         }
@@ -610,24 +610,24 @@ export function tileTexture(t: Terrain, deco: number): Texture {
       }
     }
     if (t === "bomb") {
-      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, y) < 4.2) p.set(cx + x, cy + y + 1, Math.hypot(x + 1.5, y + 1.5) < 1.2 ? C.TER : C.INK)
-      p.set(cx + 1, cy - 4, C.TER)
+      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, y) < 4.2) p.set(cx + x, cy + y + 1, Math.hypot(x + 1.5, y + 1.5) < 1.2 ? C.PAPER : C.INK)
+      p.set(cx + 1, cy - 4, C.PAPER)
       p.set(cx + 2, cy - 5, C.TER)
     }
     if (t === "seed") {
       for (let y = 0; y < 6; y++) for (let x = -1; x <= 0; x++) p.set(cx + x, cy + 2 - y, C.TER)
-      for (const [dx, dy] of [[-3, -3], [-2, -4], [-4, -4], [1, -5], [2, -6], [3, -5]]) p.set(cx + dx, cy + dy, C.TER)
+      for (const [dx, dy] of [[-3, -3], [-2, -4], [-4, -4], [1, -5], [2, -6], [3, -5]]) p.set(cx + dx, cy + dy, C.PAPER)
       for (let x = -3; x <= 2; x++) p.set(cx + x, cy + 3, C.TDIM)
     }
     if (t === "sanctum") {
       for (let a = 0; a < 32; a++) {
         const ang = (a / 32) * Math.PI * 2
-        p.set(Math.round(cx - 0.5 + Math.cos(ang) * 6), Math.round(cy - 0.5 + Math.sin(ang) * 6), C.TER)
+        p.set(Math.round(cx - 0.5 + Math.cos(ang) * 6), Math.round(cy - 0.5 + Math.sin(ang) * 6), C.PAPER)
       }
-      p.set(cx - 1, cy - 1, C.TER)
-      p.set(cx, cy - 1, C.TER)
-      p.set(cx - 1, cy, C.TER)
-      p.set(cx, cy, C.TER)
+      p.set(cx - 1, cy - 1, C.PAPER)
+      p.set(cx, cy - 1, C.PAPER)
+      p.set(cx - 1, cy, C.PAPER)
+      p.set(cx, cy, C.PAPER)
     }
     return p
   })

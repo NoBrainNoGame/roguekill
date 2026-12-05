@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.3.1",
+    "date": "2026-12-05",
+    "fr": [
+      "Les terrains retrouvent leurs touches de blanc : seule la couleur devient grise.",
+      "Les planètes gagnent un reflet blanc."
+    ],
+    "en": [
+      "Terrains get their white touches back: only the color turns grey.",
+      "Planets gain a white highlight."
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-05",
     "fr": [
