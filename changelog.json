@@ -1,12 +1,24 @@
 [
   {
+    "version": "0.7.4",
+    "date": "2026-12-05",
+    "fr": [
+      "Correction : les cases suivent la teinte de l'acte en cours.",
+      "Les épreuves parlent de ton héros, plus de ta lignée, pour les tirs et les charges."
+    ],
+    "en": [
+      "Fix: tiles follow the current act's tint.",
+      "Trials now credit your hero, not your lineage, for shots and charges."
+    ]
+  },
+  {
     "version": "0.7.3",
     "date": "2026-12-05",
     "fr": [
-      "Les cases de déplacement, de portée et de cible prennent la teinte de ta lignée."
+      "Les cases de déplacement, de portée et de cible prennent la teinte de l'acte."
     ],
     "en": [
-      "Move, range and target tiles now use your lineage's tint."
+      "Move, range and target tiles now use the act's tint."
     ]
   },
   {
@@ -14,11 +26,11 @@
     "date": "2026-12-05",
     "fr": [
       "Les épreuves reprennent les astres du combat : planètes pour les murs, trous noirs pour les explosions et les tirs ennemis.",
-      "Éclats de cristal à récolter, bombes et étoiles filantes de la lignée."
+      "Éclats de cristal à récolter, bombes et tirs en étoile du héros."
     ],
     "en": [
       "Trials now use the combat's celestial bodies: planets for walls, black holes for blasts and enemy shots.",
-      "Crystal shards to gather, lineage bombs and shooting stars."
+      "Crystal shards to gather, hero bombs and star-shaped shots."
     ]
   },
   {

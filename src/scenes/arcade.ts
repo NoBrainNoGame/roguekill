@@ -789,7 +789,7 @@ const GAMES: Record<ArcadeKind, { make: (c: Ctx) => Mini; name: L; how: L; close
   invaders: {
     make: (c) => new Invaders(c),
     name: { fr: "La Brèche", en: "The Rift" },
-    how: { fr: "Pose le doigt n'importe où et glisse à gauche ou à droite. Ta lignée frappe d'elle-même. Abats toute la horde.", en: "Put your finger anywhere and slide left or right. Your lineage strikes on its own. Slay the whole horde." },
+    how: { fr: "Pose le doigt n'importe où et glisse à gauche ou à droite. Ton héros frappe de lui-même. Abats toute la horde.", en: "Put your finger anywhere and slide left or right. Your hero strikes on their own. Slay the whole horde." },
     close: (d) => ({ fr: `La brèche se referme dans ${d} secondes.`, en: `The rift closes in ${d} seconds.` }),
     closed: { fr: "La brèche s'est refermée", en: "The rift has closed" },
   },
@@ -803,14 +803,14 @@ const GAMES: Record<ArcadeKind, { make: (c: Ctx) => Mini; name: L; how: L; close
   bomber: {
     make: (c) => new Bomber(c),
     name: { fr: "L'Arène", en: "The Arena" },
-    how: { fr: "Touche une case pour t'y rendre. Touche ton héros pour poser une charge de lignée. Fais sauter toutes les créatures.", en: "Tap a tile to walk there. Tap your hero to set a lineage charge. Blow up every creature." },
+    how: { fr: "Touche une case pour t'y rendre. Touche ton héros pour poser une charge. Fais sauter toutes les créatures.", en: "Tap a tile to walk there. Tap your hero to set a charge. Blow up every creature." },
     close: (d) => ({ fr: `L'arène s'écroule dans ${d} secondes.`, en: `The arena crumbles in ${d} seconds.` }),
     closed: { fr: "L'arène s'est écroulée", en: "The arena has crumbled" },
   },
   rocks: {
     make: (c) => new Rocks(c),
     name: { fr: "La Dérive", en: "The Drift" },
-    how: { fr: "Pose le doigt n'importe où et glisse : tu files dans cette direction. Ta lignée vise et frappe d'elle-même. Brise chaque fragment.", en: "Put your finger anywhere and slide: you dash that way. Your lineage aims and strikes on its own. Shatter every fragment." },
+    how: { fr: "Pose le doigt n'importe où et glisse : tu files dans cette direction. Ton héros vise et frappe de lui-même. Brise chaque fragment.", en: "Put your finger anywhere and slide: you dash that way. Your hero aims and strikes on their own. Shatter every fragment." },
     close: (d) => ({ fr: `La dérive se disperse dans ${d} secondes.`, en: `The drift scatters in ${d} seconds.` }),
     closed: { fr: "La dérive s'est dispersée", en: "The drift has scattered" },
   },
