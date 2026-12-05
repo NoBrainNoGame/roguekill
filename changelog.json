@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.7.0",
+    "date": "2026-12-05",
+    "fr": [
+      "Les mini-jeux deviennent des épreuves du voyage : la Brèche, les Galeries, l'Arène et la Dérive.",
+      "Plus de borne ni de score : tu affrontes vraiment les créatures du vide.",
+      "Ta lignée s'éveille dans les épreuves : vigueur, égide, sève, voile, instinct, engourdissement ou clairvoyance.",
+      "Les vies deviennent des blessures, et le journal raconte l'épreuve."
+    ],
+    "en": [
+      "Mini-games become trials of the journey: the Rift, the Galleries, the Arena and the Drift.",
+      "No more cabinet or score: you truly face the void's creatures.",
+      "Your lineage awakens in trials: vigor, aegis, sap, veil, instinct, numbness or foresight.",
+      "Lives become wounds, and the journal tells of the trial."
+    ]
+  },
+  {
     "version": "0.6.0",
     "date": "2026-12-05",
     "fr": [

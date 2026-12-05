@@ -237,11 +237,43 @@ export const RIFT_EVENT: EventTpl = {
   }),
 }
 
-const ARCADE_INFO: Record<string, { fr: string; en: string; tfr: string; ten: string }> = {
-  invaders: { fr: "Invasion", en: "Invasion", tfr: "rangées de créatures qui descendent vers toi en crachant du feu", ten: "rows of creatures marching down at you, spitting fire" },
-  maze: { fr: "Labyrinthe glouton", en: "Greedy Maze", tfr: "couloirs pleins d'éclats, et des chasseurs qui rôdent", ten: "corridors full of shards, with hunters on the prowl" },
-  bomber: { fr: "Bombardier", en: "Bombardier", tfr: "une arène de piliers et de coffres, des bombes à volonté", ten: "an arena of pillars and chests, bombs at will" },
-  rocks: { fr: "Champ d'astéroïdes", en: "Asteroid Field", tfr: "des créatures pétrifiées qui dérivent et se brisent", ten: "petrified creatures drifting and shattering" },
+const ARCADE_INFO: Record<string, { title: (n: string) => Loc; text: (n: string) => Loc; act: Loc; hint: Loc }> = {
+  invaders: {
+    title: (n) => ({ fr: `La Brèche de ${n}`, en: `The Rift of ${n}` }),
+    text: (n) => ({
+      fr: `Le ciel se déchire au-dessus de toi. Par la plaie, des rangées de créatures descendent en crachant le feu du vide. Si la brèche reste ouverte, ${n} déversera toute sa horde sur ta route.`,
+      en: `The sky tears open above you. Through the wound, rows of creatures march down, spitting void fire. If the rift stays open, ${n} will pour its whole horde onto your path.`,
+    }),
+    act: { fr: "Repousser la horde", en: "Repel the horde" },
+    hint: { fr: "Plus tu en abats, plus le butin est riche. Chaque blessure : une mutation néfaste.", en: "The more you slay, the richer the spoils. Each wound: a harmful mutation." },
+  },
+  maze: {
+    title: (n) => ({ fr: `Les Galeries de ${n}`, en: `The Galleries of ${n}` }),
+    text: (n) => ({
+      fr: `Un dédale de pierre noire s'enfonce sous tes pieds. Des éclats de vide luisent à chaque détour, et les chasseurs aveugles de ${n} patrouillent les couloirs à l'odeur.`,
+      en: `A maze of black stone sinks beneath your feet. Void shards glow at every turn, and the blind hunters of ${n} patrol the corridors by scent.`,
+    }),
+    act: { fr: "Récolter les éclats", en: "Gather the shards" },
+    hint: { fr: "Plus tu en récoltes, plus le butin est riche. Chaque blessure : une mutation néfaste.", en: "The more you gather, the richer the spoils. Each wound: a harmful mutation." },
+  },
+  bomber: {
+    title: (n) => ({ fr: `L'Arène de ${n}`, en: `The Arena of ${n}` }),
+    text: (n) => ({
+      fr: `Des piliers fendus, des carcasses de coffres, et des créatures qui tournent en rond. Ta lignée gronde dans tes paumes : assez de force pour faire sauter l'arène de ${n} pierre par pierre.`,
+      en: `Cracked pillars, husks of chests, and creatures pacing in circles. Your lineage rumbles in your palms: enough force to blow ${n}'s arena apart stone by stone.`,
+    }),
+    act: { fr: "Faire place nette", en: "Clear the arena" },
+    hint: { fr: "Plus tu en abats, plus le butin est riche. Chaque blessure : une mutation néfaste.", en: "The more you slay, the richer the spoils. Each wound: a harmful mutation." },
+  },
+  rocks: {
+    title: (n) => ({ fr: `La Dérive de ${n}`, en: `The Drift of ${n}` }),
+    text: (n) => ({
+      fr: `Des créatures pétrifiées flottent dans le vide, arrachées au monde par ${n}. Chaque coup les fend en morceaux plus petits, qui foncent sur toi.`,
+      en: `Petrified creatures float in the void, torn from the world by ${n}. Every blow splits them into smaller pieces that rush at you.`,
+    }),
+    act: { fr: "Fendre la dérive", en: "Split the drift" },
+    hint: { fr: "Plus tu en brises, plus le butin est riche. Chaque blessure : une mutation néfaste.", en: "The more you shatter, the richer the spoils. Each wound: a harmful mutation." },
+  },
 }
 
 const arcadeTpl = (kind: string): EventTpl => ({
@@ -250,15 +282,9 @@ const arcadeTpl = (kind: string): EventTpl => ({
     const a = ARCADE_INFO[kind]
     const who = cosmicName(rng, 2)
     return {
-      title: { fr: `Borne : ${a.fr}`, en: `Cabinet: ${a.en}` },
-      text: {
-        fr: `Une borne d'arcade grésille dans le noir. L'écran affiche ton visage et ${a.tfr}. Sur le flanc, gravé : « ${who} paie bien les meilleurs. Les perdants, on les garde un peu. »`,
-        en: `An arcade cabinet crackles in the dark. The screen shows your face and ${a.ten}. Carved on its side: "${who} pays the best ones well. Losers are kept for a while."`,
-      },
-      choices: [
-        { id: "play", label: { fr: "Jouer", en: "Play" }, hint: { fr: "Le score décide du coffre. Chaque vie perdue : une mutation néfaste.", en: "Score decides the chest. Each life lost: a harmful mutation." } },
-        leave(),
-      ],
+      title: a.title(who),
+      text: a.text(who),
+      choices: [{ id: "play", label: a.act, hint: a.hint }, leave()],
     }
   },
 })

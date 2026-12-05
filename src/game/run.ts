@@ -846,6 +846,13 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
   return out
 }
 
+const ARCADE_PLACE: Record<ArcadeKind, { fr: string; en: string }> = {
+  invaders: { fr: "La Brèche", en: "The Rift" },
+  maze: { fr: "Les Galeries", en: "The Galleries" },
+  bomber: { fr: "L'Arène", en: "The Arena" },
+  rocks: { fr: "La Dérive", en: "The Drift" },
+}
+
 export function arcadeTier(score: number, max: number): 0 | 1 | 2 | 3 | 4 {
   if (max > 0 && score >= max) return 4
   const r = max > 0 ? score / max : 0
@@ -889,6 +896,11 @@ export function finishArcade(run: RunState, score: number, max: number, livesLos
   run.reward = reward
   run.screen = "treasure"
   delete run.arcade
-  journal(run, "dice", tier >= 3 ? "good" : "info", (l) => (l === "fr" ? `Borne d'arcade : ${score}/${max}${livesLost ? `, ${livesLost} vie${livesLost > 1 ? "s" : ""} perdue${livesLost > 1 ? "s" : ""}` : ""}.` : `Arcade cabinet: ${score}/${max}${livesLost ? `, ${livesLost} li${livesLost > 1 ? "ves" : "fe"} lost` : ""}.`))
+  journal(run, "dice", tier >= 3 ? "good" : "info", (l) => {
+    const place = ARCADE_PLACE[a?.kind ?? "invaders"][l]
+    return l === "fr"
+      ? `${place} : ${score}/${max} abattus${livesLost ? `, ${livesLost} blessure${livesLost > 1 ? "s" : ""}` : ""}.`
+      : `${place}: ${score}/${max} slain${livesLost ? `, ${livesLost} wound${livesLost > 1 ? "s" : ""}` : ""}.`
+  })
   return { tier, banes }
 }

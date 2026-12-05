@@ -43,6 +43,9 @@ function dot(color: number, w: number, h: number): Graphics {
 }
 
 abstract class Mini {
+  rngHit(): boolean {
+    return this.c.rng.next() < 1 / 3
+  }
   score = 0
   max = 1
   duration = 40
@@ -704,33 +707,70 @@ class Rocks extends Mini {
   }
 }
 
-const GAMES: Record<ArcadeKind, { make: (c: Ctx) => Mini; name: { fr: string; en: string }; how: { fr: string; en: string } }> = {
+type L = { fr: string; en: string }
+
+const GAMES: Record<ArcadeKind, { make: (c: Ctx) => Mini; name: L; how: L; close: (d: number) => L; closed: L }> = {
   invaders: {
     make: (c) => new Invaders(c),
-    name: { fr: "Invasion", en: "Invasion" },
-    how: { fr: "Glisse le doigt pour te déplacer. Tu tires tout seul. Abats toute la horde.", en: "Slide your finger to move. You fire on your own. Shoot down the whole horde." },
+    name: { fr: "La Brèche", en: "The Rift" },
+    how: { fr: "Glisse le doigt pour te déplacer. Ta lignée frappe d'elle-même. Abats toute la horde.", en: "Slide your finger to move. Your lineage strikes on its own. Slay the whole horde." },
+    close: (d) => ({ fr: `La brèche se referme dans ${d} secondes.`, en: `The rift closes in ${d} seconds.` }),
+    closed: { fr: "La brèche s'est refermée", en: "The rift has closed" },
   },
   maze: {
     make: (c) => new Maze(c),
-    name: { fr: "Labyrinthe glouton", en: "Greedy Maze" },
-    how: { fr: "Balaie l'écran pour changer de direction. Ramasse tous les éclats, évite les chasseurs.", en: "Swipe to change direction. Collect every shard, avoid the hunters." },
+    name: { fr: "Les Galeries", en: "The Galleries" },
+    how: { fr: "Balaie l'écran pour changer de direction. Récolte tous les éclats, évite les chasseurs.", en: "Swipe to change direction. Gather every shard, avoid the hunters." },
+    close: (d) => ({ fr: `Les galeries s'effondrent dans ${d} secondes.`, en: `The galleries collapse in ${d} seconds.` }),
+    closed: { fr: "Les galeries se sont effondrées", en: "The galleries have collapsed" },
   },
   bomber: {
     make: (c) => new Bomber(c),
-    name: { fr: "Bombardier", en: "Bombardier" },
-    how: { fr: "Maintiens et glisse pour marcher. Touche pour poser une bombe. Fais sauter toutes les créatures.", en: "Hold and slide to walk. Tap to drop a bomb. Blow up every creature." },
+    name: { fr: "L'Arène", en: "The Arena" },
+    how: { fr: "Maintiens et glisse pour marcher. Touche pour poser une charge de lignée. Fais sauter toutes les créatures.", en: "Hold and slide to walk. Tap to set a lineage charge. Blow up every creature." },
+    close: (d) => ({ fr: `L'arène s'écroule dans ${d} secondes.`, en: `The arena crumbles in ${d} seconds.` }),
+    closed: { fr: "L'arène s'est écroulée", en: "The arena has crumbled" },
   },
   rocks: {
     make: (c) => new Rocks(c),
-    name: { fr: "Champ d'astéroïdes", en: "Asteroid Field" },
-    how: { fr: "Maintiens le doigt : tu pivotes vers lui, accélères et tires. Brise chaque fragment.", en: "Hold your finger: you turn toward it, thrust and fire. Shatter every fragment." },
+    name: { fr: "La Dérive", en: "The Drift" },
+    how: { fr: "Maintiens le doigt : tu pivotes vers lui, t'élances et frappes. Brise chaque fragment.", en: "Hold your finger: you turn toward it, surge and strike. Shatter every fragment." },
+    close: (d) => ({ fr: `La dérive se disperse dans ${d} secondes.`, en: `The drift scatters in ${d} seconds.` }),
+    closed: { fr: "La dérive s'est dispersée", en: "The drift has scattered" },
   },
+}
+
+type Boon = "vigor" | "regen" | "aegis" | "veil" | "dodge" | "slow" | "time"
+
+const BOON_OF: Record<string, Boon> = {
+  blood: "vigor", hunger: "vigor", echo: "vigor",
+  sap: "regen", tide: "regen", choir: "regen",
+  forge: "aegis", crystal: "aegis", rust: "aegis", quake: "aegis", ember: "aegis",
+  void: "veil", shadow: "veil", moon: "veil",
+  chance: "dodge", aim: "dodge", thunder: "dodge",
+  frost: "slow", entropy: "slow",
+  eye: "time", rune: "time",
+}
+
+const BOON_TEXT: Record<Boon, L> = {
+  vigor: { fr: "Vigueur : tu encaisses une blessure de plus avant de devoir fuir.", en: "Vigor: you can take one more wound before you must flee." },
+  regen: { fr: "Sève : une blessure se referme toutes les 15 secondes.", en: "Sap: a wound closes every 15 seconds." },
+  aegis: { fr: "Égide : le premier coup est absorbé.", en: "Aegis: the first blow is absorbed." },
+  veil: { fr: "Voile : tu restes insaisissable plus longtemps après un coup.", en: "Veil: you stay untouchable longer after a hit." },
+  dodge: { fr: "Instinct : un coup sur trois est esquivé.", en: "Instinct: one blow in three is dodged." },
+  slow: { fr: "Engourdissement : le monde autour de toi ralentit.", en: "Numbness: the world around you slows down." },
+  time: { fr: "Clairvoyance : 8 secondes de plus.", en: "Foresight: 8 more seconds." },
 }
 
 export class ArcadeScene extends Scene {
   private game: Mini | null = null
   private phase: "intro" | "play" | "end" = "intro"
   private lives = 3
+  private maxLives = 3
+  private boons = new Set<Boon>()
+  private aegis = false
+  private regenT = 0
+  private closed: L = { fr: "", en: "" }
   private inv = 0
   private elapsed = 0
   private last = 0
@@ -749,6 +789,10 @@ export class ArcadeScene extends Scene {
     }
     const info = GAMES[a.kind]
     const lang = getLang()
+    for (const asp of run.aspects) if (BOON_OF[asp]) this.boons.add(BOON_OF[asp])
+    if (this.boons.has("vigor")) this.lives = this.maxLives = 4
+    this.aegis = this.boons.has("aegis")
+    this.closed = info.closed
     const x0 = 10
     const y0 = 74
     const w = W - 20
@@ -763,7 +807,7 @@ export class ArcadeScene extends Scene {
     score.position.set(12, 38)
     this.root.addChild(score)
     const hearts: Sprite[] = []
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < this.maxLives; i++) {
       const s = sprite(glyphTexture("heart", "accent"), 2)
       s.position.set(W - 20 - i * 24, 50)
       this.root.addChild(s)
@@ -794,6 +838,7 @@ export class ArcadeScene extends Scene {
       burst: (x, y, color, n = 8) => this.burst(x, y, color, n),
     }
     this.game = info.make(ctx)
+    if (this.boons.has("time")) this.game.duration += 8
     this.refreshHud()
     const hit = new Graphics().rect(0, 0, W, G.H).fill({ color: 0, alpha: 0.001 })
     hit.eventMode = "static"
@@ -819,10 +864,10 @@ export class ArcadeScene extends Scene {
       this.finish(true)
       return
     }
-    this.intro(info.name[lang], info.how[lang])
+    this.intro(info.name[lang], info.how[lang], info.close(this.game.duration)[lang])
   }
 
-  private intro(name: string, how: string): void {
+  private intro(name: string, how: string, close: string): void {
     const o = new Container()
     o.addChild(new Graphics().rect(0, 0, W, G.H).fill({ color: INK, alpha: 0.82 }))
     const lang = getLang()
@@ -833,13 +878,29 @@ export class ArcadeScene extends Scene {
     const d = txt(how, { size: 20, ax: 0.5, align: "center", wrap: W - 50 })
     d.position.set(W / 2, G.H / 2 - 40)
     const rules = txt(
-      lang === "fr" ? `${this.game!.duration} secondes, 3 vies.\nChaque vie perdue : une mutation néfaste.\nScore parfait : coffre cosmique.` : `${this.game!.duration} seconds, 3 lives.\nEach life lost: a harmful mutation.\nPerfect score: cosmic chest.`,
+      lang === "fr"
+        ? `${close}\nChaque blessure laisse une mutation néfaste. Après ${this.maxLives}, tu dois fuir.\nTout abattre : un coffre cosmique.`
+        : `${close}\nEach wound leaves a harmful mutation. After ${this.maxLives}, you must flee.\nSlay them all: a cosmic chest.`,
       { size: 18, ax: 0.5, align: "center", wrap: W - 50, color: 0xb8b3a6 },
     )
     rules.position.set(W / 2, d.y + d.height + 20)
-    const go = txt(lang === "fr" ? "Toucher pour commencer" : "Tap to start", { size: 22, ax: 0.5, color: palette.accent })
-    go.position.set(W / 2, rules.y + rules.height + 34)
-    o.addChild(hs, n, d, rules, go)
+    o.addChild(hs, n, d, rules)
+    let gy = rules.y + rules.height + 16
+    if (this.boons.size) {
+      const bl = txt(lang === "fr" ? "Ta lignée s'éveille :" : "Your lineage awakens:", { size: 18, ax: 0.5, color: palette.accent })
+      bl.position.set(W / 2, gy)
+      o.addChild(bl)
+      gy += bl.height + 6
+      for (const bo of this.boons) {
+        const bt = txt(BOON_TEXT[bo][lang], { size: 16, ax: 0.5, align: "center", wrap: W - 60, color: PAPER })
+        bt.position.set(W / 2, gy)
+        o.addChild(bt)
+        gy += bt.height + 4
+      }
+    }
+    const go = txt(lang === "fr" ? "Toucher pour t'élancer" : "Tap to charge in", { size: 22, ax: 0.5, color: palette.accent })
+    go.position.set(W / 2, gy + 24)
+    o.addChild(go)
     o.eventMode = "static"
     o.on("pointertap", () => {
       o.destroy({ children: true })
@@ -863,8 +924,15 @@ export class ArcadeScene extends Scene {
 
   private hurt(): boolean {
     if (this.inv > 0 || this.phase !== "play") return false
+    if (this.aegis || (this.boons.has("dodge") && this.game!.rngHit())) {
+      this.aegis = false
+      this.inv = 0.9
+      audio.play("block")
+      return true
+    }
     this.lives--
-    this.inv = 1.6
+    this.regenT = 0
+    this.inv = this.boons.has("veil") ? 2.8 : 1.6
     this.shake = 0.3
     audio.play("heroHit")
     buzz([30, 40, 30])
@@ -911,14 +979,24 @@ export class ArcadeScene extends Scene {
       }
     }
     if (this.phase !== "play" || !this.game) return
-    this.elapsed += dt
+    const gdt = this.boons.has("slow") ? dt * 0.82 : dt
+    this.elapsed += gdt
     this.inv = Math.max(0, this.inv - dt)
+    if (this.boons.has("regen") && this.lives < this.maxLives) {
+      this.regenT += dt
+      if (this.regenT >= 15) {
+        this.regenT = 0
+        this.lives++
+        this.refreshHud()
+        audio.play("heal")
+      }
+    }
     this.shake = Math.max(0, this.shake - dt)
     this.play_.position.set(this.shake ? (Math.random() - 0.5) * 8 : 0, this.shake ? (Math.random() - 0.5) * 8 : 0)
     const before = this.game.score
-    this.game.update(dt, this.elapsed)
+    this.game.update(gdt, this.elapsed)
     if (this.phase !== "play") return
-    if (this.game.score !== before || Math.floor(this.elapsed * 10) !== Math.floor((this.elapsed - dt) * 10)) this.refreshHud()
+    if (this.game.score !== before || Math.floor(this.elapsed * 10) !== Math.floor((this.elapsed - gdt) * 10)) this.refreshHud()
     if (this.game.score >= this.game.max || this.elapsed >= this.game.duration) this.finish()
   }
 
@@ -928,29 +1006,29 @@ export class ArcadeScene extends Scene {
     const run = G.run!
     const g = this.game!
     const score = aborted ? 0 : g.score
-    const lost = aborted ? 0 : 3 - this.lives
+    const lost = aborted ? 0 : this.maxLives - this.lives
     const max = g.max
     const res = finishArcade(run, score, max, lost)
     persist()
     if (res.tier === 4) audio.play("relic")
     else if (lost >= 3) audio.play("death")
     else audio.play("reward")
-    this.showEnd(score, max, lost, res.tier, res.banes, aborted)
+    this.showEnd(score, max, lost, res.tier, res.banes, aborted, this.closed)
   }
 
-  private showEnd(score: number, max: number, lost: number, tier: number, banes: Mutation[], aborted: boolean): void {
+  private showEnd(score: number, max: number, lost: number, tier: number, banes: Mutation[], aborted: boolean, closed: L): void {
     const lang = getLang()
     const o = new Container()
     o.addChild(new Graphics().rect(0, 0, W, G.H).fill({ color: INK, alpha: 0.88 }))
     o.eventMode = "static"
     let y = 90
     const head = aborted
-      ? lang === "fr" ? "Partie interrompue" : "Game interrupted"
+      ? lang === "fr" ? "Tu as rompu le combat" : "You broke off the fight"
       : score >= max
-        ? lang === "fr" ? "SCORE PARFAIT !" : "PERFECT SCORE!"
-        : lost >= 3
-          ? lang === "fr" ? "Partie perdue" : "Game over"
-          : lang === "fr" ? "Temps écoulé" : "Time's up"
+        ? lang === "fr" ? "PLUS RIEN NE BOUGE !" : "NOTHING STIRS ANYMORE!"
+        : this.lives <= 0
+          ? lang === "fr" ? "Tu as dû fuir" : "You had to flee"
+          : closed[lang]
     const h = txt(head, { size: 28, title: true, ax: 0.5, color: palette.accent, align: "center", wrap: W - 30 })
     h.position.set(W / 2, y)
     o.addChild(h)
@@ -968,7 +1046,7 @@ export class ArcadeScene extends Scene {
     o.addChild(cn)
     y += 40
     if (banes.length) {
-      const bt = txt(lang === "fr" ? `${lost} vie${lost > 1 ? "s" : ""} perdue${lost > 1 ? "s" : ""} :` : `${lost} li${lost > 1 ? "ves" : "fe"} lost:`, { size: 19, ax: 0.5, color: 0xb8b3a6 })
+      const bt = txt(lang === "fr" ? `${lost} blessure${lost > 1 ? "s" : ""} :` : `${lost} wound${lost > 1 ? "s" : ""}:`, { size: 19, ax: 0.5, color: 0xb8b3a6 })
       bt.position.set(W / 2, y)
       o.addChild(bt)
       y += 28
