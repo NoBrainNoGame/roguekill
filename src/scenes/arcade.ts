@@ -117,7 +117,7 @@ class Invaders extends Mini {
   private fy = 0
   private dir = 1
   private hero: Sprite
-  private stick: Stick
+  private tx: number | null = null
   private shots: { g: Container; vy: number; foe: boolean }[] = []
   private cd = 0.4
   private foeCd = 1.2
@@ -141,7 +141,6 @@ class Invaders extends Mini {
     this.hero = spr(c.hero, 34)
     this.hero.position.set(c.x0 + c.w / 2, c.y0 + c.h - 28)
     c.layer.addChild(this.hero)
-    this.stick = new Stick(c.layer)
     this.place()
   }
 
@@ -150,15 +149,15 @@ class Invaders extends Mini {
   }
 
   down(p: Pt): void {
-    this.stick.down(p)
+    this.tx = p.x
   }
 
   move(p: Pt): void {
-    this.stick.move(p)
+    if (this.tx !== null) this.tx = p.x
   }
 
   up(): void {
-    this.stick.up()
+    this.tx = null
   }
 
   update(dt: number, elapsed: number): void {
@@ -176,7 +175,11 @@ class Invaders extends Mini {
       }
     }
     this.place()
-    this.hero.x = Math.max(c.x0 + 16, Math.min(c.x0 + c.w - 16, this.hero.x + this.stick.vec().x * 330 * dt))
+    if (this.tx !== null) {
+      const d = this.tx - this.hero.x
+      const step = Math.sign(d) * Math.min(Math.abs(d), 380 * dt)
+      this.hero.x = Math.max(c.x0 + 16, Math.min(c.x0 + c.w - 16, this.hero.x + step))
+    }
     this.hero.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
     this.cd -= dt
     if (this.cd <= 0) {
@@ -789,7 +792,7 @@ const GAMES: Record<ArcadeKind, { make: (c: Ctx) => Mini; name: L; how: L; close
   invaders: {
     make: (c) => new Invaders(c),
     name: { fr: "La Brèche", en: "The Rift" },
-    how: { fr: "Pose le doigt n'importe où et glisse à gauche ou à droite. Ton héros frappe de lui-même. Abats toute la horde.", en: "Put your finger anywhere and slide left or right. Your hero strikes on their own. Slay the whole horde." },
+    how: { fr: "Pose le doigt où tu veux : ton héros se rapproche de lui. Il frappe de lui-même. Abats toute la horde.", en: "Hold your finger anywhere: your hero moves toward it. They strike on their own. Slay the whole horde." },
     close: (d) => ({ fr: `La brèche se referme dans ${d} secondes.`, en: `The rift closes in ${d} seconds.` }),
     closed: { fr: "La brèche s'est refermée", en: "The rift has closed" },
   },
