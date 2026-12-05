@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.3.8",
+    "date": "2026-12-05",
+    "fr": ["La jauge de timing gagne une case au début de chacun de tes tours."],
+    "en": ["The timing gauge gains one cell at the start of each of your turns."]
+  },
+  {
     "version": "0.3.7",
     "date": "2026-12-05",
     "fr": ["Chaque lignée a désormais une seule icône : la fiche de lignée montre la version détaillée de l'icône des cartes."],

@@ -25,6 +25,7 @@ function setup(): RunState {
   const sp: Species = { id: "t", name: { fr: "T", en: "T" }, behaviors: ["brute"], traits: [], hp: 20, dmg: 3, range: 1, move: 1, tier: "normal", sprite: 1, body: 0 }
   cs.species = { t: sp }
   cs.enemies = [enemy("e1", 1, 1)]
+  run.combat!.moveCount = 0
   return run
 }
 
@@ -274,6 +275,16 @@ describe("merged lineage effects", () => {
 })
 
 describe("re-aim", () => {
+  it("each player turn start fills one timing cell", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].pos = { q: 5, r: 3 }
+    cs.enemies[0].intents = [{ k: "idle" }]
+    endTurn(cs, run)
+    expect(cs.moveCount).toBe(1)
+  })
+
+
   it("free moves do not fill the gauge; timing cards make enemies re-aim", () => {
     const run = setup()
     const cs = run.combat!

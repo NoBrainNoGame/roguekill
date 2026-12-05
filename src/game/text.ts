@@ -352,7 +352,7 @@ export function cardText(card: Card, lang: Lang, mods?: Mods): string {
 }
 
 export const KEYWORDS: Record<string, Loc> = {
-  timeout: L("Timeout : la jauge de timing se remplit (seules les cartes à horloge la font avancer) puis se vide. À chaque Timeout, les ennemis réajustent leur visée, les mines stellaires explosent, les rayons des pulsars tournent, et certaines reliques et certains boss réagissent.", "Timeout: the timing gauge fills (only cards with a clock advance it) then empties. On every Timeout, enemies re-aim, stellar mines explode, pulsar beams turn, and some relics and bosses react."),
+  timeout: L("Timeout : la jauge de timing se remplit (une case au début de chaque tour, plus les cartes à horloge) puis se vide. À chaque Timeout, les ennemis réajustent leur visée, les mines stellaires explosent, les rayons des pulsars tournent, et certaines reliques et certains boss réagissent.", "Timeout: the timing gauge fills (one cell at the start of every turn, plus cards with a clock) then empties. On every Timeout, enemies re-aim, stellar mines explode, pulsar beams turn, and some relics and bosses react."),
   push: L("Repousse : éloigne la cible de toi. Collision (obstacle, unité, bord) : 2 dégâts. Trou noir : chute mortelle.", "Push: moves the target away from you. Collision (obstacle, unit, edge): 2 damage. Black hole: deadly fall."),
   pull: L("Attire : rapproche la cible de toi, avec les mêmes collisions.", "Pull: draws the target toward you, with the same collisions."),
   block: L("Armure : absorbe les dégâts jusqu'à ton prochain tour.", "Block: absorbs damage until your next turn."),
@@ -408,7 +408,7 @@ export const KEYWORDS: Record<string, Loc> = {
   dissolve: L("Dissolution : retire l'Armure de la cible et lui inflige le double en dégâts.", "Dissolve: strips the target's Block and deals twice that as damage."),
   vanish: L("Voile : jusqu'à ton prochain tour, les ennemis préparent leurs attaques sur ta dernière position connue. Bouge pour les esquiver.", "Veil: until your next turn, enemies plan their attacks on your last known position. Move to dodge them."),
   ambush: L("Embuscade X : X dégâts, +50 % si tu es Voilé.", "Ambush X: X damage, +50% if you are Veiled."),
-  resonance: L("Jauge de timing : les cartes à horloge la remplissent ; pleine (3 cases), les ennemis réajustent leurs attaques et elle se vide. Résonance X : X dégâts, +2 par case remplie.", "Timing gauge: cards with a clock fill it; when full (3 cells), enemies re-aim their attacks and it empties. Resonance X: X damage, +2 per filled cell."),
+  resonance: L("Jauge de timing : elle gagne une case à chaque début de tour et avec les cartes à horloge ; pleine (3 cases), les ennemis réajustent leurs attaques et elle se vide. Résonance X : X dégâts, +2 par case remplie.", "Timing gauge: it gains one cell every turn start and with cards with a clock; when full (3 cells), enemies re-aim their attacks and it empties. Resonance X: X damage, +2 per filled cell."),
   chord: L("Accord X : X Armure, +2 par case remplie de la jauge de timing.", "Chord X: X Block, +2 per filled cell of the timing gauge."),
   crescendo: L("Timing : remplit une case de la jauge de timing sans bouger (peut déclencher le timeout et le réajustement ennemi).", "Timing: fills one cell of the timing gauge without moving (may trigger the timeout and the enemy re-aim)."),
   silence: L("Silence : étourdit tous les ennemis adjacents et vide ta jauge de timing.", "Silence: stuns every adjacent enemy and empties your timing gauge."),

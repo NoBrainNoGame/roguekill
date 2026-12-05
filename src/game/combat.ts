@@ -3269,6 +3269,7 @@ function startPlayerTurn(c: Ctx): void {
     clog(c, "bad", (l) => (l === "fr" ? `Rage du vide : toutes les attaques ennemies +${rage}.` : `Void rage: all enemy attacks +${rage}.`))
   }
   triggerRelics(c, "turnStart", { qty: { blockLeft } })
+  if (cs.phase === "player") fillGauge(c, 1)
   takeSnapshot(c)
 }
 

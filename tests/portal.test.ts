@@ -10,6 +10,7 @@ it("a portal opened under the hero is used at once and is not a move", () => {
   run.aspects = []
   enterDoor(run, 0)
   const cs = run.combat!
+  cs.moveCount = 0
   const cells: Record<string, any> = {}
   for (let q = -1; q <= 6; q++) for (let r = 0; r <= 3; r++) cells[key({ q, r })] = { q, r, t: "floor", deco: 0 }
   cs.cells = cells
