@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { dist, eq, key } from "../src/engine/hex"
 import { affectedCells, cardCost, dangerMap, endTurn, freeMove, freeMoveTargets, playCard, resetTurn, unitAt, useConsumable, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
-import { advance, applyPick, buyShopItem, chooseHero, enterDoor, loseCombat, resolveEvent, restHeal, takeRewardCard, takeRewardRelic, winCombat } from "../src/game/run"
+import { advance, applyPick, buyShopItem, chooseHero, enterDoor, finishArcade, loseCombat, resolveEvent, restHeal, takeRewardCard, takeRewardRelic, winCombat } from "../src/game/run"
 import type { RunState } from "../src/game/types"
 
 function checkInvariants(run: RunState) {
@@ -118,6 +118,9 @@ function playRun(seed: number): { act: number; step: number; turns: number; won:
         if (!run.pick) advance(run)
         break
       }
+      case "arcade":
+        finishArcade(run, safety % 11, 10, safety % 2)
+        break
       case "rest":
         restHeal(run)
         break
