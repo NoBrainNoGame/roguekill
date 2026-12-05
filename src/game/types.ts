@@ -178,6 +178,7 @@ export type StatKey =
   | "corruptionPerCombat"
   | "backstabBonus"
   | "lootBonus"
+  | "doorChoices"
   | "lowHpAttack"
   | "corruptionAttack"
   | "automatonPower"

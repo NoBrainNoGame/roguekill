@@ -12,7 +12,7 @@ function setup(relics: Partial<Relic>[]): RunState {
   const run = newRun(4242, newMeta())
   chooseHero(run, run.heroChoices![0])
   run.relics = relics.map((r, i) => ({ uid: "r" + i, name: { fr: "r", en: "r" }, rarity: "common", icon: 1, family: "core", trigger: "passive", effect: { k: "block", n: 0 }, ...r }) as Relic)
-  enterDoor(run, 0)
+  enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!
   const cells: Record<string, Cell> = {}
   for (let q = -1; q <= 6; q++) for (let r = 0; r <= 2; r++) cells[key({ q, r })] = { q, r, t: "floor", deco: 0 }
@@ -96,7 +96,7 @@ describe("conversion relics", () => {
       const run = newRun(seed * 101, newMeta())
       chooseHero(run, run.heroChoices![0])
       run.relics = RELIC_TPLS.map((t, i) => ({ uid: "a" + i, name: { fr: "", en: "" }, trigger: t.trigger, aspect: t.aspect ?? run.aspects[0], every: t.every?.[0], scale: t.scale, cond: t.cond, effect: t.effect(new Rng(i)), rarity: t.rarity, icon: 1, family: t.family }) as Relic)
-      enterDoor(run, 0)
+      enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
       const cs = run.combat!
       for (let turn = 0; turn < 30 && cs.phase === "player"; turn++) {
         for (const c of [...cs.hand]) {

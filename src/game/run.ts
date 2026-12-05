@@ -116,12 +116,7 @@ export function generateDoors(run: RunState): Door[] {
   const rng = new Rng(seedFrom(run.seed, "doors", run.act, run.step))
   const door = (type: DoorType, veiled = false): Door => ({ type, veiled, seed: Math.floor(rng.next() * 2 ** 31) })
   if (run.step >= STEPS_PER_ACT) return [door("boss")]
-  if (run.step === 0) return [door("combat"), door("combat", rng.chance(0.5))]
-  if (run.step === STEPS_PER_ACT - 1) {
-    const last = [door("rest"), door("shop"), door(rng.chance(0.5) ? "elite" : "event", rng.chance(0.3))]
-    for (const d of last) if (d.type === "event") d.event = pickEventTpl(rng.fork("ev" + d.seed), run.unlocked, inventory(run).keys)
-    return last
-  }
+  const extra = computeMods(run).doorChoices > 0
   const weights: [DoorType, number][] = [
     ["combat", 42],
     ["elite", run.step >= 2 ? ((run.depth ?? 0) >= 1 ? 28 : 14) : 0],
@@ -131,18 +126,20 @@ export function generateDoors(run: RunState): Door[] {
     ["treasure", 4],
     ["rift", run.unlocked.includes("door:rift") ? (inventory(run).keys.includes("compass") ? 10.5 : 7) : 0],
   ]
-  const n = rng.chance(0.55) ? 3 : 2
-  const out: Door[] = []
-  let guard = 0
-  while (out.length < n && guard++ < 50) {
-    const t = rng.weighted(weights)
-    if (out.some((d) => d.type === t) && t !== "combat") continue
-    if (out.filter((d) => d.type === "combat").length >= 2 && t === "combat") continue
-    out.push(door(t, rng.chance(0.2)))
+  const fill = (out: Door[], n: number, veil: number): Door[] => {
+    const pool = weights.filter(([t, w]) => w > 0 && !out.some((d) => d.type === t))
+    while (out.length < n && pool.length) {
+      const t = rng.weighted(pool)
+      pool.splice(pool.findIndex(([x]) => x === t), 1)
+      out.push(door(t, rng.chance(veil)))
+    }
+    for (const d of out) if (d.type === "event" && !d.event) d.event = pickEventTpl(rng.fork("ev" + d.seed), run.unlocked, inventory(run).keys)
+    return rng.shuffle(out)
   }
-  if (!out.some((d) => d.type === "combat" || d.type === "elite")) out[0] = door("combat")
-  for (const d of out) if (d.type === "event") d.event = pickEventTpl(rng.fork("ev" + d.seed), run.unlocked, inventory(run).keys)
-  return out
+  if (run.step === 0) return fill([door("combat"), door("event", rng.chance(0.5))], extra ? 3 : 2, 0.3)
+  if (run.step === STEPS_PER_ACT - 1) return fill([door("rest"), door("shop"), door(rng.chance(0.5) ? "elite" : "event", rng.chance(0.3))], extra ? 4 : 3, 0.3)
+  const n = extra || rng.chance(0.55) ? 3 : 2
+  return fill([door(rng.chance(0.75) || run.step < 2 ? "combat" : "elite", rng.chance(0.2))], n, 0.2)
 }
 
 export function enterDoor(run: RunState, index: number): void {

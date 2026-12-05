@@ -8,7 +8,7 @@ it("a portal opened under the hero is used at once and is not a move", () => {
   chooseHero(run, run.heroChoices![0])
   run.relics = []
   run.aspects = []
-  enterDoor(run, 0)
+  enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!
   cs.moveCount = 0
   const cells: Record<string, any> = {}

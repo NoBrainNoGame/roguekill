@@ -666,6 +666,7 @@ const STAT: Record<StatKey | "maxHp" | "corruption", Loc> = {
   corruptionPerCombat: L("+{n} Corruption à chaque combat", "+{n} Corruption each combat"),
   maxHp: L("{s}{n} PV max", "{s}{n} max HP"),
   backstabBonus: L("{s}{n} dégâts quand tu frappes un ennemi de dos", "{s}{n} damage when you hit an enemy from behind"),
+  doorChoices: L("Une porte de plus à chaque choix (au moins 3)", "One more door at every choice (at least 3)"),
   lootBonus: L("{s}{n} ressource sur chaque butin d'ennemi", "{s}{n} resource on every enemy drop"),
   lowHpAttack: L("{s}{n} dégâts sur chaque coup tant que tes PV sont sous la moitié", "{s}{n} damage per hit while below half HP"),
   automatonPower: L("{s}{n} à l'effet de tes automates", "{s}{n} to your automatons' effect"),

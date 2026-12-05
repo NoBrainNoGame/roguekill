@@ -169,7 +169,7 @@ describe("simulation", () => {
   it("unitAt finds hero", () => {
     const run = runModule.newRun(42, newMeta())
     chooseHero(run, run.heroChoices![0])
-    enterDoor(run, 0)
+    enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
     const cs = run.combat!
     expect(unitAt(cs, cs.hero.pos)?.id).toBe("hero")
     expect(cs.hand.length).toBe(5)

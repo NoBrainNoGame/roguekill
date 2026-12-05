@@ -19,7 +19,7 @@ describe("boss archetype progression", () => {
   it("victory lists slain enemies and arms the chest", () => {
     const run = newRun(11, newMeta())
     chooseHero(run, run.heroChoices![0])
-    enterDoor(run, 0)
+    enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
     const cs = run.combat!
     const e = Object.values(cs.species)[0]
     cs.slain = { [e.id]: 3 }

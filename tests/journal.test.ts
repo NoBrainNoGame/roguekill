@@ -8,7 +8,7 @@ describe("journal", () => {
     const run = newRun(4242, newMeta())
     chooseHero(run, run.heroChoices![0])
     expect(run.log).toHaveLength(1)
-    enterDoor(run, 0)
+    enterDoor(run, run.doors.findIndex((d) => d.type === "combat"))
     expect(run.log!.at(-1)!.text.fr).toMatch(/^Combat : /)
     run.combat!.enemies = []
     winCombat(run)
@@ -16,7 +16,7 @@ describe("journal", () => {
     takeGold(run)
     expect(run.log!.at(-1)!.text.en).toMatch(/^Picks up \d+ shards\.$/)
     run.screen = "doors"
-    enterDoor(run, 0)
+    enterDoor(run, run.doors.findIndex((d) => d.type === "combat"))
     const cs = run.combat!
     cs.hero.hp = 1
     cs.hero.block = 0
@@ -36,7 +36,7 @@ describe("combat log", () => {
   it("names who dealt damage to whom", () => {
     const run = newRun(4243, newMeta())
     chooseHero(run, run.heroChoices![0])
-    enterDoor(run, 0)
+    enterDoor(run, run.doors.findIndex((d) => d.type === "combat"))
     const cs = run.combat!
     for (let i = 0; i < 6 && cs.phase === "player"; i++) endTurn(cs, run)
     const lines = cs.log!.map((e) => e.text.fr)

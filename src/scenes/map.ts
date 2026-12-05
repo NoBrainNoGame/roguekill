@@ -29,7 +29,7 @@ import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { doorTexture, glyphTexture, mutationTexture, potionTex, relicTex, relicTexture, speciesTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, overlayBase, relicStrip, showDeck, showMenu } from "../ui/hud"
 import { deckReactions } from "../game/reactions"
-import { keyEventFor } from "../gen/events"
+import { generateEvent, keyEventFor } from "../gen/events"
 import { engraveCard, engraveOptions, ENGRAVE_STEPS, TK_LABEL, type EngraveState, type EngraveStep, type FxDef } from "../gen/cards"
 import { autoName } from "../game/automata"
 import { fxUnlocked } from "../game/unlocks"
@@ -286,7 +286,7 @@ export class DoorsScene extends MapScene {
     y += 4
     const doors = run.doors
     const n = doors.length
-    const dw = n === 1 ? 140 : n === 2 ? 140 : 104
+    const dw = n <= 2 ? 140 : n === 3 ? 104 : 80
     const gap = (W - n * dw) / (n + 1)
     const doorH = Math.min(G.H - y - 150, 300)
     const free = G.H - 130 - y - doorH
@@ -294,7 +294,15 @@ export class DoorsScene extends MapScene {
     this.track(G.H - 104)
     const roll = this.startRoulette(`d:${run.seed}:${run.act}:${run.step}`)
     const fakes = new Fakes(run)
-    const doorView = (d: { type: string; veiled: boolean; seed: number }) => {
+    const keys = inventory(run).keys
+    const reveal = (d: (typeof doors)[number]) => {
+      const k = keyEventFor(d.type === "rift" ? "rift" : d.event, keys)
+      if (!k) return null
+      const ev = generateEvent(new Rng(d.seed), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys }, d.type === "rift", d.event)
+      const ch = ev.choices.find((x) => (x as { need?: string }).need === k)
+      return { key: k, title: ev.title, choice: ch }
+    }
+    const doorView = (d: { type: string; veiled: boolean; seed: number }, rv?: ReturnType<typeof reveal>) => {
       const c = new Container()
       const tex = doorTexture(d.type, d.veiled, d.seed)
       const scale = Math.min(dw / 26, (doorH - 70) / 36)
@@ -311,6 +319,17 @@ export class DoorsScene extends MapScene {
         ic.position.set(dw / 2, s.height * 0.62)
         c.addChild(ic)
       }
+      if (rv) {
+        const label = txt(rv.title[getLang()], { size: 17, ax: 0.5, color: palette.accent, align: "center", wrap: dw + gap - 4, lineHeight: 17 })
+        label.position.set(dw / 2, s.height + 6)
+        c.addChild(label)
+        if (rv.choice) {
+          const hint = txt(`${rv.choice.label[getLang()]}${getLang() === "fr" ? " : " : ": "}${rv.choice.hint[getLang()]}`, { size: 14, ax: 0.5, color: PAPER, align: "center", wrap: dw + gap - 6, lineHeight: 14 })
+          hint.position.set(dw / 2, s.height + 8 + label.height)
+          c.addChild(hint)
+        }
+        return c
+      }
       const label = txt(d.veiled ? t("doorVeiled") : t(DOOR_LABEL[d.type]), { size: 20, ax: 0.5, color: d.type === "boss" || d.type === "elite" ? palette.accent : PAPER, align: "center", wrap: dw + gap - 4 })
       label.position.set(dw / 2, s.height + 6)
       c.addChild(label)
@@ -322,7 +341,8 @@ export class DoorsScene extends MapScene {
     }
     doors.forEach((d, i) => {
       const hintKey = (d.veiled ? "doorVeiledHint" : DOOR_LABEL[d.type] + "Hint") as UiKey
-      const c = doorView(d)
+      const rv = reveal(d)
+      const c = rv ? doorView({ ...d, veiled: false }, rv) : doorView(d)
       c.position.set(gap + i * (dw + gap), y)
       press(c, {
         tap: () => {
@@ -332,10 +352,13 @@ export class DoorsScene extends MapScene {
           enterDoor(run, i)
           this.go()
         },
-        long: () => inspect(d.veiled ? t("doorVeiled") : t(DOOR_LABEL[d.type]), [t(hintKey)]),
+        long: () =>
+          rv
+            ? inspect(rv.title[getLang()], [`${t(DOOR_LABEL[d.type])} — ✦ ${KEYS[rv.key].name[getLang()]}`, ...(rv.choice ? [`${rv.choice.label[getLang()]}${getLang() === "fr" ? " : " : ": "}${rv.choice.hint[getLang()]}`] : [])])
+            : inspect(d.veiled ? t("doorVeiled") : t(DOOR_LABEL[d.type]), [t(hintKey)]),
       })
       this.root.addChild(c)
-      const keyed = keyEventFor(d.type === "rift" ? "rift" : d.event, inventory(run).keys)
+      const keyed = rv?.key
       if (keyed) {
         const fx = new ColorMatrixFilter()
         c.filters = [fx]

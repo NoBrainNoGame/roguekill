@@ -13,7 +13,7 @@ function setup(): RunState {
   chooseHero(run, run.heroChoices![0])
   run.relics = []
   run.aspects = []
-  enterDoor(run, 0)
+  enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!
   const cells: Record<string, Cell> = {}
   for (let q = -1; q <= 6; q++) for (let r = 0; r <= 2; r++) cells[key({ q, r })] = { q, r, t: "floor", deco: 0 }
@@ -665,7 +665,7 @@ describe("puzzle bosses", () => {
         const run = newRun(seed * 31, newMeta())
         chooseHero(run, run.heroChoices![0])
         run.act = 1
-        enterDoor(run, 0)
+        enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
         const cs = run.combat!
         const b = Object.values(cs.species)[0]
         expect(b).toBeDefined()

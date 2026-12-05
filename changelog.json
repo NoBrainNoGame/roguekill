@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.4.0",
+    "date": "2026-12-05",
+    "fr": [
+      "Les portes proposées sont toujours de types différents.",
+      "Nouvelle relique rare : une porte de plus à chaque choix (au moins 3).",
+      "Une porte dont tu possèdes l'objet clé révèle l'évènement et ce que la clé t'apportera."
+    ],
+    "en": [
+      "Doors on offer are always of different types.",
+      "New rare relic: one more door at every choice (at least 3).",
+      "A door whose key item you hold reveals the event and what the key will bring."
+    ]
+  },
+  {
     "version": "0.3.8",
     "date": "2026-12-05",
     "fr": ["La jauge de timing gagne une case au début de chacun de tes tours."],

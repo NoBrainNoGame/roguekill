@@ -12,7 +12,7 @@ function setup(): RunState {
   chooseHero(run, run.heroChoices![0])
   run.relics = []
   run.aspects = []
-  enterDoor(run, 0)
+  enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!
   const cells: Record<string, Cell> = {}
   for (let q = -2; q <= 8; q++) for (let r = 0; r <= 4; r++) cells[key({ q, r })] = { q, r, t: "floor", deco: 0 }
