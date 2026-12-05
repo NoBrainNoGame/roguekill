@@ -603,6 +603,35 @@ function heal(c: Ctx, u: Unit, n: number): void {
   if (u === c.cs.hero) triggerRelics(c, "healed")
 }
 
+function spreadBurn(c: Ctx): void {
+  const cs = c.cs
+  const want = new Map<Unit, number>()
+  for (const u of cs.enemies) {
+    const half = Math.floor(u.burn / 2)
+    if (half <= 0 || u.hp <= 0) continue
+    for (const h of neighbors(u.pos)) {
+      const v = unitAt(cs, h)
+      if (!v || v.side !== "enemy" || v.hp <= 0 || v === u) continue
+      want.set(v, Math.max(want.get(v) ?? 0, half))
+    }
+  }
+  let spread = 0
+  const prevCause = c.cause
+  c.cause = TXT.contagion
+  for (const [v, n] of want) {
+    const gain = n - v.burn
+    if (gain <= 0 || v.hp <= 0) continue
+    c.ev.push({ t: "text", at: v.pos, text: TXT.contagion })
+    addStatus(c, v, "burn", gain)
+    spread++
+  }
+  c.cause = prevCause
+  if (spread) {
+    triggerRelics(c, "contagion")
+    chainHook(c, "contagion")
+  }
+}
+
 function addStatus(c: Ctx, u: Unit, s: "burn" | "fracture" | "stun", n: number): void {
   if (n <= 0 || u.hp <= 0) return
   if (s === "burn" && u === c.cs.hero && hasPerk(c.cs, "ember")) {
@@ -808,18 +837,6 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     if (hasPerk(c.cs, "hunger") && !u.illusion) {
       c.cs.feast = (c.cs.feast ?? 0) + 1
       c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: "Festin +1", en: "Feast +1" } })
-    }
-    if (u.burn > 0) {
-      const near = neighbors(u.pos).map((h) => unitAt(c.cs, h)).filter((v): v is Unit => !!v && v.side === "enemy" && v.hp > 0)
-      if (near.length) c.ev.push({ t: "text", at: u.pos, text: TXT.contagion })
-      const prevCause = c.cause
-      c.cause = TXT.contagion
-      for (const v of near) addStatus(c, v, "burn", u.burn)
-      c.cause = prevCause
-      if (near.length) {
-        triggerRelics(c, "contagion")
-        chainHook(c, "contagion")
-      }
     }
     if (u.fracture > 0) {
       const cells = neighbors(u.pos).filter((h) => cellAt(c.cs, h))
@@ -1079,7 +1096,7 @@ export function surgeVictims(cs: CombatState, targets: Unit[], reach = 1): Unit[
 
 export function surgeReady(cs: CombatState, card: Card): boolean {
   if (!card.effects.some((e) => DAMAGING.has(e.k)) || card.effects.some((e) => e.k === "discharge")) return false
-  const extra = card.effects.reduce((n, e) => n + (e.k === "static" ? 1 : e.k === "overload" ? Math.max(1, cs.charge ?? 0) : 0), 0)
+  const extra = card.effects.reduce((n, e) => n + (e.k === "static" ? 1 : e.k === "overload" ? Math.max(1, (cs.charge ?? 0) * ((e.x ?? 2) - 1)) : 0), 0)
   return (cs.charge ?? 0) + (cardHasAspect(card, "thunder") ? 1 : 0) + extra >= 3
 }
 
@@ -1460,7 +1477,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         }
         break
       case "inferno":
-        for (const u of alive) if (u.burn > 0) addStatus(c, u, "burn", u.burn)
+        for (const u of alive) if (u.burn > 0) addStatus(c, u, "burn", u.burn * ((e.x ?? 2) - 1))
         break
       case "flood":
         for (const h of cells) {
@@ -1537,7 +1554,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         addCharge(c, 1)
         break
       case "overload":
-        addCharge(c, Math.max(1, cs.charge ?? 0))
+        addCharge(c, Math.max(1, (cs.charge ?? 0) * ((e.x ?? 2) - 1)))
         break
       case "discharge": {
         const ch = cs.charge ?? 0
@@ -3111,6 +3128,8 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   if (cs.phase !== "player") return done(c)
   tickStatuses(c, hero)
   if (cs.phase !== "player") return done(c)
+  spreadBurn(c)
+  if (cs.phase !== "player") return done(c)
   if (cs.allies?.length) {
     for (const a of [...cs.allies]) tickStatuses(c, a)
     tuneAllies(c)
@@ -3175,6 +3194,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
     const n = BALANCE.bossCarapace[c.run.act] ?? 0
     if (n > 0) gainBlock(c, u, n)
   }
+  if (cs.phase === "player") spreadBurn(c)
   if (cs.phase === "player") fillGauge(c, 1)
   c.enemyTurn = false
   startPlayerTurn(c)

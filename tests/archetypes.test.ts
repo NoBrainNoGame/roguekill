@@ -43,14 +43,20 @@ const card = (effects: Card["effects"], target: Card["target"] = { kind: "adjace
 })
 
 describe("ember", () => {
-  it("contagion passes burn to adjacent enemies on death", () => {
+  it("contagion passes half the burn to adjacent enemies at end of turn, without stacking", () => {
     const run = setup()
     const cs = run.combat!
-    cs.enemies[0].burn = 5
-    cs.enemies[0].hp = 3
-    cs.enemies.push(enemy("e2", 2, 1))
-    playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
-    expect(cs.enemies.map((e) => [e.id, e.burn])).toEqual([["e2", 5]])
+    cs.enemies[0].burn = 8
+    cs.enemies[0].hp = 200
+    cs.enemies.push(enemy("e2", 2, 1, 200))
+    cs.enemies[1].burn = 1
+    endTurn(cs, run)
+    const [a, b] = cs.enemies
+    expect(a.burn).toBe(7)
+    expect(b.burn).toBe(3)
+    endTurn(cs, run)
+    expect(cs.enemies[0].burn).toBe(6)
+    expect(cs.enemies[1].burn).toBeLessThanOrEqual(3)
   })
 
   it("pushing an enemy onto a pyre ignites it", () => {

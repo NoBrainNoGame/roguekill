@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.5.1",
+    "date": "2026-12-05",
+    "fr": [
+      "La Contagion se fait à la fin de chaque tour : un ennemi en feu transmet la moitié de sa Brûlure à ses voisins.",
+      "Améliorer une carte « Double » la rend « Triple » au lieu d'augmenter ses nombres."
+    ],
+    "en": [
+      "Contagion now happens at the end of every turn: a burning enemy passes half its Burn to its neighbours.",
+      "Upgrading a \"Double\" card makes it \"Triple\" instead of raising its numbers."
+    ]
+  },
+  {
     "version": "0.5.0",
     "date": "2026-12-05",
     "fr": [

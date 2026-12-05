@@ -209,6 +209,12 @@ function crystalSuffix(v: "heal" | "block" | undefined, lang: Lang): string {
   return lang === "fr" ? (v === "heal" ? " de soin" : " d'armure") : v === "heal" ? " healing" : " armor"
 }
 
+function multWord(x: number, lang: Lang): string {
+  const fr = ["", "", "Double", "Triple", "Quadruple", "Quintuple", "Sextuple"]
+  const en = ["", "", "Double", "Triple", "Quadruple", "Quintuple", "Sextuple"]
+  return (lang === "fr" ? fr : en)[x] ?? (lang === "fr" ? `Multiplie par ${x}` : `Multiply by ${x}`)
+}
+
 export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
   switch (e.k) {
     case "crystal":
@@ -225,6 +231,10 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
       return tr(e.n > 1 ? L("Pioche {n} cartes «{t}»", "Draw {n} \"{t}\" cards") : L("Pioche {n} carte «{t}»", "Draw {n} \"{t}\" card"), lang, { n: e.n, t: tagLabel(e.tag, lang) })
     case "summon":
       return tr(L("Invoque {a} ({s})", "Summon {a} ({s})"), lang, { a: autoName(e.auto, lang), s: autoStat(e.auto, e.n + (mods?.automatonPower ?? 0), lang) })
+    case "inferno":
+    case "overload":
+      if ((e.x ?? 2) !== 2) return tr(e.k === "inferno" ? L("{m} sa Brûlure", "{m} its Burn") : L("{m} tes Charges", "{m} your Charges"), lang, { m: multWord(e.x ?? 2, lang) })
+      return tr(FX[e.k], lang, {})
     default:
       return tr(FX[e.k], lang, "n" in e ? { n: e.n } : {})
   }
@@ -356,7 +366,7 @@ export const KEYWORDS: Record<string, Loc> = {
   push: L("Repousse : éloigne la cible de toi. Collision (obstacle, unité, bord) : 2 dégâts. Trou noir : chute mortelle.", "Push: moves the target away from you. Collision (obstacle, unit, edge): 2 damage. Black hole: deadly fall."),
   pull: L("Attire : rapproche la cible de toi, avec les mêmes collisions.", "Pull: draws the target toward you, with the same collisions."),
   block: L("Armure : absorbe les dégâts jusqu'à ton prochain tour.", "Block: absorbs damage until your next turn."),
-  burn: L("Brûlure X : X dégâts en fin de tour, puis -1. Contagion : un ennemi qui meurt en feu transmet sa Brûlure aux ennemis adjacents.", "Burn X: X damage at end of turn, then -1. Contagion: an enemy that dies burning passes its Burn to adjacent enemies."),
+  burn: L("Brûlure X : X dégâts en fin de tour, puis -1. Contagion : à la fin de chaque tour, un ennemi en feu transmet la moitié de sa Brûlure aux ennemis adjacents (sans dépasser cette moitié).", "Burn X: X damage at end of turn, then -1. Contagion: at the end of each turn, a burning enemy passes half its Burn to adjacent enemies (never above that half)."),
   fracture: L("Fracture X : chaque coup reçu inflige +X. -1 par tour. Désintégration : un ennemi qui meurt fracturé explose et inflige X aux ennemis adjacents.", "Fracture X: every hit taken deals +X. -1 per turn. Disintegration: an enemy that dies fractured explodes, dealing X to adjacent enemies."),
   combust: L("Combustion ×X : consume toute la Brûlure de la cible et inflige X fois cette valeur, tout de suite.", "Combust ×X: consumes all of the target's Burn and deals X times that amount, right now."),
   stoke: L("Attise X : tous les ennemis déjà en feu gagnent X Brûlure.", "Stoke X: every enemy already burning gains X Burn."),
@@ -623,7 +633,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
 
 export const ASPECT_DESC: Record<string, Loc> = {
   void: L("Gravité : maîtriser l'espace. Pousse, attire, téléporte-toi et ouvre des trous de ver pour jeter les ennemis dans le vide, contre les obstacles ou dans les tirs de leurs alliés.", "Gravity: master space. Push, pull, teleport and open wormholes to throw enemies into the void, against obstacles or into their allies' shots."),
-  ember: L("Braise : le feu qui se propage. Applique la Brûlure, embrase le sol (un ennemi poussé sur un Brasier prend feu) et la Contagion fait passer la Brûlure d'un mort à ses voisins. Attise les flammes, puis consume-les d'un coup avec la Combustion.", "Ember: fire that spreads. Applies Burn, sets the ground ablaze (an enemy pushed onto a Pyre catches fire) and Contagion passes Burn from the dead to their neighbours. Stoke the flames, then consume them at once with Combust."),
+  ember: L("Braise : le feu qui se propage. Applique la Brûlure, embrase le sol (un ennemi poussé sur un Brasier prend feu) et la Contagion fait passer la moitié de la Brûlure à ses voisins à chaque fin de tour. Attise les flammes, puis consume-les d'un coup avec la Combustion.", "Ember: fire that spreads. Applies Burn, sets the ground ablaze (an enemy pushed onto a Pyre catches fire) and Contagion passes half the Burn to neighbours at the end of every turn. Stoke the flames, then consume them at once with Combust."),
   crystal: L("Bastion : défense qui devient attaque. Beaucoup d'Armure, des dégâts égaux à ton Armure, et des cristaux qui explosent en éclats : pose-les au contact des ennemis, pousse-les dedans ou fais-les tous détoner.", "Bastion: defense that turns into offense. Lots of Block, damage equal to your Block, and crystals that burst into shards: plant them next to enemies, push enemies into them or detonate them all."),
   entropy: L("Fêlure : réactions en chaîne. Applique la Fracture (+X dégâts subis par coup) sur des groupes, puis tue un ennemi fracturé : il se Désintègre et blesse ses voisins, qui peuvent exploser à leur tour.", "Fissure: chain reactions. Apply Fracture (+X damage taken per hit) to groups, then kill a fractured enemy: it Disintegrates and hurts its neighbours, who may explode in turn."),
   echo: L("Écho : jouer deux fois. Les Répliques ajoutent des copies Spectrales gratuites à ta main, d'autres cartes rejouent la précédente, et la Chaîne donne +X par carte déjà jouée ce tour. Plus tu joues de cartes, plus tout s'emballe. Le Reflux te ramène où tu as commencé le tour : fonce, frappe, reviens.", "Echo: play it twice. Replicas add free Spectral copies to your hand, other cards replay the previous one, and Chain grants +X per card already played this turn. The more you play, the faster it snowballs. Rewind brings you back where you started the turn: dive in, strike, get out."),

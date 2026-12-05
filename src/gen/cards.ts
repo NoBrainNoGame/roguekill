@@ -227,7 +227,7 @@ function fixedCost(e: Effect, t: Targeting): number {
     case "swap":
       return 3
     case "inferno":
-      return 5.5 * m
+      return 5.5 * m * ((e.x ?? 2) - 1)
     case "flood":
       return 3
     case "sow":
@@ -237,7 +237,7 @@ function fixedCost(e: Effect, t: Targeting): number {
     case "transfuse":
       return 3
     case "overload":
-      return 4
+      return 4 * ((e.x ?? 2) - 1)
     case "static":
       return 1.5
     case "dissolve":
@@ -741,6 +741,12 @@ export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))
   c.upgraded = true
   delete c.name
+  const mult = c.effects.findIndex((e) => e.k === "inferno" || e.k === "overload")
+  if (mult >= 0) {
+    const e = c.effects[mult] as Extract<Effect, { k: "inferno" | "overload" }>
+    c.effects[mult] = { ...e, x: (e.x ?? 2) + 1 }
+    return c
+  }
   let scaled = false
   c.effects = c.effects.map((e) => {
     if (!SCALABLE.has(e.k) || !("n" in e)) return e

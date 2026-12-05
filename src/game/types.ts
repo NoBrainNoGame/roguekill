@@ -79,7 +79,7 @@ export type Effect =
   | { k: "plunder"; n: number }
   | { k: "decay"; n: number }
   | { k: "overclock"; n: number }
-  | { k: "inferno" }
+  | { k: "inferno"; x?: number }
   | { k: "flood" }
   | { k: "drown"; n: number }
   | { k: "undertow"; n: number }
@@ -92,7 +92,7 @@ export type Effect =
   | { k: "transfuse" }
   | { k: "zap"; n: number }
   | { k: "static" }
-  | { k: "overload" }
+  | { k: "overload"; x?: number }
   | { k: "discharge"; n: number }
   | { k: "acid"; n: number }
   | { k: "dissolve" }
