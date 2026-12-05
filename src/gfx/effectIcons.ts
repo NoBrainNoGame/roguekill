@@ -341,7 +341,7 @@ export function relicFrame(trigger: string): Shape {
 
 export function relicPayloadShape(k: string, stat?: string): string {
   if (k === "stat") {
-    const m: Record<string, string> = { maxEnergy: "bolt", handSize: "book", freeMoves: "wing", attackBonus: "blade", blockBonus: "shield", goldBonus: "coin", burnBonus: "flame", startBlock: "shield", backstabBonus: "blade", healBonus: "heart", lootBonus: "coin", doorChoices: "veiled" }
+    const m: Record<string, string> = { maxEnergy: "bolt", handSize: "book", freeMoves: "wing", hasteMoves: "wing", attackBonus: "blade", blockBonus: "shield", goldBonus: "coin", burnBonus: "flame", startBlock: "shield", backstabBonus: "blade", healBonus: "heart", lootBonus: "coin", doorChoices: "veiled" }
     return m[stat ?? ""] ?? "star"
   }
   const m: Record<string, string> = {

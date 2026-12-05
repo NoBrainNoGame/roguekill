@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.5.2",
+    "date": "2026-12-05",
+    "fr": [
+      "Les reliques qui donnent des déplacements en plus sont maintenant épiques.",
+      "Nouvelle relique rare : +1 déplacement par tour, mais chaque déplacement fait avancer la jauge de timing.",
+      "« Déplacement gratuit » devient simplement « déplacement »."
+    ],
+    "en": [
+      "Relics that grant extra moves are now epic.",
+      "New rare relic: +1 move per turn, but every move advances the timing gauge.",
+      "\"Free move\" is now simply \"move\"."
+    ]
+  },
+  {
     "version": "0.5.1",
     "date": "2026-12-05",
     "fr": [

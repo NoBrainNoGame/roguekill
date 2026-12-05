@@ -1219,7 +1219,7 @@ export class CombatScene extends Scene {
     et.position.set(21, 19)
     en.addChild(et)
     en.position.set(8, 2)
-    press(en, { tap: () => inspect(t("energy"), [getLang() === "fr" ? "Chaque carte coûte de l'énergie. Elle revient à chaque tour. Tu as aussi 1 déplacement gratuit d'une case par tour : touche une case adjacente en pointillés." : "Each card costs energy. It refills every turn. You also get 1 free one-cell move per turn: tap a dotted adjacent cell."]) })
+    press(en, { tap: () => inspect(t("energy"), [getLang() === "fr" ? "Chaque carte coûte de l'énergie. Elle revient à chaque tour. Tu as aussi 1 déplacement d'une case par tour : touche une case adjacente en pointillés." : "Each card costs energy. It refills every turn. You also get 1 one-cell move per turn: tap a dotted adjacent cell."]) })
     this.bar.addChild(en)
     const mv = new Container()
     const every = retargetEvery(cs)
@@ -1240,8 +1240,8 @@ export class CombatScene extends Scene {
       tap: () =>
         inspect(t("moves"), [
           getLang() === "fr"
-            ? `Déplacements gratuits restants : ${cs.freeMoves}. Touche une case adjacente en pointillés pour bouger.`
-            : `Free moves left: ${cs.freeMoves}. Tap a dotted adjacent cell to move.`,
+            ? `Déplacements restants : ${cs.freeMoves}. Touche une case adjacente en pointillés pour bouger.`
+            : `Moves left: ${cs.freeMoves}. Tap a dotted adjacent cell to move.`,
           {
             text:
               getLang() === "fr"

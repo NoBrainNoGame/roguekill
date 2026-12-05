@@ -164,6 +164,7 @@ export type StatKey =
   | "maxEnergy"
   | "handSize"
   | "freeMoves"
+  | "hasteMoves"
   | "attackBonus"
   | "blockBonus"
   | "bumpBonus"

@@ -194,3 +194,28 @@ describe("composed relics", () => {
     expect(seen.size).toBeGreaterThan(60)
   })
 })
+
+describe("move bonuses are epic only", () => {
+  it("never puts an extra move on a common or rare relic", async () => {
+    const { generateRelic } = await import("../src/gen/items")
+    const { Rng } = await import("../src/engine/rng")
+    for (let i = 0; i < 3000; i++) {
+      const r = generateRelic(new Rng(i), { uid: "r" + i, aspects: ["void", "echo", "choir"], families: [] })
+      const moves = r.effect.k === "moves" || (r.effect.k === "stat" && r.effect.stat === "freeMoves")
+      if (moves) expect(r.rarity).toBe("epic")
+    }
+  })
+})
+
+describe("hasty move relic", () => {
+  it("gives one more move and each move advances the timing gauge", async () => {
+    const { freeMove } = await import("../src/game/combat")
+    const run = setup([{ effect: { k: "stat", stat: "hasteMoves", n: 1 } }])
+    const cs = run.combat!
+    endTurn(cs, run)
+    expect(cs.freeMoves).toBe(2)
+    const ev = freeMove(cs, run, { q: 0, r: 2 })
+    expect(ev.some((e) => e.t === "gauge" || e.t === "retarget")).toBe(true)
+    expect(cs.freeMoves).toBe(1)
+  })
+})

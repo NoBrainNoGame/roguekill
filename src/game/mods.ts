@@ -10,6 +10,7 @@ const ZERO: Mods = {
   maxEnergy: 0,
   handSize: 0,
   freeMoves: 0,
+  hasteMoves: 0,
   attackBonus: 0,
   blockBonus: 0,
   bumpBonus: 0,

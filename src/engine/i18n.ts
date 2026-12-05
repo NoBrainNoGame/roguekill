@@ -261,7 +261,7 @@ const UI = {
   hidden: { fr: "Intention voilée : approche-toi, ou démasque-le pour tout le combat.", en: "Veiled intent: get adjacent, or unmask it for the whole combat." },
   illusionHint: { fr: "Un des exemplaires est une illusion.", en: "One of the copies is an illusion." },
   inspectHint: { fr: "Appui long : inspecter", en: "Long press: inspect" },
-  freeMove: { fr: "Déplacement gratuit : touche une case adjacente", en: "Free move: tap an adjacent cell" },
+  freeMove: { fr: "Déplacement : touche une case adjacente", en: "Move: tap an adjacent cell" },
   rare: { fr: "Rare", en: "Rare" },
   epic: { fr: "Épique", en: "Epic" },
   common: { fr: "Commune", en: "Common" },

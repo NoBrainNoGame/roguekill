@@ -433,7 +433,7 @@ export const KEYWORDS: Record<string, Loc> = {
   wheel: L("Roue de fortune : au hasard, +2 Énergie, pioche 2, +10 Armure ou 8 dégâts à un ennemi.", "Wheel of fortune: at random, +2 Energy, draw 2, +10 Block or 8 damage to an enemy."),
   loaded: L("Pièce truquée : ton prochain pile ou face tombe forcément sur pile.", "Loaded coin: your next coin flip is guaranteed heads."),
   snipe: L("Tir précis X : X dégâts, +1 par case de distance.", "Snipe X: X damage, +1 per cell of distance."),
-  recoil: L("Tir de recul X : X dégâts et +1 déplacement gratuit.", "Recoil shot X: X damage and +1 free move."),
+  recoil: L("Tir de recul X : X dégâts et +1 déplacement.", "Recoil shot X: X damage and +1 move."),
   runefire: L("Runes : chaque carte Rune grave son élément (feu, eau, terre, air). Les 4 éléments dans un tour déclenchent une Quintessence : 5 dégâts à tous les ennemis et pioche 1. Rune de feu : dégâts, Brûlure 2 et embrase le sol sous la cible.", "Runes: every Rune card engraves its element (fire, water, earth, air). All 4 in one turn trigger a Quintessence: 5 damage to every enemy and draw 1. Fire rune: damage, Burn 2 and sets the ground under the target ablaze."),
   runewater: L("Rune d'eau : dégâts, te soigne de 2 et inonde la case de la cible.", "Water rune: damage, heals you for 2 and floods the target's cell."),
   runeearth: L("Rune de terre : Armure et enracine les ennemis au contact.", "Earth rune: Block and roots adjacent enemies."),
@@ -456,7 +456,7 @@ export const KEYWORDS: Record<string, Loc> = {
   salvage: L("Récupération X : gagne X ressource(s) au hasard (ajoutées au butin du combat).", "Salvage X: gain X random resource(s) (added to the combat's loot)."),
   arsenal: L("Arsenal X : X dégâts, +2 par objet clé dans ton inventaire.", "Arsenal X: X damage, +2 per key item in your inventory."),
   hoard: L("Magot X : X dégâts, +3 par palier de 50 éclats possédés (50, 100, 150…).", "Hoard X: X damage, +3 per tier of 50 shards owned (50, 100, 150…)."),
-  syncopate: L("Contretemps : vide ta jauge de timing ; par case vidée, 3 Armure, et +1 déplacement gratuit si elle n'était pas vide.", "Syncopation: empties your timing gauge; 3 Block per cell emptied, and +1 free move if it was not empty."),
+  syncopate: L("Contretemps : vide ta jauge de timing ; par case vidée, 3 Armure, et +1 déplacement si elle n'était pas vide.", "Syncopation: empties your timing gauge; 3 Block per cell emptied, and +1 move if it was not empty."),
   aftershock: L("Réplique X : X dégâts aux ennemis juste autour de la zone touchée.", "Aftershock X: X damage to enemies right around the area hit."),
   bulwark: L("Rempart : ton Armure n'est pas remise à zéro au début de ton prochain tour.", "Bulwark: your Block is not reset at the start of your next turn."),
   bossKit: L("Gardien : gagne {c} Armure à la fin de chaque tour ennemi. Après un étourdissement, il est Tenace (immunisé) pendant 3 tours. Ne tombe jamais dans le vide. Phase 2 (sous la moitié de ses PV) : +2 aux attaques et appelle 1 renfort. Seul sur le plateau, il enrage : +1 aux attaques à chaque tour (max +2).", "Guardian: gains {c} Block at the end of every enemy turn. After being stunned, it is Tenacious (immune) for 3 turns. Never falls into the void. Phase 2 (below half HP): +2 to attacks and calls 1 reinforcement. Alone on the board, it rages: +1 to attacks every turn (max +2)."),
@@ -661,7 +661,8 @@ export const aspectName = (a: string, lang: Lang) => ASPECT_LABEL[a as keyof typ
 const STAT: Record<StatKey | "maxHp" | "corruption", Loc> = {
   maxEnergy: L("{s}{n} Énergie par tour", "{s}{n} Energy per turn"),
   handSize: L("{s}{n} carte(s) piochée(s) par tour", "{s}{n} card(s) drawn per turn"),
-  freeMoves: L("{s}{n} déplacement gratuit par tour", "{s}{n} free move per turn"),
+  freeMoves: L("{s}{n} déplacement par tour", "{s}{n} move per turn"),
+  hasteMoves: L("{s}{n} déplacement par tour, mais chaque déplacement fait avancer la jauge de timing", "{s}{n} move per turn, but every move advances the timing gauge"),
   attackBonus: L("{s}{n} dégâts sur chaque coup de tes cartes", "{s}{n} damage on each hit of your cards"),
   blockBonus: L("{s}{n} Armure sur chaque carte qui donne de l'Armure", "{s}{n} Block on every card that grants Block"),
   bumpBonus: L("{s}{n} dégâts de collision", "{s}{n} collision damage"),
@@ -755,7 +756,7 @@ const RFX: Record<string, Loc> = {
 
 const SCALE_UNIT: Record<string, Loc> = {
   energyLeft: L("Énergie inutilisée", "unused Energy"),
-  movesLeft: L("déplacement gratuit inutilisé", "unused free move"),
+  movesLeft: L("déplacement inutilisé", "unused move"),
   handLeft: L("carte restée en main", "card left in hand"),
   blockLeft: L("Armure restante", "remaining Block"),
   corruption10: L("10 de Corruption", "10 Corruption"),

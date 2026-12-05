@@ -2105,6 +2105,7 @@ export function freeMove(cs: CombatState, run: RunState, to: Hex): GameEvent[] {
   enteredWater(c, cs.hero)
   enterRift(c, cs.hero)
   triggerRelics(c, "move")
+  if (c.mods.hasteMoves > 0) fillGauge(c, 1)
   return done(c)
 }
 
@@ -3272,7 +3273,7 @@ function startPlayerTurn(c: Ctx): void {
   }
   cs.energy = ENERGY_BASE + c.mods.maxEnergy + (cs.storedEnergy ?? 0)
   cs.storedEnergy = 0
-  cs.freeMoves = 1 + c.mods.freeMoves + (cs.storedMoves ?? 0)
+  cs.freeMoves = 1 + c.mods.freeMoves + c.mods.hasteMoves + (cs.storedMoves ?? 0)
   cs.storedMoves = 0
   const blockLeft = cs.hero.block
   cs.spikes = 0

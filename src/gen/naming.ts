@@ -30,6 +30,7 @@ const STAT_NOUNS: Record<string, Loc[]> = {
   maxEnergy: [L("Réacteur", "Reactor"), L("Étoile captive", "Captive Star")],
   handSize: [L("Gant à six doigts", "Six-Fingered Glove"), L("Main de trop", "Extra Hand")],
   freeMoves: [L("Ailes", "Wings"), L("Bottes", "Boots")],
+  hasteMoves: [L("Éperons", "Spurs"), L("Sablier pressé", "Hasty hourglass")],
   attackBonus: [L("Pierre à aiguiser", "Whetstone"), L("Lame", "Blade")],
   blockBonus: [L("Plastron", "Breastplate"), L("Rempart", "Bulwark")],
   goldBonus: [L("Bourse", "Purse"), L("Coffret", "Coffer")],

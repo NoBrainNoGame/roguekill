@@ -36,7 +36,8 @@ export const RELIC_TPLS: RelicTpl[] = [
   R("core", "common", "move", (r) => ({ k: "block", n: r.int(2, 3) })),
   R("core", "rare", "cardsPlayed", () => ({ k: "draw", n: 1 }), { every: [4, 4] }),
   R("core", "rare", "cardsPlayed", (r) => ({ k: "dmgRandom", n: r.int(3, 5) }), { every: [3, 3] }),
-  R("core", "rare", "passive", () => ({ k: "stat", stat: "freeMoves", n: 1 })),
+  R("core", "epic", "passive", () => ({ k: "stat", stat: "freeMoves", n: 1 })),
+  R("core", "rare", "passive", () => ({ k: "stat", stat: "hasteMoves", n: 1 })),
   R("core", "rare", "passive", () => ({ k: "stat", stat: "blockBonus", n: 1 })),
   R("core", "common", "passive", () => ({ k: "stat", stat: "lootBonus", n: 1 })),
   R("core", "rare", "passive", () => ({ k: "stat", stat: "doorChoices", n: 1 })),
@@ -56,10 +57,10 @@ export const RELIC_TPLS: RelicTpl[] = [
   R("crystal", "common", "combatStart", (r) => ({ k: "block", n: r.int(8, 12) }), { aspect: "crystal" }),
   R("crystal", "rare", "passive", () => ({ k: "stat", stat: "startBlock", n: 4 }), { aspect: "crystal" }),
   R("void", "common", "move", () => ({ k: "draw", n: 1 }), { aspect: "void", every: [2, 2] }),
-  R("void", "common", "kill", () => ({ k: "moves", n: 1 }), { aspect: "void" }),
-  R("core", "common", "turnStart", () => ({ k: "moves", n: 1 }), { every: [2, 2] }),
-  R("core", "rare", "combatStart", () => ({ k: "moves", n: 2 })),
-  R("echo", "common", "cardsPlayed", () => ({ k: "moves", n: 1 }), { aspect: "echo", every: [3, 3] }),
+  R("void", "epic", "kill", () => ({ k: "moves", n: 1 }), { aspect: "void" }),
+  R("core", "epic", "turnStart", () => ({ k: "moves", n: 1 }), { every: [2, 2] }),
+  R("core", "epic", "combatStart", () => ({ k: "moves", n: 2 })),
+  R("echo", "epic", "cardsPlayed", () => ({ k: "moves", n: 1 }), { aspect: "echo", every: [3, 3] }),
   R("void", "rare", "move", (r) => ({ k: "dmgAdjacent", n: r.int(2, 3) }), { aspect: "void" }),
   R("hunger", "common", "kill", (r) => ({ k: "heal", n: r.int(3, 4) }), { aspect: "hunger" }),
   R("echo", "rare", "cardsPlayed", () => ({ k: "energy", n: 1 }), { aspect: "echo", every: [4, 4] }),
@@ -73,7 +74,7 @@ export const RELIC_TPLS: RelicTpl[] = [
   R("core", "rare", "pulse", () => ({ k: "energy", n: 1 }), { every: [2, 2] }),
   R("discord", "rare", "pulse", (r) => ({ k: "dmgRandom", n: r.int(3, 5) })),
   R("choir", "common", "pulse", () => ({ k: "empower", n: 2 }), { aspect: "choir" }),
-  R("choir", "rare", "pulse", () => ({ k: "moves", n: 1 }), { aspect: "choir", every: [2, 2] }),
+  R("choir", "epic", "pulse", () => ({ k: "moves", n: 1 }), { aspect: "choir", every: [2, 2] }),
   R("discord", "common", "damaged", (r) => ({ k: "block", n: r.int(2, 3) })),
   R("discord", "rare", "damaged", (r) => ({ k: "empower", n: r.int(2, 3) })),
 
@@ -241,15 +242,16 @@ function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: A
   if (!trigs.length) return null
   const trigger = rng.pick(trigs)
   const ti = TRIGGERS[trigger]!
+  const rarity: Rarity = opts.rarity ?? (rng.chance(0.3) ? "rare" : "common")
   const pays = (Object.keys(PAYLOADS) as RelicEffect["k"][]).filter((k) => {
     const pi = PAYLOADS[k]!
+    if (k === "moves" && rarity !== "epic") return false
     if (pi.triggers && !pi.triggers.includes(trigger)) return false
     return has(pi.aspect)
   })
   if (!pays.length) return null
   const k = rng.pick(pays)
   const pi = PAYLOADS[k]!
-  const rarity: Rarity = opts.rarity ?? (rng.chance(0.3) ? "rare" : "common")
   const budget = (rarity === "common" ? 3 : rarity === "rare" ? 5 : 7.5) * ti.mult
   let every = ti.every ? rng.int(ti.every[0], ti.every[1]) : undefined
   let value = budget * (every ?? 1)
@@ -368,7 +370,6 @@ export function generateConsumable(rng: Rng, uid: string): Consumable {
 const BOONS: StatMod[] = [
   { stat: "maxEnergy", n: 1 },
   { stat: "handSize", n: 1 },
-  { stat: "freeMoves", n: 1 },
   { stat: "attackBonus", n: 1 },
   { stat: "blockBonus", n: 2 },
   { stat: "maxHp", n: 12 },
