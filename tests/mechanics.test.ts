@@ -275,9 +275,10 @@ describe("merged lineage effects", () => {
 })
 
 describe("re-aim", () => {
-  it("each player turn start fills one timing cell", () => {
+  it("the enemy turn end fills one timing cell, combat starts empty", () => {
     const run = setup()
     const cs = run.combat!
+    expect(cs.moveCount ?? 0).toBe(0)
     cs.enemies[0].pos = { q: 5, r: 3 }
     cs.enemies[0].intents = [{ k: "idle" }]
     endTurn(cs, run)

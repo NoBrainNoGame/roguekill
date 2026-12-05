@@ -271,7 +271,7 @@ export interface Mutation {
   uid: string
   name: Loc
   boon: StatMod | null
-  bane: StatMod
+  bane: StatMod | null
   icon: number
 }
 
@@ -552,7 +552,9 @@ export interface RewardState {
   consumableTaken?: boolean
   slain?: { sp: Species; n: number }[]
   chest?: boolean
-  chestTier?: 0 | 1 | 2
+  chestTier?: 0 | 1 | 2 | 3 | 4
+  relicsAll?: boolean
+  mutations?: Mutation[]
 }
 
 export type Screen =

@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.4.1",
+    "date": "2026-12-05",
+    "fr": [
+      "La case de timing gratuite arrive à la fin du tour ennemi : chaque combat commence jauge vide.",
+      "Coffres par rareté : commun, rare (combat sans dégât), épique (élite), légendaire (gardien), cosmique."
+    ],
+    "en": [
+      "The free timing cell now comes at the end of the enemy turn: every combat starts with an empty gauge.",
+      "Chests by rarity: common, rare (no damage taken), epic (elite), legendary (guardian), cosmic."
+    ]
+  },
+  {
     "version": "0.4.0",
     "date": "2026-12-05",
     "fr": [
@@ -16,14 +28,22 @@
   {
     "version": "0.3.8",
     "date": "2026-12-05",
-    "fr": ["La jauge de timing gagne une case au début de chacun de tes tours."],
-    "en": ["The timing gauge gains one cell at the start of each of your turns."]
+    "fr": [
+      "La jauge de timing gagne une case au début de chacun de tes tours."
+    ],
+    "en": [
+      "The timing gauge gains one cell at the start of each of your turns."
+    ]
   },
   {
     "version": "0.3.7",
     "date": "2026-12-05",
-    "fr": ["Chaque lignée a désormais une seule icône : la fiche de lignée montre la version détaillée de l'icône des cartes."],
-    "en": ["Each lineage now has a single icon: the lineage panel shows the detailed version of the card icon."]
+    "fr": [
+      "Chaque lignée a désormais une seule icône : la fiche de lignée montre la version détaillée de l'icône des cartes."
+    ],
+    "en": [
+      "Each lineage now has a single icon: the lineage panel shows the detailed version of the card icon."
+    ]
   },
   {
     "version": "0.3.6",

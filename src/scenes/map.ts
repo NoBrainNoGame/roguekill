@@ -9,7 +9,7 @@ import { getLang, loc, t, type UiKey } from "../engine/i18n"
 import { Scene, press, triggerGlitch } from "../engine/pixi"
 import { G, W, persist } from "../engine/services"
 import { computeMods } from "../game/mods"
-import {  advance,
+import { advance, rewardRelicTaken, takeRewardMutation,
   applyPick,
   buyShopItem,
   enterDoor,
@@ -741,9 +741,9 @@ export class RewardScene extends MapScene {
 
     const tier = r.chestTier ?? 1
     const S = tier === 0 ? 5 : 6
-    const nRays = [7, 11, 16][tier]
-    const spread = [0.55, 0.75, 1.0][tier]
-    const rayLen = [260, 340, 460][tier]
+    const nRays = [7, 10, 13, 17, 24][tier]
+    const spread = [0.55, 0.7, 0.85, 1.0, 1.25][tier]
+    const rayLen = [260, 320, 380, 460, 560][tier]
     const cy = Math.max(y + 70, Math.min(G.H - 150, (y + G.H - 62) / 2 + 20))
     const chest = new Container()
     chest.position.set(W / 2, cy)
@@ -775,7 +775,7 @@ export class RewardScene extends MapScene {
     seam.blendMode = "add"
     const motes = new Container()
     chest.addChild(rays, bloom, base, lid, seam, motes)
-    chest.hitArea = new Rectangle(-80, -70, 160, 140)
+    chest.hitArea = new Rectangle(-90, -70, 180, 150)
     this.root.addChild(chest)
     const parts: { s: Sprite; vx: number; vy: number; g: number; life: number; max: number; hue: number }[] = []
     const emit = (n: number, burst: boolean) => {
@@ -833,7 +833,7 @@ export class RewardScene extends MapScene {
       seam.alpha = tier * 0.12 + rattle * 0.5
       seam.tint = hueHex((k * 0.3) % 1, 0.75)
       hint.alpha = 0.55 + 0.45 * Math.sin(k * 3)
-      if (tier === 2) label.tint = hueHex((k * 0.25) % 1, 0.7)
+      if (tier >= 3) label.tint = hueHex((k * 0.25) % 1, 0.7)
       if (tier && now - lastMote > 260 / tier) {
         lastMote = now
         emit(1, false)
@@ -855,7 +855,7 @@ export class RewardScene extends MapScene {
       G.overlay.addChild(fade)
       const ANT = 650
       const BURST = 520
-      const HOLD = [700, 900, 1100][tier]
+      const HOLD = [700, 800, 900, 1100, 1400][tier]
       const ZOOM = 950
       let popped = false
       let flipped = false
@@ -1096,7 +1096,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       toast(`+${r.gold}`, 70)
     }, undefined, () => [glyphTexture("gold"), t("gold", { n: fakes.number(5, 70) }), ""])
   }
-  if (r.relics.length >= 2) {
+  if (r.relics.length >= 2 && !r.relicsAll) {
     const head = txt(r.relicTaken ? "" : t("chooseRelic"), { size: 18, ax: 0.5, color: 0xa9a59b })
     head.position.set(W / 2, y)
     scene.root.addChild(head)
@@ -1128,8 +1128,8 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
     })
     y += th + 10
   }
-  for (const rel of r.relics.length >= 2 ? [] : r.relics) {
-    const taken = !!r.relicTaken
+  for (const rel of r.relics.length >= 2 && !r.relicsAll ? [] : r.relics) {
+    const taken = rewardRelicTaken(run, rel.uid)
     row(relicTex(rel), rel.name[getLang()], relicText(rel, getLang()), taken, () => {
       if (taken) return
       audio.play("reward")
@@ -1140,6 +1140,16 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
     }, () => inspectRelic2(rel), () => {
       const f = fakes.relic()
       return [relicTex(f), f.name[getLang()], relicText(f, getLang())]
+    })
+  }
+  for (const mu of r.mutations ?? []) {
+    const taken = run.mutations.some((m) => m.uid === mu.uid)
+    row(mutationTexture(mu.icon), mu.name[getLang()], mutationText(mu, getLang()).join(" · "), taken, () => {
+      if (!takeRewardMutation(run, mu.uid)) return
+      audio.play("reward")
+      buzz(25)
+      persist()
+      scene.rebuild()
     })
   }
   if (r.consumable) {

@@ -213,7 +213,7 @@ class Synth {
         this.burst(0.1, 1800, 1, 0.35)
         this.tone("sawtooth", 260, 150, 0.22, 0.07, 0.02)
         this.burst(0.6 + tier * 0.15, 700, 2, 0.18, "bandpass", 0.03, 7000)
-        const base = [0, 2, 4][tier]
+        const base = [0, 1, 2, 4, 7][tier] ?? 0
         const chord = [0, 2, 4, 7, 9, 11, 14]
         const cnt = 4 + tier
         for (let i = 0; i < cnt; i++) {
@@ -221,7 +221,7 @@ class Synth {
           this.tone("sine", f, f, 0.35, 0.09, 0.08 + i * 0.055)
         }
         for (let i = 0; i < 3; i++) this.pad("triangle", this.n([-7, -3, 0][i]), 1.6 + tier * 0.4, 0.05, 0.25, 0.1, (i - 1) * 8)
-        if (tier === 2) {
+        if (tier >= 3) {
           this.pad("sawtooth", this.n(0, 1), 1.8, 0.04, 0.05, 0.05, 6)
           this.tone("sine", 55, 30, 0.6, 0.35, 0.02)
         }
@@ -234,7 +234,7 @@ class Synth {
       }
       case "zoom": {
         this.burst(0.9, 400, 1.5, 0.18, "bandpass", 0, 9000)
-        const base = [0, 2, 4][tier]
+        const base = [0, 1, 2, 4, 7][tier] ?? 0
         for (const [i, d] of [0, 4, 7, 11].entries()) this.pad("sine", this.n(base + d), 1.2, 0.06, 0.8, 0, i * 5)
         break
       }

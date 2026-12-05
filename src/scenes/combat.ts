@@ -1245,8 +1245,8 @@ export class CombatScene extends Scene {
           {
             text:
               getLang() === "fr"
-                ? `Jauge de timing : ${step}/${every}. Elle gagne une case au début de chacun de tes tours et à chaque déplacement par carte. Pleine, les ennemis réajustent leurs attaques sur ta nouvelle position et elle se vide.`
-                : `Timing gauge: ${step}/${every}. It gains one cell at the start of each of your turns and with every card move. When full, enemies re-aim their attacks at your new position and it empties.`,
+                ? `Jauge de timing : ${step}/${every}. Elle gagne une case à la fin de chaque tour ennemi et à chaque déplacement par carte. Pleine, les ennemis réajustent leurs attaques sur ta nouvelle position et elle se vide.`
+                : `Timing gauge: ${step}/${every}. It gains one cell at the end of every enemy turn and with every card move. When full, enemies re-aim their attacks at your new position and it empties.`,
             color: palette.accent,
           },
         ]),

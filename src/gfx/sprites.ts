@@ -804,8 +804,12 @@ const ITEM_ART: Record<string, string[]> = {
   chestBase0: ["##############",  "#dddddd#ddddd#",  "#ddddd##ddddd#",  "#ddddd##ddddd#",  "#dddddddddddd#",  "#dddddddddddd#",  "##############"],
   chestLid1: ["..############..",  ".#a#aaaaaaaa#a#.",  "#aa#aaaaaaaa#aa#",  "#aa#aaa##aaa#aa#",  "################"],
   chestBase1: ["################",  "#aa#aaa##aaa#aa#",  "#aa#aa#..#aa#aa#",  "#aa#aaa##aaa#aa#",  "#aa#aaaaaaaa#aa#",  "#aa#aaaaaaaa#aa#",  "#aa#aaaaaaaa#aa#",  "################"],
-  chestLid2: ["....#....##....#....",  "...###..#aa#..###...",  "..################..",  ".#aaaaaaaaaaaaaaaa#.",  "#aa#aaaaaaaaaaaa#aa#",  "#aa#aaaa####aaaa#aa#",  "####################"],
-  chestBase2: ["####################",  "#aa#aaa######aaa#aa#",  "#aa#aaa#....#aaa#aa#",  "#aa#aaa#a..a#aaa#aa#",  "#aa#aaa######aaa#aa#",  "#aa#aaaaaaaaaaaa#aa#",  "##d##d##d##d##d##d##",  "#aa#aaaaaaaaaaaa#aa#",  "####################"],
+  chestLid3: ["....#....##....#....",  "...###..#aa#..###...",  "..################..",  ".#aaaaaaaaaaaaaaaa#.",  "#aa#aaaaaaaaaaaa#aa#",  "#aa#aaaa####aaaa#aa#",  "####################"],
+  chestBase3: ["####################",  "#aa#aaa######aaa#aa#",  "#aa#aaa#....#aaa#aa#",  "#aa#aaa#a..a#aaa#aa#",  "#aa#aaa######aaa#aa#",  "#aa#aaaaaaaaaaaa#aa#",  "##d##d##d##d##d##d##",  "#aa#aaaaaaaaaaaa#aa#",  "####################"],
+  chestLid2: ["......######......", "..##############..", ".#aaaa#aaaa#aaaa#.", "#aaaaa#a##a#aaaaa#", "#aaaaa#aaaa#aaaaa#", "##################"],
+  chestBase2: ["##################", "#aaaaa#....#aaaaa#", "#aaaaa#.aa.#aaaaa#", "#aaaaa######aaaaa#", "#d#aaaaaaaaaaaa#d#", "#d#aaaaaaaaaaaa#d#", "#d#aaaaaaaaaaaa#d#", "##################"],
+  chestLid4: ["#....#....##....#....#", "....###..#aa#..###....", "..##################..", ".#aaaaaaaaaaaaaaaaaa#.", "#aa#aaaa#aaaa#aaaa#aa#", "#aa#aaa#d#aa#d#aaa#aa#", "######################"],
+  chestBase4: ["######################", "#aa#aaaa######aaaa#aa#", "#aa#aaaa#....#aaaa#aa#", "#aa#aaaa#.aa.#aaaa#aa#", "#aa#aaaa######aaaa#aa#", "#aa#aaaaaaaaaaaaaa#aa#", "#d#d#d#d#d##d#d#d#d#d#", "#aa#aaaaaaaaaaaaaa#aa#", "#aa#aaaaaaaaaaaaaa#aa#", "######################"],
   bag: ["...####...", "..#....#..", "..#....#..", ".########.", "#aaaaaaaa#", "#aa####aa#", "#aaa##aaa#", "#aaaaaaaa#", "#aaaaaaaa#", ".########."],
   key: ["...aaa....", "..a...a...", "..a...a...", "...aaa....", "....#.....", "....#.....", "....###...", "....#.....", "....##....", "....#....."],
   lantern: ["...####...", "....##....", "..######..", "..#aaaa#..", ".##aaaa##.", ".##aaaa##.", "..#aaaa#..", "..######..", "...####...", ".........."],
@@ -823,7 +827,7 @@ const ITEM_ART: Record<string, string[]> = {
   dust: ["#...#...#", ".#..#..#.", "..#.a.#..", "###aaa###", "..#.a.#..", ".#..#..#.", "#...#...#", "........."],
 }
 
-for (const k of [0, 1, 2]) ITEM_ART[`chestIn${k}`] = ITEM_ART[`chestLid${k}`].map((row, y, all) => (y === all.length - 1 ? row.replace(/[ad]/g, "#") : row.replace(/[ad]/g, (c) => (c === "a" ? "d" : "s"))))
+for (const k of [0, 1, 2, 3, 4]) ITEM_ART[`chestIn${k}`] = ITEM_ART[`chestLid${k}`].map((row, y, all) => (y === all.length - 1 ? row.replace(/[ad]/g, "#") : row.replace(/[ad]/g, (c) => (c === "a" ? "d" : "s"))))
 
 export function itemTexture(kind: string): Texture {
   return cached(`item:${kind}`, () => {

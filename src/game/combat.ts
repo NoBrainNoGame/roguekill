@@ -3175,6 +3175,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
     const n = BALANCE.bossCarapace[c.run.act] ?? 0
     if (n > 0) gainBlock(c, u, n)
   }
+  if (cs.phase === "player") fillGauge(c, 1)
   c.enemyTurn = false
   startPlayerTurn(c)
   return done(c)
@@ -3269,7 +3270,6 @@ function startPlayerTurn(c: Ctx): void {
     clog(c, "bad", (l) => (l === "fr" ? `Rage du vide : toutes les attaques ennemies +${rage}.` : `Void rage: all enemy attacks +${rage}.`))
   }
   triggerRelics(c, "turnStart", { qty: { blockLeft } })
-  if (cs.phase === "player") fillGauge(c, 1)
   takeSnapshot(c)
 }
 

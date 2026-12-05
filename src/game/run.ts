@@ -266,7 +266,7 @@ export function winCombat(run: RunState): void {
   const tierRank = { boss: 0, elite: 1, normal: 2, minion: 3 } as Record<string, number>
   reward.slain = slain.sort((a, b) => (tierRank[a.sp.tier] ?? 4) - (tierRank[b.sp.tier] ?? 4) || b.n - a.n)
   reward.chest = true
-  reward.chestTier = cs.kind === "boss" ? 2 : cs.kind === "elite" ? 1 : 0
+  reward.chestTier = cs.kind === "boss" ? 3 : cs.kind === "elite" ? 2 : cs.damageTaken === 0 ? 1 : 0
   run.reward = reward
   delete run.combat
   run.screen = "reward"
@@ -310,12 +310,33 @@ export function addCardOrReplace(run: RunState, card: Card, then: RunState["scre
 
 export function takeRewardRelic(run: RunState, uid: string): void {
   const r = run.reward
-  if (!r || r.relicTaken) return
+  if (!r) return
   const relic = r.relics.find((x) => x.uid === uid)
   if (!relic) return
+  if (r.relicsAll) {
+    if (run.relics.some((x) => x.uid === uid)) return
+    gainRelic(run, relic)
+    logRelic(run, relic)
+    if (r.relics.every((x) => run.relics.some((y) => y.uid === x.uid))) r.relicTaken = true
+    return
+  }
+  if (r.relicTaken) return
   r.relicTaken = true
   gainRelic(run, relic)
   logRelic(run, relic)
+}
+
+export function rewardRelicTaken(run: RunState, uid: string): boolean {
+  const r = run.reward
+  if (!r) return false
+  return r.relicsAll ? run.relics.some((x) => x.uid === uid) : !!r.relicTaken
+}
+
+export function takeRewardMutation(run: RunState, uid: string): boolean {
+  const mu = run.reward?.mutations?.find((m) => m.uid === uid)
+  if (!mu || run.mutations.some((m) => m.uid === uid)) return false
+  applyMutation(run, mu)
+  return true
 }
 
 export function gainRelic(run: RunState, relic: Relic): void {
@@ -347,6 +368,8 @@ export function freeRewardsLeft(run: RunState): number {
   let n = 0
   if (r.gold > 0 && !r.goldTaken) n++
   if (r.relics.length === 1 && !r.relicTaken) n++
+  if (r.relicsAll) n += r.relics.filter((x) => !rewardRelicTaken(run, x.uid)).length
+  n += (r.mutations ?? []).filter((m) => !run.mutations.some((x) => x.uid === m.uid)).length
   if (r.consumable && !r.consumableTaken && run.consumables.length < MAX_CONSUMABLES) n++
   return n
 }
@@ -360,6 +383,11 @@ export function takeAllFree(run: RunState): number {
     takeRewardRelic(run, r.relics[0].uid)
     n++
   }
+  if (r.relicsAll) for (const x of r.relics) if (!rewardRelicTaken(run, x.uid)) {
+    takeRewardRelic(run, x.uid)
+    n++
+  }
+  for (const m of r.mutations ?? []) if (takeRewardMutation(run, m.uid)) n++
   if (takeRewardConsumable(run)) n++
   return n
 }

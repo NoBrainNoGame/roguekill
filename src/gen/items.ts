@@ -389,12 +389,13 @@ const BANES: StatMod[] = [
 
 const BOON_WEIGHT: Record<string, number> = { maxEnergy: 3, handSize: 2.5 }
 
-export function generateMutation(rng: Rng, uid: string, baneOnly = false): Mutation {
+export function generateMutation(rng: Rng, uid: string, baneOnly = false, boonOnly = false): Mutation {
   const boon = baneOnly ? null : rng.pick(BOONS)
   const strong = boon ? (BOON_WEIGHT[boon.stat] ?? 1) > 2 : false
   const banes = BANES.filter((b) => !boon || b.stat !== boon.stat)
-  let bane = { ...rng.pick(banes) }
+  let bane: Mutation["bane"] = { ...rng.pick(banes) }
   if (strong) bane = { ...bane, n: bane.n * 2 }
+  if (boonOnly && boon) bane = null
   const noun = rng.pick(MUTATION_NOUNS)
   const aspect = rng.pick(["void", "entropy", "hunger", "eye"] as const)
   const adj = rng.pick(ASPECT_ADJ[aspect])

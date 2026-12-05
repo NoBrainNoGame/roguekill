@@ -73,7 +73,7 @@ export function addCorruption(run: RunState, n: number): Mutation[] {
   const added: Mutation[] = []
   for (let i = before; i < after; i++) {
     const mu = generateMutation(new Rng(seedFrom(run.seed, "stigma", i)), nextUid(run, "m"), true)
-    if (mu.bane.stat === "corruption") mu.bane = { stat: "maxHp", n: -6 }
+    if (mu.bane?.stat === "corruption") mu.bane = { stat: "maxHp", n: -6 }
     applyMutation(run, mu)
     added.push(mu)
   }
