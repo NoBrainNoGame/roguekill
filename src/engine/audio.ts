@@ -1,5 +1,7 @@
 export type Sfx =
   | "ui"
+  | "tick"
+  | "timeout"
   | "card"
   | "move"
   | "charge"
@@ -89,6 +91,11 @@ class Synth {
   private nextAmbBeat = 0
   private ambBeat = 0
   enabled = true
+  onDoomTick: ((tac: boolean) => void) | null = null
+  private doom = false
+  private doomMul = 1
+  private doomTac = false
+  private doomStep = 0
   private scaleIds: (string | null)[] = [null, null, null]
 
   unlock(): void {
@@ -358,6 +365,20 @@ class Synth {
       case "card":
         this.tone("triangle", 320, 720, 0.08, 0.25)
         break
+      case "tick":
+        this.burst(0.025, 3800, 6, 0.16, "bandpass")
+        this.tone("square", this.n(12), this.n(12), 0.03, 0.06)
+        this.tone("triangle", this.n(19), this.n(24), 0.1, 0.12, 0.03)
+        break
+      case "timeout":
+        this.tone("sine", 140, 38, 0.7, 0.45)
+        this.burst(0.5, 300, 1, 0.25, "lowpass", 0, 80)
+        for (const [i, f] of [this.n(24), this.n(31), this.n(36)].entries()) {
+          this.tone("sine", f, f, 1.1, 0.09, i * 0.012)
+          this.tone("triangle", f * 2.76, f * 2.7, 0.5, 0.03, i * 0.012)
+        }
+        this.burst(0.35, 2500, 1, 0.12, "bandpass", 0.05, 600)
+        break
       case "move":
         this.burst(0.035, 700, 1, 0.12)
         this.burst(0.03, 500, 1, 0.08, "lowpass", 0.05)
@@ -508,6 +529,27 @@ class Synth {
     } else this.stopBeat()
   }
 
+  setDoom(on: boolean): void {
+    if (on === this.doom) return
+    this.doom = on
+    this.doomStep = 0
+    if (!this.ctx || !this.beatFilter) return
+    const target = on ? 650 : 2600 + this.danger * this.danger * 6500
+    this.beatFilter.frequency.setTargetAtTime(target, this.ctx.currentTime, on ? 0.25 : 0.6)
+  }
+
+  private doomTick(t: number, tac: boolean): void {
+    const ctx = this.ctx!
+    const d = Math.max(0, t - ctx.currentTime)
+    const f = tac ? 52 : 64
+    this.tone("sine", f * 1.6, f, 0.35, 0.55, d)
+    this.tone("triangle", f * 2, f * 1.2, 0.12, 0.12, d)
+    this.burst(0.06, tac ? 420 : 560, 1, 0.35, "lowpass", d)
+    this.burst(0.03, tac ? 900 : 1150, 5, 0.12, "bandpass", d)
+    const cb = this.onDoomTick
+    if (cb) window.setTimeout(() => cb(tac), d * 1000)
+  }
+
   setDanger(d: number): void {
     const v = Math.max(0, Math.min(1, d))
     if (Math.abs(v - this.danger) < 0.02) return
@@ -593,6 +635,8 @@ class Synth {
   }
 
   private stopBeat(): void {
+    this.doom = false
+    this.doomMul = 1
     const ctx = this.ctx
     if (!ctx) return
     const t = ctx.currentTime
@@ -652,7 +696,9 @@ class Synth {
       return
     }
     const now = ctx.currentTime
-    const sixteenth = 60 / (ACT_BPM[this.actIdx()] + Math.round(this.danger * 6)) / 4
+    this.doomMul += ((this.doom ? 0.6 : 1) - this.doomMul) * 0.15
+    if (Math.abs(this.doomMul - 1) < 0.005) this.doomMul = 1
+    const sixteenth = 60 / ((ACT_BPM[this.actIdx()] + Math.round(this.danger * 6)) * this.doomMul) / 4
     if (this.nextStep < now - 0.5) {
       this.nextStep = now + 0.05
     }
@@ -675,6 +721,10 @@ class Synth {
       }
       if (this.arpOn) this.arpStep(t, st, bar, sixteenth, amt * (inBreak ? 1.4 : 1))
       if (L.has("pad") && st === 0 && bar % 2 === 0) this.padChord(t, bar, sixteenth * 32, amt)
+      if (this.doom && this.enabled && this.doomStep++ % 8 === 0) {
+        this.doomTac = !this.doomTac
+        this.doomTick(t, this.doomTac)
+      }
       this.nextStep += sixteenth
       this.step++
     }

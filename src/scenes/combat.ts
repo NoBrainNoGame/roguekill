@@ -41,6 +41,8 @@ import {
   timing,
   pulseCells,
   pulsarRays,
+  gaugeSteps,
+  willTimeout,
 } from "../game/combat"
 import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
@@ -703,6 +705,32 @@ export class CombatScene extends Scene {
     this.drawHud()
     this.drawBar()
     this.drawHand()
+    this.updateDoom()
+  }
+
+  private updateDoom(): void {
+    const sel = this.selected ?? this.selectedCons?.card ?? null
+    const on = !!sel && this.cs.phase === "player" && this.canAfford(sel) && willTimeout(this.cs, sel)
+    audio.onDoomTick = on ? (tac) => this.clockTick(tac) : null
+    audio.setDoom(on)
+  }
+
+  private clockTick(tac: boolean): void {
+    const sel = this.selected
+    if (!sel) return
+    const cv = this.cardViews.get(sel.uid)
+    const face = cv && !cv.destroyed ? (cv.getChildByLabel("clockBadge")?.getChildByLabel("clock") ?? null) : null
+    if (!face) return
+    const base = face.scale.x > 1.2 ? 1.5 : 1
+    const dir = tac ? -1 : 1
+    this.spawn(
+      tween(260, (k) => {
+        if (face.destroyed) return
+        const pop = Math.sin(k * Math.PI)
+        face.scale.set(base * (1 + 0.45 * pop))
+        face.rotation = dir * 0.35 * pop * (1 - k * 0.5)
+      }),
+    )
   }
 
   private intentsReady = true
@@ -1329,7 +1357,7 @@ export class CombatScene extends Scene {
       const feeds = relicsFedBy(cs, this.run, card)
       if (feeds.length) {
         const mk = sprite(glyphTexture("spark", "accent"), 2, 0.5, 0.5)
-        mk.position.set(CARD_W - 8, card.upgraded ? 22 : 8)
+        mk.position.set(CARD_W - 8, gaugeSteps(card) > 0 ? 24 : card.upgraded ? 22 : 8)
         cv.addChild(mk)
         if (feeds.length > 1) {
           const nt = txt(String(feeds.length), { size: 12, ax: 1, ay: 0.5, color: palette.accent })
@@ -2142,6 +2170,7 @@ export class CombatScene extends Scene {
     const canRetry = !won && cs0.resetAvailable && !!cs0.snapshot
     const held = this.heldBanner(won ? t("victoryCombat") : t("gameOver"), canRetry)
     this.sceneLog(`✦ ${won ? t("victoryCombat") : t("gameOver")} — ${why}`, won ? "good" : "bad")
+    audio.setDoom(false)
     audio.combatEnd(won)
     audio.play(won ? "reward" : "death")
     if (!won) {
@@ -2658,6 +2687,10 @@ export class CombatScene extends Scene {
           audio.play("glitch")
           triggerGlitch(0.8, 300)
         })
+      case "gauge":
+        return safeLambda(() => audio.play("tick"))
+      case "timeout":
+        return new Sequence([safeLambda(() => audio.play("timeout")), new Wait(90)])
     }
   }
 

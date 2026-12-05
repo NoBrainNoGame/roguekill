@@ -6,6 +6,7 @@ import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { AUTO, autoDesc } from "../game/automata"
+import { gaugeSteps } from "../game/combat"
 import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
@@ -122,6 +123,24 @@ export function rarityColor(r: Card["rarity"]): number {
 
 export const TALL_H = 146
 
+const CLOCK = ["..###..", ".#...#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."]
+
+function clockBadge(x: number, y: number, size: number, playable: boolean, gs: number): Container {
+  const b = new Container()
+  b.label = "clockBadge"
+  b.position.set(x, y)
+  b.addChild(new Graphics().rect(0, 0, size, size).fill({ color: playable ? palette.accent : SHADOW }))
+  const face = new Graphics()
+  const px = 2
+  CLOCK.forEach((row, j) => [...row].forEach((ch, i) => ch === "#" && face.rect(i * px, j * px, px, px).fill({ color: INK })))
+  face.pivot.set(3.5 * px, 3.5 * px)
+  face.position.set(size / 2, size / 2)
+  if (gs === 3) face.scale.set(1.5)
+  face.label = "clock"
+  b.addChild(face)
+  return b
+}
+
 export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?: boolean; big?: boolean; tall?: boolean; hide?: { cost?: boolean; target?: boolean; text?: boolean } } = {}): Container {
   const c = new Container()
   const w = o.big ? 150 : CARD_W
@@ -150,7 +169,9 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   costT.position.set(-3 + cr, -3 + cr)
   c.addChild(costT)
   const gs = o.big ? 3 : 2
-  const corner = o.big ? 26 : 13
+  const clocked = gaugeSteps(card) > 0
+  if (clocked) c.addChild(clockBadge(w - cr * 2 + 3, -3, cr * 2, playable, gs))
+  const corner = clocked ? cr * 2 + 2 : o.big ? 26 : 13
   const texs = cardAspects(card).map((a) => aspectTexture(a, !playable)).filter((t): t is Texture => !!t)
   if (texs.length) {
     const iw = texs[0].width * gs
@@ -171,7 +192,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   c.addChild(icon)
   if (card.upgraded) {
     const up = txt("+", { size: o.big ? 30 : 22, ax: 1, ay: 0, color: palette.accent })
-    up.position.set(w - 3, o.big ? -2 : -4)
+    up.position.set(clocked ? w - cr * 2 + 1 : w - 3, o.big ? -2 : -4)
     c.addChild(up)
   }
   const top = o.big ? 106 : 50

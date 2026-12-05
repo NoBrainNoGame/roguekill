@@ -43,6 +43,8 @@ export type GameEvent =
   | { t: "corrupt"; n: number }
   | { t: "played"; uid: string }
   | { t: "cellHit"; at: Hex; amount: number }
+  | { t: "gauge"; n: number }
+  | { t: "timeout" }
 
 export type DmgKind = "normal" | "burn" | "bump" | "self" | "fall"
 
@@ -1085,6 +1087,16 @@ export function timing(cs: CombatState): number {
   return (cs.moveCount ?? 0) % retargetEvery(cs)
 }
 
+export function gaugeSteps(card: Card): number {
+  const k = card.target.kind
+  return (k === "blink" || k === "dash" ? 1 : 0) + card.effects.filter((e) => e.k === "crescendo" || e.k === "swap" || e.k === "rewind").length
+}
+
+export function willTimeout(cs: CombatState, card: Card): boolean {
+  const n = gaugeSteps(card)
+  return cs.phase === "player" && n > 0 && timing(cs) + n >= retargetEvery(cs)
+}
+
 export function pulsarDir(cl: Cell): number {
   return cl.g ?? 1 + 2 * (cl.deco % 6)
 }
@@ -1186,8 +1198,12 @@ function fillGauge(c: Ctx, by: number): void {
 function fillGaugeOnce(c: Ctx): void {
   const cs = c.cs
   cs.moveCount = (cs.moveCount ?? 0) + 1
-  if (cs.moveCount < retargetEvery(cs) || cs.phase !== "player") return
+  if (cs.moveCount < retargetEvery(cs) || cs.phase !== "player") {
+    c.ev.push({ t: "gauge", n: timing(cs) })
+    return
+  }
   cs.moveCount = 0
+  c.ev.push({ t: "timeout" })
   if (hasPerk(cs, "choir")) {
     cs.energy += 1
     c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Timeout : +1 Énergie", en: "Timeout: +1 Energy" } })
@@ -1562,6 +1578,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "silence":
         for (const u of [...cs.enemies]) if (dist(u.pos, hero.pos) === 1) addStatus(c, u, "stun", 1)
+        if (timing(cs) > 0) c.ev.push({ t: "timeout" })
         cs.moveCount = 0
         break
       case "silver":
@@ -1689,6 +1706,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "syncopate": {
         const g = timing(cs)
+        if (g > 0) c.ev.push({ t: "timeout" })
         cs.moveCount = 0
         if (g > 0) {
           gainBlock(c, hero, 3 * g + c.mods.blockBonus)
