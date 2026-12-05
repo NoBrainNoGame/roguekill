@@ -9,7 +9,7 @@ import { finishArcade } from "../game/run"
 import { mutationText } from "../game/text"
 import type { ArcadeKind, Mutation } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { glyphTexture, heroTexture, itemTexture, mutationTexture, speciesTexture } from "../gfx/sprites"
+import { glyphTexture, heroTexture, itemTexture, mutationTexture, speciesTexture, tileTexture } from "../gfx/sprites"
 import { box, button, sprite, txt } from "../ui/kit"
 
 type Pt = { x: number; y: number }
@@ -118,7 +118,7 @@ class Invaders extends Mini {
   private dir = 1
   private hero: Sprite
   private stick: Stick
-  private shots: { g: Graphics; vy: number; foe: boolean }[] = []
+  private shots: { g: Container; vy: number; foe: boolean }[] = []
   private cd = 0.4
   private foeCd = 1.2
   private readonly cols = 6
@@ -181,7 +181,7 @@ class Invaders extends Mini {
     this.cd -= dt
     if (this.cd <= 0) {
       this.cd = 0.3
-      const g = dot(PAPER, 3, 10)
+      const g = spr(tileTexture("star", 0, true), 14)
       g.position.set(this.hero.x, this.hero.y - 18)
       c.layer.addChild(g)
       this.shots.push({ g, vy: -470, foe: false })
@@ -193,13 +193,14 @@ class Invaders extends Mini {
       const bottoms = new Map<number, (typeof alive)[number]>()
       for (const f of alive) if (!bottoms.has(f.col) || bottoms.get(f.col)!.row < f.row) bottoms.set(f.col, f)
       const shooter = c.rng.pick([...bottoms.values()])
-      const g = dot(palette.accent, 5, 9)
+      const g = spr(tileTexture("void", Math.floor(this.foeCd * 10), true), 20)
       g.position.set(shooter.s.x, shooter.s.y + 14)
       c.layer.addChild(g)
       this.shots.push({ g, vy: 190 + 80 * prog, foe: true })
     }
     for (const sh of [...this.shots]) {
       sh.g.y += sh.vy * dt
+      if (sh.foe) sh.g.rotation += dt * 8
       let gone = sh.g.y < c.y0 - 10 || sh.g.y > c.y0 + c.h + 10
       if (!sh.foe) {
         const hit = alive.find((f) => f.alive && Math.abs(f.s.x - sh.g.x) < 15 && Math.abs(f.s.y - sh.g.y) < 15)
@@ -311,12 +312,15 @@ abstract class GridGame extends Mini {
     return this.oy + (y + 0.5) * this.cell
   }
 
-  protected drawWalls(fill: number, edge: number): void {
-    const g = new Graphics()
+  protected drawWalls(): void {
     for (let y = 0; y < this.rows; y++)
-      for (let x = 0; x < this.cols; x++) if (this.wall[y][x]) g.rect(this.ox + x * this.cell + 2, this.oy + y * this.cell + 2, this.cell - 4, this.cell - 4)
-    g.fill(fill).stroke({ color: edge, width: 2 })
-    this.c.layer.addChild(g)
+      for (let x = 0; x < this.cols; x++) {
+        if (!this.wall[y][x]) continue
+        const s = spr(tileTexture("rock", x * 7 + y * 13, true), this.cell * 1.25)
+        s.position.set(this.px(x), this.py(y))
+        s.rotation = ((x * 3 + y * 5) % 7) * 0.12 - 0.36
+        this.c.layer.addChild(s)
+      }
   }
 
   protected isWall(x: number, y: number): boolean {
@@ -391,12 +395,12 @@ class Maze extends GridGame {
     this.duration = 45
     this.setup(9, 11)
     this.carve()
-    this.drawWalls(palette.accentDim, palette.accent)
+    this.drawWalls()
     this.start = [5, this.rows - 2]
     for (let y = 0; y < this.rows; y++)
       for (let x = 0; x < this.cols; x++) {
         if (this.wall[y][x] || (x === this.start[0] && y === this.start[1])) continue
-        const s = spr(glyphTexture("gold", "accent"), 12)
+        const s = spr(tileTexture("crystal", x * 3 + y, true), 15)
         s.position.set(this.px(x), this.py(y))
         c.layer.addChild(s)
         this.pellets.set(`${x},${y}`, s)
@@ -518,7 +522,7 @@ class Bomber extends GridGame {
   private heroS: Sprite
   private foes: { w: Walker; s: Sprite; alive: boolean }[] = []
   private bombs: { x: number; y: number; fuse: number; s: Sprite }[] = []
-  private flames: { x: number; y: number; life: number; g: Graphics }[] = []
+  private flames: { x: number; y: number; life: number; g: Sprite }[] = []
   private dropping = false
 
   constructor(c: Ctx) {
@@ -526,7 +530,7 @@ class Bomber extends GridGame {
     this.duration = 45
     this.setup(9, 11)
     for (let y = 1; y < this.rows - 1; y++) for (let x = 1; x < this.cols - 1; x++) this.wall[y][x] = x % 2 === 0 && y % 2 === 0
-    this.drawWalls(SHADOW, PAPER)
+    this.drawWalls()
     const free: [number, number][] = []
     for (let y = 1; y < this.rows - 1; y++) for (let x = 1; x < this.cols - 1; x++) if (!this.wall[y][x] && x + y > 3) free.push([x, y])
     c.rng.shuffle(free)
@@ -537,7 +541,7 @@ class Bomber extends GridGame {
     }
     for (const [x, y] of free) {
       if (foeCells.some(([a, b]) => a === x && b === y) || !c.rng.chance(0.42)) continue
-      const s = spr(itemTexture("chestBase0"), this.cell * 0.8)
+      const s = spr(tileTexture("crystal", x + y, true), this.cell * 1.1)
       s.position.set(this.px(x), this.py(y))
       c.layer.addChild(s)
       this.crates.set(`${x},${y}`, s)
@@ -571,7 +575,7 @@ class Bomber extends GridGame {
     if (this.bombs.length >= 2) return
     const [x, y] = this.hero.cell
     if (this.bombs.some((b) => b.x === x && b.y === y)) return
-    const s = spr(glyphTexture("boom", "accent"), this.cell * 0.7)
+    const s = spr(tileTexture("bomb", 0, true), this.cell * 2.2)
     s.position.set(this.px(x), this.py(y))
     this.c.layer.addChildAt(s, 1)
     this.bombs.push({ x, y, fuse: 1.6, s })
@@ -600,7 +604,7 @@ class Bomber extends GridGame {
         }
       }
     for (const [x, y] of cells) {
-      const g = new Graphics().rect(-this.cell / 2 + 3, -this.cell / 2 + 3, this.cell - 6, this.cell - 6).fill({ color: palette.accent, alpha: 0.75 })
+      const g = spr(tileTexture("void", x * 5 + y * 3, true), this.cell * 1.35)
       g.position.set(this.px(x), this.py(y))
       this.c.layer.addChild(g)
       this.flames.push({ x, y, life: 0.45, g })
@@ -616,12 +620,13 @@ class Bomber extends GridGame {
     this.heroS.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
     for (const b of [...this.bombs]) {
       b.fuse -= dt
-      b.s.scale.set((this.cell * 0.7) / 9 * (1 + 0.15 * Math.sin(elapsed * 20)))
+      b.s.scale.set(((this.cell * 2.2) / 24) * (1 + 0.15 * Math.sin(elapsed * 20)))
       if (b.fuse <= 0) this.explode(b)
     }
     for (const f of [...this.flames]) {
       f.life -= dt
       f.g.alpha = Math.max(0, f.life / 0.45)
+      f.g.rotation += dt * 6
       if (f.life <= 0) {
         f.g.destroy()
         this.flames.splice(this.flames.indexOf(f), 1)
@@ -661,7 +666,7 @@ class Rocks extends Mini {
   private vy = 0
   private ang = -Math.PI / 2
   private cd = 0
-  private shots: { g: Graphics; vx: number; vy: number; life: number }[] = []
+  private shots: { g: Container; vx: number; vy: number; life: number }[] = []
   private rocks: { s: Sprite; x: number; y: number; vx: number; vy: number; size: number; r: number; spin: number; tex: Texture }[] = []
 
   constructor(c: Ctx) {
@@ -729,7 +734,7 @@ class Rocks extends Mini {
       this.cd = 0.24
       const lead = Math.hypot(near.x - this.x, near.y - this.y) / 400
       this.ang = Math.atan2(near.y + near.vy * lead - this.y, near.x + near.vx * lead - this.x)
-      const g = dot(PAPER, 4, 4)
+      const g = spr(tileTexture("star", 0, true), 12)
       g.position.set(this.x + Math.cos(this.ang) * 16, this.y + Math.sin(this.ang) * 16)
       c.layer.addChild(g)
       this.shots.push({ g, vx: Math.cos(this.ang) * 400, vy: Math.sin(this.ang) * 400, life: 0.75 })

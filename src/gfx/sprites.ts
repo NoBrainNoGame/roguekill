@@ -452,12 +452,14 @@ const holeD = (x: number, y: number) => {
   return { d: Math.hypot(dx, dy), ang: Math.atan2(dy, dx) }
 }
 
-function holePix(v: number, core: number): Pix {
+function holePix(v: number, core: number, bare = false): Pix {
   const p = new Pix(HEX_W, HEX_H)
   for (let y = 0; y < HEX_H; y++)
     for (let x = 0; x < HEX_W; x++) {
       if (!inMask(x, y)) continue
+      if (bare && holeD(x, y).d > 10) continue
       if (isEdge(x, y)) {
+        if (bare) continue
         if ((x + y) % 3 === 0) p.set(x, y, C.TDIM)
         continue
       }
@@ -504,20 +506,20 @@ export function riftTexture(pair: number, frame: number): Texture {
   return cached(`rift:${pair % 3}:${frame % RIFT_FRAMES}`, () => riftPix(pair % 3, frame % RIFT_FRAMES))
 }
 
-export function tileTexture(t: Terrain, deco: number): Texture {
+export function tileTexture(t: Terrain, deco: number, bare = false): Texture {
   const v = deco % 4
-  return cached(`tile:${t}:${v}`, () => {
+  return cached(`tile:${t}:${v}:${bare}`, () => {
     const p = new Pix(HEX_W, HEX_H)
     const rng = new Rng(deco * 31 + 7)
-    if (t === "void") return holePix(v, 6.4)
+    if (t === "void") return bare ? outline(holePix(v, 4.2, true)) : holePix(v, 6.4)
     if (t === "rift") return riftPix(v % 3, 0)
-    for (let y = 0; y < HEX_H; y++)
+    if (!bare) for (let y = 0; y < HEX_H; y++)
       for (let x = 0; x < HEX_W; x++) {
         if (!inMask(x, y)) continue
         if (isEdge(x, y)) p.set(x, y, (x + y) % 2 === 0 ? C.PAPER : C.SHADOW)
         else p.set(x, y, C.INK)
       }
-    for (let i = 0; i < 2 + v; i++) {
+    if (!bare) for (let i = 0; i < 2 + v; i++) {
       const x = rng.int(4, HEX_W - 5)
       const y = rng.int(5, HEX_H - 6)
       p.set(x, y, C.SHADOW)

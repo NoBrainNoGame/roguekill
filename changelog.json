@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.7.2",
+    "date": "2026-12-05",
+    "fr": [
+      "Les épreuves reprennent les astres du combat : planètes pour les murs, trous noirs pour les explosions et les tirs ennemis.",
+      "Éclats de cristal à récolter, bombes et étoiles filantes de la lignée."
+    ],
+    "en": [
+      "Trials now use the combat's celestial bodies: planets for walls, black holes for blasts and enemy shots.",
+      "Crystal shards to gather, lineage bombs and shooting stars."
+    ]
+  },
+  {
     "version": "0.7.1",
     "date": "2026-12-05",
     "fr": [
