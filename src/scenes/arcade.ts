@@ -56,7 +56,60 @@ abstract class Mini {
   up(): void {}
 }
 
-const swipeDir = (dx: number, dy: number): Dir => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : dy > 0 ? 1 : 3)
+class Stick {
+  private o: Pt | null = null
+  private p: Pt = { x: 0, y: 0 }
+  private g = new Graphics()
+  private readonly R = 46
+
+  constructor(layer: Container) {
+    layer.addChild(this.g)
+  }
+
+  down(p: Pt): void {
+    this.o = { ...p }
+    this.p = { ...p }
+    this.draw()
+  }
+
+  move(p: Pt): void {
+    if (!this.o) return
+    this.p = { ...p }
+    const dx = p.x - this.o.x
+    const dy = p.y - this.o.y
+    const d = Math.hypot(dx, dy)
+    const lim = this.R * 1.5
+    if (d > lim) {
+      this.o.x += dx * (1 - lim / d)
+      this.o.y += dy * (1 - lim / d)
+    }
+    this.draw()
+  }
+
+  up(): void {
+    this.o = null
+    this.g.clear()
+  }
+
+  vec(): Pt {
+    if (!this.o) return { x: 0, y: 0 }
+    const dx = (this.p.x - this.o.x) / this.R
+    const dy = (this.p.y - this.o.y) / this.R
+    const m = Math.hypot(dx, dy)
+    if (m < 0.15) return { x: 0, y: 0 }
+    const k = Math.min(1, m) / m
+    return { x: dx * k, y: dy * k }
+  }
+
+  private draw(): void {
+    if (!this.o) return
+    this.g.parent?.addChild(this.g)
+    const v = this.vec()
+    this.g.clear()
+    this.g.circle(this.o.x, this.o.y, this.R).stroke({ color: PAPER, alpha: 0.35, width: 2 })
+    this.g.circle(this.o.x + v.x * this.R, this.o.y + v.y * this.R, 15).fill({ color: PAPER, alpha: 0.45 })
+  }
+}
 
 class Invaders extends Mini {
   private foes: { s: Sprite; col: number; row: number; alive: boolean }[] = []
@@ -64,7 +117,7 @@ class Invaders extends Mini {
   private fy = 0
   private dir = 1
   private hero: Sprite
-  private tx: number
+  private stick: Stick
   private shots: { g: Graphics; vy: number; foe: boolean }[] = []
   private cd = 0.4
   private foeCd = 1.2
@@ -86,9 +139,9 @@ class Invaders extends Mini {
         this.foes.push({ s, col, row, alive: true })
       }
     this.hero = spr(c.hero, 34)
-    this.tx = c.x0 + c.w / 2
-    this.hero.position.set(this.tx, c.y0 + c.h - 28)
+    this.hero.position.set(c.x0 + c.w / 2, c.y0 + c.h - 28)
     c.layer.addChild(this.hero)
+    this.stick = new Stick(c.layer)
     this.place()
   }
 
@@ -97,11 +150,15 @@ class Invaders extends Mini {
   }
 
   down(p: Pt): void {
-    this.tx = p.x
+    this.stick.down(p)
   }
 
   move(p: Pt): void {
-    this.tx = p.x
+    this.stick.move(p)
+  }
+
+  up(): void {
+    this.stick.up()
   }
 
   update(dt: number, elapsed: number): void {
@@ -119,9 +176,7 @@ class Invaders extends Mini {
       }
     }
     this.place()
-    const hx = Math.max(c.x0 + 16, Math.min(c.x0 + c.w - 16, this.tx))
-    const step = 520 * dt
-    this.hero.x += Math.max(-step, Math.min(step, hx - this.hero.x))
+    this.hero.x = Math.max(c.x0 + 16, Math.min(c.x0 + c.w - 16, this.hero.x + this.stick.vec().x * 330 * dt))
     this.hero.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
     this.cd -= dt
     if (this.cd <= 0) {
@@ -267,6 +322,61 @@ abstract class GridGame extends Mini {
   protected isWall(x: number, y: number): boolean {
     return x < 0 || y < 0 || x >= this.cols || y >= this.rows || this.wall[y][x]
   }
+
+  protected target: [number, number] | null = null
+  private marker: Graphics | null = null
+
+  protected aim(p: Pt): void {
+    const x = Math.max(0, Math.min(this.cols - 1, Math.floor((p.x - this.ox) / this.cell)))
+    const y = Math.max(0, Math.min(this.rows - 1, Math.floor((p.y - this.oy) / this.cell)))
+    this.target = [x, y]
+    if (!this.marker) {
+      this.marker = new Graphics()
+      this.c.layer.addChild(this.marker)
+    }
+    this.marker.clear().rect(-this.cell / 2 + 4, -this.cell / 2 + 4, this.cell - 8, this.cell - 8).stroke({ color: PAPER, alpha: 0.6, width: 2 })
+    this.marker.position.set(this.px(x), this.py(y))
+    this.marker.visible = true
+  }
+
+  protected clearAim(): void {
+    this.target = null
+    if (this.marker) this.marker.visible = false
+  }
+
+  protected route(x0: number, y0: number, blocked: (x: number, y: number) => boolean): Dir {
+    const t = this.target
+    if (!t) return -1
+    const idx = (x: number, y: number) => y * this.cols + x
+    const prev = new Map<number, number>([[idx(x0, y0), -1]])
+    const queue: [number, number][] = [[x0, y0]]
+    let best: [number, number] = [x0, y0]
+    let bestD = Math.abs(x0 - t[0]) + Math.abs(y0 - t[1])
+    for (let i = 0; i < queue.length && bestD > 0; i++) {
+      const [x, y] = queue[i]
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DX[d]
+        const ny = y + DY[d]
+        if (prev.has(idx(nx, ny)) || blocked(nx, ny)) continue
+        prev.set(idx(nx, ny), idx(x, y))
+        queue.push([nx, ny])
+        const dd = Math.abs(nx - t[0]) + Math.abs(ny - t[1])
+        if (dd < bestD) {
+          bestD = dd
+          best = [nx, ny]
+        }
+      }
+    }
+    if (best[0] === x0 && best[1] === y0) {
+      this.clearAim()
+      return -1
+    }
+    let cur = idx(best[0], best[1])
+    while (prev.get(cur) !== idx(x0, y0)) cur = prev.get(cur)!
+    const cx = cur % this.cols
+    const cy = Math.floor(cur / this.cols)
+    return [0, 1, 2, 3].find((d) => x0 + DX[d] === cx && y0 + DY[d] === cy) as Dir
+  }
 }
 
 class Maze extends GridGame {
@@ -275,7 +385,6 @@ class Maze extends GridGame {
   private heroS: Sprite
   private foes: { w: Walker; s: Sprite; home: [number, number] }[] = []
   private start: [number, number]
-  private p0: Pt | null = null
 
   constructor(c: Ctx) {
     super(c)
@@ -353,20 +462,11 @@ class Maze extends GridGame {
   }
 
   down(p: Pt): void {
-    this.p0 = p
+    this.aim(p)
   }
 
   move(p: Pt): void {
-    if (!this.p0) return
-    const dx = p.x - this.p0.x
-    const dy = p.y - this.p0.y
-    if (Math.hypot(dx, dy) < 16) return
-    this.hero.want = swipeDir(dx, dy)
-    this.p0 = p
-  }
-
-  up(): void {
-    this.p0 = null
+    this.aim(p)
   }
 
   private open = (x: number, y: number, d: number) => !this.isWall(x + DX[d], y + DY[d])
@@ -374,12 +474,7 @@ class Maze extends GridGame {
   update(dt: number, elapsed: number): void {
     const c = this.c
     const prog = this.score / this.max
-    if (this.hero.t >= 1 && this.hero.want >= 0) this.hero.t = 1
-    const arrived = this.hero.step(dt, (w) => {
-      if (w.want >= 0 && this.open(w.cx, w.cy, w.want)) return w.want
-      if (w.dir >= 0 && this.open(w.cx, w.cy, w.dir)) return w.dir
-      return -1
-    })
+    const arrived = this.hero.step(dt, (w) => this.route(w.cx, w.cy, (x, y) => this.isWall(x, y)))
     if (arrived) {
       const k = `${this.hero.cx},${this.hero.cy}`
       const s = this.pellets.get(k)
@@ -409,6 +504,7 @@ class Maze extends GridGame {
       if (Math.hypot(f.w.x - this.hero.x, f.w.y - this.hero.y) < 0.6 && c.hurt()) {
         c.burst(this.heroS.x, this.heroS.y, palette.accent)
         this.hero.reset(this.start[0], this.start[1])
+        this.clearAim()
         for (const o of this.foes) o.w.reset(o.home[0], o.home[1])
         break
       }
@@ -423,8 +519,7 @@ class Bomber extends GridGame {
   private foes: { w: Walker; s: Sprite; alive: boolean }[] = []
   private bombs: { x: number; y: number; fuse: number; s: Sprite }[] = []
   private flames: { x: number; y: number; life: number; g: Graphics }[] = []
-  private p0: Pt | null = null
-  private moved = false
+  private dropping = false
 
   constructor(c: Ctx) {
     super(c)
@@ -459,23 +554,17 @@ class Bomber extends GridGame {
   }
 
   down(p: Pt): void {
-    this.p0 = p
-    this.moved = false
+    this.dropping = Math.hypot(p.x - this.heroS.x, p.y - this.heroS.y) < this.cell * 0.8
+    if (this.dropping) this.drop()
+    else this.aim(p)
   }
 
   move(p: Pt): void {
-    if (!this.p0) return
-    const dx = p.x - this.p0.x
-    const dy = p.y - this.p0.y
-    if (Math.hypot(dx, dy) < 14) return
-    this.moved = true
-    this.hero.want = swipeDir(dx, dy)
+    if (!this.dropping) this.aim(p)
   }
 
   up(): void {
-    if (this.p0 && !this.moved) this.drop()
-    this.p0 = null
-    this.hero.want = -1
+    this.dropping = false
   }
 
   private drop(): void {
@@ -522,7 +611,7 @@ class Bomber extends GridGame {
 
   update(dt: number, elapsed: number): void {
     const c = this.c
-    this.hero.step(dt, (w) => (w.want >= 0 && !this.blocked(w.cx + DX[w.want], w.cy + DY[w.want]) ? w.want : -1))
+    this.hero.step(dt, (w) => this.route(w.cx, w.cy, (x, y) => this.blocked(x, y)))
     this.heroS.position.set(this.px(this.hero.x), this.py(this.hero.y))
     this.heroS.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
     for (const b of [...this.bombs]) {
@@ -565,13 +654,12 @@ class Bomber extends GridGame {
 
 class Rocks extends Mini {
   private ship: Sprite
-  private flame: Graphics
+  private stick: Stick
   x: number
   y: number
   private vx = 0
   private vy = 0
   private ang = -Math.PI / 2
-  private hold: Pt | null = null
   private cd = 0
   private shots: { g: Graphics; vx: number; vy: number; life: number }[] = []
   private rocks: { s: Sprite; x: number; y: number; vx: number; vy: number; size: number; r: number; spin: number; tex: Texture }[] = []
@@ -581,11 +669,8 @@ class Rocks extends Mini {
     this.duration = 45
     this.x = c.x0 + c.w / 2
     this.y = c.y0 + c.h / 2
-    this.flame = new Graphics().poly([-5, 12, 5, 12, 0, 24]).fill(palette.accent)
     this.ship = spr(c.hero, 30)
-    const sc = new Container()
-    sc.addChild(this.flame, this.ship)
-    c.layer.addChild(sc)
+    c.layer.addChild(this.ship)
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + c.rng.float(-0.4, 0.4)
       const rx = this.x + Math.cos(a) * c.w * 0.42
@@ -595,6 +680,7 @@ class Rocks extends Mini {
       this.spawn(c.foes[i % c.foes.length], 3, rx, ry, Math.cos(va) * v, Math.sin(va) * v)
     }
     this.max = 4 * 7
+    this.stick = new Stick(c.layer)
   }
 
   private spawn(tex: Texture, size: number, x: number, y: number, vx: number, vy: number): void {
@@ -606,15 +692,15 @@ class Rocks extends Mini {
   }
 
   down(p: Pt): void {
-    this.hold = p
+    this.stick.down(p)
   }
 
   move(p: Pt): void {
-    if (this.hold) this.hold = p
+    this.stick.move(p)
   }
 
   up(): void {
-    this.hold = null
+    this.stick.up()
   }
 
   private wrap(o: { x: number; y: number }): void {
@@ -627,43 +713,28 @@ class Rocks extends Mini {
 
   update(dt: number, elapsed: number): void {
     const c = this.c
-    if (this.hold) {
-      const want = Math.atan2(this.hold.y - this.y, this.hold.x - this.x)
-      let d = want - this.ang
-      while (d > Math.PI) d -= Math.PI * 2
-      while (d < -Math.PI) d += Math.PI * 2
-      this.ang += Math.max(-8 * dt, Math.min(8 * dt, d))
-      const far = Math.hypot(this.hold.x - this.x, this.hold.y - this.y) > 40
-      if (far) {
-        this.vx += Math.cos(this.ang) * 240 * dt
-        this.vy += Math.sin(this.ang) * 240 * dt
-      }
-      this.flame.visible = far && Math.floor(elapsed * 20) % 2 === 0
-      this.cd -= dt
-      if (this.cd <= 0) {
-        this.cd = 0.2
-        const g = dot(PAPER, 4, 4)
-        g.position.set(this.x + Math.cos(this.ang) * 16, this.y + Math.sin(this.ang) * 16)
-        c.layer.addChild(g)
-        this.shots.push({ g, vx: Math.cos(this.ang) * 400 + this.vx, vy: Math.sin(this.ang) * 400 + this.vy, life: 0.75 })
-        audio.play("tick")
-      }
-    } else this.flame.visible = false
-    const sp = Math.hypot(this.vx, this.vy)
-    if (sp > 210) {
-      this.vx *= 210 / sp
-      this.vy *= 210 / sp
-    }
-    const fr = Math.exp(-0.9 * dt)
-    this.vx *= fr
-    this.vy *= fr
+    const v = this.stick.vec()
+    const k = 1 - Math.exp(-10 * dt)
+    this.vx += (v.x * 200 - this.vx) * k
+    this.vy += (v.y * 200 - this.vy) * k
     this.x += this.vx * dt
     this.y += this.vy * dt
     this.wrap(this)
-    const sc = this.ship.parent!
-    sc.position.set(this.x, this.y)
-    sc.rotation = this.ang + Math.PI / 2
-    sc.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
+    this.ship.position.set(this.x, this.y)
+    if (Math.abs(this.vx) > 4) this.ship.scale.x = Math.abs(this.ship.scale.x) * Math.sign(this.vx)
+    this.ship.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
+    this.cd -= dt
+    const near = this.rocks.reduce<(typeof this.rocks)[number] | null>((a, r) => (!a || Math.hypot(r.x - this.x, r.y - this.y) < Math.hypot(a.x - this.x, a.y - this.y) ? r : a), null)
+    if (this.cd <= 0 && near) {
+      this.cd = 0.24
+      const lead = Math.hypot(near.x - this.x, near.y - this.y) / 400
+      this.ang = Math.atan2(near.y + near.vy * lead - this.y, near.x + near.vx * lead - this.x)
+      const g = dot(PAPER, 4, 4)
+      g.position.set(this.x + Math.cos(this.ang) * 16, this.y + Math.sin(this.ang) * 16)
+      c.layer.addChild(g)
+      this.shots.push({ g, vx: Math.cos(this.ang) * 400, vy: Math.sin(this.ang) * 400, life: 0.75 })
+      audio.play("tick")
+    }
     for (const r of this.rocks) {
       r.x += r.vx * dt
       r.y += r.vy * dt
@@ -713,28 +784,28 @@ const GAMES: Record<ArcadeKind, { make: (c: Ctx) => Mini; name: L; how: L; close
   invaders: {
     make: (c) => new Invaders(c),
     name: { fr: "La Brèche", en: "The Rift" },
-    how: { fr: "Glisse le doigt pour te déplacer. Ta lignée frappe d'elle-même. Abats toute la horde.", en: "Slide your finger to move. Your lineage strikes on its own. Slay the whole horde." },
+    how: { fr: "Pose le doigt n'importe où et glisse à gauche ou à droite. Ta lignée frappe d'elle-même. Abats toute la horde.", en: "Put your finger anywhere and slide left or right. Your lineage strikes on its own. Slay the whole horde." },
     close: (d) => ({ fr: `La brèche se referme dans ${d} secondes.`, en: `The rift closes in ${d} seconds.` }),
     closed: { fr: "La brèche s'est refermée", en: "The rift has closed" },
   },
   maze: {
     make: (c) => new Maze(c),
     name: { fr: "Les Galeries", en: "The Galleries" },
-    how: { fr: "Balaie l'écran pour changer de direction. Récolte tous les éclats, évite les chasseurs.", en: "Swipe to change direction. Gather every shard, avoid the hunters." },
+    how: { fr: "Touche une case : tu t'y rends par le plus court chemin. Récolte tous les éclats, évite les chasseurs.", en: "Tap a tile: you walk there by the shortest path. Gather every shard, avoid the hunters." },
     close: (d) => ({ fr: `Les galeries s'effondrent dans ${d} secondes.`, en: `The galleries collapse in ${d} seconds.` }),
     closed: { fr: "Les galeries se sont effondrées", en: "The galleries have collapsed" },
   },
   bomber: {
     make: (c) => new Bomber(c),
     name: { fr: "L'Arène", en: "The Arena" },
-    how: { fr: "Maintiens et glisse pour marcher. Touche pour poser une charge de lignée. Fais sauter toutes les créatures.", en: "Hold and slide to walk. Tap to set a lineage charge. Blow up every creature." },
+    how: { fr: "Touche une case pour t'y rendre. Touche ton héros pour poser une charge de lignée. Fais sauter toutes les créatures.", en: "Tap a tile to walk there. Tap your hero to set a lineage charge. Blow up every creature." },
     close: (d) => ({ fr: `L'arène s'écroule dans ${d} secondes.`, en: `The arena crumbles in ${d} seconds.` }),
     closed: { fr: "L'arène s'est écroulée", en: "The arena has crumbled" },
   },
   rocks: {
     make: (c) => new Rocks(c),
     name: { fr: "La Dérive", en: "The Drift" },
-    how: { fr: "Maintiens le doigt : tu pivotes vers lui, t'élances et frappes. Brise chaque fragment.", en: "Hold your finger: you turn toward it, surge and strike. Shatter every fragment." },
+    how: { fr: "Pose le doigt n'importe où et glisse : tu files dans cette direction. Ta lignée vise et frappe d'elle-même. Brise chaque fragment.", en: "Put your finger anywhere and slide: you dash that way. Your lineage aims and strikes on its own. Shatter every fragment." },
     close: (d) => ({ fr: `La dérive se disperse dans ${d} secondes.`, en: `The drift scatters in ${d} seconds.` }),
     closed: { fr: "La dérive s'est dispersée", en: "The drift has scattered" },
   },

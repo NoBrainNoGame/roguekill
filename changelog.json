@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.7.1",
+    "date": "2026-12-05",
+    "fr": [
+      "Galeries et Arène : touche une case, ton héros s'y rend par le plus court chemin.",
+      "Arène : touche ton héros pour poser une charge.",
+      "Brèche et Dérive : un joystick apparaît là où tu poses le doigt.",
+      "Dérive : ta lignée vise et frappe d'elle-même."
+    ],
+    "en": [
+      "Galleries and Arena: tap a tile, your hero walks there by the shortest path.",
+      "Arena: tap your hero to set a charge.",
+      "Rift and Drift: a joystick appears wherever you put your finger.",
+      "Drift: your lineage aims and strikes on its own."
+    ]
+  },
+  {
     "version": "0.7.0",
     "date": "2026-12-05",
     "fr": [
