@@ -228,3 +228,26 @@ describe("relic keyword help", () => {
     expect(help.some((h) => h.fr.startsWith("Réaction") && h.en.startsWith("Reaction"))).toBe(true)
   })
 })
+
+describe("move cards are epic only", () => {
+  it("never puts an extra move on a common or rare card and never more than one", async () => {
+    const { generateCard, upgradeCard } = await import("../src/gen/cards")
+    const { composeTemplates } = await import("../src/gen/cards")
+    let seen = 0
+    for (let seed = 1; seed <= 30; seed++) {
+      const tpls = composeTemplates(new Rng(seed), ["neutral"], () => true)
+      for (let i = 0; i < 300; i++) {
+        const rarity = (["common", "rare", "epic"] as const)[i % 3]
+        const c = generateCard(new Rng(seed * 1000 + i), { uid: "c" + i, aspect: "neutral", rarity, tpls })
+        const mv = c.effects.find((e) => e.k === "move")
+        if (!mv || mv.k !== "move") continue
+        seen++
+        expect(c.rarity).toBe("epic")
+        expect(mv.n).toBe(1)
+        const up = upgradeCard(c).effects.find((e) => e.k === "move")
+        expect(up && up.k === "move" ? up.n : 0).toBe(1)
+      }
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
+})

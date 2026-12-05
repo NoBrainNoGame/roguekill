@@ -303,10 +303,21 @@ export class CombatScene extends Scene {
     under.rect(-W, half - 4, W * 2, G.H * 2).fill({ color: INK, alpha: 0.9 })
     band.addChild(under, slab, sub, nameSh, name, quipT)
     band.position.set(W / 2, this.boardY + 200 + half)
+    const rows = lines.map((l) => txt(l.text, { size: 17, color: l.color, wrap: W - 48 }))
+    const listH = rows.reduce((a, r) => a + r.height + 2, 0)
+    const over = band.y + half + 26 + listH - (G.H - 96 - 16)
+    if (over > 0) band.y -= over
     layer.addChild(band)
     const list = new Container()
     list.position.set(24, band.y + half + 26)
     layer.addChild(list)
+    let ry = 0
+    for (const r of rows) {
+      r.position.set(-40, ry)
+      r.alpha = 0
+      ry += r.height + 2
+      list.addChild(r)
+    }
     G.overlay.addChild(layer)
     const tex = v.body.texture
     const from = v.body.getBounds()
@@ -448,21 +459,15 @@ export class CombatScene extends Scene {
     buzz([40, 30, 80])
     this.spawn(tween(260, (k) => zoom(1 + 0.7 * k), easeOutQuad))
     band.x = -W
-    let li = 0
     this.spawn(
       new Sequence([
         tween(240, (k) => !band.destroyed && (band.x = -W + (W / 2 + W) * k), easeOutQuad),
         safeLambda(() => !band.destroyed && this.shake(5)),
-        ...lines.map((l) =>
+        ...rows.map((tt) =>
           new Sequence([
             new Wait(110),
             safeLambda(() => {
-              if (list.destroyed) return
-              const tt = txt(l.text, { size: 17, color: l.color })
-              tt.position.set(-40, li * 20)
-              tt.alpha = 0
-              list.addChild(tt)
-              li++
+              if (tt.destroyed) return
               audio.play("ui")
               this.spawn(tween(140, (k) => {
                 if (tt.destroyed) return

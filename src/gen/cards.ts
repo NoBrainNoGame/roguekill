@@ -342,7 +342,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "dmg", aspect: "neutral", kind: "attack", main: { targets: UNIT_ALL, specs: () => [S("dmg", 1)] }, rider: { needs: "unit", spec: () => S("dmg", 0.4) } },
   { id: "block", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("block", 1)] }, rider: { needs: "any", spec: () => S("block", 0.4) } },
   { id: "draw", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("draw", 1, 1, 3)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("draw", 0.35, 1, 1) } },
-  { id: "move", aspect: "neutral", kind: "move", main: { targets: ["self"], specs: () => [S("move", 1, 1, 2)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("move", 0.3, 1, 1) } },
+  { id: "move", aspect: "neutral", kind: "move", main: { targets: ["self"], specs: () => [S("move", 1, 1, 1), S("draw", 1, 0, 1)], costs: [1], minRarity: "epic" } },
   { id: "tutor", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("tutor", 1, 1, 2)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("tutor", 0.4, 1, 1) } },
   { id: "empower", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("empower", 1, 2)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("empower", 0.4, 1) } },
   { id: "weaken", aspect: "neutral", kind: "skill", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("weaken", 0.7, 2), S("block", 0.3, 0)] }, rider: { needs: "unit", spec: () => S("weaken", 0.4, 1, 3) } },
@@ -735,7 +735,7 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   }
 }
 
-const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter", "combust", "stoke", "impact", "execute", "charm", "move"])
+const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter", "combust", "stoke", "impact", "execute", "charm"])
 
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))

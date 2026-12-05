@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.5.5",
+    "date": "2026-12-05",
+    "fr": [
+      "Les cartes qui donnent un déplacement sont maintenant épiques, coûtent 1 et donnent toujours +1 seulement.",
+      "Dans l’intro du boss, l’énigme n’est plus cachée par le bouton « Combattre ! »."
+    ],
+    "en": [
+      "Cards that grant a move are now epic, cost 1 and always grant only +1.",
+      "In the boss intro, the puzzle is no longer hidden behind the \"Fight!\" button."
+    ]
+  },
+  {
     "version": "0.5.4",
     "date": "2026-12-05",
     "fr": [
