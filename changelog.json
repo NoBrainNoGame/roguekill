@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.3.7",
+    "date": "2026-12-05",
+    "fr": ["Chaque lignée a désormais une seule icône : la fiche de lignée montre la version détaillée de l'icône des cartes."],
+    "en": ["Each lineage now has a single icon: the lineage panel shows the detailed version of the card icon."]
+  },
+  {
     "version": "0.3.6",
     "date": "2026-12-05",
     "fr": [

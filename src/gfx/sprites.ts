@@ -908,6 +908,47 @@ const ASPECT_GLYPHS: Record<string, string[]> = {
   frost: ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
 }
 
+const NEUTRAL_GLYPH = ["...#...", "..#.#..", ".#...#.", "#..#..#", ".#...#.", "..#.#..", "...#..."]
+
+function epx(g: string[]): boolean[][] {
+  const h = g.length
+  const w = Math.max(...g.map((r) => r.length))
+  const at = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && g[y][x] === "#"
+  const out = Array.from({ length: h * 2 }, () => Array<boolean>(w * 2).fill(false))
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const p = at(x, y)
+      const a = at(x, y - 1)
+      const b = at(x + 1, y)
+      const c = at(x - 1, y)
+      const d = at(x, y + 1)
+      out[y * 2][x * 2] = c === a && c !== d && a !== b ? a : p
+      out[y * 2][x * 2 + 1] = a === b && a !== c && b !== d ? b : p
+      out[y * 2 + 1][x * 2] = d === c && d !== b && c !== a ? c : p
+      out[y * 2 + 1][x * 2 + 1] = b === d && b !== a && d !== c ? d : p
+    }
+  return out
+}
+
+export function aspectIconTexture(aspect: string): Texture {
+  const g = ASPECT_GLYPHS[aspect] ?? NEUTRAL_GLYPH
+  return cached(`aspicon:${aspect}`, () => {
+    const m = epx(g)
+    const h = m.length
+    const w = m[0].length
+    const on = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && m[y][x]
+    const p = new Pix(w, h)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (!m[y][x]) continue
+        const lit = !on(x, y - 1) || !on(x - 1, y)
+        const shade = !on(x, y + 1) || !on(x + 1, y)
+        p.set(x, y, lit && !shade ? C.PAPER : shade && !lit ? C.DIM : C.ACC)
+      }
+    return outline(p)
+  })
+}
+
 export function aspectTexture(aspect: string, dim = false): Texture | null {
   const g = ASPECT_GLYPHS[aspect]
   if (!g) return null

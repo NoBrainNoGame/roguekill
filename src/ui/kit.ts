@@ -10,7 +10,7 @@ import { gaugeSteps } from "../game/combat"
 import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS } from "../game/text"
 import type { Aspect, Card } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { aspectTexture, cardIcon, cardIconTexture, glyphTexture } from "../gfx/sprites"
+import { aspectIconTexture, aspectTexture, cardIcon, glyphTexture } from "../gfx/sprites"
 
 export const FONT = "VT323"
 export const TITLE_FONT = "Silkscreen"
@@ -387,7 +387,7 @@ export function inspectAspect(aspect: Aspect | "neutral"): void {
   const lang = getLang()
   const d = ASPECT_DESC[aspect][lang].replace(/^[^:]+:\s*/, "")
   const perk = ASPECT_PERK[aspect]?.[lang]
-  inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : [])], { stack: true, icon: cardIconTexture(7, aspect), iconScale: 2 })
+  inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : [])], { stack: true, icon: aspectIconTexture(aspect), iconScale: 2 })
 }
 
 export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; view?: Container; at?: "top" | "bottom"; stack?: boolean; top?: number } = {}): number {
