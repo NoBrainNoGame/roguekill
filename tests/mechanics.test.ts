@@ -896,6 +896,21 @@ describe("new puzzle bosses", () => {
     expect(Object.values(cs.cells).filter((c) => c.t === "void").length).toBeGreaterThan(0)
   })
 
+  it("the devourer never swallows the cell a boss stands on", () => {
+    const { run, cs } = boss("devourer")
+    const b = cs.enemies[0]
+    b.pos = { q: 5, r: 1 }
+    retarget(cs, b)
+    const dv = b.intents.find((i) => i.k === "devour")!
+    if (dv.k !== "devour") throw new Error()
+    b.pos = { ...dv.cells[0] }
+    b.intents = [dv]
+    cs.hand = []
+    endTurn(cs, run)
+    expect(b.hp).toBeGreaterThan(0)
+    expect(cs.cells[key(b.pos)].t).not.toBe("void")
+  })
+
   it("clockmaker rewinds every 3 turns, recovering half of the earlier losses", () => {
     const { run, cs } = boss("clockmaker")
     const b = cs.enemies[0]

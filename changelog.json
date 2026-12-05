@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.7.7",
+    "date": "2026-12-05",
+    "fr": [
+      "Le Dévoreur n'avale plus la case où il se tient après une charge."
+    ],
+    "en": [
+      "The Devourer no longer swallows the cell it stands on after a charge."
+    ]
+  },
+  {
     "version": "0.7.6",
     "date": "2026-12-05",
     "fr": [

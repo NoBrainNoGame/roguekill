@@ -2590,6 +2590,8 @@ function devour(c: Ctx, cells: Hex[]): void {
   for (const h of cells) {
     const cl = cellAt(cs, h)
     if (!cl || cl.t === "void" || solid() <= 1) continue
+    const occ = unitAt(cs, h)
+    if (occ && occ.side === "enemy" && speciesOf(cs, occ)?.tier === "boss") continue
     cl.t = "void"
     delete cl.hp
     eaten.push({ ...h })
