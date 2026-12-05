@@ -180,6 +180,20 @@ describe("new effects", () => {
   })
 })
 
+describe("spikes", () => {
+  it("only hit back melee attackers", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].pos = { q: 3, r: 1 }
+    cs.enemies[0].intents = [{ k: "shoot", dir: 3, dmg: 4, range: 5 }]
+    playCard(cs, run, card([{ k: "spikes", n: 5 }], { kind: "self" }), null)
+    cs.hand = []
+    endTurn(cs, run)
+    expect(cs.hero.hp).toBeLessThan(40)
+    expect(cs.enemies[0].hp).toBe(20)
+  })
+})
+
 describe("new lineages", () => {
   it("tide: water adds damage and makes pushes slide further", () => {
     const run = setup()

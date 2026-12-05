@@ -517,7 +517,7 @@ function applyRelicInner(c: Ctx, r: Relic, n: number, source?: Unit): void {
       if (c.cs.enemies.length) addStatus(c, c.rng.pick(c.cs.enemies), "fracture", n)
       break
     case "thorns":
-      if (source && source.hp > 0 && source !== hero) damage(c, source, n, { kind: "normal" })
+      if (source && source.hp > 0 && source !== hero && dist(source.pos, hero.pos) === 1) damage(c, source, n, { kind: "normal" })
       break
     case "empower":
       gainPower(c, n)
@@ -782,7 +782,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   }
   if (target.illusion && n > 0) target.hp = 0
   if (target === c.cs.hero && src.unit && src.unit !== target && dealt + blocked > 0 && src.kind === "normal") triggerRelics(c, "damaged", { source: src.unit })
-  if (target === c.cs.hero && c.cs.spikes && src.unit && src.unit.side === "enemy" && src.unit.hp > 0 && src.kind === "normal") damage(c, src.unit, c.cs.spikes, { kind: "normal", label: { fr: "Épines", en: "Spikes" } })
+  if (target === c.cs.hero && c.cs.spikes && src.unit && src.unit.side === "enemy" && src.unit.hp > 0 && src.kind === "normal" && dist(src.unit.pos, target.pos) === 1) damage(c, src.unit, c.cs.spikes, { kind: "normal", label: { fr: "Épines", en: "Spikes" } })
   const after = () => {
     if (src.el === "shock" && target.side === "enemy" && !c.reacting && target.hp > 0) shockReactions(c, target)
     if (target !== c.cs.hero && src.kind === "normal" && !src.unit?.illusion && hasTrait(c.cs, target, "thorns") && src.unit === c.cs.hero && dist(target.pos, c.cs.hero.pos) === 1) {
