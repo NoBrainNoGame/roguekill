@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.3.6",
+    "date": "2026-12-05",
+    "fr": [
+      "Choix du héros : le passif, le consommable et le deck gardent une taille fixe pendant le tirage.",
+      "Écran des déblocages : les encarts ne trahissent plus le pack ou l'aspect obtenu."
+    ],
+    "en": [
+      "Hero pick: passive, consumable and deck keep a fixed size while rolling.",
+      "Unlock screen: boxes no longer give away the pack or aspect you got."
+    ]
+  },
+  {
     "version": "0.3.5",
     "date": "2026-12-05",
     "fr": [
