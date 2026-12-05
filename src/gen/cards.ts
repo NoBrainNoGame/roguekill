@@ -163,7 +163,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   zap: 2.1,
   discharge: 3,
   acid: 1.6,
-  vanish: 1.6,
+  vanish: 2.2,
   ambush: 1.3,
   resonance: 1.2,
   chord: 1.15,
