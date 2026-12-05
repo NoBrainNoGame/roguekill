@@ -724,7 +724,118 @@ export class CombatScene extends Scene {
     audio.setDoom(on)
   }
 
+  private clock: { c: Container; face: Graphics; hand: Graphics } | null = null
+
+  private buildClock(): Container {
+    const cs = this.cs
+    const every = retargetEvery(cs)
+    const c = new Container()
+    c.position.set(121, 22)
+    const hit = new Graphics()
+    hit.rect(-21, -20, 42, 40).fill({ color: INK, alpha: 0.001 })
+    const face = new Graphics()
+    const hand = new Graphics()
+    c.addChild(hit, face, hand)
+    this.clock = { c, face, hand }
+    this.paintClock(timing(cs))
+    press(c, {
+      tap: () => {
+        const step = timing(cs)
+        inspect(getLang() === "fr" ? "Timing" : "Timing", [
+          {
+            text:
+              getLang() === "fr"
+                ? `Jauge de timing : ${step}/${every}. Elle gagne un cran au début de ton tour, à la fin de chaque tour ennemi et avec les cartes à horloge. Pleine, c'est le timeout : les ennemis réajustent leurs attaques sur ta position et la jauge se vide.`
+                : `Timing gauge: ${step}/${every}. It gains a notch at the start of your turn, at the end of every enemy turn and with clock cards. When full, it times out: enemies re-aim their attacks at your position and the gauge empties.`,
+            color: palette.accent,
+          },
+        ])
+      },
+    })
+    return c
+  }
+
+  private paintClock(step: number, flash = -1, all = false): void {
+    const k = this.clock
+    if (!k || k.c.destroyed) return
+    const every = retargetEvery(this.cs)
+    const { face, hand } = k
+    face.clear()
+    face.rect(-3, -22, 6, 3).fill({ color: PAPER })
+    face.rect(-1, -20, 2, 2).fill({ color: PAPER })
+    face.circle(0, 0, 18).fill({ color: INK }).stroke({ color: PAPER, width: 2 })
+    const gap = 0.32
+    for (let i = 0; i < every; i++) {
+      const a0 = -Math.PI / 2 + (i / every) * Math.PI * 2 + gap / 2
+      const a1 = -Math.PI / 2 + ((i + 1) / every) * Math.PI * 2 - gap / 2
+      const color = all || i === flash ? PAPER : i < step ? palette.accent : SHADOW
+      face.moveTo(Math.cos(a0) * 9, Math.sin(a0) * 9).arc(0, 0, 14, a0, a1).arc(0, 0, 9, a1, a0, true).closePath().fill({ color })
+    }
+    hand.clear()
+    hand.moveTo(0, 0).lineTo(0, -12).stroke({ color: PAPER, width: 2 })
+    hand.circle(0, 0, 2.5).fill({ color: PAPER })
+    hand.rotation = (step / every) * Math.PI * 2
+  }
+
+  private clockGauge(n: number): void {
+    const k = this.clock
+    if (!k || k.c.destroyed) return
+    const every = retargetEvery(this.cs)
+    this.paintClock(n, n - 1)
+    const from = ((n - 1) / every) * Math.PI * 2
+    const to = (n / every) * Math.PI * 2
+    this.spawn(
+      new Sequence([
+        tween(220, (e) => {
+          if (k.c.destroyed) return
+          const pop = Math.sin(e * Math.PI)
+          k.c.scale.set(1 + 0.22 * pop)
+          k.hand.rotation = from + (to - from) * (1 - Math.pow(1 - e, 3)) + 0.12 * pop
+        }),
+        safeLambda(() => this.paintClock(n)),
+      ]),
+    )
+  }
+
+  private clockTimeout(): void {
+    const k = this.clock
+    if (!k || k.c.destroyed) return
+    this.paintClock(retargetEvery(this.cs), -1, true)
+    const r0 = k.hand.rotation
+    this.spawn(
+      new Sequence([
+        tween(420, (e) => {
+          if (k.c.destroyed) return
+          const pop = Math.sin(e * Math.PI)
+          k.c.scale.set(1 + 0.4 * pop)
+          k.c.rotation = Math.sin(e * Math.PI * 6) * 0.18 * (1 - e)
+          k.hand.rotation = r0 + e * Math.PI * 2
+        }),
+        safeLambda(() => {
+          if (k.c.destroyed) return
+          k.c.rotation = 0
+          this.paintClock(0)
+        }),
+      ]),
+    )
+  }
+
   private clockTick(tac: boolean): void {
+    const k = this.clock
+    if (k && !k.c.destroyed) {
+      const every = retargetEvery(this.cs)
+      const step = timing(this.cs)
+      this.paintClock(step, tac ? -1 : Math.min(every - 1, step), false)
+      this.spawn(
+        tween(260, (e) => {
+          if (k.c.destroyed) return
+          const pop = Math.sin(e * Math.PI)
+          k.c.scale.set(1 + 0.12 * pop)
+          k.c.rotation = (tac ? -1 : 1) * 0.1 * pop
+          if (e >= 1) this.paintClock(timing(this.cs))
+        }),
+      )
+    }
     const sel = this.selected
     if (!sel) return
     const cv = this.cardViews.get(sel.uid)
@@ -1216,7 +1327,7 @@ export class CombatScene extends Scene {
       return
     }
     const en = new Container()
-    en.addChild(box(54, 40, { border: palette.accent, fill: palette.accentDim }))
+    en.addChild(box(50, 40, { border: palette.accent, fill: palette.accentDim }))
     const eg = glyph("energy", "paper", 2)
     eg.position.set(7, 20)
     en.addChild(eg)
@@ -1227,45 +1338,33 @@ export class CombatScene extends Scene {
     press(en, { tap: () => inspect(t("energy"), [getLang() === "fr" ? "Chaque carte coûte de l'énergie. Elle revient à chaque tour. Tu as aussi 1 déplacement d'une case par tour : touche une case adjacente en pointillés." : "Each card costs energy. It refills every turn. You also get 1 one-cell move per turn: tap a dotted adjacent cell."]) })
     this.bar.addChild(en)
     const mv = new Container()
-    const every = retargetEvery(cs)
-    const step = (cs.moveCount ?? 0) % every
-    mv.addChild(box(50, 40, { border: cs.freeMoves > 0 ? PAPER : SHADOW }))
+    mv.addChild(box(34, 40, { border: cs.freeMoves > 0 ? PAPER : SHADOW }))
     const bg = glyph("boot", cs.freeMoves > 0 ? "paper" : "ink", 2)
-    bg.position.set(7, 17)
+    bg.position.set(4, 20)
     mv.addChild(bg)
     const mt = txt(String(cs.freeMoves), { size: 19, ay: 0.5, color: cs.freeMoves > 0 ? PAPER : 0x6a6a6a })
-    mt.position.set(24, 16)
+    mt.position.set(20, 19)
     mv.addChild(mt)
-    const gauge = new Graphics()
-    const segW = (50 - 10 - (every - 1) * 3) / every
-    for (let i = 0; i < every; i++) gauge.rect(5 + i * (segW + 3), 31, segW, 4).fill({ color: i < step ? palette.accent : SHADOW })
-    mv.addChild(gauge)
-    mv.position.set(66, 2)
+    mv.position.set(62, 2)
     press(mv, {
       tap: () =>
         inspect(t("moves"), [
           getLang() === "fr"
             ? `Déplacements restants : ${cs.freeMoves}. Touche une case adjacente en pointillés pour bouger.`
             : `Moves left: ${cs.freeMoves}. Tap a dotted adjacent cell to move.`,
-          {
-            text:
-              getLang() === "fr"
-                ? `Jauge de timing : ${step}/${every}. Elle gagne une case à la fin de chaque tour ennemi et à chaque déplacement par carte. Pleine, les ennemis réajustent leurs attaques sur ta nouvelle position et elle se vide.`
-                : `Timing gauge: ${step}/${every}. It gains one cell at the end of every enemy turn and with every card move. When full, enemies re-aim their attacks at your new position and it empties.`,
-            color: palette.accent,
-          },
         ]),
     })
     this.bar.addChild(mv)
+    this.bar.addChild(this.buildClock())
     const piles = new Container()
-    piles.addChild(box(54, 40, { border: SHADOW }))
+    piles.addChild(box(46, 40, { border: SHADOW }))
     const dg = glyph("deck", "paper", 2)
-    dg.position.set(7, 20)
+    dg.position.set(4, 20)
     piles.addChild(dg)
     const pt = txt(`${cs.draw.length}·${cs.discard.length}`, { size: 16, ay: 0.5 })
-    pt.position.set(20, 19)
+    pt.position.set(17, 19)
     piles.addChild(pt)
-    piles.position.set(120, 2)
+    piles.position.set(146, 2)
     press(piles, {
       tap: () => {
         const sorted = (list: Card[]) => [...list].sort((x, y) => cardArchetype(x, getLang()).localeCompare(cardArchetype(y, getLang())) || x.cost - y.cost)
@@ -1278,16 +1377,16 @@ export class CombatScene extends Scene {
     this.bar.addChild(piles)
     const eye = new Container()
     const on = G.settings.showStats !== false
-    eye.addChild(box(30, 40, { border: on ? PAPER : SHADOW, fill: on ? INK : INK }))
+    eye.addChild(box(26, 40, { border: on ? PAPER : SHADOW, fill: INK }))
     const eg2 = sprite(glyphTexture("eye", on ? "paper" : "ink"), 3)
-    eg2.position.set(15, 20)
+    eg2.position.set(13, 20)
     eye.addChild(eg2)
     if (!on) {
       const slash = new Graphics()
-      slash.moveTo(5, 32).lineTo(25, 8).stroke({ color: SHADOW + 0x333333, width: 2 })
+      slash.moveTo(4, 32).lineTo(22, 8).stroke({ color: SHADOW + 0x333333, width: 2 })
       eye.addChild(slash)
     }
-    eye.position.set(178, 2)
+    eye.position.set(196, 2)
     press(eye, {
       tap: () => {
         G.settings.showStats = !on
@@ -1301,22 +1400,22 @@ export class CombatScene extends Scene {
     this.bar.addChild(eye)
     const reset = new Container()
     const canReset = cs.resetAvailable && cs.turn >= 1
-    reset.addChild(box(30, 40, { border: canReset ? PAPER : SHADOW }))
+    reset.addChild(box(26, 40, { border: canReset ? PAPER : SHADOW }))
     const rg = sprite(glyphTexture("reset", canReset ? "paper" : "ink"), 3)
-    rg.position.set(15, 20)
+    rg.position.set(13, 20)
     reset.addChild(rg)
-    reset.position.set(214, 2)
+    reset.position.set(225, 2)
     press(reset, {
       tap: () => this.doReset(),
       long: () => inspect(t("reset"), [canReset ? (getLang() === "fr" ? "Restaure le début de ce tour. Une seule fois par combat." : "Restores the start of this turn. Once per combat.") : t("resetUsed")]),
     })
     this.bar.addChild(reset)
     const log = new Container()
-    log.addChild(box(30, 40, { border: PAPER }))
+    log.addChild(box(26, 40, { border: PAPER }))
     const lg = sprite(glyphTexture("book", "paper"), 3)
-    lg.position.set(15, 20)
+    lg.position.set(13, 20)
     log.addChild(lg)
-    log.position.set(250, 2)
+    log.position.set(254, 2)
     press(log, {
       tap: () => (audio.play("ui"), showCombatLog(cs.log ?? [])),
       long: () => inspect(t("combatLog"), [getLang() === "fr" ? "Ouvre le journal complet du combat." : "Opens the full combat log."]),
@@ -1582,7 +1681,7 @@ export class CombatScene extends Scene {
   }
 
   private pileCenter(): { x: number; y: number } {
-    return { x: 76 + 35 - CARD_W / 2, y: this.barY + 22 - this.cardH / 2 }
+    return { x: 169 - CARD_W / 2, y: this.barY + 22 - this.cardH / 2 }
   }
 
   private animDraw(cv: Container, order: number): void {
@@ -2749,9 +2848,9 @@ export class CombatScene extends Scene {
           triggerGlitch(0.8, 300)
         })
       case "gauge":
-        return safeLambda(() => audio.play("tick"))
+        return safeLambda(() => (audio.play("tick"), this.clockGauge(e.n)))
       case "timeout":
-        return new Sequence([safeLambda(() => audio.play("timeout")), new Wait(90)])
+        return new Sequence([safeLambda(() => (audio.play("timeout"), this.clockTimeout())), new Wait(90)])
     }
   }
 

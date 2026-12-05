@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.8.0",
+    "date": "2026-12-05",
+    "fr": [
+      "Le timing a sa propre horloge, séparée des déplacements.",
+      "L'horloge s'anime à chaque cran, à chaque timeout et pendant le tic-tac."
+    ],
+    "en": [
+      "Timing has its own clock, separate from moves.",
+      "The clock animates on each notch, each timeout and during the ticking."
+    ]
+  },
+  {
     "version": "0.7.7",
     "date": "2026-12-05",
     "fr": [
