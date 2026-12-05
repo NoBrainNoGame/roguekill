@@ -86,6 +86,7 @@ export function safeArea(): { top: number; right: number; bottom: number; left: 
 
 let frameMask: Graphics | null = null
 export const gameFrame = new Rectangle()
+export const sceneFrame = new Rectangle()
 
 export function applyLayout(): void {
   const vw = window.innerWidth
@@ -106,6 +107,10 @@ export function applyLayout(): void {
   gameFrame.y = 0
   gameFrame.width = Math.ceil(W * scale)
   gameFrame.height = vh
+  sceneFrame.x = 0
+  sceneFrame.y = -G.world.y / scale
+  sceneFrame.width = W
+  sceneFrame.height = vh / scale
   frameMask?.clear().rect(gameFrame.x, gameFrame.y, gameFrame.width, gameFrame.height).fill({ color: 0xffffff })
 }
 

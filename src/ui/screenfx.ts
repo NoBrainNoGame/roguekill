@@ -2,7 +2,7 @@ import { Container, Filter, GlProgram, Graphics } from "pixi.js"
 import { audio } from "../engine/audio"
 import { getLang } from "../engine/i18n"
 import { G, W } from "../engine/services"
-import { gameFrame } from "../engine/pixi"
+import { sceneFrame } from "../engine/pixi"
 import { txt } from "./kit"
 import { palette } from "../gfx/palette"
 
@@ -400,7 +400,7 @@ function ensureTicker(): void {
     tickWave(now)
     tickGhost(now)
     const any = prismOn || scanOn || waveOn || ghostOn
-    if (any && G.scenes.filterArea !== gameFrame) G.scenes.filterArea = gameFrame
+    if (any && G.scenes.filterArea !== sceneFrame) G.scenes.filterArea = sceneFrame
     else if (!any && G.scenes.filterArea) G.scenes.filterArea = undefined as unknown as typeof G.scenes.filterArea
   })
 }

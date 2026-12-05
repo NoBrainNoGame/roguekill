@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.3",
+    "date": "2026-12-05",
+    "fr": [
+      "Fini l'écran noir pendant les effets arc-en-ciel (ouverture de coffre, victoire) sur écran large."
+    ],
+    "en": [
+      "No more black screen during rainbow effects (chest opening, victory) on wide screens."
+    ]
+  },
+  {
     "version": "0.3.2",
     "date": "2026-12-05",
     "fr": [
