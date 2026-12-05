@@ -947,9 +947,7 @@ export class RewardScene extends MapScene {
       }
     }
     press(chest, { tap: open })
-    const next = button(t("next"), 200, 46, open, { accent: true })
-    next.position.set(W / 2 - 100, G.H - 62)
-    this.root.addChild(next)
+    press(hint, { tap: open })
   }
 
   build(): void {

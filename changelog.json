@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.2",
+    "date": "2026-12-05",
+    "fr": [
+      "Le bouton inutile sous le coffre de butin disparaît : touche le coffre pour l'ouvrir."
+    ],
+    "en": [
+      "The useless button under the loot chest is gone: tap the chest to open it."
+    ]
+  },
+  {
     "version": "0.3.1",
     "date": "2026-12-05",
     "fr": [
