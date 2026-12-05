@@ -1,5 +1,5 @@
 import { Composite, Lambda, Signal, Tween, type Chip, easeOutQuad } from "@ghom/booyah"
-import { Application, Container, Filter, type FederatedPointerEvent, GlProgram, Rectangle, TextureStyle } from "pixi.js"
+import { Application, Container, Filter, type FederatedPointerEvent, GlProgram, Graphics, Rectangle, TextureStyle } from "pixi.js"
 import { INK } from "../gfx/palette"
 import { setGhostFx, setRainbow, setScan } from "../ui/screenfx"
 import { audio } from "./audio"
@@ -60,7 +60,9 @@ export async function initApp(): Promise<void> {
   G.scenes = new Container()
   G.overlay = new Container()
   G.world.addChild(G.scenes, G.overlay)
-  app.stage.addChild(G.world)
+  frameMask = new Graphics()
+  app.stage.addChild(G.world, frameMask)
+  G.world.mask = frameMask
   app.stage.eventMode = "static"
   applyLayout()
   try {
@@ -82,6 +84,9 @@ export function safeArea(): { top: number; right: number; bottom: number; left: 
   return { top: n(cs.paddingTop), right: n(cs.paddingRight), bottom: n(cs.paddingBottom), left: n(cs.paddingLeft) }
 }
 
+let frameMask: Graphics | null = null
+export const gameFrame = new Rectangle()
+
 export function applyLayout(): void {
   const vw = window.innerWidth
   const vh = window.innerHeight
@@ -97,6 +102,11 @@ export function applyLayout(): void {
   G.world.y = Math.floor(top)
   G.textRes = Math.min(4, Math.max(1, (window.devicePixelRatio || 1) * scale))
   G.app.stage.hitArea = new Rectangle(0, 0, vw, vh)
+  gameFrame.x = G.world.x
+  gameFrame.y = 0
+  gameFrame.width = Math.ceil(W * scale)
+  gameFrame.height = vh
+  frameMask?.clear().rect(gameFrame.x, gameFrame.y, gameFrame.width, gameFrame.height).fill({ color: 0xffffff })
 }
 
 export function triggerGlitch(amount: number, ms: number): void {
