@@ -2099,8 +2099,10 @@ export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
       const { path, hit } = chargePath(cs, u, it.dir, it.range)
       return { cells: hit ? [hit] : [], path, dmg: it.dmg }
     }
-    case "curse":
-      return { cells: [curseTarget(cs, it).pos], path: [], dmg: it.dmg, tracking: true }
+    case "curse": {
+      const t = curseTarget(cs, it)
+      return { cells: t !== cs.hero || lineOfSight(cs, u.pos, t.pos) ? [t.pos] : [], path: [], dmg: it.dmg, tracking: true }
+    }
     case "explode":
       return { cells: neighbors(u.pos).filter((h) => cellAt(cs, h)), path: [], dmg: it.dmg }
     case "hook": {
@@ -2217,6 +2219,10 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       if (cs.hero.hp <= 0) break
       if (it.target?.startsWith("e") && !cs.enemies.some((x) => x.id === it.target && x.hp > 0)) break
       const tgt = curseTarget(cs, it)
+      if (tgt === cs.hero && !lineOfSight(cs, u.pos, tgt.pos)) {
+        c.ev.push({ t: "text", at: u.pos, text: { fr: "Hors de vue", en: "Out of sight" } })
+        break
+      }
       c.ev.push({ t: "curse", id: u.id, to: tgt.id })
       if (it.dmg > 0) damage(c, tgt, it.dmg, { kind: "normal", unit: u })
       if (it.status && it.n && !u.illusion && tgt.hp > 0) addStatus(c, tgt, it.status, it.n)
@@ -2387,11 +2393,12 @@ function bossGuard(c: Ctx, boss: Unit, mech: BossMech, n: number, src: DmgSource
   if (src.kind === "fall" || src.kind === "self") return n
   switch (mech) {
     case "cores":
-      if (cs.enemies.some((e) => e.core && e.hp > 0)) {
-        c.ev.push({ t: "text", at: boss.pos, text: { fr: "Invulnérable", en: "Invulnerable" } })
-        return 0
+      {
+        const live = cs.enemies.filter((e) => e.core && e.hp > 0).length
+        if (!live) return n
+        c.ev.push({ t: "text", at: boss.pos, text: { fr: `Noyaux −${live * 30}%`, en: `Cores −${live * 30}%` } })
+        return Math.floor(n * Math.max(0.1, 1 - 0.3 * live))
       }
-      return n
     case "mirror":
       if (src.unit !== cs.hero || src.indirect || src.kind !== "normal" || c.enemyTurn) return mirrorReflecting(cs) ? n : Math.ceil(n * 1.5)
       if (mirrorReflecting(cs)) {
@@ -2578,7 +2585,7 @@ function bossTurnStart(c: Ctx): void {
     if (mech === "clockmaker" && u.hist && cs.turn % 3 === 0 && u.hist.length >= 3) {
       const back = u.hist[u.hist.length - 3]
       const thisTurn = Math.max(0, u.hist[u.hist.length - 1] - u.hp)
-      const to = Math.min(u.maxHp, Math.max(u.hp, back - thisTurn))
+      const to = Math.min(u.maxHp, Math.max(u.hp, u.hp + Math.floor((back - thisTurn - u.hp) / 2)))
       if (to > u.hp) {
         const gain = to - u.hp
         u.hp = to
@@ -3139,7 +3146,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
     if (sp.tier === "boss") {
       if ((u.stunGuard ?? 0) > 0) u.stunGuard! -= 1
       if (foes(cs).length === 1) {
-        u.fury = (u.fury ?? 0) + 1
+        u.fury = Math.min(2, (u.fury ?? 0) + 1)
         clog(c, "bad", (l) => (l === "fr" ? `${unitName(cs, u, l)} est seul et enrage : attaques +${u.fury}.` : `${unitName(cs, u, l)} is alone and rages: attacks +${u.fury}.`))
       }
     }
@@ -3238,7 +3245,7 @@ function startPlayerTurn(c: Ctx): void {
   const handSize = Math.max(2, HAND_BASE + c.mods.handSize + (cellAt(cs, cs.hero.pos)?.t === "sanctum" ? 1 : 0) + (cs.bonusDraw ?? 0))
   cs.bonusDraw = 0
   drawCards(c, Math.max(0, handSize - cs.hand.length))
-  const rage = rageBonus(cs.turn, cs.depth)
+  const rage = rageBonus(cs.turn, cs.depth, cs.enemies.some((e) => cs.species[e.species!]?.tier === "boss"))
   if (rage > 0 && cs.enemies.length) {
     c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `Rage du vide : ennemis +${rage}`, en: `Void rage: enemies +${rage}` } })
     clog(c, "bad", (l) => (l === "fr" ? `Rage du vide : toutes les attaques ennemies +${rage}.` : `Void rage: all enemy attacks +${rage}.`))
@@ -3281,7 +3288,7 @@ export function buildEncounter(run: RunState, kind: CombatState["kind"], rng: Rn
   const d = run.depth ?? 0
   const extra = threatTraits(run.relics) + (d >= 4 ? 1 : 0)
   return buildEncounterBase(run, kind, rng).map((s0) => {
-    let s = s0.tier === "elite" || s0.tier === "boss" ? withExtraTraits(rng, s0, extra, run.unlocked) : s0
+    let s = s0.tier === "elite" ? withExtraTraits(rng, s0, extra, run.unlocked) : s0
     if (d >= 3 || d >= 8) s = { ...s, hp: d >= 3 ? Math.round(s.hp * 1.1) : s.hp, dmg: s.dmg + (d >= 8 ? 1 : 0) }
     return s
   })

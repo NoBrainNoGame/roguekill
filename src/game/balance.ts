@@ -3,8 +3,8 @@ export const MAX_DECK = 20
 export const BALANCE = {
   enemyHpActGrowth: 0.55,
   enemyDmgPerAct: 2,
-  bossHp: [0, 118, 175, 250],
-  bossDmgBonus: 4,
+  bossHp: [0, 105, 158, 225],
+  bossDmgBonus: 3,
   bossStunGuard: 3,
   seedBloom: 4,
   seedGrowth: 3,
@@ -19,8 +19,8 @@ export const BALANCE = {
   mineDmg: 5,
   pulsarDmg: 4,
   devourFall: 10,
-  bossPhase2Minions: 2,
-  bossCarapace: [0, 4, 6, 8],
+  bossPhase2Minions: 1,
+  bossCarapace: [0, 0, 2, 4],
   eliteHpMult: 2.1,
   eliteHpPerAct: 6,
   eliteDmgBonus: 3,
@@ -30,6 +30,7 @@ export const BALANCE = {
   maxEncounter: 6,
   bossMinions: [0, 1, 2, 2],
   rageStartTurn: 6,
+  bossRageDelay: 3,
   heroHp: [38, 48] as [number, number],
   restHeal: 0.25,
   bossHeal: 0.2,
@@ -40,8 +41,8 @@ export const BALANCE = {
   crystalHp: 6,
 }
 
-export function rageBonus(turn: number, depth = 0): number {
-  return Math.max(0, turn - ((depth >= 7 ? 4 : BALANCE.rageStartTurn) - 2))
+export function rageBonus(turn: number, depth = 0, boss = false): number {
+  return Math.max(0, turn - ((depth >= 7 ? 4 : BALANCE.rageStartTurn) + (boss ? BALANCE.bossRageDelay : 0) - 2))
 }
 
 export function relicCount(relics: unknown[]): number {

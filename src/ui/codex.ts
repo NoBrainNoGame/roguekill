@@ -355,7 +355,7 @@ const INTENTS: { icon: string; label: Loc }[] = [
   { icon: "shoot", label: { fr: "Tir en ligne droite", en: "Straight shot" } },
   { icon: "lob", label: { fr: "Bombardement de zone", en: "Area shelling" } },
   { icon: "charge", label: { fr: "Charge", en: "Charge" } },
-  { icon: "curse", label: { fr: "Malédiction inesquivable", en: "Unavoidable curse" } },
+  { icon: "curse", label: { fr: "Malédiction (ligne de vue)", en: "Curse (line of sight)" } },
   { icon: "summon", label: { fr: "Invocation", en: "Summon" } },
   { icon: "guard", label: { fr: "Protège ses alliés", en: "Shields allies" } },
   { icon: "veiled", label: { fr: "Intention cachée", en: "Hidden intent" } },

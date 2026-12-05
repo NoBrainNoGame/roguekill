@@ -335,6 +335,7 @@ describe("bosses", () => {
     const run = setup()
     const cs = run.combat!
     cs.species.t.tier = "boss"
+    run.act = 2
     playCard(cs, run, card([{ k: "stun" }], { kind: "ranged", range: 3, needsEnemy: true }), { q: 1, r: 1 })
     expect(cs.enemies[0].stun).toBe(1)
     cs.hand = []
@@ -591,7 +592,7 @@ describe("puzzle bosses", () => {
     return { run, cs }
   }
 
-  it("cores: invulnerable until every core is broken; a broken core stuns and hurts", () => {
+  it("cores: each live core cuts damage by 30%; a broken core stuns and hurts", () => {
     const { run, cs } = boss("cores")
     const core = enemy("c1", 1, 0)
     core.core = true
@@ -600,13 +601,13 @@ describe("puzzle bosses", () => {
     core.hp = core.maxHp = 5
     cs.enemies.push(core)
     playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
-    expect(cs.enemies[0].hp).toBe(20)
+    expect(cs.enemies[0].hp).toBe(16)
     playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 0 })
     expect(cs.enemies.length).toBe(1)
     expect(cs.enemies[0].stun).toBe(1)
-    expect(cs.enemies[0].hp).toBe(17)
+    expect(cs.enemies[0].hp).toBe(13)
     playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
-    expect(cs.enemies[0].hp).toBe(11)
+    expect(cs.enemies[0].hp).toBe(7)
   })
 
   it("mirror: direct hits come back on reflect turns, indirect damage passes", () => {
@@ -864,7 +865,7 @@ describe("new puzzle bosses", () => {
     expect(Object.values(cs.cells).filter((c) => c.t === "void").length).toBeGreaterThan(0)
   })
 
-  it("clockmaker rewinds every 3 turns, keeping only the last turn's damage", () => {
+  it("clockmaker rewinds every 3 turns, recovering half of the earlier losses", () => {
     const { run, cs } = boss("clockmaker")
     const b = cs.enemies[0]
     b.hp = b.maxHp = 100
@@ -874,7 +875,7 @@ describe("new puzzle bosses", () => {
     cs.hand = []
     b.intents = [{ k: "idle" }]
     endTurn(cs, run)
-    expect(b.hp).toBe(90)
+    expect(b.hp).toBe(70)
   })
 
   it("swarm fragments grow when one dies alone; twins share HP and the struck one is dazed", () => {

@@ -3,6 +3,8 @@ import { type Hex, axisDir, dirTo, dist, eq, key, mod6, neighbor, neighbors, spi
 import type { Rng } from "../engine/rng"
 import { canStand, cellAt, dangerMap, hasTrait, isBlockingTerrain, speciesOf, unitAt } from "./combat"
 import { rageBonus } from "./balance"
+
+const bossFight = (cs: CombatState) => cs.enemies.some((e) => cs.species[e.species!]?.tier === "boss")
 import type { Behavior, CombatState, Intent, Species, Unit } from "./types"
 
 export interface Plan {
@@ -124,7 +126,7 @@ function preferredDist(b: Behavior, sp: Species): number {
 }
 
 function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex, hero: Hex, phase2: boolean): Intent {
-  const dmg = sp.dmg + (phase2 ? 2 : 0) + (u.fury ?? 0) + rageBonus(cs.turn + 1, cs.depth) + (sp.traits.includes("berserk") && u.hp <= u.maxHp / 2 ? 3 : 0)
+  const dmg = sp.dmg + (phase2 ? 2 : 0) + (u.fury ?? 0) + rageBonus(cs.turn + 1, cs.depth, bossFight(cs)) + (sp.traits.includes("berserk") && u.hp <= u.maxHp / 2 ? 3 : 0)
   const can = canAttackFrom(cs, sp, b, c, hero, u)
   switch (b) {
     case "brute":
@@ -139,7 +141,7 @@ function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex,
     }
     case "hexer": {
       const status = sp.sprite % 2 === 0 ? "burn" : "fracture"
-      return { k: "curse", dmg: Math.max(1, dmg), status, n: sp.tier === "boss" ? 3 : 2 }
+      return { k: "curse", dmg: Math.max(1, dmg), status, n: 2 }
     }
     case "summoner":
       if ((u.summonCd ?? 0) <= 0 && cs.enemies.length < 6) return { k: "summon" }
@@ -264,7 +266,7 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
       .sort((a, b) => field.get(key(a))! - field.get(key(b))!)[0]
     if (wall) {
       facing = dirTo(dest, wall)
-      intents = [{ k: "strike", dir: facing, dmg: sp.dmg + rageBonus(cs.turn + 1, cs.depth) }]
+      intents = [{ k: "strike", dir: facing, dmg: sp.dmg + rageBonus(cs.turn + 1, cs.depth, bossFight(cs)) }]
     }
   }
   return { path: best, intents, facing }
@@ -322,11 +324,11 @@ function lighthouseBeam(cs: CombatState, from: Hex, d0: number): Hex[] {
 }
 
 function bossExtras(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit): Intent[] {
-  const dmg = sp.dmg + 3 + rageBonus(cs.turn + 1, cs.depth) + (u.phase2 ? 2 : 0) + (u.fury ?? 0)
+  const dmg = sp.dmg + 1 + rageBonus(cs.turn + 1, cs.depth, bossFight(cs)) + (u.phase2 ? 2 : 0) + (u.fury ?? 0)
   const inBoard = (h: Hex) => !!cellAt(cs, h)
   switch (sp.mech) {
     case "devourer": {
-      const out: Intent[] = [{ k: "zone", pattern: "maw", cells: neighbors(at).filter(inBoard), dmg: sp.dmg * 2 + 6 + (u.fury ?? 0) }]
+      const out: Intent[] = [{ k: "zone", pattern: "maw", cells: neighbors(at).filter(inBoard), dmg: sp.dmg + 4 + (u.fury ?? 0) }]
       const cells = devourPlan(cs, at)
       if (cells.length) out.push({ k: "devour", cells })
       return out
@@ -335,9 +337,10 @@ function bossExtras(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit
       return [{ k: "rewind", n: 3 - (cs.turn % 3) }]
     case "lighthouse": {
       const d = mod6(cs.turn + (u.beam ?? 0) + (u.id.charCodeAt(1) ?? 0))
-      return [{ k: "zone", pattern: "beam", cells: [...lighthouseBeam(cs, at, d), ...lighthouseBeam(cs, at, mod6(d + 3))], dmg: dmg + 3 }]
+      return [{ k: "zone", pattern: "beam", cells: [...lighthouseBeam(cs, at, d), ...lighthouseBeam(cs, at, mod6(d + 3))], dmg }]
     }
     case "runekeeper":
+      if (!u.phase2 && cs.turn % 2 === 1) return []
       return [{ k: "zone", pattern: "area", cells: spiral(target.pos, 2).filter(inBoard), dmg }]
     default:
       return []
@@ -345,7 +348,7 @@ function bossExtras(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit
 }
 
 function bossIntent(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit): Intent | null {
-  const dmg = sp.dmg + 3 + rageBonus(cs.turn + 1, cs.depth) + (u.phase2 ? 2 : 0) + (u.fury ?? 0)
+  const dmg = sp.dmg + 1 + rageBonus(cs.turn + 1, cs.depth, bossFight(cs)) + (u.phase2 ? 2 : 0) + (u.fury ?? 0)
   if (sp.mech === "devourer" || sp.mech === "lighthouse" || sp.mech === "runekeeper" || sp.mech === "swarm" || sp.mech === "twins") return null
   if (sp.mech === "cataclysm") return { k: "cataclysm", n: u.cata ?? 3, dmg: sp.dmg * 2 + 6 }
   if (!u.phase2 && cs.turn % 2 === 1) return null
