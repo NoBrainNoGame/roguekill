@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.5.3",
+    "date": "2026-12-05",
+    "fr": [
+      "Dans la fiche d’une relique, les mots-clés comme « réaction » s’expliquent d’un toucher."
+    ],
+    "en": [
+      "In a relic’s details, keywords like \"reaction\" can be tapped for an explanation."
+    ]
+  },
+  {
     "version": "0.5.2",
     "date": "2026-12-05",
     "fr": [

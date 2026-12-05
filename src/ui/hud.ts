@@ -10,18 +10,21 @@ import { G, W, persist } from "../engine/services"
 import { newMeta, recordRun } from "../game/meta"
 import { computeMods } from "../game/mods"
 import { STEPS_PER_ACT } from "../game/run"
-import { aspectName, mutationText, relicText } from "../game/text"
+import { aspectName, mutationText, relicHelp, relicText } from "../game/text"
 import type { Card, RunState } from "../game/types"
 import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
 import { mutationTexture, potionTexture, relicTex } from "../gfx/sprites"
 import { showVessel } from "./vessel"
 import { showCodex } from "./codex"
 import { showScales } from "./scales"
-import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, hpBar, inspect, inspectAspect, inspectCard, type InspectLine, sprite, txt } from "./kit"
+import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, hpBar, inspect, inspectAspect, inspectCard, type InspectLine, sprite, tip, txt } from "./kit"
 
 export function inspectRelic(r: RunState["relics"][number]): void {
   const lang = getLang()
-  const lines: InspectLine[] = [{ text: relicText(r, lang) }, { text: t(r.rarity), color: 0xa9a59b, size: 15 }]
+  const lines: InspectLine[] = [{ text: relicText(r, lang) }]
+  const help = relicHelp(r)
+  if (help.length) lines.push({ text: "", chips: help.map((h) => tip(h[lang])) })
+  lines.push({ text: t(r.rarity), color: 0xa9a59b, size: 15 })
   const as = r.aspects?.length ? r.aspects : r.aspect ? [r.aspect] : []
   if (as.length) lines.push({ text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: as.map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) })
   inspect(r.name[lang], lines, { icon: relicTex(r), iconScale: 3 })

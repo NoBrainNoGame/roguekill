@@ -219,3 +219,12 @@ describe("hasty move relic", () => {
     expect(cs.freeMoves).toBe(1)
   })
 })
+
+describe("relic keyword help", () => {
+  it("explains the reaction trigger", async () => {
+    const { relicHelp } = await import("../src/game/text")
+    const rel = { uid: "x", name: { fr: "", en: "" }, trigger: "reaction", effect: { k: "block", n: 2 }, rarity: "common", icon: 1, family: "core" } as Relic
+    const help = relicHelp(rel)
+    expect(help.some((h) => h.fr.startsWith("Réaction") && h.en.startsWith("Reaction"))).toBe(true)
+  })
+})

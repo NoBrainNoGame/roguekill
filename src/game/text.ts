@@ -988,3 +988,31 @@ export function cardDiff(a: Card, b: Card, lang: Lang): string[] {
 export function cardTitle(card: Card, lang: Lang): string {
   return `${cardArchetype(card, lang)} · ${cardAspects(card).map((a) => aspectName(a, lang)).join(" + ")}${card.upgraded ? " +" : ""}`
 }
+
+const TRIG_HELP: Record<string, () => Loc> = {
+  reaction: () => {
+    const names = Object.values(REACTION).map((r) => r.name)
+    return L(`Réaction : deux éléments se rencontrent (feu, eau, électricité, cristal, graine…). Par exemple : ${names.map((n) => n.fr).join(", ")}. Touche « Réactions » dans le Codex pour le détail.`, `Reaction: two elements meet (fire, water, electricity, crystal, seed…). For example: ${names.map((n) => n.en).join(", ")}. See "Reactions" in the Codex for details.`)
+  },
+  pulse: () => KEYWORDS.timeout,
+  contagion: () => L("Contagion : à la fin de chaque tour, un ennemi en feu transmet la moitié de sa Brûlure aux ennemis adjacents.", "Contagion: at the end of every turn, a burning enemy passes half its Burn to adjacent enemies."),
+  crystalBreak: () => KEYWORDS.crystal,
+  ghostPlayed: () => KEYWORDS.ghost,
+  exhaust: () => KEYWORDS.exhaust,
+  displaced: () => L("Déplacement forcé : un ennemi est poussé, tiré ou échangé de place par tes cartes.", "Forced move: an enemy is pushed, pulled or swapped by your cards."),
+  terrainMade: () => L("Terrain : chaque case que tes cartes transforment (brasier, eau, cristal, trou noir, graine…).", "Terrain: every cell your cards transform (pyre, water, crystal, black hole, seed…)."),
+  reshuffle: () => L("Remélange : ta pioche est vide et ta défausse est remélangée pour la reformer.", "Reshuffle: your draw pile is empty and your discard pile is shuffled back into it."),
+  zeroCost: () => L("Carte à 0 : tu joues une carte qui coûte 0 Énergie.", "Zero-cost card: you play a card that costs 0 Energy."),
+  burnTick: () => KEYWORDS.burn,
+}
+
+const RELIC_FX_HELP: Record<string, string> = { burnRandom: "burn", burnAll: "burn", fractureAll: "fracture", fractureRandom: "fracture", feast: "feast", empower: "empower" }
+
+export function relicHelp(r: Relic): Loc[] {
+  const out: Loc[] = []
+  const tg = TRIG_HELP[r.trigger]
+  if (tg) out.push(tg())
+  const fx = RELIC_FX_HELP[r.effect.k]
+  if (fx && KEYWORDS[fx] && !out.includes(KEYWORDS[fx])) out.push(KEYWORDS[fx])
+  return out
+}
