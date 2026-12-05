@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.7.3",
+    "date": "2026-12-05",
+    "fr": [
+      "Les cases de déplacement, de portée et de cible prennent la teinte de ta lignée."
+    ],
+    "en": [
+      "Move, range and target tiles now use your lineage's tint."
+    ]
+  },
+  {
     "version": "0.7.2",
     "date": "2026-12-05",
     "fr": [

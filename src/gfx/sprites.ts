@@ -645,19 +645,19 @@ export function overlayTexture(kind: "target" | "danger" | "select" | "path" | "
         const inner = !edge && (!inMask(x - 2, y) || !inMask(x + 2, y) || !inMask(x, y - 2) || !inMask(x, y + 2))
         switch (kind) {
           case "target":
-            if (edge || inner) p.set(x, y, C.MECH)
+            if (edge || inner) p.set(x, y, C.ACC)
             break
           case "move":
-            if (edge) p.set(x, y, (x + y) % 2 === 0 ? C.MECH : 0)
+            if (edge) p.set(x, y, (x + y) % 2 === 0 ? C.ACC : 0)
             break
           case "select":
-            if (edge || inner) p.set(x, y, C.MECH)
+            if (edge || inner) p.set(x, y, C.ACC)
             break
           case "range":
-            if (!edge && (x + y) % 4 === 0 && y % 2 === 0) p.set(x, y, C.MECH)
+            if (!edge && (x + y) % 4 === 0 && y % 2 === 0) p.set(x, y, C.ACC)
             break
           case "affect":
-            if (!edge && (x + y) % 2 === 0) p.set(x, y, C.MECH)
+            if (!edge && (x + y) % 2 === 0) p.set(x, y, C.ACC)
             break
           case "danger":
             if (edge) p.set(x, y, C.PAPER)
