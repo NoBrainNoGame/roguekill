@@ -170,7 +170,7 @@ export function enterDoor(run: RunState, index: number): void {
       break
     case "event":
     case "rift":
-      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys }, d.type === "rift", d.event)
+      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys, lucky: run.aspects.includes("chance") }, d.type === "rift", d.event)
       run.screen = "event"
       {
         const ev = run.event
@@ -518,11 +518,18 @@ export function finishEngraving(run: RunState, card: Card, choiceId: string): vo
   e.choices = []
 }
 
+export function luckOdds(run: { aspects: string[] }, p: number, favorable: boolean): number {
+  if (!run.aspects.includes("chance")) return p
+  return favorable ? Math.min(0.95, p + 0.2) : Math.max(0, p - 0.2)
+}
+
 export function resolveEvent(run: RunState, choiceId: string): Loc | null {
   const e = run.event
   if (!e) return null
   const rng = new Rng(seedFrom(e.seed, choiceId))
   const res = (fr: string, en: string): Loc => ({ fr, en })
+  const good = (p: number) => rng.chance(luckOdds(run, p, true))
+  const bad = (p: number) => rng.chance(luckOdds(run, p, false))
   let out: Loc | null = null
   switch (`${e.tpl}:${choiceId}`) {
     case "altar:card": {
@@ -599,20 +606,20 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "dice:small":
       run.gold -= 25
-      if (rng.chance(0.55)) {
+      if (good(0.55)) {
         run.gold += 60
         out = res("Six et six. Les dents claquent de dépit. (+60 éclats)", "Double six. The teeth chatter in spite. (+60 shards)")
       } else out = res("Les dés te regardent. Tu as perdu. (-25 éclats)", "The dice stare at you. You lost. (-25 shards)")
       break
     case "dice:blood":
       run.hp -= 8
-      if (rng.chance(0.4)) {
+      if (good(0.4)) {
         run.reward = { cards: [], relics: [newRelic(run, rng)], gold: 0 }
         out = res("Gagné. Il te paie avec quelque chose de vivant.", "You win. He pays with something alive.")
       } else out = res("Perdu. Il lèche le dé. (-8 PV)", "Lost. He licks the die. (-8 HP)")
       break
     case "chest:force":
-      if (rng.chance(0.6)) {
+      if (good(0.6)) {
         run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
         out = res("Le couvercle cède.", "The lid gives way.")
       } else {
@@ -621,7 +628,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       }
       break
     case "chest:listen":
-      if (rng.chance(0.7)) {
+      if (good(0.7)) {
         run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
         out = res("Une voix te dit où chercher.", "A voice tells you where to look.")
       } else {
@@ -641,7 +648,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         logUpgrade(run, c, run.deck[i])
         if (k === 0) e.resultCards = [c, run.deck[i]]
       }
-      if (choiceId === "stoke" && rng.chance(0.3) && run.deck.length > MIN_DECK) {
+      if (choiceId === "stoke" && bad(0.3) && run.deck.length > MIN_DECK) {
         const victims = run.deck.filter((c) => !c.upgraded)
         const v = victims.length ? rng.pick(victims) : rng.pick(run.deck)
         logRemove(run, v)
@@ -652,7 +659,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     }
     case "oracle:ask":
       run.gold -= 20
-      if (rng.chance(0.5)) {
+      if (good(0.5)) {
         run.maxHp += 8
         run.hp += 8
         out = res("Elle sourit. Ton corps s'élargit. (+8 PV max)", "She smiles. Your body widens. (+8 max HP)")
@@ -662,7 +669,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       }
       break
     case "oracle:stare":
-      if (rng.chance(0.5)) {
+      if (good(0.5)) {
         run.hp = run.maxHp
         out = res("Les étoiles te recousent. (soin complet)", "The stars stitch you up. (full heal)")
       } else {
@@ -671,7 +678,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       }
       break
     case "nest:crack":
-      if (rng.chance(0.65)) {
+      if (good(0.65)) {
         run.reward = { cards: [], relics: [], gold: 20, consumable: generateConsumable(rng, nextUid(run, "k")) }
         out = res("L'œuf contenait des trésors.", "The egg held treasures.")
       } else {
@@ -680,7 +687,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       }
       break
     case "nest:eat":
-      if (rng.chance(0.5)) {
+      if (good(0.5)) {
         run.hp = Math.min(run.maxHp, run.hp + 15)
         out = res("Étrangement nourrissant. (+15 PV)", "Strangely nourishing. (+15 HP)")
       } else {
@@ -690,7 +697,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "pilgrim:help":
       run.hp -= 6
-      if (rng.chance(0.7)) {
+      if (good(0.7)) {
         run.reward = { cards: rewardCards(run, rng, 3, true, "rare"), relics: [], gold: 0 }
         out = res("Il te bénit et ouvre sa besace.", "He blesses you and opens his satchel.")
       } else out = res("Il meurt quand même. (-6 PV)", "He dies anyway. (-6 HP)")
@@ -698,13 +705,13 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "pilgrim:rob":
       run.gold += 40
       addCorruption(run, 3)
-      if (rng.chance(0.4)) {
+      if (bad(0.4)) {
         run.hp -= 7
         out = res("Il avait encore un couteau. (+40 éclats, -7 PV)", "He still had a knife. (+40 shards, -7 HP)")
       } else out = res("Il ne résiste pas. (+40 éclats)", "He does not resist. (+40 shards)")
       break
     case "rift:enter":
-      if (rng.chance(0.5)) {
+      if (good(0.5)) {
         run.reward = { cards: [], relics: [newRelic(run, rng, "epic")], gold: 0 }
         out = res("Tu reviens avec quelque chose.", "You come back with something.")
       } else {
@@ -823,7 +830,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "wreck:strip":
       addRes(run, "scrap", 4)
       addRes(run, "ash", 2)
-      if (rng.chance(0.3)) {
+      if (bad(0.3)) {
         run.hp -= 6
         out = res("Il se débat dans son sommeil. (+4 Ferraille, +2 Cendre, -6 PV)", "It thrashes in its sleep. (+4 Scrap, +2 Ash, -6 HP)")
       } else out = res("Il se laisse faire. (+4 Ferraille, +2 Cendre)", "It lets you. (+4 Scrap, +2 Ash)")
@@ -860,7 +867,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       out = res("La poussière est tiède comme une main. (+4 Poussière stellaire, +8 PV)", "The dust is warm as a hand. (+4 Stardust, +8 HP)")
       break
     case "comet:ride":
-      if (rng.chance(0.5)) {
+      if (good(0.5)) {
         run.reward = { cards: rewardCards(run, rng, 3, true, "epic"), relics: [], gold: 0 }
         out = res("Tu vois l'autre bout de l'univers, puis tu retombes.", "You see the far end of the universe, then you fall back.")
       } else {
@@ -885,14 +892,14 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "well:coin":
       run.gold -= 15
-      if (rng.chance(0.5)) {
+      if (good(0.5)) {
         const k = rng.pick(CRAFTABLE)
         addKey(run, k)
         out = { fr: `Le puits te renvoie un objet : ${KEYS[k].name.fr}.`, en: `The well throws back an item: ${KEYS[k].name.en}.` }
       } else out = res("Le puits garde tes éclats. (-15 éclats)", "The well keeps your shards. (-15 shards)")
       break
     case "well:descend":
-      if (rng.chance(0.6)) {
+      if (good(0.6)) {
         const [a, b] = rng.shuffle(["scrap", "bone", "ichor", "ash", "dust"] as ResourceId[])
         addRes(run, a, 3)
         addRes(run, b, 2)
@@ -925,7 +932,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       out = res("Tes blessures n'ont jamais eu lieu. Presque. (soin complet, +5 corruption)", "Your wounds never happened. Almost. (full heal, +5 corruption)")
       break
     case "clock:gear":
-      if (rng.chance(0.45)) {
+      if (good(0.45)) {
         run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
         out = res("Le rouage vient. Le balancier ne bouge pas.", "The gear comes loose. The pendulum does not move.")
       } else {
@@ -939,14 +946,14 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "garden:pick":
       run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
-      if (rng.chance(0.35)) {
+      if (bad(0.35)) {
         run.hp -= 5
         out = res("La tige est un éclat de verre. (-5 PV)", "The stem is a shard of glass. (-5 HP)")
       } else out = res("La fleur se détache en chantant.", "The flower comes loose, singing.")
       break
     case "garden:rest":
       run.hp = Math.min(run.maxHp, run.hp + 15)
-      if (rng.chance(0.3)) {
+      if (bad(0.3)) {
         applyMutation(run, generateMutation(rng, nextUid(run, "m")))
         out = res("Une fleur a poussé en toi pendant ton sommeil. (+15 PV)", "A flower grew inside you while you slept. (+15 HP)")
       } else out = res("Tu dors sans rêve. (+15 PV)", "You sleep without dreams. (+15 HP)")

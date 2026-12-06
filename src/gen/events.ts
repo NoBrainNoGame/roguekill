@@ -459,7 +459,14 @@ export function pickEventTpl(rng: Rng, unlocked: string[], keys: string[]): stri
   return rng.weighted(pool.map((e) => [e.id, keyEventFor(e.id, keys) ? 1.5 : e.id.startsWith("arcade_") ? 0.6 : 1] as [string, number]))
 }
 
-export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[] }, forceRift = false, tplId?: string): EventState {
+const UNFAVORABLE = new Set(["forge:stoke", "pilgrim:rob", "wreck:strip", "garden:pick", "garden:rest"])
+
+function luckyHint(h: Loc, favorable: boolean): Loc {
+  const adj = (n: string) => String(Math.round(100 * (favorable ? Math.min(0.95, +n / 100 + 0.2) : Math.max(0, +n / 100 - 0.2))))
+  return { fr: h.fr.replace(/(\d+) %/g, (_, n) => `${adj(n)} %`), en: h.en.replace(/(\d+)%/g, (_, n) => `${adj(n)}%`) }
+}
+
+export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[]; lucky?: boolean }, forceRift = false, tplId?: string): EventState {
   const pool = EVENT_TPLS.filter((e) => !e.unlock || unlocked.includes(e.unlock))
   const tpl = forceRift ? RIFT_EVENT : (tplId && pool.find((e) => e.id === tplId)) || rng.pick(pool)
   const seed = Math.floor(rng.next() * 2 ** 31)
@@ -470,5 +477,6 @@ export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; g
   })
   const li = built.choices.findIndex((c) => c.id === "leave")
   if (extra.length) built.choices.splice(li < 0 ? built.choices.length : li, 0, ...extra)
+  if (ctx.lucky) built.choices = built.choices.map((c) => (c.hint ? { ...c, hint: luckyHint(c.hint, !UNFAVORABLE.has(`${tpl.id}:${c.id}`)) } : c))
   return { tpl: tpl.id, seed, ...built }
 }

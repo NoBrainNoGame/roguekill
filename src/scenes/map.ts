@@ -298,7 +298,7 @@ export class DoorsScene extends MapScene {
     const reveal = (d: (typeof doors)[number]) => {
       const k = keyEventFor(d.type === "rift" ? "rift" : d.event, keys)
       if (!k) return null
-      const ev = generateEvent(new Rng(d.seed), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys }, d.type === "rift", d.event)
+      const ev = generateEvent(new Rng(d.seed), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys, lucky: run.aspects.includes("chance") }, d.type === "rift", d.event)
       const ch = ev.choices.find((x) => (x as { need?: string }).need === k)
       return { key: k, title: ev.title, choice: ch }
     }

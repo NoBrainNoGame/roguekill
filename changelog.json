@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.13.0",
+    "date": "2026-12-06",
+    "fr": [
+      "Lignée Chance : +20 % de chances d'issue favorable dans les événements.",
+      "Les pourcentages affichés dans les événements tiennent compte de ce bonus."
+    ],
+    "en": [
+      "Luck lineage: +20% chance of a favorable outcome in events.",
+      "Event percentages shown include this bonus."
+    ]
+  },
+  {
     "version": "0.12.2",
     "date": "2026-12-06",
     "fr": [

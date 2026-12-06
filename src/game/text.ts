@@ -640,7 +640,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   shadow: L("Atout Furtivité : tant que tu es Voilé, tes attaques infligent +2.", "Stealth perk: while you are Veiled, your attacks deal +2."),
   choir: L("Atout Cadence : ta jauge de timing a une case de plus, et chaque fois qu'elle se remplit tu gagnes +1 Énergie.", "Cadence perk: your timing gauge has one more cell, and every time it fills you gain +1 Energy."),
   moon: L("Atout Lunaison : chaque combat commence à la pleine lune.", "Lunation perk: every combat starts at full moon."),
-  chance: L("Atout Veine : une fois par tour, un pile ou face perdu est relancé.", "Luck perk: once per turn, a lost coin flip is flipped again."),
+  chance: L("Atout Veine : une fois par tour, un pile ou face perdu est relancé. Événements : +20 % de chances d'issue favorable.", "Luck perk: once per turn, a lost coin flip is flipped again. Events: +20% chance of a favorable outcome."),
   aim: L("Atout Œil de lynx : tes coups au-delà de 3 cases infligent +1 par case supplémentaire.", "Hawkeye perk: your hits beyond 3 cells deal +1 per extra cell."),
   rune: L("Atout Arcane : la Quintessence ne demande que 3 éléments différents.", "Arcane perk: Quintessence needs only 3 different elements."),
   quake: L("Atout Épicentre : tes cartes de zone (arc, nova, rayon, explosion) infligent +1 dégât par ennemi dans la zone. Une carte de zone qui n'inflige pas de dégâts te donne +1 Puissance par ennemi dans la zone.", "Epicenter perk: your area cards (arc, nova, beam, blast) deal +1 damage per enemy in the area. An area card that deals no damage grants +1 Power per enemy in the area instead."),
