@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.14.1",
+    "date": "2026-12-06",
+    "fr": [
+      "Cartes : les lignées sont posées en bas à gauche, à cheval sur le bord.",
+      "La zone d'effet est centrée sous la description."
+    ],
+    "en": [
+      "Cards: lineages now sit at the bottom left, straddling the border.",
+      "The effect area is centered below the description."
+    ]
+  },
+  {
     "version": "0.14.0",
     "date": "2026-12-06",
     "fr": [

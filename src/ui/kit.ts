@@ -171,21 +171,19 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const gs = o.big ? 3 : 2
   const clocked = gaugeSteps(card) > 0
   if (clocked) c.addChild(clockBadge(w - cr * 2 + 3, -3, cr * 2, playable, gs))
-  const corner = clocked ? cr * 2 + 2 : o.big ? 26 : 13
   const texs = cardAspects(card).map((a) => aspectTexture(a, !playable)).filter((t): t is Texture => !!t)
-  if (texs.length) {
-    const iw = texs[0].width * gs
-    const step = iw - gs
-    const x0 = cr * 2 - 1
-    const perRow = Math.max(1, Math.floor((w - corner - x0 - iw) / step) + 1)
-    texs.forEach((tex, i) => {
-      const s = sprite(tex, gs, 0, 0.5)
-      const k = i - perRow + 1
-      if (k <= 0) s.position.set(x0 + i * step, -3 + cr)
-      else s.position.set(w - iw + gs, -3 + cr + k * step)
-      c.addChild(s)
-    })
-  }
+  let tagH = 0
+  let tagX = cr - 3
+  texs.forEach((tex) => {
+    const s = sprite(tex, gs, 0.5, 0.5)
+    s.position.set(Math.round(tagX), h - 1)
+    const bg = new Graphics()
+    bg.rect(-s.width / 2 - gs, -s.height / 2 - gs, s.width + gs * 2, s.height + gs * 2).fill({ color: INK })
+    bg.position.copyFrom(s.position)
+    c.addChild(bg, s)
+    tagX += s.width + gs + 1
+    tagH = s.height / 2 + gs
+  })
   const icon = sprite(cardIcon(card), o.big ? 5 : 2)
   icon.position.set(w / 2, o.big ? 64 : 32)
   if (!playable) icon.alpha = 0.5
@@ -198,18 +196,24 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const top = o.big ? 106 : 50
   const m = o.big ? 10 : 6
   const fcol = playable ? palette.accent : SHADOW
-  const footTop = h - m
+  const footTop = h - Math.max(m, tagH + 2)
   const area = targetIcons(card.target, o.big ? 18 : 12, gs + 1, fcol, playable, "area")
-  if (!o.hide?.target && area.width) {
-    const bb = area.getLocalBounds()
-    area.pivot.set(bb.x, bb.y + bb.height)
-    area.position.set(o.big ? 6 : 4, o.big ? 104 : 48)
+  const showArea = !o.hide?.target && area.width > 0
+  const ab = area.getLocalBounds()
+  const areaH = showArea ? ab.height + (o.big ? 8 : 4) : 0
+  const placeArea = (from: number) => {
+    if (!showArea) return area.destroy()
+    area.pivot.set(ab.x + ab.width / 2, ab.y + ab.height / 2)
+    area.position.set(Math.round(w / 2), Math.round(Math.max(from + areaH / 2, (from + footTop) / 2)))
     c.addChild(area)
-  } else area.destroy()
-  if (o.hide?.text) return c
+  }
+  if (o.hide?.text) {
+    placeArea(top)
+    return c
+  }
   const sf = summonFace(card, getLang(), o.mods)
   const mv = sf ? null : mainValue(card, o.mods)
-  const room = footTop - top
+  const room = footTop - top - areaH
   const lines = sf ? sf.lines : cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
   const tfr = targetFooter(card.target).range
   const kw0 = targetKeyword(card, getLang())
@@ -236,6 +240,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   if (desc.height > room) desc.scale.set(room / desc.height)
   desc.position.set(Math.round(w / 2 - desc.width / 2), top)
   c.addChild(desc)
+  placeArea(top + desc.height)
   return c
 }
 
