@@ -1,6 +1,6 @@
 import { showCombatLog, showVessel } from "../ui/vessel"
 import { itemLabel, scrollPanel, showCodex } from "../ui/codex"
-import { allPacks, nextPack, type Pack, PACKS, revealCost } from "../game/unlocks"
+import { allPacks, nextReveal, packOfItem, PACKS, revealCost } from "../game/unlocks"
 import { DEPTH_MODS, depthLines, MAX_DEPTH } from "../game/depth"
 import { BlurFilter, ColorMatrixFilter, Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
@@ -1040,7 +1040,7 @@ export class RevealScene extends Scene {
     title.position.set(W / 2, 30)
     this.root.addChild(title)
     const fresh = run?.newUnlocks ?? []
-    const packs = fresh.map((id) => allPacks().find((p) => p.id === id)).filter((p): p is Pack => !!p)
+    const items = fresh.filter((id) => !!packOfItem(id))
     const feats: { name: Loc; sub?: string; aspect?: Aspect }[] = fresh.map((id) => UNLOCKS.find((u) => u.id === id)).filter((u): u is (typeof UNLOCKS)[number] => !!u).map((u) => ({ name: u.name }))
     for (const id of fresh) {
       if (id.startsWith("aspect:")) {
@@ -1078,9 +1078,9 @@ export class RevealScene extends Scene {
         }
         y += 8
       }
-      const nextP = nextPack(G.meta)
+      const nextP = nextReveal(G.meta)
       if (nextP) {
-        const nl = txt(t("cxNextRandom"), { size: 16, color: PAPER, wrap: W - 32 })
+        const nl = txt(t("cxNextItem", { x: itemLabel(nextP.id, lang) }), { size: 16, color: PAPER, wrap: W - 32 })
         nl.position.set(16, y)
         c.addChild(nl)
         y += nl.height + 4
@@ -1101,7 +1101,7 @@ export class RevealScene extends Scene {
       } else {
         y = txtBlock(c, y, t("cxAllDone"), palette.accent)
       }
-      if (!packs.length && !feats.length) y = txtBlock(c, y, t("revealNone"), 0xa9a59b)
+      if (!items.length && !feats.length) y = txtBlock(c, y, t("revealNone"), 0xa9a59b)
       for (const f of feats) {
         const box1 = new Container()
         const head = txt(f.sub !== undefined || f.name[lang].includes(":") ? f.name[lang] : `${t("revealFeat")} ${f.name[lang]}`, { size: 18, color: palette.accent, wrap: W - 48 })
@@ -1131,33 +1131,25 @@ export class RevealScene extends Scene {
         appear.push(box1)
         y += bh + 8
       }
-      for (const p of packs) {
+      for (const id of items) {
+        const p = packOfItem(id)!
         const card = new Container()
-        const head = txt(`${t("revealNew")} ${p.name[lang]}`, { size: 19, color: palette.accent, wrap: W - 48 })
+        const pool = (p.id.startsWith("v-") ? allPacks().filter((x) => x.id.startsWith("v-")) : PACKS).flatMap((x) => x.items)
+        const label = (i: string) => `${t("revealNew")} ${itemLabel(i, lang)}`
+        const head = txt(label(id), { size: 19, color: palette.accent, wrap: W - 48 })
         head.position.set(10, 8)
         card.addChild(head)
-        let hh = 8 + head.height + 4
-        const hide: Container[] = []
-        const pool = p.id.startsWith("v-") ? allPacks().filter((x) => x.id.startsWith("v-")) : PACKS
-        rolls.push({ at: appear.length, head, real: head.text, fake: () => `${t("revealNew")} ${spinRng.pick(pool).name[lang]}`, hide })
-        const itemsH = (q: Pack) => {
-          let h = 0
-          for (const id of q.items) {
-            const it = txt("• " + itemLabel(id, lang), { size: 15, wrap: W - 56, lineHeight: 14 })
-            h += it.height + 2
-            it.destroy()
-          }
+        const headH = Math.max(...pool.map((i) => {
+          const m = txt(label(i), { size: 19, wrap: W - 48 })
+          const h = m.height
+          m.destroy()
           return h
-        }
-        const blockH = Math.max(...pool.map(itemsH))
-        for (const id of p.items) {
-          const it = txt("• " + itemLabel(id, lang), { size: 15, color: PAPER, wrap: W - 56, lineHeight: 14 })
-          it.position.set(14, hh)
-          card.addChild(it)
-          hide.push(it)
-          hh += it.height + 2
-        }
-        hh = 8 + head.height + 4 + Math.max(blockH, hh - 8 - head.height - 4) + 8
+        }))
+        const sub = txt(p.name[lang], { size: 15, color: 0xa9a59b, wrap: W - 56 })
+        sub.position.set(10, 8 + headH + 4)
+        card.addChild(sub)
+        rolls.push({ at: appear.length, head, real: head.text, fake: () => label(spinRng.pick(pool)), hide: [sub] })
+        const hh = 8 + headH + 4 + sub.height + 10
         card.addChildAt(box(W - 32, hh, { border: palette.accent, thick: 3 }), 0)
         card.position.set(16, y)
         c.addChild(card)
@@ -1173,8 +1165,8 @@ export class RevealScene extends Scene {
         new Sequence([
           new Wait(300 + i * 220),
           safeLambda(() => {
-            audio.play(i >= appear.length - packs.length - feats.length ? "reward" : "ui")
-            if (i >= appear.length - packs.length) triggerGlitch(0.5, 200)
+            audio.play(i >= appear.length - items.length - feats.length ? "reward" : "ui")
+            if (i >= appear.length - items.length) triggerGlitch(0.5, 200)
           }),
           tween(260, (k) => {
             if (a.destroyed) return

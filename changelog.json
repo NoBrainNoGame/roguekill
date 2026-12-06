@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.10.0",
+    "date": "2026-12-06",
+    "fr": [
+      "Les révélations débloquent une seule nouveauté à la fois.",
+      "La prochaine révélation est connue à l'avance et affichée.",
+      "Chaque victoire révèle une pièce de trophée.",
+      "Le Codex montre la progression de chaque groupe."
+    ],
+    "en": [
+      "Revelations unlock a single novelty at a time.",
+      "The next revelation is known in advance and shown.",
+      "Each victory reveals one piece of a trophy.",
+      "The Codex shows each group's progress."
+    ]
+  },
+  {
     "version": "0.9.0",
     "date": "2026-12-06",
     "fr": [

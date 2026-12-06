@@ -4,7 +4,7 @@ import { Rng } from "../src/engine/rng"
 import { fxIdsOfCard } from "../src/gen/cards"
 import { migrateMeta, newMeta, recordRun } from "../src/game/meta"
 import { chooseHero, newRun, rewardCards } from "../src/game/run"
-import { ADV_BEHAVIORS, ADV_FX, applyInsight, applyKills, aspectKillThreshold, nextPack, PACKS, revealCost } from "../src/game/unlocks"
+import { ADV_BEHAVIORS, ADV_FX, applyInsight, applyKills, applyVictory, aspectKillThreshold, nextReveal, PACKS, revealCost } from "../src/game/unlocks"
 
 describe("aspects by kills", () => {
   it("aspects unlock on a gently steepening kill curve", () => {
@@ -24,7 +24,7 @@ describe("aspects by kills", () => {
       const m = { ...newMeta(), seed: s * 7919, kills: aspectKillThreshold(2) }
       orders.add(applyKills(m).join(","))
       expect(m.unlocked.filter((u) => u.startsWith("aspect:")).length).toBe(3)
-      packs.add(nextPack(m)!.id)
+      packs.add(nextReveal(m)!.id)
     }
     expect(orders.size).toBeGreaterThan(6)
     expect(packs.size).toBeGreaterThan(1)
@@ -43,15 +43,22 @@ describe("progressive unlocks", () => {
     }
   })
 
-  it("revelations unlock packs in order and runs earn insight", () => {
+  it("revelations unlock one item at a time, announced in advance", () => {
     const meta = { ...newMeta(), seed: undefined }
-    expect(nextPack(meta)!.id).toBe("p-tools")
+    const first = nextReveal(meta)!
+    expect(first.id).toBe("fx:move")
+    expect(meta.nextReveal).toBe("fx:move")
     const got = applyInsight(meta, revealCost(meta.unlocked))
-    expect(got.map((p) => p.id)).toEqual(["p-tools"])
-    expect(meta.unlocked).toContain("fx:move")
+    expect(got).toEqual(["fx:move"])
+    expect(meta.unlocked).not.toContain("fx:tutor")
+    const announced = meta.nextReveal
+    meta.unlocked.push("aspect:ember", "aspect:void")
+    expect(nextReveal(meta)!.id).toBe(announced)
+    expect(applyInsight(meta, revealCost(meta.unlocked))).toEqual([announced])
     for (const a of ALL_ASPECTS) meta.unlocked.push(`aspect:${a}`)
     applyInsight(meta, 10_000)
-    expect(nextPack(meta)).toBeNull()
+    expect(nextReveal(meta)).toBeNull()
+    while (applyVictory(meta));
     expect(PACKS.every((p) => meta.unlocked.includes(p.id))).toBe(true)
     const run = newRun(5, newMeta())
     chooseHero(run, run.heroChoices![0])
@@ -59,7 +66,7 @@ describe("progressive unlocks", () => {
     const m2 = { ...newMeta(), seed: undefined }
     const fresh = recordRun(m2, run, false)
     expect(run.insight!.total).toBe(4)
-    expect(fresh).toContain("p-tools")
+    expect(fresh).toEqual(["fx:move", "fx:tutor"])
   })
 
   it("old profiles get revelations for the runs they already played", () => {
@@ -130,9 +137,9 @@ describe("pantheon", () => {
 describe("aspect-gated revelations", () => {
   it("never reveals an effect of a locked aspect", () => {
     const meta = newMeta()
-    const packs = applyInsight(meta, 10_000)
-    expect(packs.length).toBeGreaterThan(0)
-    for (const p of packs) for (const a of p.aspects ?? []) expect(["void", "ember", "crystal"]).toContain(a)
+    const items = applyInsight(meta, 10_000)
+    expect(items.length).toBeGreaterThan(0)
+    for (const id of items) for (const a of PACKS.find((p) => p.items.includes(id))!.aspects ?? []) expect(["void", "ember", "crystal"]).toContain(a)
     expect(meta.unlocked).not.toContain("fx:echo")
     meta.unlocked.push("aspect:echo")
     applyInsight(meta, 10_000)

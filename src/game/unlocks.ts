@@ -92,6 +92,8 @@ export function aspectKillThreshold(i: number): number {
 export interface OrderMeta {
   unlocked: string[]
   seed?: number
+  nextReveal?: string
+  nextTrophy?: string
 }
 
 const seeded = <T>(arr: readonly T[], seed: number | undefined, salt: number): T[] => (seed ? new Rng((seed ^ salt) >>> 0).shuffle([...arr]) : [...arr])
@@ -127,11 +129,40 @@ export const VICTORY_PACKS: Pack[] = [
   { id: "v-6", name: L("Trophée : la fournaise", "Trophy: the inferno"), aspects: ["ember", "crystal"], items: ["fx:inferno"] },
 ]
 
-export function applyVictory(meta: OrderMeta): Pack | null {
-  const p = victoryOrder(meta.seed).find((v) => !packDone(meta.unlocked, v) && packAvailable(meta.unlocked, v))
-  if (!p) return null
-  for (const id of [p.id, ...p.items]) if (!meta.unlocked.includes(id)) meta.unlocked.push(id)
-  return p
+export interface Reveal {
+  id: string
+  pack: Pack
+}
+
+const flatten = (packs: Pack[]): Reveal[] => packs.flatMap((p) => p.items.map((id) => ({ id, pack: p })))
+const itemOrder = (seed?: number) => flatten(packOrder(seed))
+const trophyOrder = (seed?: number) => flatten(victoryOrder(seed))
+export const packOfItem = (id: string): Pack | undefined => allPacks().find((p) => p.items.includes(id))
+
+function pending(meta: OrderMeta, key: "nextReveal" | "nextTrophy", order: Reveal[]): Reveal | null {
+  const ok = (r: Reveal) => !meta.unlocked.includes(r.id) && !meta.unlocked.includes(r.pack.id) && packAvailable(meta.unlocked, r.pack)
+  const kept = order.find((r) => r.id === meta[key])
+  if (kept && ok(kept)) return kept
+  const r = order.find(ok) ?? null
+  if (r) meta[key] = r.id
+  else delete meta[key]
+  return r
+}
+
+function unlockItem(meta: OrderMeta, r: Reveal): void {
+  meta.unlocked.push(r.id)
+  if (r.pack.items.every((i) => meta.unlocked.includes(i)) && !meta.unlocked.includes(r.pack.id)) meta.unlocked.push(r.pack.id)
+}
+
+export const nextReveal = (meta: OrderMeta): Reveal | null => pending(meta, "nextReveal", itemOrder(meta.seed))
+export const nextTrophy = (meta: OrderMeta): Reveal | null => pending(meta, "nextTrophy", trophyOrder(meta.seed))
+
+export function applyVictory(meta: OrderMeta): string | null {
+  const r = nextTrophy(meta)
+  if (!r) return null
+  unlockItem(meta, r)
+  nextTrophy(meta)
+  return r.id
 }
 
 export const allPacks = () => [...PACKS, ...VICTORY_PACKS]
@@ -154,13 +185,11 @@ export function syncPacks(meta: { unlocked: string[] }): void {
 
 export const packAvailable = (unlocked: string[], p: Pack) => (p.aspects ?? []).every((a) => aspectUnlockedIn(unlocked, a))
 
-export function nextPack(meta: OrderMeta): Pack | null {
-  return packOrder(meta.seed).find((p) => !packDone(meta.unlocked, p) && packAvailable(meta.unlocked, p)) ?? null
-}
+export const itemsDone = (unlocked: string[], packs: Pack[] = PACKS) => packs.reduce((n, p) => n + (unlocked.includes(p.id) ? p.items.length : p.items.filter((i) => unlocked.includes(i)).length), 0)
+export const itemsTotal = (packs: Pack[] = PACKS) => packs.reduce((n, p) => n + p.items.length, 0)
 
 export function revealCost(unlocked: string[]): number {
-  const done = PACKS.filter((p) => packDone(unlocked, p)).length
-  return 3 + Math.floor(done / 2)
+  return 2 + Math.floor(itemsDone(unlocked) / 5)
 }
 
 export interface InsightBreakdown {
@@ -194,17 +223,18 @@ export function runInsight(run: RunState, won: boolean, bossWins: Record<string,
   return { total: parts.reduce((s, p) => s + p.n, 0), parts }
 }
 
-export function applyInsight(meta: OrderMeta & { insight?: number }, gained: number): Pack[] {
+export function applyInsight(meta: OrderMeta & { insight?: number }, gained: number): string[] {
   meta.insight = (meta.insight ?? 0) + gained
-  const out: Pack[] = []
+  const out: string[] = []
   for (;;) {
-    const p = nextPack(meta)
-    if (!p) break
+    const r = nextReveal(meta)
+    if (!r) break
     const cost = revealCost(meta.unlocked)
     if (meta.insight < cost) break
     meta.insight -= cost
-    for (const id of [p.id, ...p.items]) if (!meta.unlocked.includes(id)) meta.unlocked.push(id)
-    out.push(p)
+    unlockItem(meta, r)
+    out.push(r.id)
   }
+  nextReveal(meta)
   return out
 }

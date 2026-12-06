@@ -1,5 +1,5 @@
 import { ALL_ASPECTS, type Aspect, type Loc, type RunState } from "./types"
-import { applyInsight, applyKills, applyVictory, BASE_ASPECT_LIST, runInsight, syncPacks } from "./unlocks"
+import { applyInsight, applyKills, applyVictory, BASE_ASPECT_LIST, nextReveal, nextTrophy, runInsight, syncPacks } from "./unlocks"
 import { MAX_DEPTH } from "./depth"
 
 export interface MetaState {
@@ -18,6 +18,8 @@ export interface MetaState {
   bossWins?: Record<string, number>
   seed?: number
   lineages?: number
+  nextReveal?: string
+  nextTrophy?: string
 }
 
 export const BASE_ASPECTS: Aspect[] = BASE_ASPECT_LIST
@@ -118,7 +120,7 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
       if ((meta.lineages ?? lineagesBefore) >= lineagesBefore) meta.lineages = lin
     }
     const vp = applyVictory(meta)
-    if (vp) fresh.push(vp.id)
+    if (vp) fresh.push(vp)
     const d = run.depth ?? 0
     if (d + 1 > (meta.maxDepth ?? 0) && d < MAX_DEPTH) {
       meta.maxDepth = d + 1
@@ -129,12 +131,13 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
   meta.bossWins ??= {}
   for (const m of run.stats.bossMechs ?? []) meta.bossWins[m] = (meta.bossWins[m] ?? 0) + 1
   run.insight = gained
-  const packs = applyInsight(meta, gained.total)
-  return [...fresh, ...packs.map((p) => p.id)]
+  return [...fresh, ...applyInsight(meta, gained.total)]
 }
 
 export function migrateMeta(meta: MetaState): void {
   syncPacks(meta)
+  nextReveal(meta)
+  nextTrophy(meta)
   const v = meta.version ?? 1
   if (v >= 4) return
   if (meta.runs > 0) for (const a of ["void", "ember", "crystal", "entropy", "forge"]) if (!meta.unlocked.includes(`aspect:${a}`)) meta.unlocked.push(`aspect:${a}`)

@@ -19,7 +19,10 @@ import {
   behaviorUnlocked,
   fxUnlocked,
   nextAspectByKills,
-  nextPack,
+  itemsDone,
+  itemsTotal,
+  nextReveal,
+  nextTrophy,
   type Pack,
   packAvailable,
   packDone,
@@ -214,42 +217,46 @@ function progressTab(c: Container): number {
   })
   y += Math.ceil(BOSS_MECHS.length / 2) * 46 + 14
 
-  const vDone = VICTORY_PACKS.filter((p) => packDone(u, p)).length
-  y = section(c, y, t("cxTrophies"), [vDone, VICTORY_PACKS.length])
+  y = section(c, y, t("cxTrophies"), [itemsDone(u, VICTORY_PACKS), itemsTotal(VICTORY_PACKS)])
   y = para(c, y, t("cxTrophiesHint"), { color: GREY, size: 14 })
+  const nt = nextTrophy(meta)
+  if (nt) y = para(c, y, t("cxNextTrophy", { x: itemLabel(nt.id, lang) }), { color: palette.accent, size: 16 })
   VICTORY_PACKS.forEach((p, i) => {
     const ok = packDone(u, p)
+    const some = ok || p.items.some((id) => u.includes(id))
     const avail = packAvailable(u, p)
     y = framed(c, y, ok ? palette.accent : SHADOW, (inner) => {
       const ic = sprite(glyphTexture("trophy", ok ? "accent" : "paper"), 2, 0, 0)
       ic.position.set(10, 8)
       if (!ok) ic.alpha = 0.35
       inner.addChild(ic)
-      let yy = rowText(inner, 6, `${t("cxTrophyN", { n: i + 1 })} · ${ok ? p.name[lang].replace(/^[^:]+:\s*/, "") : t("cxLocked")}`, { size: 16, color: ok ? palette.accent : PAPER, x: 34 })
+      let yy = rowText(inner, 6, `${t("cxTrophyN", { n: i + 1 })} · ${some ? p.name[lang].replace(/^[^:]+:\s*/, "") : t("cxLocked")}${some && !ok ? ` (${p.items.filter((id) => u.includes(id)).length}/${p.items.length})` : ""}`, { size: 16, color: ok ? palette.accent : PAPER, x: 34 })
       const req = (p.aspects ?? []).map((a) => aspectName(a, lang)).join(" + ")
       yy = rowText(inner, yy, `${t("cxRequires")} : ${req || "—"}${!ok && !avail ? " (" + t("cxLineageMissing") + ")" : ""}`, { size: 13, color: GREY, x: 34 })
-      if (ok) for (const id of p.items) yy = rowText(inner, yy, "• " + itemLabel(id, lang), { size: 14, color: PAPER, x: 34 })
+      if (some) for (const id of p.items) yy = rowText(inner, yy, "• " + (ok || u.includes(id) ? itemLabel(id, lang) : "???"), { size: 14, color: ok || u.includes(id) ? PAPER : DIM, x: 34 })
       return Math.max(yy, 36)
     })
   })
   y += 8
 
-  const done = PACKS.filter((p) => packDone(u, p)).length
-  y = section(c, y, t("codex"), [done, PACKS.length])
-  const next = nextPack(meta)
+  y = section(c, y, t("codex"), [itemsDone(u), itemsTotal()])
+  const next = nextReveal(meta)
   if (next) {
-    y = para(c, y, t("cxNextRandom"), { color: palette.accent, size: 16 })
+    y = para(c, y, t("cxNextItem", { x: itemLabel(next.id, lang) }), { color: palette.accent, size: 16 })
     y = bar(c, y, meta.insight ?? 0, revealCost(u))
   } else y = para(c, y, t("cxAllDone"), { color: palette.accent })
   y = para(c, y, t("cxHow"), { color: GREY, size: 14 })
   y += 6
   PACKS.forEach((p: Pack, i) => {
     const ok = packDone(u, p)
+    const got = (id: string) => ok || u.includes(id)
+    const some = p.items.some(got)
     const needs = (p.aspects ?? []).filter((a) => !aspectUnlockedIn(u, a))
     y = framed(c, y, ok ? palette.accent : SHADOW, (inner) => {
       const lockNote = !ok && needs.length ? ` — ${t("cxNeedsAspect", { a: needs.map((a) => aspectName(a, lang)).join(", ") })}` : ""
-      let yy = rowText(inner, 6, `${i + 1}. ${ok ? p.name[lang] : t("cxLocked")}${lockNote}`, { size: 16, color: ok ? palette.accent : DIM })
-      if (ok) for (const id of p.items) yy = rowText(inner, yy, "• " + itemLabel(id, lang), { size: 14, color: GREY, x: 14 })
+      const prog = some && !ok ? ` (${p.items.filter(got).length}/${p.items.length})` : ""
+      let yy = rowText(inner, 6, `${i + 1}. ${some ? p.name[lang] : t("cxLocked")}${prog}${lockNote}`, { size: 16, color: ok ? palette.accent : some ? PAPER : DIM })
+      if (some) for (const id of p.items) yy = rowText(inner, yy, "• " + (got(id) ? itemLabel(id, lang) : next?.id === id ? t("cxNextShort") : "???"), { size: 14, color: got(id) ? GREY : next?.id === id ? palette.accent : DIM, x: 14 })
       return yy
     })
   })
