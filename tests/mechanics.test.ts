@@ -655,14 +655,14 @@ describe("puzzle bosses", () => {
     expect(cs.enemies[0].hp).toBe(before - 8)
   })
 
-  it("back: immune from the front, double in the back", () => {
+  it("back: halved from the front, double in the back", () => {
     const { run, cs } = boss("back")
     cs.enemies[0].facing = 3
     playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
-    expect(cs.enemies[0].hp).toBe(20)
+    expect(cs.enemies[0].hp).toBe(17)
     cs.enemies[0].facing = 0
     playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
-    expect(cs.enemies[0].hp).toBe(8)
+    expect(cs.enemies[0].hp).toBe(5)
   })
 
   it("cataclysm: bursting the boss resets the countdown and stuns it", () => {
@@ -911,7 +911,7 @@ describe("new puzzle bosses", () => {
     expect(cs.cells[key(b.pos)].t).not.toBe("void")
   })
 
-  it("clockmaker rewinds every 4 turns, recovering half of the earlier losses", () => {
+  it("clockmaker rewinds every 4 turns, recovering a third of the earlier losses", () => {
     const { run, cs } = boss("clockmaker")
     const b = cs.enemies[0]
     b.hp = b.maxHp = 100
@@ -921,7 +921,7 @@ describe("new puzzle bosses", () => {
     cs.hand = []
     b.intents = [{ k: "idle" }]
     endTurn(cs, run)
-    expect(b.hp).toBe(70)
+    expect(b.hp).toBe(63)
   })
 
   it("swarm fragments grow when one dies alone; twins enrage when one dies and the struck one is dazed", () => {

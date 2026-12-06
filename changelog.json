@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.17.3",
+    "date": "2026-12-06",
+    "fr": [
+      "Carapace frontale : les coups de face infligent la moitié des dégâts au lieu de rien.",
+      "Horloger : il ne récupère plus que le tiers des PV perdus.",
+      "Jumeaux : encore un peu plus de PV.",
+      "Nuée : fragments un peu moins robustes."
+    ],
+    "en": [
+      "Front carapace: hits from the front deal half damage instead of none.",
+      "Clockmaker: it now recovers only a third of the HP lost.",
+      "Twins: a bit more HP again.",
+      "Swarm: fragments slightly less sturdy."
+    ]
+  },
+  {
     "version": "0.17.2",
     "date": "2026-12-06",
     "fr": [

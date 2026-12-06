@@ -2451,7 +2451,7 @@ function bossGuard(c: Ctx, boss: Unit, mech: BossMech, n: number, src: DmgSource
       const off = Math.min(mod6(d - boss.facing), mod6(boss.facing - d))
       if (off === 0) {
         c.ev.push({ t: "text", at: boss.pos, text: { fr: "Carapace", en: "Carapace" } })
-        return 0
+        return Math.floor(n / 2)
       }
       if (off === 3) {
         c.ev.push({ t: "text", at: boss.pos, text: { fr: "Point faible !", en: "Weak spot!" } })
@@ -2533,10 +2533,10 @@ function setupBossMech(c: Ctx, rng: Rng): void {
     const copies = mech === "swarm" ? 3 : 1
     const spots = spread(copies, [boss.pos, cs.hero.pos]).filter((h) => dist(h, cs.hero.pos) >= 2)
     boss.leader = true
-    if (mech === "twins") boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 1.15)
+    if (mech === "twins") boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 1.3)
     if (mech === "swarm") {
       boss.swarm = true
-      boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 0.4)
+      boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 0.37)
     }
     for (const h of spots) {
       const u = spawnUnit(cs, sp, h, c.run)
@@ -2624,7 +2624,7 @@ function bossTurnStart(c: Ctx): void {
     if (mech === "clockmaker" && u.hist && cs.turn % 4 === 0 && u.hist.length >= 3) {
       const back = u.hist[u.hist.length - 3]
       const thisTurn = Math.max(0, u.hist[u.hist.length - 1] - u.hp)
-      const to = Math.min(u.maxHp, Math.max(u.hp, u.hp + Math.floor((back - thisTurn - u.hp) / 2)))
+      const to = Math.min(u.maxHp, Math.max(u.hp, u.hp + Math.floor((back - thisTurn - u.hp) / 3)))
       if (to > u.hp) {
         const gain = to - u.hp
         u.hp = to
