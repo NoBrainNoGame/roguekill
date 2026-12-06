@@ -2494,11 +2494,15 @@ function coreBroken(c: Ctx): void {
 
 const CORE_SPECIES = (act: number): Species => ({ id: "core", name: { fr: "Noyau", en: "Core" }, behaviors: [], traits: ["heavy"], hp: 8 + act * 5, dmg: 0, range: 0, move: 0, tier: "minion", sprite: 7177, body: 3 })
 
+const MECH_HP: Partial<Record<BossMech, number>> = { back: 0.82, clockmaker: 0.85, runekeeper: 0.9, devourer: 0.92, cores: 1.08, mirror: 1.08 }
+
 function setupBossMech(c: Ctx, rng: Rng): void {
   const cs = c.cs
   const boss = cs.enemies.find((e) => speciesOf(cs, e)?.tier === "boss")
   const mech = boss && speciesOf(cs, boss)?.mech
   if (!boss || !mech) return
+  const hpScale = MECH_HP[mech] ?? 1
+  if (hpScale !== 1) boss.maxHp = boss.hp = Math.ceil(boss.maxHp * hpScale)
   const free = Object.values(cs.cells)
     .filter((cl) => cl.t === "floor" && !unitAt(cs, cl) && dist(cl, cs.hero.pos) >= 2)
     .map((cl) => ({ q: cl.q, r: cl.r }))

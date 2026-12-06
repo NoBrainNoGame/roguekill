@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.17.4",
+    "date": "2026-12-06",
+    "fr": [
+      "Carapace frontale, Horloger, Gardien des runes et Dévoreur : moins de PV.",
+      "Noyaux et Miroir : un peu plus de PV."
+    ],
+    "en": [
+      "Front carapace, Clockmaker, Runekeeper and Devourer: less HP.",
+      "Cores and Mirror: a bit more HP."
+    ]
+  },
+  {
     "version": "0.17.3",
     "date": "2026-12-06",
     "fr": [
