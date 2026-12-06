@@ -714,6 +714,7 @@ export class RewardScene extends MapScene {
         ic.scale.set(Math.min(2.5, 30 / Math.max(row.tex.width, row.tex.height)))
         ic.position.set(22, 20)
         const nm = txt(row.name, { size: 14, color: PAPER, wrap: cw - 84, lineHeight: 13 })
+        for (let cut = row.name.length; nm.height > 28 && cut > 1; cut--) nm.text = row.name.slice(0, cut).trimEnd() + "…"
         nm.position.set(42, 20 - nm.height / 2)
         const nn = txt(`× ${row.n}`, { size: 16, ax: 1, ay: 0.5, color: palette.accent })
         nn.position.set(cw - 8, 20)

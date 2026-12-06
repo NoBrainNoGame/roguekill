@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.12.1",
+    "date": "2026-12-06",
+    "fr": [
+      "Butin : les noms trop longs tiennent sur deux lignes, avec des points de suspension."
+    ],
+    "en": [
+      "Loot: long names fit on two lines, with an ellipsis."
+    ]
+  },
+  {
     "version": "0.12.0",
     "date": "2026-12-06",
     "fr": [
