@@ -4,7 +4,9 @@
     "target": {
       "namespace": "android_app",
       "package_name": "fr.nobrainnogame.roguekill",
-      "sha256_cert_fingerprints": ["REPLACE_WITH_PLAY_APP_SIGNING_SHA256", "REPLACE_WITH_UPLOAD_KEY_SHA256"]
+      "sha256_cert_fingerprints": [
+        "BD:D4:74:14:61:8E:E4:A8:CD:2C:76:7A:F5:F0:F8:20:8F:C1:CA:83:0F:6A:DE:D6:AD:7D:A2:D2:CA:A8:02:6C"
+      ]
     }
   }
 ]
