@@ -1,5 +1,31 @@
 [
   {
+    "version": "0.15.0",
+    "date": "2026-12-06",
+    "fr": [
+      "Les lignées d'une carte s'affichent en bas à gauche, à cheval sur la bordure.",
+      "En glissant une carte, elle se cale sur la cible valide la plus proche du doigt.",
+      "Le boss miroir change d'apparence (couleurs inversées) quand son reflet est actif.",
+      "Le golem avance de 1 vers l'ennemi le plus proche avant de frapper.",
+      "Combat de boss : 2 ennemis normaux, 1 élite et le boss dès le départ.",
+      "En phase 2, le boss appelle soit deux ennemis normaux, soit un élite.",
+      "Les cartes d'invocation affichent aussi leurs effets bonus (ex. Armure).",
+      "Une relique ne peut plus te soigner quand tu es soigné (plus de boucle).",
+      "Déblocages : tout est révélé individuellement, et les déclencheurs de relique sont présentés comme des possibilités."
+    ],
+    "en": [
+      "Card lineages now sit at the bottom-left, straddling the border.",
+      "Dragged cards snap to the valid target nearest your finger.",
+      "The mirror boss changes look (inverted colors) while its reflection is active.",
+      "The golem steps 1 toward the nearest enemy before striking.",
+      "Boss fights: 2 normal enemies, 1 elite and the boss from the start.",
+      "In phase 2, the boss calls either two normal enemies or one elite.",
+      "Summon cards also show their bonus effects (e.g. Armor).",
+      "A relic can no longer heal you when you are healed (no more loops).",
+      "Unlocks: everything is revealed individually, and relic triggers are shown as possibilities."
+    ]
+  },
+  {
     "version": "0.14.1",
     "date": "2026-12-06",
     "fr": [

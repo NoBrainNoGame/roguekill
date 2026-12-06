@@ -1132,7 +1132,12 @@ export class CombatScene extends Scene {
           x += tt.width + 3
         }
       }
-      if (speciesOf(this.cs, u)?.mech === "mirror" && mirrorReflecting(this.cs)) addIcon("charm")
+      const mirrorSp = speciesOf(this.cs, u)
+      if (mirrorSp?.mech === "mirror") {
+        const on = mirrorReflecting(this.cs)
+        if (!v.body.destroyed) v.body.texture = speciesTexture(mirrorSp, on)
+        if (on) addIcon("charm")
+      }
       if (u.stun > 0) addIcon("stun")
       else if (veiled) addIcon("veiled")
       else
@@ -2013,14 +2018,43 @@ export class CombatScene extends Scene {
     g.visible = false
     G.overlay.addChild(g)
     this.ghost = g
+    this.ghostGoal = null
+    const follow = (tk: { deltaMS: number }) => {
+      if (g.destroyed || this.ghost !== g) return G.app.ticker.remove(follow)
+      if (!this.ghostGoal) return
+      const k = 1 - Math.exp(-tk.deltaMS / 70)
+      g.x += (this.ghostGoal.x - g.x) * k
+      g.y += (this.ghostGoal.y - g.y) * k
+    }
+    G.app.ticker.add(follow)
     this.dragMove(e)
+    const goal = this.ghostGoal as { x: number; y: number } | null
+    if (goal) g.position.set(goal.x, goal.y)
+  }
+
+  private ghostGoal: { x: number; y: number } | null = null
+
+  private nearestTarget(e: FederatedPointerEvent, valid: Hex[]): Hex | null {
+    const p = toLocal(this.board, e)
+    let best: Hex | null = null
+    let bd = Infinity
+    for (const v of valid) {
+      const q = this.px(v)
+      const d = Math.hypot(q.x - p.x, q.y - p.y)
+      if (d < bd) {
+        bd = d
+        best = v
+      }
+    }
+    return best
   }
 
   private dragMove(e: FederatedPointerEvent): void {
     if (!this.ghost) return
     const p = toLocal(G.overlay, e)
-    this.ghost.position.set(p.x - CARD_W * 0.4, p.y - CARD_H * 0.9)
-    const h = this.hexAt(e)
+    const ox = CARD_W * 0.4
+    const oy = CARD_H * 0.9
+    this.ghostGoal = { x: p.x - ox, y: p.y - oy }
     const card = this.selected
     if (!card) return
     const rp = toLocal(this.root, e)
@@ -2059,7 +2093,11 @@ export class CombatScene extends Scene {
     }
     const valid = this.canAfford(card) ? validTargets(this.cs, card) : []
     const self = card.target.kind === "self" || card.target.kind === "nova"
-    const next = h && !self && valid.some((v) => eq(v, h)) ? h : null
+    const next = !self && rp.y < this.barY ? this.nearestTarget(e, valid) : null
+    if (next) {
+      const g = G.overlay.toLocal(this.board.toGlobal(this.px(next)))
+      this.ghostGoal = { x: g.x - ox, y: g.y - oy }
+    }
     if ((next && (!this.preview || !eq(next, this.preview))) || (!next && this.preview)) {
       this.preview = next
       this.drawOverlays()
@@ -2074,15 +2112,15 @@ export class CombatScene extends Scene {
       this.ghost.destroy({ children: true })
       this.ghost = null
     }
-    const h = this.hexAt(e)
+    this.ghostGoal = null
     const p = toLocal(this.root, e)
     const self = card.target.kind === "self" || card.target.kind === "nova"
     if (self && p.y < this.barY) {
       void this.tryPlay(card, null)
       return
     }
-    if (h && !self && this.preview && eq(h, this.preview)) {
-      void this.tryPlay(card, h)
+    if (!self && this.preview && p.y < this.barY) {
+      void this.tryPlay(card, this.preview)
       return
     }
     if (p.y > this.handY - 24) {
@@ -2346,7 +2384,7 @@ export class CombatScene extends Scene {
         if (!v || v.body.destroyed) continue
         const ring = v.c.getChildByLabel("heroRing") as Graphics | null
         if (ring) ring.clear().ellipse(0, 12, 14, 5).stroke({ color: palette.accent, width: 2 })
-        v.body.texture = u.side === "hero" ? heroTexture(this.run.heroSprite, this.run.aspects) : u.side === "ally" ? automatonTexture(u.auto ?? "turret") : sp ? speciesTexture(sp) : v.body.texture
+        v.body.texture = u.side === "hero" ? heroTexture(this.run.heroSprite, this.run.aspects) : u.side === "ally" ? automatonTexture(u.auto ?? "turret") : sp ? speciesTexture(sp, sp.mech === "mirror" && mirrorReflecting(cs)) : v.body.texture
       }
       this.refresh()
     }

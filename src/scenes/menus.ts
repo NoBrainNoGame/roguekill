@@ -1227,11 +1227,8 @@ export class RevealScene extends Scene {
           m.destroy()
           return h
         }))
-        const sub = txt(p.name[lang], { size: 15, color: 0xa9a59b, wrap: W - 56 })
-        sub.position.set(10, 8 + headH + 4)
-        card.addChild(sub)
-        rolls.push({ at: appear.length, head, real: head.text, fake: () => label(spinRng.pick(pool)), hide: [sub] })
-        const hh = 8 + headH + 4 + sub.height + 10
+        rolls.push({ at: appear.length, head, real: head.text, fake: () => label(spinRng.pick(pool)), hide: [] })
+        const hh = 8 + headH + 10
         card.addChildAt(box(W - 32, hh, { border: palette.accent, thick: 3 }), 0)
         card.position.set(16, y)
         c.addChild(card)

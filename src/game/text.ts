@@ -214,16 +214,17 @@ export function summonFace(card: Card, lang: Lang, mods?: Mods): { title: string
   const e = card.effects.find((x) => x.k === "summon" || x.k === "crystal")
   if (!e) return null
   const hp = lang === "fr" ? "PV" : "HP"
+  const extra = card.effects.filter((x) => x !== e).map((x) => effectText(x, lang, mods))
   if (e.k === "summon") {
     const p = e.n + (mods?.automatonPower ?? 0)
     const st = autoStat(e.auto, p, lang)
-    return { title: autoName(e.auto, lang), lines: [`${AUTO[e.auto].hp(e.n)} ${hp}`, st.charAt(0).toUpperCase() + st.slice(1)], desc: AUTO[e.auto].desc[lang].replace(/\{n\}/g, String(p)).replace(/^[^:]+:\s*/, "") }
+    return { title: autoName(e.auto, lang), lines: [`${AUTO[e.auto].hp(e.n)} ${hp}`, st.charAt(0).toUpperCase() + st.slice(1), ...extra], desc: AUTO[e.auto].desc[lang].replace(/\{n\}/g, String(p)).replace(/^[^:]+:\s*/, "") }
   }
   if (e.k !== "crystal") return null
   const many = card.target.kind === "arc" ? "3 " : card.target.kind === "nova" ? " " : ""
   const name = (lang === "fr" ? (many ? `${many}Cristaux` : "Cristal") : many ? `${many}Crystals` : "Crystal").trim()
   const burst = e.v === "heal" ? (lang === "fr" ? "Éclat : soin" : "Burst: heal") : e.v === "block" ? (lang === "fr" ? "Éclat : Armure" : "Burst: Block") : lang === "fr" ? "Éclat : dégâts" : "Burst: damage"
-  return { title: name, lines: [`${BALANCE.crystalHp} ${hp}`, burst], desc: TERRAIN.crystal.desc[lang] }
+  return { title: name, lines: [`${BALANCE.crystalHp} ${hp}`, burst, ...extra], desc: TERRAIN.crystal.desc[lang] }
 }
 
 function multWord(x: number, lang: Lang): string {

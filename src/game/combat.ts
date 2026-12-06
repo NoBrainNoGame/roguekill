@@ -448,6 +448,7 @@ function triggerRelics(c: Ctx, trig: Trigger, info: { aspect?: string; source?: 
 function triggerRelicsInner(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty }): void {
   for (const r of c.run.relics) {
     if (r.trigger !== trig) continue
+    if (trig === "healed" && r.effect.k === "heal") continue
     if (trig === "aspectPlayed" && !(r.aspects?.length ? r.aspects.includes(info.aspect as Aspect) : r.aspect === info.aspect)) continue
     if (!condOk(c, r)) continue
     if (r.every) {
@@ -3181,7 +3182,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
       c.ev.push({ t: "text", at: u.pos, text: TXT.phase2 })
       clog(c, "bad", (l) => (l === "fr" ? `${unitName(cs, u, l)} entre en phase 2 : ses attaques gagnent +2.` : `${unitName(cs, u, l)} enters phase 2: its attacks gain +2.`))
       u.summonCd = 0
-      for (let i = 0; i < BALANCE.bossPhase2Minions; i++) executeIntent(c, u, { k: "summon" })
+      bossReinforce(c, u)
     }
     if (sp.tier === "boss") {
       if ((u.stunGuard ?? 0) > 0) u.stunGuard! -= 1
@@ -3326,6 +3327,24 @@ export function resetTurn(run: RunState): boolean {
   return true
 }
 
+function bossReinforce(c: Ctx, boss: Unit): void {
+  const cs = c.cs
+  const best = c.run.bestiary[c.run.act - 1]
+  if (!best?.species.length) return
+  const elite = c.rng.chance(0.5)
+  const picks = elite ? [eliteOf(c.rng, c.rng.pick(best.species), c.run.act, c.run.unlocked)] : c.rng.shuffle([...best.species]).slice(0, 2)
+  const free = c.rng.shuffle(neighbors(boss.pos).filter((h) => canStand(cs, h)))
+  for (const sp of picks) {
+    const h = free.shift()
+    if (!h || cs.enemies.length >= MAX_ENEMIES) break
+    cs.species[sp.id] = cs.species[sp.id] ?? sp
+    const m = spawnUnit(cs, cs.species[sp.id], h, c.run)
+    if (boss.illusion) m.illusion = true
+    c.ev.push({ t: "spawn", id: m.id })
+    clog(c, "bad", (l) => (l === "fr" ? `${unitName(cs, boss, l)} appelle ${unitName(cs, m, l)}.` : `${unitName(cs, boss, l)} calls ${unitName(cs, m, l)}.`))
+  }
+}
+
 export function buildEncounter(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
   const d = run.depth ?? 0
   const extra = threatTraits(run.relics) + (d >= 4 ? 1 : 0)
@@ -3353,8 +3372,9 @@ function buildEncounterBase(run: RunState, kind: CombatState["kind"], rng: Rng):
   const best = run.bestiary[run.act - 1]
   if (kind === "boss") {
     const out = [run.act >= 3 && (run.depth ?? 0) >= 5 ? voidHeart(best, rng) : best.boss]
-    for (let i = 0; i < BALANCE.bossMinions[run.act]; i++) out.push(best.minion)
-    if (run.act >= 3) out.push(rng.pick(best.species))
+    const normals = rng.shuffle([...best.species])
+    out.push(normals[0], normals[1 % normals.length])
+    out.push(eliteOf(rng, rng.pick(best.species), run.act, run.unlocked))
     return out
   }
   const out: Species[] = []
@@ -3628,6 +3648,9 @@ function alliesAct(c: Ctx, only?: Unit): void {
         break
       }
       case "golem": {
+        const near = nearestEnemy(cs, a.pos)
+        if (!near) break
+        if (dist(near.pos, a.pos) > 1) allyStep(c, a, near.pos, 1)
         const adj = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) === 1)
         if (!adj) break
         c.ev.push({ t: "attack", id: a.id, dir: dirTo(a.pos, adj.pos) })

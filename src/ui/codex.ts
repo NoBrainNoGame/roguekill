@@ -55,8 +55,8 @@ export function itemLabel(id0: string, lang: Lang): string {
       return `${lang === "fr" ? "Effet" : "Effect"} ${FX_NAME[id]?.[lang] ?? id}${d && d.aspect !== "neutral" ? ` (${aspectName(d.aspect, lang)})` : ""}`
     }
     case "relic":
-      if (v === "scale") return lang === "fr" ? "Reliques de conversion (par Énergie, carte ou Armure restante…)" : "Conversion relics (per leftover Energy, card or Block…)"
-      return `${lang === "fr" ? "Reliques" : "Relics"} : ${TRIG[v]?.[lang] ?? v}`
+      if (v === "scale") return lang === "fr" ? "Reliques possibles : conversion (par Énergie, carte ou Armure restante…)" : "Possible relics: conversion (per leftover Energy, card or Block…)"
+      return lang === "fr" ? `Déclencheur de relique possible : « ${TRIG[v]?.[lang] ?? v} »` : `Possible relic trigger: "${TRIG[v]?.[lang] ?? v}"`
     case "enemy":
       return `${lang === "fr" ? "Ennemi" : "Enemy"} — ${BEHAVIOR[v as Behavior][lang]}`
     case "trait":
@@ -247,18 +247,14 @@ function progressTab(c: Container): number {
   } else y = para(c, y, t("cxAllDone"), { color: palette.accent })
   y = para(c, y, t("cxHow"), { color: GREY, size: 14 })
   y += 6
-  PACKS.forEach((p: Pack, i) => {
-    const ok = packDone(u, p)
-    const got = (id: string) => ok || u.includes(id)
-    const some = p.items.some(got)
-    const needs = (p.aspects ?? []).filter((a) => !aspectUnlockedIn(u, a))
-    y = framed(c, y, ok ? palette.accent : SHADOW, (inner) => {
-      const lockNote = !ok && needs.length ? ` — ${t("cxNeedsAspect", { a: needs.map((a) => aspectName(a, lang)).join(", ") })}` : ""
-      const prog = some && !ok ? ` (${p.items.filter(got).length}/${p.items.length})` : ""
-      let yy = rowText(inner, 6, `${i + 1}. ${some ? p.name[lang] : t("cxLocked")}${prog}${lockNote}`, { size: 16, color: ok ? palette.accent : some ? PAPER : DIM })
-      if (some) for (const id of p.items) yy = rowText(inner, yy, "• " + (got(id) ? itemLabel(id, lang) : next?.id === id ? t("cxNextShort") : "???"), { size: 14, color: got(id) ? GREY : next?.id === id ? palette.accent : DIM, x: 14 })
-      return yy
-    })
+  const all = PACKS.flatMap((p: Pack) => p.items)
+  const got = all.filter((id) => u.includes(id))
+  y = framed(c, y, SHADOW, (inner) => {
+    let yy = 6
+    if (next) yy = rowText(inner, yy, "• " + t("cxNextShort"), { size: 14, color: palette.accent, x: 14 })
+    for (const id of [...got].reverse()) yy = rowText(inner, yy, "• " + itemLabel(id, lang), { size: 14, color: GREY, x: 14 })
+    if (all.length > got.length) yy = rowText(inner, yy, `??? × ${all.length - got.length}`, { size: 14, color: DIM, x: 14 })
+    return yy
   })
   return y + 10
 }

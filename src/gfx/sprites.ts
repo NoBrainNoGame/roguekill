@@ -278,10 +278,17 @@ export function heroTexture(seed: number, aspects: string[]): Texture {
   return cached(`hero:${seed}:${aspects.join(",")}`, () => heroPix(seed, aspects))
 }
 
-export function speciesTexture(sp: { id?: string; sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }): Texture {
+export function speciesTexture(sp: { id?: string; sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }, invert = false): Texture {
   if (sp.id === "core") return automatonTexture("core", true)
   if (sp.id === "mine") return automatonTexture("mine", true)
-  return cached(`sp:${sp.sprite}:${sp.body}:${sp.tier}:${sp.behaviors.join(",")}:${sp.traits.join(",")}`, () => creatureSprite({ seed: sp.sprite, body: sp.body, tier: sp.tier as "normal", behaviors: sp.behaviors, traits: sp.traits }))
+  const make = () => creatureSprite({ seed: sp.sprite, body: sp.body, tier: sp.tier as "normal", behaviors: sp.behaviors, traits: sp.traits })
+  return cached(`sp:${sp.sprite}:${sp.body}:${sp.tier}:${sp.behaviors.join(",")}:${sp.traits.join(",")}${invert ? ":inv" : ""}`, () => (invert ? invertPix(make()) : make()))
+}
+
+function invertPix(p: Pix): Pix {
+  const swap: Record<number, number> = { [C.INK]: C.PAPER, [C.PAPER]: C.INK, [C.SHADOW]: C.PAPER, [C.TDIM]: C.INK }
+  for (let i = 0; i < p.data.length; i++) p.data[i] = swap[p.data[i]] ?? p.data[i]
+  return p
 }
 
 export function creatureTexture(seed: number, size: number, body: number, kind: "enemy" | "hero" | "boss"): Texture {

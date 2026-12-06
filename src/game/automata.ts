@@ -109,7 +109,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   golem: {
     name: L("Golem de cristal", "Crystal golem"),
     stat: L("frappe {n}", "slam {n}"),
-    desc: L("Golem de cristal : robuste. À la fin de ton tour, frappe un ennemi au contact pour {n} et le repousse de 1.", "Crystal golem: sturdy. At the end of your turn, slams an adjacent enemy for {n} and pushes it 1."),
+    desc: L("Golem de cristal : robuste. À la fin de ton tour, avance de 1 vers l'ennemi le plus proche, puis frappe un ennemi au contact pour {n} et le repousse de 1.", "Crystal golem: sturdy. At the end of your turn, moves 1 toward the nearest enemy, then slams an adjacent enemy for {n} and pushes it 1."),
     hp: (n) => 10 + n,
     base: 4,
     per: 2.2,

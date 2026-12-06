@@ -203,6 +203,7 @@ interface PayInfo {
   unit: number
   aspect?: Aspect
   triggers?: Trigger[]
+  never?: Trigger[]
   max?: number
 }
 
@@ -216,7 +217,7 @@ const PAYLOADS: Partial<Record<RelicEffect["k"], PayInfo>> = {
   burnAll: { unit: 2.5, aspect: "ember", max: 3 },
   fractureRandom: { unit: 1.2, aspect: "entropy" },
   fractureAll: { unit: 3, aspect: "entropy", max: 2 },
-  heal: { unit: 1.5 },
+  heal: { unit: 1.5, never: ["healed"] },
   thorns: { unit: 1, triggers: ["damaged"] },
   empower: { unit: 1 },
   storeEnergy: { unit: 4, triggers: ["turnEnd"], max: 1 },
@@ -247,6 +248,7 @@ function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: A
     const pi = PAYLOADS[k]!
     if (k === "moves" && rarity !== "epic") return false
     if (pi.triggers && !pi.triggers.includes(trigger)) return false
+    if (pi.never?.includes(trigger)) return false
     return has(pi.aspect)
   })
   if (!pays.length) return null
