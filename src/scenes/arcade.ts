@@ -5,6 +5,7 @@ import { getLang, t, type UiKey } from "../engine/i18n"
 import { Scene } from "../engine/pixi"
 import { Rng, seedFrom } from "../engine/rng"
 import { G, W, persist } from "../engine/services"
+import { GEAR, hasKey, KEYS, takeKey } from "../game/inventory"
 import { finishArcade } from "../game/run"
 import { mutationText } from "../game/text"
 import type { ArcadeKind, Mutation } from "../game/types"
@@ -29,6 +30,7 @@ interface Ctx {
   hurt: () => boolean
   invuln: () => boolean
   burst: (x: number, y: number, color: number, n?: number) => void
+  gear: boolean
 }
 
 function spr(tex: Texture, size: number): Sprite {
@@ -183,7 +185,7 @@ class Invaders extends Mini {
     this.hero.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
     this.cd -= dt
     if (this.cd <= 0) {
-      this.cd = 0.3
+      this.cd = c.gear ? 0.15 : 0.3
       const g = spr(tileTexture("star", 0, true), 14)
       g.position.set(this.hero.x, this.hero.y - 18)
       c.layer.addChild(g)
@@ -495,7 +497,7 @@ class Maze extends GridGame {
     this.heroS.position.set(this.px(this.hero.x), this.py(this.hero.y))
     this.heroS.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
     for (const f of this.foes) {
-      f.w.speed = 3.1 + 1.8 * prog + elapsed * 0.02
+      f.w.speed = (3.1 + 1.8 * prog + elapsed * 0.02) * (c.gear ? 0.6 : 1)
       f.w.step(dt, (w) => {
         const back = w.dir >= 0 ? (w.dir + 2) % 4 : -1
         let opts = [0, 1, 2, 3].filter((d) => this.open(w.cx, w.cy, d) && d !== back)
@@ -592,7 +594,7 @@ class Bomber extends GridGame {
     buzz(20)
     const cells: [number, number][] = [[b.x, b.y]]
     for (let d = 0; d < 4; d++)
-      for (let r = 1; r <= 2; r++) {
+      for (let r = 1; r <= (this.c.gear ? 3 : 2); r++) {
         const x = b.x + DX[d] * r
         const y = b.y + DY[d] * r
         if (this.isWall(x, y)) break
@@ -743,9 +745,10 @@ class Rocks extends Mini {
       this.shots.push({ g, vx: Math.cos(this.ang) * 400, vy: Math.sin(this.ang) * 400, life: 0.75 })
       audio.play("tick")
     }
+    const drift = c.gear ? 0.6 : 1
     for (const r of this.rocks) {
-      r.x += r.vx * dt
-      r.y += r.vy * dt
+      r.x += r.vx * dt * drift
+      r.y += r.vy * dt * drift
       this.wrap(r)
       r.s.position.set(r.x, r.y)
       r.s.rotation += r.spin * dt
@@ -847,6 +850,7 @@ export class ArcadeScene extends Scene {
   private lives = 3
   private maxLives = 3
   private boons = new Set<Boon>()
+  private gear = false
   private aegis = false
   private regenT = 0
   private closed: L = { fr: "", en: "" }
@@ -869,6 +873,7 @@ export class ArcadeScene extends Scene {
     const info = GAMES[a.kind]
     const lang = getLang()
     for (const asp of run.aspects) if (BOON_OF[asp]) this.boons.add(BOON_OF[asp])
+    this.gear = !a.started && hasKey(run, GEAR[a.kind])
     if (this.boons.has("vigor")) this.lives = this.maxLives = 4
     this.aegis = this.boons.has("aegis")
     this.closed = info.closed
@@ -915,6 +920,7 @@ export class ArcadeScene extends Scene {
       hurt: () => this.hurt(),
       invuln: () => this.inv > 0,
       burst: (x, y, color, n = 8) => this.burst(x, y, color, n),
+      gear: this.gear,
     }
     this.game = info.make(ctx)
     if (this.boons.has("time")) this.game.duration += 8
@@ -977,6 +983,21 @@ export class ArcadeScene extends Scene {
         gy += bt.height + 4
       }
     }
+    if (this.gear) {
+      const k = GEAR[G.run!.arcade!.kind]
+      const gl = txt(lang === "fr" ? "Ton équipement :" : "Your gear:", { size: 18, ax: 0.5, color: palette.accent })
+      gl.position.set(W / 2, gy + 6)
+      o.addChild(gl)
+      gy += gl.height + 12
+      const ic = sprite(itemTexture(k), 3, 0.5, 0)
+      ic.position.set(W / 2, gy)
+      o.addChild(ic)
+      gy += ic.height + 6
+      const gt = txt(`${KEYS[k].name[lang]} — ${KEYS[k].desc[lang]}`, { size: 16, ax: 0.5, align: "center", wrap: W - 60, color: PAPER })
+      gt.position.set(W / 2, gy)
+      o.addChild(gt)
+      gy += gt.height + 4
+    }
     const go = txt(lang === "fr" ? "Toucher pour t'élancer" : "Tap to charge in", { size: 22, ax: 0.5, color: palette.accent })
     go.position.set(W / 2, gy + 24)
     o.addChild(go)
@@ -984,7 +1005,10 @@ export class ArcadeScene extends Scene {
     o.on("pointertap", () => {
       o.destroy({ children: true })
       const run = G.run!
-      if (run.arcade) run.arcade.started = true
+      if (run.arcade) {
+        run.arcade.started = true
+        if (this.gear) takeKey(run, GEAR[run.arcade.kind])
+      }
       persist()
       this.phase = "play"
       this.last = performance.now()

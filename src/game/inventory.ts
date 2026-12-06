@@ -13,7 +13,7 @@ export const RESOURCES: Record<ResourceId, { name: Loc; desc: Loc }> = {
   dust: { name: L("Poussière stellaire", "Stardust"), desc: L("Elle s'échappe des créatures en antigravité et de celles qui clignent dans l'espace.", "It drifts off antigravity creatures and those that blink through space.") },
 }
 
-export const KEY_IDS = ["key", "lantern", "vial", "mask", "compass", "heart", "die", "chisel", "seal"] as const
+export const KEY_IDS = ["key", "lantern", "vial", "mask", "compass", "heart", "die", "chisel", "seal", "quiver", "pouch", "powder", "anchor"] as const
 export type KeyId = (typeof KEY_IDS)[number]
 
 export interface KeyDef {
@@ -22,7 +22,7 @@ export interface KeyDef {
   recipe?: Partial<Record<ResourceId, number>>
 }
 
-export const CONSUMED_KEYS: readonly KeyId[] = ["key", "vial", "heart", "seal"]
+export const CONSUMED_KEYS: readonly KeyId[] = ["key", "vial", "heart", "seal", "quiver", "pouch", "powder", "anchor"]
 
 export const KEYS: Record<KeyId, KeyDef> = {
   key: { name: L("Clé rouillée", "Rusty key"), desc: L("Ouvre les coffres scellés sans danger.", "Opens sealed chests safely."), recipe: { scrap: 7, bone: 3 } },
@@ -33,8 +33,14 @@ export const KEYS: Record<KeyId, KeyDef> = {
   heart: { name: L("Cœur d'ichor", "Ichor heart"), desc: L("Bat encore. Les ermites et les marchands en raffolent.", "Still beating. Hermits and merchants crave it."), recipe: { ichor: 7, bone: 3 } },
   die: { name: L("Dé pipé", "Loaded die"), desc: L("Ne perd jamais aux jeux de hasard.", "Never loses at games of chance."), recipe: { bone: 7, dust: 4 } },
   chisel: { name: L("Burin d'os", "Bone chisel"), desc: L("Les graveurs s'en servent pour des chefs-d'œuvre.", "Engravers use it for masterpieces."), recipe: { bone: 7, scrap: 7 } },
+  quiver: { name: L("Carquois de ferraille", "Scrap quiver"), desc: L("Dans la Brèche, ton héros frappe deux fois plus vite.", "In the Rift, your hero strikes twice as fast."), recipe: { scrap: 5, ash: 3 } },
+  pouch: { name: L("Sachet de cendre", "Ash pouch"), desc: L("Masque ton odeur : dans les Galeries, les chasseurs aveugles te pistent bien plus lentement.", "Masks your scent: in the Galleries, the blind hunters track you far more slowly."), recipe: { ash: 5, bone: 2 } },
+  powder: { name: L("Poudre noire", "Black powder"), desc: L("Dans l'Arène, tes charges portent une case plus loin.", "In the Arena, your charges reach one tile further."), recipe: { ash: 4, dust: 3 } },
+  anchor: { name: L("Ancre de poussière", "Dust anchor"), desc: L("Alourdit l'espace : dans la Dérive, les fragments dérivent bien plus lentement.", "Weighs down space: in the Drift, the fragments drift far more slowly."), recipe: { dust: 5, scrap: 3 } },
   seal: { name: L("Sceau du gardien", "Guardian's seal"), desc: L("Arraché à un gardien vaincu. Les autels et les forges le reconnaissent.", "Torn from a defeated guardian. Altars and forges recognize it.") },
 }
+
+export const GEAR: Record<import("./types").ArcadeKind, KeyId> = { invaders: "quiver", maze: "pouch", bomber: "powder", rocks: "anchor" }
 
 export interface Inventory {
   keys: KeyId[]

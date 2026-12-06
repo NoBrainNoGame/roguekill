@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.11.0",
+    "date": "2026-12-06",
+    "fr": [
+      "Quatre nouveaux objets à fabriquer, un pour chaque épreuve d'arcade.",
+      "Carquois de ferraille : ton héros frappe deux fois plus vite dans la Brèche.",
+      "Sachet de cendre : les chasseurs des Galeries te pistent plus lentement.",
+      "Poudre noire : tes charges portent plus loin dans l'Arène.",
+      "Ancre de poussière : les fragments de la Dérive ralentissent.",
+      "L'objet est utilisé automatiquement au début de l'épreuve."
+    ],
+    "en": [
+      "Four new craftable items, one for each arcade trial.",
+      "Scrap quiver: your hero strikes twice as fast in the Rift.",
+      "Ash pouch: the Galleries' hunters track you more slowly.",
+      "Black powder: your charges reach further in the Arena.",
+      "Dust anchor: the Drift's fragments slow down.",
+      "The item is used automatically when the trial begins."
+    ]
+  },
+  {
     "version": "0.10.0",
     "date": "2026-12-06",
     "fr": [
