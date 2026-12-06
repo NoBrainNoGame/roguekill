@@ -2,6 +2,7 @@
 *.jks
 *.apk
 *.aab
+*.idsig
 app/
 build/
 .gradle/
