@@ -1259,18 +1259,17 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (idx >= 0) cs.hand.splice(idx, 1)
   }
   const hero = cs.hero
-  const chainBonus = cs.cardsThisTurn
   const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
-  const bonus = chain ? chain.n * chainBonus : 0
   const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "chord", "moonward", "vanish", "waltz", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
   const power = usesPower ? (cs.empower ?? 0) : 0
   if (power) cs.empower = 0
+  const bonus = usesPower && chain ? chain.n * cs.cardsThisTurn : 0
   const atk = attackBonusNow(cs, run, c.mods) + ((cs.veil ?? 0) > 0 && hasPerk(cs, "shadow") ? 2 : 0)
   let zone = 0
   const hitN = (n: number) => {
     const parts: Loc[] = []
     if (atk) parts.push({ fr: `+${atk} bonus d'attaque`, en: `+${atk} attack bonus` })
-    if (bonus) parts.push({ fr: `+${bonus} Chaîne (cartes déjà jouées)`, en: `+${bonus} Chain (cards played)` })
+    if (bonus) parts.push({ fr: `+${bonus} Puissance (Chaîne)`, en: `+${bonus} Power (Chain)` })
     if (power) parts.push({ fr: `+${power} Puissance`, en: `+${power} Power` })
     if (zone) parts.push({ fr: `+${zone} Épicentre`, en: `+${zone} Epicenter` })
     const total = n + atk + bonus + power + zone

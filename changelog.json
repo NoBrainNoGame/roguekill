@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.17.0",
+    "date": "2026-12-06",
+    "fr": [
+      "Chaîne : ajoute X Puissance à la carte par carte déjà jouée ce tour.",
+      "Chaîne n'apparaît plus que sur les cartes de dégâts ou d'Armure.",
+      "Une carte avec Chaîne, dégâts et Armure est au moins rare."
+    ],
+    "en": [
+      "Chain: adds X Power to the card per card already played this turn.",
+      "Chain now only appears on damage or Block cards.",
+      "A card with Chain, damage and Block is at least rare."
+    ]
+  },
+  {
     "version": "0.16.1",
     "date": "2026-12-06",
     "fr": [

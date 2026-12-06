@@ -178,6 +178,28 @@ describe("assembled cards", () => {
       }
     }
   })
+
+  it("only put Chain on damage or Block cards, and make it rare when it has both", async () => {
+    const { composeTemplates, composeMulti } = await import("../src/gen/cards")
+    let seen = 0
+    for (let s = 1; s <= 80; s++) {
+      const tpls = composeTemplates(new Rng(s), ["neutral", "echo", "void", "crystal"], () => true)
+      for (let i = 0; i < 6; i++) {
+        const m = composeMulti(new Rng(s * 7 + i), ["echo", "void"], () => true, `m${i}`)
+        if (m) tpls.push(m)
+      }
+      for (const d of tpls) {
+        const keys = d.fx.map((x) => ("fixed" in x ? x.fixed.k : x.s))
+        if (!keys.includes("chain")) continue
+        seen++
+        const dmg = keys.includes("dmg") || keys.includes("execute")
+        const block = keys.includes("block")
+        expect(dmg || block).toBe(true)
+        if (dmg && block) expect(d.minRarity === "rare" || d.minRarity === "epic").toBe(true)
+      }
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
 })
 
 describe("genesis", () => {

@@ -333,7 +333,7 @@ export interface FxDef {
   aspect: Aspect | "neutral"
   kind: CardKind
   main?: { targets: TK[]; specs: (r: Rng) => FxSpec[]; costs?: number[]; minRarity?: Rarity; exhaust?: number }
-  rider?: { needs: "unit" | "any" | "dmg"; spec: (r: Rng) => FxSpec }
+  rider?: { needs: "unit" | "any" | "dmg" | "power"; spec: (r: Rng) => FxSpec }
 }
 
 const UNIT_ALL: TK[] = ["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash"]
@@ -368,9 +368,9 @@ export const FX_DEFS: FxDef[] = [
   { id: "multihit", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("dmg", 1, 1, undefined, [2, 4])] } },
   { id: "decay", aspect: "entropy", kind: "skill", main: { targets: ["self"], specs: () => [S("decay", 1, 1, 3)], costs: [1, 2], minRarity: "rare" } },
   { id: "fracturedmg", aspect: "entropy", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("fracturedmg", 1, 1, 4)], minRarity: "rare" } },
-  { id: "chain", aspect: "echo", kind: "skill", rider: { needs: "any", spec: () => S("chain", 0.4, 1, 3) } },
+  { id: "chain", aspect: "echo", kind: "skill", rider: { needs: "power", spec: () => S("chain", 0.4, 1, 3) } },
   { id: "echo", aspect: "echo", kind: "skill", rider: { needs: "any", spec: () => F({ k: "echo" }) } },
-  { id: "replay", aspect: "echo", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "replay" }), S("chain", 1, 0, 2)], minRarity: "rare" } },
+  { id: "replay", aspect: "echo", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "replay" })], minRarity: "rare" } },
   ...(["turret", "drone", "decoy", "grapple", "repulsor", "aegis", "mender"] as AutoKind[]).map(
     (a): FxDef => ({ id: `summon:${a}`, aspect: "forge", kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, a === "grapple" ? 2 : a === "decoy" ? 4 : 1, a === "grapple" ? 3 : undefined)], costs: a === "drone" || a === "decoy" ? [0, 1] : a === "mender" ? [2] : [1, 2] } }),
   ),
@@ -498,6 +498,24 @@ const isSummonSpecs = (specs: FxSpec[]) => specs.some((x) => ("fixed" in x ? x.f
 
 const specHasDmg = (specs: FxSpec[]) => specs.some((x) => ("fixed" in x ? x.fixed.k === "dmg" : x.s === "dmg" || x.s === "execute"))
 
+const specHasBlock = (specs: FxSpec[]) => specs.some((x) => ("fixed" in x ? x.fixed.k === "block" : x.s === "block"))
+
+function riderFits(d: FxDef, unit: boolean, specs: FxSpec[]): boolean {
+  const n = d.rider?.needs
+  if (!n) return false
+  if (n === "any") return true
+  if (n === "unit") return unit
+  if (n === "dmg") return unit && specHasDmg(specs)
+  return specHasDmg(specs) || specHasBlock(specs)
+}
+
+const hasChain = (specs: FxSpec[]) => specs.some((x) => ("fixed" in x ? x.fixed.k === "chain" : x.s === "chain"))
+
+function chainRarity(specs: FxSpec[], base: Rarity | undefined): Rarity | undefined {
+  if (!hasChain(specs) || !specHasDmg(specs) || !specHasBlock(specs)) return base
+  return RARITY_ORDER.indexOf(base ?? "common") >= RARITY_ORDER.indexOf("rare") ? base : "rare"
+}
+
 function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => boolean, id: string): TplDesc | null {
   const own = FX_DEFS.filter((d) => d.aspect === aspect && fxOk(d))
   const neutral = FX_DEFS.filter((d) => d.aspect === "neutral" && fxOk(d))
@@ -512,7 +530,7 @@ function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => bo
   const unit = UNIT_TK.has(tk)
   const keyOf = (x: FxSpec) => ("fixed" in x ? x.fixed.k : x.s)
   const has = new Set(specs.map(keyOf))
-  const riderOk = (d: FxDef) => d.rider && d.id !== main.id && !has.has(keyOf(d.rider.spec(new Rng(1)))) && (d.rider.needs === "any" || (d.rider.needs === "unit" && unit) || (d.rider.needs === "dmg" && unit && specHasDmg(specs)))
+  const riderOk = (d: FxDef) => d.rider && d.id !== main.id && !has.has(keyOf(d.rider.spec(new Rng(1)))) && riderFits(d, unit, specs)
   const needOwn = aspect !== "neutral" && main.aspect === "neutral"
   const pool = [...own, ...neutral].filter(riderOk)
   const ownPool = own.filter(riderOk)
@@ -538,7 +556,7 @@ function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => bo
   if (specHasDmg(specs) && kind === "skill") kind = "attack"
   const costs = main.id === "crystal" ? (tk === "empty" ? [0] : [1]) : main.main!.costs ?? (riders.length ? [1, 2] : [1, 1, 2])
   const exhaust = main.main!.exhaust ?? (tk === "nova" && main.id === "crystal" ? 1 : undefined)
-  const minRarity = main.main!.minRarity ?? (tk === "nova" && main.id === "crystal" ? "rare" : undefined)
+  const minRarity = chainRarity(specs, main.main!.minRarity ?? (tk === "nova" && main.id === "crystal" ? "rare" : undefined))
   return { id, aspect, kind, costs, target, fx: specs, exhaust, minRarity, tk }
 }
 
@@ -553,11 +571,10 @@ export function composeMulti(rng: Rng, aspects: Aspect[], fxOk: (d: FxDef) => bo
   const fx = [...base.fx]
   const has = new Set(fx.map(keyOf))
   for (const b of aspects.slice(1)) {
-    const dmg = specHasDmg(fx)
     const options: FxSpec[][] = []
     for (const d of FX_DEFS) {
       if (d.aspect !== b || !fxOk(d)) continue
-      if (d.rider && (d.rider.needs === "any" || (d.rider.needs === "unit" && unit) || (d.rider.needs === "dmg" && unit && dmg))) options.push([d.rider.spec(rng)])
+      if (d.rider && riderFits(d, unit, fx)) options.push([d.rider.spec(rng)])
       if (d.main && (d.main.targets.includes(tk) || (d.main.targets.length === 1 && d.main.targets[0] === "self"))) options.push(d.main.specs(rng))
     }
     const ok = options.filter((o) => !isSummonSpecs(o) && o.every((x) => !has.has(keyOf(x))) && o.some((x) => !BASIC_KEYS.has(keyOf(x))))
@@ -569,7 +586,7 @@ export function composeMulti(rng: Rng, aspects: Aspect[], fxOk: (d: FxDef) => bo
   }
   const kind: CardKind = specHasDmg(fx) && base.kind === "skill" ? "attack" : base.kind
   const costs = [...new Set(base.costs.map((c) => Math.min(3, c + 1)))]
-  return { ...base, id, aspects, fx, kind, costs, minRarity: aspects.length >= 3 ? "rare" : base.minRarity }
+  return { ...base, id, aspects, fx, kind, costs, minRarity: chainRarity(fx, aspects.length >= 3 ? "rare" : base.minRarity) }
 }
 
 export function composeTemplates(rng: Rng, aspects: (Aspect | "neutral")[], fxOk: (d: FxDef) => boolean): TplDesc[] {
@@ -853,8 +870,8 @@ export function engraveOptions(rng: Rng, step: EngraveStep, st: EngraveState, o:
   if (step === "tk") return [...new Set(main?.main?.targets ?? ["self"])].slice(0, 3)
   if (step === "rider") {
     const unit = UNIT_TK.has(st.tk as TK)
-    const dmg = !!main && specHasDmg(main.main!.specs(new Rng(1)))
-    const ok = FX_DEFS.filter((d) => d.rider && d.id !== st.main && (d.aspect === st.aspect || d.aspect === "neutral") && o.fxOk(d) && (d.rider.needs === "any" || (d.rider.needs === "unit" && unit) || (d.rider.needs === "dmg" && unit && dmg)))
+    const specs = main ? main.main!.specs(new Rng(1)) : []
+    const ok = FX_DEFS.filter((d) => d.rider && d.id !== st.main && (d.aspect === st.aspect || d.aspect === "neutral") && o.fxOk(d) && riderFits(d, unit, specs))
     return [...pick(ok.map((d) => d.id), 3), "none"]
   }
   const costs = main?.main?.costs ?? [1, 2]
@@ -876,7 +893,7 @@ export function engraveCard(st: EngraveState, o: { uid: string; rarity: Rarity; 
   const cost = st.cost ?? (main.main.costs ?? [1])[0]
   let kind: CardKind = main.kind
   if (specHasDmg(fx) && kind === "skill") kind = "attack"
-  const desc: TplDesc = { id: `engraved:${o.uid}`, aspect: st.aspect, kind, costs: [cost], target: TK_SPEC[tk], fx, tk }
+  const desc: TplDesc = { id: `engraved:${o.uid}`, aspect: st.aspect, kind, costs: [cost], target: TK_SPEC[tk], fx, tk, minRarity: chainRarity(fx, undefined) }
   const card = generateCard(new Rng(o.seed + 7), { tpl: desc.id, tpls: [desc], rarity: o.rarity, cost, uid: o.uid })
   card.icon = o.seed
   return card
