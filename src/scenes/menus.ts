@@ -73,6 +73,7 @@ interface Drifter {
   modeUntil: number
   sx: number
   base: number
+  shade: number
   dieAt: number
   fg: boolean
   spec: { sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }
@@ -208,13 +209,16 @@ export class TitleScene extends Scene {
         vy = -Math.abs(vy) - 6
       }
     }
-    const base = fg ? 1 : 0.06 + depth * 0.28
+    const base = 1
+    const v = Math.round(55 + depth * 170)
+    const shade = fg ? 0xffffff : (v << 16) | (v << 8) | v
     s.alpha = base
+    s.tint = shade
     const sx = Math.abs(s.scale.x)
     s.rotation = Math.atan2(vy, vx) + Math.PI / 2
     ;(fg ? this.front : this.back).addChild(s)
     const cruise = Math.hypot(vx, vy)
-    this.drifters.push({ s, vx, vy, spin: 0, turn: 0, speed: cruise, head: Math.atan2(vy, vx), cruise, target: cruise, mode: "cruise", modeUntil: performance.now() + rng.int(1200, 3500), sx, base, dieAt: performance.now() + (fg ? 14000 : 70000), fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
+    this.drifters.push({ s, vx, vy, spin: 0, turn: 0, speed: cruise, head: Math.atan2(vy, vx), cruise, target: cruise, mode: "cruise", modeUntil: performance.now() + rng.int(1200, 3500), sx, base, shade, dieAt: performance.now() + (fg ? 14000 : 70000), fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
   }
 
   protected _onTick(): void {
@@ -294,7 +298,7 @@ export class TitleScene extends Scene {
         d.s.x += rng.int(-3, 3)
         if (rng.chance(0.25)) d.s.texture = speciesTexture(rollSpec(rng))
       } else {
-        d.s.tint = 0xffffff
+        d.s.tint = d.shade
         d.s.skew.x = 0
         d.s.alpha = d.base
         if (d.s.texture !== speciesTexture(d.spec)) d.s.texture = speciesTexture(d.spec)
