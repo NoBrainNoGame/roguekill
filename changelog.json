@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.16.0",
+    "date": "2026-12-06",
+    "fr": [
+      "Phare : trois faisceaux en étoile au lieu de deux.",
+      "Jumeaux : réserve de PV commune plus grande (+70 %).",
+      "Boss de l'acte 1 un peu plus robustes."
+    ],
+    "en": [
+      "Lighthouse: three star-shaped beams instead of two.",
+      "Twins: larger shared HP pool (+70%).",
+      "Act 1 bosses are slightly sturdier."
+    ]
+  },
+  {
     "version": "0.15.3",
     "date": "2026-12-06",
     "fr": [

@@ -2536,7 +2536,7 @@ function setupBossMech(c: Ctx, rng: Rng): void {
     const copies = mech === "swarm" ? 3 : 1
     const spots = spread(copies, [boss.pos, cs.hero.pos]).filter((h) => dist(h, cs.hero.pos) >= 2)
     boss.leader = true
-    if (mech === "twins") boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 1.4)
+    if (mech === "twins") boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 1.7)
     if (mech === "swarm") {
       boss.swarm = true
       boss.maxHp = boss.hp = Math.ceil(boss.maxHp / 3)
