@@ -107,14 +107,14 @@ export class TitleScene extends Scene {
 
   build(): void {
     setAccentHue((Date.now() / 60000) % 1)
-    const bg = new Container()
-    starfield(bg, 70)
-    this.back = new Container()
-    bg.addChild(this.back)
-    bg.filters = [this.bgBlur]
+    const scene = new Container()
+    scene.filters = [this.bgBlur]
     this.bgBlur.enabled = false
     this.focus = 0
-    this.root.addChild(bg)
+    this.root.addChild(scene)
+    starfield(scene, 70)
+    this.back = new Container()
+    scene.addChild(this.back)
     this.drifters = []
     this.shots = []
     this.booms = []
@@ -126,9 +126,9 @@ export class TitleScene extends Scene {
       fadeG.rect(0, G.H - fadeH + i, W, 2).fill({ color: INK, alpha: p * p })
     }
     fadeG.eventMode = "none"
-    this.root.addChild(fadeG)
+    scene.addChild(fadeG)
     const ui = new Container()
-    this.root.addChild(ui)
+    scene.addChild(ui)
     const shadow = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: palette.accent })
     shadow.position.set(W / 2 + 3, G.H * 0.2 + 3)
     ui.addChild(shadow)
