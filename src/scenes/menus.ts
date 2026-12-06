@@ -119,10 +119,6 @@ export class TitleScene extends Scene {
     this.shots = []
     this.booms = []
     for (let i = 0; i < 7; i++) this.spawnDrifter(false, true)
-    this.front = new Container()
-    this.front.eventMode = "none"
-    this.front.filters = [this.fgBlur, this.fgSolid]
-    this.root.addChild(this.front)
     const fadeH = 110
     const fadeG = new Graphics()
     for (let i = 0; i < fadeH; i += 2) {
@@ -174,6 +170,10 @@ export class TitleScene extends Scene {
     const studio = txt(getLang() === "fr" ? "un jeu NoBrainNoGame" : "a NoBrainNoGame game", { size: 14, ax: 0.5, color: 0x77746c })
     studio.position.set(W / 2, G.H - 48)
     ui.addChild(studio)
+    this.front = new Container()
+    this.front.eventMode = "none"
+    this.front.filters = [this.fgBlur, this.fgSolid]
+    this.root.addChild(this.front)
   }
 
   private spawnDrifter(fg: boolean, anywhere = false): void {
