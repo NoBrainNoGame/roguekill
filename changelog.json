@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.8.1",
+    "date": "2026-12-06",
+    "fr": [
+      "L'écran de victoire assombrit le jeu et reste en arc-en-ciel jusqu'à ce que tu continues."
+    ],
+    "en": [
+      "The victory screen dims the game and stays rainbow until you continue."
+    ]
+  },
+  {
     "version": "0.8.0",
     "date": "2026-12-05",
     "fr": [

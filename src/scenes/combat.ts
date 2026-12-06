@@ -655,6 +655,11 @@ export class CombatScene extends Scene {
 
   private names = new Map<string, Loc>()
   private defeated = false
+  private victory = false
+
+  protected rainbowWanted(): boolean {
+    return this.victory
+  }
 
   protected ghostWanted(): boolean {
     return this.defeated
@@ -2326,7 +2331,10 @@ export class CombatScene extends Scene {
     this.quipText(quip(won ? (boss ? "bossWin" : "win") : "lose", lang), won ? 1100 : 1500, true, why)
     this.shake(won ? (boss ? 9 : 5) : 8)
     if (focus) this.spawn(this.zoomTo(() => focus, won ? 1.25 : 1.35, 220, won ? 900 : 1300, 400))
-    if (won) rainbowPulse(boss ? 3200 : 1800)
+    if (won) {
+      rainbowPulse(boss ? 3200 : 1800)
+      this.victory = true
+    }
     const canRetry = !won && cs0.resetAvailable && !!cs0.snapshot
     const held = this.heldBanner(won ? t("victoryCombat") : t("gameOver"), canRetry)
     this.sceneLog(`✦ ${won ? t("victoryCombat") : t("gameOver")} — ${why}`, won ? "good" : "bad")
@@ -2338,7 +2346,9 @@ export class CombatScene extends Scene {
       triggerGlitch(1, 700)
     }
     await this.play(new Wait(won ? 900 : 1300))
-    if (await held()) {
+    const again = await held()
+    this.victory = false
+    if (again) {
       if (resetTurn(this.run)) {
         setAccentHue(palette.hue)
         this.defeated = false
@@ -2360,6 +2370,11 @@ export class CombatScene extends Scene {
 
   private heldBanner(text: string, retry = false): () => Promise<boolean> {
     const layer = new Container()
+    const dim = new Graphics().rect(0, 0, W, G.H).fill({ color: INK })
+    dim.eventMode = "none"
+    dim.alpha = 0
+    layer.addChild(dim)
+    this.spawn(tween(500, (k) => !dim.destroyed && (dim.alpha = 0.62 * k), easeOutQuad))
     const c = new Container()
     const tt = txt(text, { size: 28, title: true, ax: 0.5, ay: 0.5, color: PAPER })
     const g = new Graphics()
