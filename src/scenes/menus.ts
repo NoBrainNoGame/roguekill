@@ -46,6 +46,17 @@ interface Shot {
   g: Graphics
   vx: number
   vy: number
+  owner: Drifter
+  fg: boolean
+}
+
+interface Boom {
+  g: Graphics
+  vx: number
+  vy: number
+  life: number
+  max: number
+  ring?: boolean
 }
 
 interface Drifter {
@@ -83,6 +94,7 @@ export class TitleScene extends Scene {
   private armed = false
   private drifters: Drifter[] = []
   private shots: Shot[] = []
+  private booms: Boom[] = []
   private back!: Container
   private front!: Container
   private lastTick = 0
@@ -99,6 +111,7 @@ export class TitleScene extends Scene {
     this.root.addChild(this.back)
     this.drifters = []
     this.shots = []
+    this.booms = []
     for (let i = 0; i < 7; i++) this.spawnDrifter(false, true)
     const title = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: PAPER })
     title.position.set(W / 2, G.H * 0.2)
@@ -224,9 +237,40 @@ export class TitleScene extends Scene {
     for (const sh of [...this.shots]) {
       sh.g.x += sh.vx * dt
       sh.g.y += sh.vy * dt
-      if (sh.g.destroyed || sh.g.x < -m || sh.g.x > W + m || sh.g.y < -m || sh.g.y > G.H + m) {
+      let hit: Drifter | undefined
+      if (!sh.g.destroyed) {
+        hit = this.drifters.find(
+          (d) =>
+            d !== sh.owner &&
+            d.fg === sh.fg &&
+            !d.s.destroyed &&
+            Math.hypot(sh.g.x - d.s.x, sh.g.y - d.s.y) < Math.max(d.s.texture.width, d.s.texture.height) * d.sx * 0.45,
+        )
+      }
+      if (hit) {
+        sh.g.destroy()
+        this.shots.splice(this.shots.indexOf(sh), 1)
+        this.explode(hit)
+      } else if (sh.g.destroyed || sh.g.x < -m || sh.g.x > W + m || sh.g.y < -m || sh.g.y > G.H + m) {
         if (!sh.g.destroyed) sh.g.destroy()
         this.shots.splice(this.shots.indexOf(sh), 1)
+      }
+    }
+    for (const b of [...this.booms]) {
+      b.life += dt
+      const p = b.life / b.max
+      if (b.g.destroyed || p >= 1) {
+        if (!b.g.destroyed) b.g.destroy()
+        this.booms.splice(this.booms.indexOf(b), 1)
+        continue
+      }
+      if (b.ring) {
+        b.g.scale.set(0.4 + p * 2.2)
+        b.g.alpha = (1 - p) * 0.8
+      } else {
+        b.g.x += b.vx * dt
+        b.g.y += b.vy * dt
+        b.g.alpha = 1 - p
       }
     }
     for (const d of [...this.drifters]) {
@@ -324,9 +368,35 @@ export class TitleScene extends Scene {
     g.alpha = d.fg ? 1 : Math.min(1, d.base * 2)
     ;(d.fg ? this.front : this.back).addChild(g)
     const v = d.fg ? 520 : 90 + d.sx * 30
-    this.shots.push({ g, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v })
+    this.shots.push({ g, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, owner: d, fg: d.fg })
     d.speed = -d.cruise * 0.4
     d.target = d.cruise
+  }
+
+  private explode(d: Drifter): void {
+    const rng = this.driftRng
+    const layer = d.fg ? this.front : this.back
+    const count = d.fg ? 16 : 10
+    const ring = new Graphics()
+    ring.circle(0, 0, Math.max(12, d.sx * 6)).stroke({ color: palette.accent, width: d.fg ? 3 : 1.5 })
+    ring.position.set(d.s.x, d.s.y)
+    layer.addChild(ring)
+    this.booms.push({ g: ring, vx: 0, vy: 0, life: 0, max: 0.38, ring: true })
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + rng.float(-0.25, 0.25)
+      const sp = (d.fg ? 220 : 45 + d.sx * 16) * rng.float(0.5, 1.3)
+      const sz = d.fg ? rng.int(4, 8) : Math.max(2, Math.round(d.sx * rng.float(0.8, 1.5)))
+      const g = new Graphics()
+      g.rect(-sz / 2, -sz / 2, sz, sz).fill(rng.chance(0.55) ? palette.accent : PAPER)
+      g.position.set(d.s.x, d.s.y)
+      g.alpha = d.fg ? 1 : Math.min(1, d.base * 2.5)
+      layer.addChild(g)
+      this.booms.push({ g, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rng.float(0.3, 0.65) })
+    }
+    d.s.destroy()
+    this.drifters.splice(this.drifters.indexOf(d), 1)
+    const hasFg = this.drifters.some((x) => x.fg)
+    this.spawnDrifter(!d.fg && !hasFg && rng.chance(0.08))
   }
 
   private startRun(seed: number, daily: boolean, legacy?: Legacy): void {
