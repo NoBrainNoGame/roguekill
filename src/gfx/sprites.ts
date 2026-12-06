@@ -90,6 +90,22 @@ export function heroPix(seed: number, aspects: string[]): Pix {
     set(N - 1 - eyeL, eyeY, C.PAPER)
   }
 
+  const plainGear = () => {
+    const hat = rng.int(0, 3)
+    if (hat === 1) for (let x = 6 - headW; x <= 7; x++) sym(x, headTop - 1, C.DIM)
+    if (hat === 2) {
+      for (let x = 7 - headW; x <= 7; x++) sym(x, headTop - 1, C.ACC)
+      sym(6 - headW, headTop, C.ACC)
+    }
+    if (hat === 3) {
+      set(7, headTop - 1, C.PAPER)
+      set(8 + (seed % 2), headTop - 1, C.PAPER)
+    }
+    if (rng.chance(0.6)) for (let x = 7 - torsoW + 1; x <= 7; x++) sym(x, torsoBot - 2, C.SHADOW)
+    if (rng.chance(0.4)) for (let x = 7 - headW + 1; x <= 7; x++) sym(x, headBot + 1, C.PAPER)
+    if (rng.chance(0.35)) for (let y = torsoTop + 2; y <= torsoTop + 4; y++) for (const x of [armX - 1, armX - 2]) set(x, y, y === torsoTop + 3 && x === armX - 2 ? C.PAPER : C.DIM)
+  }
+
   const feature = (a: string, big: boolean) => {
     switch (a) {
       case "void":
@@ -265,6 +281,7 @@ export function heroPix(seed: number, aspects: string[]): Pix {
   }
   if (!aspects.includes("eye") && !aspects.includes("forge")) eyes()
   for (const a of [...aspects].reverse()) feature(a, true)
+  if (!aspects.length) plainGear()
   if (rng.chance(0.5) && !aspects.includes("forge")) {
     const wx = N - 1 - armX + 1
     for (let y = torsoTop - 2; y <= torsoBot + 2; y++) if (!get(wx, y)) set(wx, y, y === torsoTop - 2 ? C.ACC : C.PAPER)

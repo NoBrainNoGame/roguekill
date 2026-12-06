@@ -1,7 +1,7 @@
 {
   "name": "roguekill",
   "private": true,
-  "version": "0.17.5",
+  "version": "0.18.0",
   "license": "GPL-3.0-or-later",
   "author": "NoBrainNoGame (Ghom)",
   "type": "module",

@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.18.0",
+    "date": "2026-12-06",
+    "fr": [
+      "Héros sans lignée : apparence neutre, avec chapeau, ceinture, écharpe ou bouclier au hasard.",
+      "Héros sans lignée : surnoms simples (le Simplet, l'Avenger, le Héros, le Zéro…)."
+    ],
+    "en": [
+      "Heroes without a lineage: neutral look, with a random hat, belt, scarf or shield.",
+      "Heroes without a lineage: plain nicknames (the Simpleton, the Avenger, the Hero, the Zero…)."
+    ]
+  },
+  {
     "version": "0.17.5",
     "date": "2026-12-06",
     "fr": [

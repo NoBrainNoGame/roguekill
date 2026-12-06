@@ -164,8 +164,29 @@ const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
   frost: [["Glaces", "Ice"], ["Hivers", "Winter"]],
 }
 
+const PLAIN_TITLES: [string, string][] = [
+  ["le Simplet", "the Simpleton"],
+  ["l'Avenger", "the Avenger"],
+  ["le Héros", "the Hero"],
+  ["le Zéro", "the Zero"],
+  ["le Quidam", "the Nobody"],
+  ["le Brave", "the Brave"],
+  ["le Bleu", "the Rookie"],
+  ["l'Inconnu", "the Unknown"],
+  ["le Banal", "the Plain"],
+  ["le Têtu", "the Stubborn"],
+  ["le Costaud", "the Burly"],
+  ["le Malchanceux", "the Unlucky"],
+  ["le Gars", "the Guy"],
+  ["le Champion", "the Champ"],
+]
+
 export function heroName(rng: Rng, aspects: Aspect[]): Loc {
   const first = cosmicName(rng, rng.chance(0.12) ? 3 : 2)
+  if (!aspects.length) {
+    const [fr, en] = rng.pick(PLAIN_TITLES)
+    return { fr: `${first}, ${fr}`, en: `${first}, ${en}` }
+  }
   const keys = Object.keys(HERO_VERBS) as Aspect[]
   const a0 = aspects[0] ?? rng.pick(keys)
   const verb = rng.pick(HERO_VERBS[a0])
