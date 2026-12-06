@@ -107,27 +107,46 @@ export class TitleScene extends Scene {
 
   build(): void {
     setAccentHue((Date.now() / 60000) % 1)
-    starfield(this.root, 70)
+    const bg = new Container()
+    starfield(bg, 70)
     this.back = new Container()
-    this.root.addChild(this.back)
+    bg.addChild(this.back)
+    bg.filters = [this.bgBlur]
+    this.bgBlur.enabled = false
+    this.focus = 0
+    this.root.addChild(bg)
     this.drifters = []
     this.shots = []
     this.booms = []
     for (let i = 0; i < 7; i++) this.spawnDrifter(false, true)
-    const title = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: PAPER })
-    title.position.set(W / 2, G.H * 0.2)
-    this.root.addChild(title)
+    this.front = new Container()
+    this.front.eventMode = "none"
+    this.front.filters = [this.fgBlur, this.fgSolid]
+    this.root.addChild(this.front)
+    const fadeH = 110
+    const fadeG = new Graphics()
+    for (let i = 0; i < fadeH; i += 2) {
+      const p = i / fadeH
+      fadeG.rect(0, G.H - fadeH + i, W, 2).fill({ color: INK, alpha: p * p })
+    }
+    fadeG.eventMode = "none"
+    this.root.addChild(fadeG)
+    const ui = new Container()
+    this.root.addChild(ui)
     const shadow = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: palette.accent })
     shadow.position.set(W / 2 + 3, G.H * 0.2 + 3)
-    this.root.addChildAt(shadow, this.root.children.length - 1)
+    ui.addChild(shadow)
+    const title = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: PAPER })
+    title.position.set(W / 2, G.H * 0.2)
+    ui.addChild(title)
     const sub = txt(t("subtitle"), { size: 20, ax: 0.5, color: 0xa9a59b })
     sub.position.set(W / 2, G.H * 0.2 + 56)
-    this.root.addChild(sub)
+    ui.addChild(sub)
     let y = G.H * 0.46
     const add = (label: string, fn: () => void, accent = false, sub2?: string, icon?: string) => {
       const b = button(label, 250, sub2 ? 54 : 46, fn, { accent, sub: sub2, icon })
       b.position.set(W / 2 - 125, y)
-      this.root.addChild(b)
+      ui.addChild(b)
       y += sub2 ? 64 : 56
       return b
     }
@@ -151,20 +170,10 @@ export class TitleScene extends Scene {
     add(t("settings"), () => showMenu(() => {}, () => {}, () => this.rebuild()), false, undefined, "gear")
     const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 16, ax: 0.5, color: 0x77746c })
     foot.position.set(W / 2, G.H - 28)
-    this.root.addChild(foot)
+    ui.addChild(foot)
     const studio = txt(getLang() === "fr" ? "un jeu NoBrainNoGame" : "a NoBrainNoGame game", { size: 14, ax: 0.5, color: 0x77746c })
     studio.position.set(W / 2, G.H - 48)
-    this.root.addChild(studio)
-    const scene = new Container()
-    scene.addChild(...this.root.removeChildren())
-    scene.filters = [this.bgBlur]
-    this.bgBlur.enabled = false
-    this.focus = 0
-    this.root.addChild(scene)
-    this.front = new Container()
-    this.front.eventMode = "none"
-    this.front.filters = [this.fgBlur, this.fgSolid]
-    this.root.addChild(this.front)
+    ui.addChild(studio)
   }
 
   private spawnDrifter(fg: boolean, anywhere = false): void {
