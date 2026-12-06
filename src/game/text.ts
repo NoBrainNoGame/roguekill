@@ -645,7 +645,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   rune: L("Atout Arcane : la Quintessence ne demande que 3 éléments différents.", "Arcane perk: Quintessence needs only 3 different elements."),
   quake: L("Atout Épicentre : tes cartes de zone (arc, nova, rayon, explosion) infligent +1 dégât par ennemi dans la zone. Une carte de zone qui n'inflige pas de dégâts te donne +1 Puissance par ennemi dans la zone.", "Epicenter perk: your area cards (arc, nova, beam, blast) deal +1 damage per enemy in the area. An area card that deals no damage grants +1 Power per enemy in the area instead."),
   frost: L("Atout Hiver : 2 Givre suffisent pour geler.", "Winter perk: 2 Frost are enough to freeze."),
-  hunger: L("Atout Vorace : chaque ennemi tué te donne +1 Festin (+1 dégât à toutes tes attaques ce combat).", "Voracious perk: each enemy killed grants +1 Feast (+1 damage to all your attacks this combat)."),
+  hunger: L("Atout Vorace : chaque ennemi tué te donne +1 Festin (+1 dégât à toutes tes attaques ce combat). Tout ce qui se paie en éclats coûte 30 % de moins.", "Voracious perk: each enemy killed grants +1 Feast (+1 damage to all your attacks this combat). Everything paid in shards costs 30% less."),
 }
 
 export const ASPECT_DESC: Record<string, Loc> = {

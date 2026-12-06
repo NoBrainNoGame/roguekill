@@ -17,7 +17,7 @@ import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
 import type { ArcadeKind, Aspect, Card, Mutation, Door, Legacy, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
 
 export const STEPS_PER_ACT = 6
-import { MAX_DECK } from "./balance"
+import { greedPrice, MAX_DECK } from "./balance"
 export { MAX_DECK }
 export const MIN_DECK = 5
 export const MAX_CONSUMABLES = 6
@@ -170,7 +170,7 @@ export function enterDoor(run: RunState, index: number): void {
       break
     case "event":
     case "rift":
-      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys, lucky: run.aspects.includes("chance") }, d.type === "rift", d.event)
+      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys, lucky: run.aspects.includes("chance"), greedy: isGreedy(run) }, d.type === "rift", d.event)
       run.screen = "event"
       {
         const ev = run.event
@@ -470,15 +470,18 @@ export function applyPick(run: RunState, uid: string | null): void {
   if (then === "rest") advance(run)
 }
 
+export const isGreedy = (run: { aspects: string[] }) => run.aspects.includes("hunger")
+
 export function generateShop(run: RunState, rng: Rng): ShopItem[] {
   const items: ShopItem[] = []
-  const priceCard = (c: Card) => (c.rarity === "common" ? 36 : c.rarity === "rare" ? 64 : 96) + rng.int(-4, 6)
+  const g = (n: number) => greedPrice(isGreedy(run), n)
+  const priceCard = (c: Card) => g((c.rarity === "common" ? 36 : c.rarity === "rare" ? 64 : 96) + rng.int(-4, 6))
   for (const c of rewardCards(run, rng, 4)) items.push({ kind: "card", price: priceCard(c), card: c })
   const relicRarity = rng.chance(0.3) ? "rare" : "common"
   const relic = newRelic(run, rng, relicRarity)
-  items.push({ kind: "relic", price: (relicRarity === "rare" ? 165 : 125) + rng.int(-10, 10), relic })
-  for (let i = 0; i < 2; i++) items.push({ kind: "consumable", price: 28 + rng.int(0, 10), consumable: generateConsumable(rng, nextUid(run, "k")) })
-  items.push({ kind: "remove", price: 65 + run.act * 5 })
+  items.push({ kind: "relic", price: g((relicRarity === "rare" ? 165 : 125) + rng.int(-10, 10)), relic })
+  for (let i = 0; i < 2; i++) items.push({ kind: "consumable", price: g(28 + rng.int(0, 10)), consumable: generateConsumable(rng, nextUid(run, "k")) })
+  items.push({ kind: "remove", price: g(65 + run.act * 5) })
   return items
 }
 
@@ -509,7 +512,7 @@ export function buyShopItem(run: RunState, index: number): boolean {
 export function finishEngraving(run: RunState, card: Card, choiceId: string): void {
   const e = run.event
   if (!e) return
-  if (choiceId === "carve") run.gold -= 30
+  if (choiceId === "carve") run.gold -= greedPrice(isGreedy(run), 30)
   card.uid = nextUid(run, "c")
   run.deck.push(card)
   const res: Loc = { fr: "Le graveur souffle sur la carte encore chaude. Elle est à toi.", en: "The engraver blows on the still-warm card. It is yours." }
@@ -573,7 +576,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     }
     case "merchant:buy": {
-      run.gold -= 40
+      run.gold -= greedPrice(isGreedy(run), 40)
       const k = generateConsumable(rng, nextUid(run, "k"))
       const c = rewardCards(run, rng, 1)
       run.reward = { cards: c, relics: [], gold: 0, consumable: k }
@@ -605,7 +608,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       out = res("La statue ne répond pas. Tu te sens mieux.", "The statue does not answer. You feel better.")
       break
     case "dice:small":
-      run.gold -= 25
+      run.gold -= greedPrice(isGreedy(run), 25)
       if (good(0.55)) {
         run.gold += 60
         out = res("Six et six. Les dents claquent de dépit. (+60 éclats)", "Double six. The teeth chatter in spite. (+60 shards)")
@@ -658,7 +661,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     }
     case "oracle:ask":
-      run.gold -= 20
+      run.gold -= greedPrice(isGreedy(run), 20)
       if (good(0.5)) {
         run.maxHp += 8
         run.hp += 8
@@ -836,7 +839,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       } else out = res("Il se laisse faire. (+4 Ferraille, +2 Cendre)", "It lets you. (+4 Scrap, +2 Ash)")
       break
     case "wreck:wake":
-      run.gold -= 25
+      run.gold -= greedPrice(isGreedy(run), 25)
       run.pick = { purpose: "upgrade", then: "event" }
       out = res("Ses yeux s'allument. Il tend une main vers tes cartes.", "Its eyes light up. It reaches for your cards.")
       break
@@ -891,7 +894,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       out = res("Sous la lumière, les pages cessent de mentir.", "Under the light, the pages stop lying.")
       break
     case "well:coin":
-      run.gold -= 15
+      run.gold -= greedPrice(isGreedy(run), 15)
       if (good(0.5)) {
         const k = rng.pick(CRAFTABLE)
         addKey(run, k)
@@ -915,7 +918,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       out = res("Une coupe nette. Il paie bien. (+55 éclats, -8 PV)", "A clean cut. He pays well. (+55 shards, -8 HP)")
       break
     case "butcher:buy":
-      run.gold -= 30
+      run.gold -= greedPrice(isGreedy(run), 30)
       addRes(run, "ichor", 3)
       addRes(run, "bone", 3)
       run.hp = Math.min(run.maxHp, run.hp + 10)

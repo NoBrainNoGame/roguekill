@@ -1,5 +1,9 @@
 export const MAX_DECK = 20
 
+export function greedPrice(greedy: boolean | undefined, n: number): number {
+  return greedy ? Math.round(n * 0.7) : n
+}
+
 export const BALANCE = {
   enemyHpActGrowth: 0.55,
   enemyDmgPerAct: 2,

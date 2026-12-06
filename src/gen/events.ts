@@ -1,13 +1,13 @@
 import { Rng } from "../engine/rng"
 import type { EventChoice, EventState, Loc } from "../game/types"
 import { cosmicName } from "./lexicon"
-import { MAX_DECK } from "../game/balance"
+import { greedPrice, MAX_DECK } from "../game/balance"
 import { KEYS, type KeyId } from "../game/inventory"
 
 export interface EventTpl {
   id: string
   unlock?: string
-  build: (rng: Rng, ctx: { hp: number; gold: number; deckSize: number }) => { title: Loc; text: Loc; choices: EventChoice[] }
+  build: (rng: Rng, ctx: { hp: number; gold: number; deckSize: number; greedy?: boolean }) => { title: Loc; text: Loc; choices: EventChoice[] }
 }
 
 const leave = (): EventChoice => ({ id: "leave", label: { fr: "Partir", en: "Leave" }, hint: { fr: "Rien ne se passe.", en: "Nothing happens." } })
@@ -78,7 +78,7 @@ export const EVENT_TPLS: EventTpl[] = [
           en: "A silhouette carries a mountain of jars. Each jar holds an eye.",
         },
         choices: [
-          { id: "buy", label: { fr: "Acheter (40 éclats)", en: "Buy (40 shards)" }, hint: { fr: "Un consommable et une carte.", en: "A consumable and a card." }, disabled: ctx.gold < 40 },
+          { id: "buy", label: { fr: "Acheter (40 éclats)", en: "Buy (40 shards)" }, hint: { fr: "Un consommable et une carte.", en: "A consumable and a card." }, disabled: ctx.gold < greedPrice(ctx.greedy, 40) },
           { id: "sell", label: { fr: "Vendre un souvenir", en: "Sell a memory" }, hint: { fr: "+45 éclats, +3 corruption.", en: "+45 shards, +3 corruption." } },
           leave(),
         ],
@@ -128,7 +128,7 @@ export const EVENT_TPLS: EventTpl[] = [
         title: { fr: `${who} le Joueur`, en: `${who} the Gambler` },
         text: { fr: "Des dés taillés dans des dents roulent sur une pierre plate. « Une partie ? »", en: "Dice carved from teeth roll on a flat stone. \"A game?\"" },
         choices: [
-          { id: "small", label: { fr: "Miser 25 éclats", en: "Bet 25 shards" }, hint: { fr: "55 % : +60 éclats. Sinon : perdus.", en: "55%: +60 shards. Otherwise: lost." }, disabled: ctx.gold < 25 },
+          { id: "small", label: { fr: "Miser 25 éclats", en: "Bet 25 shards" }, hint: { fr: "55 % : +60 éclats. Sinon : perdus.", en: "55%: +60 shards. Otherwise: lost." }, disabled: ctx.gold < greedPrice(ctx.greedy, 25) },
           { id: "blood", label: { fr: "Miser ton sang (8 PV)", en: "Bet your blood (8 HP)" }, hint: { fr: "40 % : une relique. Sinon : rien.", en: "40%: a relic. Otherwise: nothing." }, disabled: ctx.hp <= 8 },
           leave(),
         ],
@@ -167,7 +167,7 @@ export const EVENT_TPLS: EventTpl[] = [
         title: { fr: `L'oracle ${who}`, en: `The oracle ${who}` },
         text: { fr: "Ses orbites sont pleines d'étoiles. Elle connaît la réponse, mais pas forcément la tienne.", en: "Her sockets are full of stars. She knows the answer, though not necessarily yours." },
         choices: [
-          { id: "ask", label: { fr: "Payer 20 éclats", en: "Pay 20 shards" }, hint: { fr: "50 % : +8 PV max. Sinon : +4 corruption.", en: "50%: +8 max HP. Otherwise: +4 corruption." }, disabled: ctx.gold < 20 },
+          { id: "ask", label: { fr: "Payer 20 éclats", en: "Pay 20 shards" }, hint: { fr: "50 % : +8 PV max. Sinon : +4 corruption.", en: "50%: +8 max HP. Otherwise: +4 corruption." }, disabled: ctx.gold < greedPrice(ctx.greedy, 20) },
           { id: "stare", label: { fr: "Soutenir son regard", en: "Hold her gaze" }, hint: { fr: "50 % : soin complet. Sinon : -6 PV.", en: "50%: full heal. Otherwise: -6 HP." } },
           leave(),
         ],
@@ -214,7 +214,7 @@ EVENT_TPLS.push({
         en: `${who} engraves cards into the night. He hands you a chisel: "Tell me what you want, I will engrave it."`,
       },
       choices: [
-        { id: "carve", label: { fr: "Graver une carte (30 éclats)", en: "Engrave a card (30 shards)" }, hint: { fr: "Compose ta propre carte rare, étape par étape.", en: "Compose your own rare card, step by step." }, disabled: ctx.gold < 30 || ctx.deckSize >= MAX_DECK },
+        { id: "carve", label: { fr: "Graver une carte (30 éclats)", en: "Engrave a card (30 shards)" }, hint: { fr: "Compose ta propre carte rare, étape par étape.", en: "Compose your own rare card, step by step." }, disabled: ctx.gold < greedPrice(ctx.greedy, 30) || ctx.deckSize >= MAX_DECK },
         leave(),
       ],
     }
@@ -236,7 +236,7 @@ EVENT_TPLS.push(
         },
         choices: [
           C("strip", "Le dépecer", "Strip it", "+4 Ferraille, +2 Cendre. 30 % : il se débat (-6 PV).", "+4 Scrap, +2 Ash. 30%: it thrashes (-6 HP)."),
-          C("wake", "Le ranimer (25 éclats)", "Revive it (25 shards)", "Il améliore une carte de ton choix.", "It upgrades a card of your choice.", ctx.gold < 25),
+          C("wake", "Le ranimer (25 éclats)", "Revive it (25 shards)", "Il améliore une carte de ton choix.", "It upgrades a card of your choice.", ctx.gold < greedPrice(ctx.greedy, 25)),
           leave(),
         ],
       }
@@ -299,7 +299,7 @@ EVENT_TPLS.push(
         en: "You drop a pebble. Long after, something throws it back.",
       },
       choices: [
-        C("coin", "Jeter 15 éclats", "Throw 15 shards", "50 % : le puits te rend un objet fabricable.", "50%: the well returns a craftable item.", ctx.gold < 15),
+        C("coin", "Jeter 15 éclats", "Throw 15 shards", "50 % : le puits te rend un objet fabricable.", "50%: the well returns a craftable item.", ctx.gold < greedPrice(ctx.greedy, 15)),
         C("descend", "Descendre", "Climb down", "60 % : des ressources variées. Sinon : -9 PV.", "60%: assorted resources. Otherwise: -9 HP."),
         leave(),
       ],
@@ -317,7 +317,7 @@ EVENT_TPLS.push(
         },
         choices: [
           C("sell", "Vendre un morceau (8 PV)", "Sell a cut (8 HP)", "+55 éclats.", "+55 shards.", ctx.hp <= 8),
-          C("buy", "Acheter des abats (30 éclats)", "Buy offal (30 shards)", "+3 Ichor, +3 Os, soigne 10 PV.", "+3 Ichor, +3 Bone, heal 10 HP.", ctx.gold < 30),
+          C("buy", "Acheter des abats (30 éclats)", "Buy offal (30 shards)", "+3 Ichor, +3 Os, soigne 10 PV.", "+3 Ichor, +3 Bone, heal 10 HP.", ctx.gold < greedPrice(ctx.greedy, 30)),
           leave(),
         ],
       }
@@ -466,7 +466,7 @@ function luckyHint(h: Loc, favorable: boolean): Loc {
   return { fr: h.fr.replace(/(\d+) %/g, (_, n) => `${adj(n)} %`), en: h.en.replace(/(\d+)%/g, (_, n) => `${adj(n)}%`) }
 }
 
-export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[]; lucky?: boolean }, forceRift = false, tplId?: string): EventState {
+export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[]; lucky?: boolean; greedy?: boolean }, forceRift = false, tplId?: string): EventState {
   const pool = EVENT_TPLS.filter((e) => !e.unlock || unlocked.includes(e.unlock))
   const tpl = forceRift ? RIFT_EVENT : (tplId && pool.find((e) => e.id === tplId)) || rng.pick(pool)
   const seed = Math.floor(rng.next() * 2 ** 31)
@@ -477,6 +477,7 @@ export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; g
   })
   const li = built.choices.findIndex((c) => c.id === "leave")
   if (extra.length) built.choices.splice(li < 0 ? built.choices.length : li, 0, ...extra)
+  if (ctx.greedy) built.choices = built.choices.map((c) => ({ ...c, label: { fr: c.label.fr.replace(/(\d+) éclats/g, (_, n) => `${greedPrice(true, +n)} éclats`), en: c.label.en.replace(/(\d+) shards/g, (_, n) => `${greedPrice(true, +n)} shards`) } }))
   if (ctx.lucky) built.choices = built.choices.map((c) => (c.hint ? { ...c, hint: luckyHint(c.hint, !UNFAVORABLE.has(`${tpl.id}:${c.id}`)) } : c))
   return { tpl: tpl.id, seed, ...built }
 }
