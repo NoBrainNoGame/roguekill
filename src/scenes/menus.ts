@@ -90,7 +90,6 @@ export class TitleScene extends Scene {
   private bgBlur = new BlurFilter({ strength: 0, quality: 3 })
   private fgBlur = new BlurFilter({ strength: 2, quality: 3 })
   private fgSolid = new ColorMatrixFilter()
-  private btnRect = new Rectangle()
   private driftRng = new Rng(Math.floor(Math.random() * 2 ** 31))
 
   build(): void {
@@ -142,7 +141,6 @@ export class TitleScene extends Scene {
     const studio = txt(getLang() === "fr" ? "un jeu NoBrainNoGame" : "a NoBrainNoGame game", { size: 14, ax: 0.5, color: 0x77746c })
     studio.position.set(W / 2, G.H - 48)
     this.root.addChild(studio)
-    this.btnRect = new Rectangle(W / 2 - 125, G.H * 0.46 - 30, 250, y - G.H * 0.46 + 10)
     const scene = new Container()
     scene.addChild(...this.root.removeChildren())
     scene.filters = [this.bgBlur]
@@ -213,7 +211,8 @@ export class TitleScene extends Scene {
     this.lastTick = now
     const rng = this.driftRng
     const m = 90
-    const over = this.drifters.some((d) => d.fg && !d.s.destroyed && this.btnRect.intersects(d.s.getBounds().rectangle))
+    const pad = 48
+    const over = this.drifters.some((d) => d.fg && !d.s.destroyed && d.s.x > pad && d.s.x < W - pad && d.s.y > pad && d.s.y < G.H - pad)
     this.focus = Math.max(0, Math.min(1, this.focus + (over ? 4 : -3) * dt))
     this.fgBlur.strength = 2 * (1 - this.focus)
     this.fgBlur.enabled = this.focus < 0.98
