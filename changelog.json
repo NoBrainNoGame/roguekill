@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.12.2",
+    "date": "2026-12-06",
+    "fr": [
+      "Les écrans de victoire et de résultat d'événement défilent quand leur contenu dépasse."
+    ],
+    "en": [
+      "Victory and event result screens now scroll when their content overflows."
+    ]
+  },
+  {
     "version": "0.12.1",
     "date": "2026-12-06",
     "fr": [

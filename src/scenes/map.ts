@@ -1005,6 +1005,8 @@ export class RewardScene extends MapScene {
       }
     }
     const roll = this.startRoulette(`r:${run.seed}:${run.act}:${run.step}:${run.screen}:${run.currentDoor?.seed ?? 0}`)
+    const from = this.root.children.length
+    const top = y - 10
     y = renderRewardItems(this, y, roll)
     const next = button(t("next"), 200, 46, () => {
       advance(run)
@@ -1012,6 +1014,7 @@ export class RewardScene extends MapScene {
     }, { accent: true })
     next.position.set(W / 2 - 100, G.H - 62)
     this.root.addChild(next)
+    scrollRest(this, from, top, freeRewardsLeft(run) > 0 ? G.H - 120 : G.H - 70, y, this.root.children.filter((c) => c.label === "fixed" || c === next))
   }
 }
 
@@ -1068,6 +1071,83 @@ function rollHeight(build: (minH: number) => Container, fake: () => (minH: numbe
     c.destroy({ children: true })
   }
   return Math.ceil(h)
+}
+
+function scrollRest(scene: Scene, from: number, top: number, bottom: number, contentBottom: number, keep: Container[]): void {
+  const root = scene.root
+  const viewH = bottom - top
+  const overflow = contentBottom + 10 - bottom
+  if (overflow <= 0) return
+  const content = new Container()
+  const moved = root.children.slice(from).filter((c) => !keep.includes(c))
+  for (const c of moved) content.addChild(c)
+  const mask = new Graphics()
+  mask.rect(0, top, W, viewH).fill({ color: 0xffffff })
+  content.mask = mask
+  root.addChildAt(mask, from)
+  root.addChildAt(content, from + 1)
+  let sy = 0
+  const scrollBy = (dy: number) => {
+    sy = Math.max(-overflow, Math.min(0, sy + dy))
+    content.y = sy
+  }
+  const canvas = G.app.canvas
+  let lastY: number | null = null
+  let vel = 0
+  let lastT = 0
+  let raf = 0
+  const inView = (cy: number) => {
+    const r = canvas.getBoundingClientRect()
+    const y = ((cy - r.top) / r.height) * G.H
+    return y >= top && y <= bottom
+  }
+  const busy = () => G.overlay.children.length > 0 || !!scene.roulette
+  const down = (e: PointerEvent) => {
+    if (busy() || !inView(e.clientY)) return
+    cancelAnimationFrame(raf)
+    lastY = e.clientY
+    lastT = performance.now()
+    vel = 0
+  }
+  const move = (e: PointerEvent) => {
+    if (lastY === null) return
+    const k = G.H / canvas.getBoundingClientRect().height
+    const dy = (e.clientY - lastY) * k
+    lastY = e.clientY
+    const now = performance.now()
+    vel = vel * 0.6 + (dy / Math.max(1, now - lastT)) * 16 * 0.4
+    lastT = now
+    scrollBy(dy)
+  }
+  const up = () => {
+    if (lastY === null) return
+    lastY = null
+    if (performance.now() - lastT > 90) vel = 0
+    const step = () => {
+      vel *= 0.93
+      if (Math.abs(vel) < 0.3 || content.destroyed) return
+      scrollBy(vel)
+      raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+  }
+  const wheel = (e: WheelEvent) => {
+    if (busy() || !inView(e.clientY)) return
+    scrollBy(-e.deltaY * 0.6)
+  }
+  canvas.addEventListener("pointerdown", down)
+  window.addEventListener("pointermove", move)
+  window.addEventListener("pointerup", up)
+  window.addEventListener("pointercancel", up)
+  canvas.addEventListener("wheel", wheel, { passive: true })
+  content.on("destroyed", () => {
+    cancelAnimationFrame(raf)
+    canvas.removeEventListener("pointerdown", down)
+    window.removeEventListener("pointermove", move)
+    window.removeEventListener("pointerup", up)
+    window.removeEventListener("pointercancel", up)
+    canvas.removeEventListener("wheel", wheel)
+  })
 }
 
 function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = null): number {
@@ -1209,6 +1289,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       if (gold) toast(`+${gold}`, 70)
     })
     all.position.set(W / 2 - 100, G.H - 112)
+    all.label = "fixed"
     scene.root.addChild(all)
   }
   return y
@@ -1358,6 +1439,8 @@ export class EventScene extends MapScene {
       return
     }
     let y = this.header()
+    const from = this.root.children.length
+    const top = y - 4
     const head = txt(loc(e.title), { size: 24, ax: 0.5, color: palette.accent, align: "center", wrap: W - 30 })
     head.position.set(W / 2, y)
     this.root.addChild(head)
@@ -1440,6 +1523,7 @@ export class EventScene extends MapScene {
     }, { accent: true })
     next.position.set(W / 2 - 100, G.H - 62)
     this.root.addChild(next)
+    scrollRest(this, from, top, run.reward && freeRewardsLeft(run) > 0 ? G.H - 120 : G.H - 70, y, this.root.children.filter((c) => c.label === "fixed" || c === next))
   }
 
   private mutationReveal(m: Mutation, y: number): number {
