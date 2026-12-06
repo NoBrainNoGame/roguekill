@@ -342,7 +342,7 @@ function bossExtras(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit
     }
     case "runekeeper":
       if (!u.phase2 && cs.turn % 2 === 1) return []
-      return [{ k: "zone", pattern: "area", cells: spiral(target.pos, 2).filter(inBoard), dmg }]
+      return [{ k: "zone", pattern: "area", cells: spiral(target.pos, u.phase2 ? 2 : 1).filter(inBoard), dmg }]
     default:
       return []
   }

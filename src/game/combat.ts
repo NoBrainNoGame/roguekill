@@ -2453,7 +2453,6 @@ function bossGuard(c: Ctx, boss: Unit, mech: BossMech, n: number, src: DmgSource
         c.ev.push({ t: "text", at: boss.pos, text: { fr: "Carapace", en: "Carapace" } })
         return 0
       }
-      if (off === 1) return Math.ceil(n / 2)
       if (off === 3) {
         c.ev.push({ t: "text", at: boss.pos, text: { fr: "Point faible !", en: "Weak spot!" } })
         return n * 2
@@ -2534,9 +2533,10 @@ function setupBossMech(c: Ctx, rng: Rng): void {
     const copies = mech === "swarm" ? 3 : 1
     const spots = spread(copies, [boss.pos, cs.hero.pos]).filter((h) => dist(h, cs.hero.pos) >= 2)
     boss.leader = true
+    if (mech === "twins") boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 1.15)
     if (mech === "swarm") {
       boss.swarm = true
-      boss.maxHp = boss.hp = Math.ceil(boss.maxHp / 3)
+      boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 0.4)
     }
     for (const h of spots) {
       const u = spawnUnit(cs, sp, h, c.run)

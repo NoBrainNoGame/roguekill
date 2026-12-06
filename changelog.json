@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.17.2",
+    "date": "2026-12-06",
+    "fr": [
+      "Carapace frontale : les flancs avant ne réduisent plus les dégâts.",
+      "Gardien des runes : sa Sentence couvre une zone plus petite tant qu'il est au-dessus de la moitié de ses PV.",
+      "Nuée : fragments plus robustes.",
+      "Jumeaux : un peu plus de PV."
+    ],
+    "en": [
+      "Front carapace: front flanks no longer reduce damage.",
+      "Runekeeper: its Sentence covers a smaller area while it is above half HP.",
+      "Swarm: sturdier fragments.",
+      "Twins: a bit more HP."
+    ]
+  },
+  {
     "version": "0.17.1",
     "date": "2026-12-06",
     "fr": [
