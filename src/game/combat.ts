@@ -2434,18 +2434,18 @@ function bossGuard(c: Ctx, boss: Unit, mech: BossMech, n: number, src: DmgSource
       {
         const live = cs.enemies.filter((e) => e.core && e.hp > 0).length
         if (!live) return n
-        c.ev.push({ t: "text", at: boss.pos, text: { fr: `Noyaux −${live * 30}%`, en: `Cores −${live * 30}%` } })
-        return Math.floor(n * Math.max(0.1, 1 - 0.3 * live))
+        c.ev.push({ t: "text", at: boss.pos, text: { fr: `Noyaux −${live * 35}%`, en: `Cores −${live * 35}%` } })
+        return Math.floor(n * Math.max(0.1, 1 - 0.35 * live))
       }
     case "mirror":
-      if (src.unit !== cs.hero || src.indirect || src.kind !== "normal" || c.enemyTurn) return mirrorReflecting(cs) ? n : Math.ceil(n * 1.5)
+      if (src.unit !== cs.hero || src.indirect || src.kind !== "normal" || c.enemyTurn) return mirrorReflecting(cs) ? n : Math.ceil(n * 1.25)
       if (mirrorReflecting(cs)) {
         c.ev.push({ t: "text", at: boss.pos, text: { fr: "Reflet !", en: "Reflected!" } })
         clog(c, "bad", (l) => (l === "fr" ? `Le Miroir te renvoie ${n} dégâts.` : `The Mirror sends ${n} damage back at you.`))
         damage(c, cs.hero, n, { kind: "normal", unit: boss, indirect: true, label: { fr: "Reflet", en: "Reflection" } })
         return 0
       }
-      return Math.ceil(n * 1.5)
+      return Math.ceil(n * 1.25)
     case "back": {
       if (src.kind !== "normal") return n
       if (src.indirect || !src.from || eq(src.from, boss.pos)) return n
@@ -2536,9 +2536,10 @@ function setupBossMech(c: Ctx, rng: Rng): void {
     const copies = mech === "swarm" ? 3 : 1
     const spots = spread(copies, [boss.pos, cs.hero.pos]).filter((h) => dist(h, cs.hero.pos) >= 2)
     boss.leader = true
+    if (mech === "twins") boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 1.4)
     if (mech === "swarm") {
       boss.swarm = true
-      boss.maxHp = boss.hp = Math.ceil(boss.maxHp / 4)
+      boss.maxHp = boss.hp = Math.ceil(boss.maxHp / 3)
     }
     for (const h of spots) {
       const u = spawnUnit(cs, sp, h, c.run)

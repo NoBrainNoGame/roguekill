@@ -3073,7 +3073,7 @@ export class CombatScene extends Scene {
             sp.mech === "cores"
               ? (lang === "fr" ? `Noyaux restants : ${cs.enemies.filter((e) => e.core).length}` : `Cores left: ${cs.enemies.filter((e) => e.core).length}`)
               : sp.mech === "mirror"
-                ? mirrorReflecting(cs) ? (lang === "fr" ? "Reflet actif ce tour." : "Reflecting this turn.") : lang === "fr" ? "Ouvert ce tour : +50 % de dégâts." : "Open this turn: +50% damage."
+                ? mirrorReflecting(cs) ? (lang === "fr" ? "Reflet actif ce tour." : "Reflecting this turn.") : lang === "fr" ? "Ouvert ce tour : +25 % de dégâts." : "Open this turn: +25% damage."
                 : sp.mech === "cataclysm"
                   ? (lang === "fr" ? `Cataclysme dans ${u.cata ?? 3} tour(s). Concentration : ${cs.bossBurst ?? 0}/${focusThreshold(u)} dégâts ce tour.` : `Cataclysm in ${u.cata ?? 3} turn(s). Focus: ${cs.bossBurst ?? 0}/${focusThreshold(u)} damage this turn.`)
                   : sp.mech === "clockmaker"

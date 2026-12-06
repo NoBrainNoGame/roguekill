@@ -623,7 +623,7 @@ describe("puzzle bosses", () => {
     return { run, cs }
   }
 
-  it("cores: each live core cuts damage by 30%; a broken core stuns and hurts", () => {
+  it("cores: each live core cuts damage by 35%; a broken core stuns and hurts", () => {
     const { run, cs } = boss("cores")
     const core = enemy("c1", 1, 0)
     core.core = true
@@ -632,13 +632,13 @@ describe("puzzle bosses", () => {
     core.hp = core.maxHp = 5
     cs.enemies.push(core)
     playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
-    expect(cs.enemies[0].hp).toBe(16)
+    expect(cs.enemies[0].hp).toBe(17)
     playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 0 })
     expect(cs.enemies.length).toBe(1)
     expect(cs.enemies[0].stun).toBe(1)
-    expect(cs.enemies[0].hp).toBe(13)
+    expect(cs.enemies[0].hp).toBe(14)
     playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
-    expect(cs.enemies[0].hp).toBe(7)
+    expect(cs.enemies[0].hp).toBe(8)
   })
 
   it("mirror: direct hits come back on reflect turns, indirect damage passes", () => {
@@ -652,7 +652,7 @@ describe("puzzle bosses", () => {
     cs.turn = 4
     const before = cs.enemies[0].hp
     playCard(cs, run, card([{ k: "dmg", n: 6 }]), { q: 1, r: 1 })
-    expect(cs.enemies[0].hp).toBe(before - 9)
+    expect(cs.enemies[0].hp).toBe(before - 8)
   })
 
   it("back: immune from the front, double in the back", () => {

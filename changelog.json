@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.15.3",
+    "date": "2026-12-06",
+    "fr": [
+      "Jumeaux : réserve de PV partagée +40 %.",
+      "Miroir : hors Reflet, +25 % de dégâts subis au lieu de +50 %.",
+      "Noyaux : chaque Noyau debout réduit les dégâts de 35 %.",
+      "Nuée : fragments plus robustes.",
+      "Phare : faisceaux +2 dégâts."
+    ],
+    "en": [
+      "Twins: shared HP pool +40%.",
+      "Mirror: outside Reflect, takes +25% damage instead of +50%.",
+      "Cores: each standing Core reduces damage by 35%.",
+      "Swarm: sturdier fragments.",
+      "Lighthouse: beams deal +2 damage."
+    ]
+  },
+  {
     "version": "0.15.2",
     "date": "2026-12-06",
     "fr": [
