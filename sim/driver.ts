@@ -10,6 +10,7 @@ import { newTelemetry, playTurn, type Telemetry } from "./bot"
 
 const ASSIST = process.env.SIM_ASSIST === "1"
 const PURE = process.env.SIM_PURE === "1"
+const MECH = process.env.SIM_MECH
 export const OUT = `sim/out${PURE ? "/pure" : ""}${ASSIST ? "/assist" : ""}`
 
 export function metaFor(a: Aspect) {
@@ -82,9 +83,10 @@ export interface RunResult {
   relics: number
 }
 
-export function playRun(a: Aspect, seed: number, tel: Telemetry, stopAtBoss = 0): RunResult & { run?: RunState } {
+export function playRun(a: Aspect, seed: number, tel: Telemetry, stopAtBoss = 0, mech = MECH): RunResult & { run?: RunState } {
   const run = R.newRun(seed, metaFor(a))
   R.chooseHero(run, run.heroChoices![0])
+  if (mech) for (const b of run.bestiary) b.boss.mech = mech as never
   let canon: Card[] = []
   if (PURE) {
     run.deck = pureDeck(run, a, seed)
@@ -203,7 +205,7 @@ export function playRun(a: Aspect, seed: number, tel: Telemetry, stopAtBoss = 0)
   throw new Error(`run did not terminate ${a} ${seed} ${run.screen}`)
 }
 
-function endTurnSafe(run: RunState) {
+export function endTurnSafe(run: RunState) {
   endTurn(run.combat!, run)
 }
 

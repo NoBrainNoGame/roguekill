@@ -297,7 +297,7 @@ export function edgeCells(cs: CombatState): Hex[] {
 
 export function devourPlan(cs: CombatState, boss: Hex): Hex[] {
   const solid = Object.values(cs.cells).filter((cl) => cl.t !== "void").length
-  const room = Math.min(4, solid - 1)
+  const room = Math.min(3, solid - 1)
   if (room <= 0) return []
   const hero = cs.hero.pos
   const ok = edgeCells(cs).filter((h) => !eq(h, hero) && !eq(h, boss) && !cs.enemies.some((e) => eq(e.pos, h) && speciesOf(cs, e)?.tier === "boss"))
@@ -328,13 +328,13 @@ function bossExtras(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit
   const inBoard = (h: Hex) => !!cellAt(cs, h)
   switch (sp.mech) {
     case "devourer": {
-      const out: Intent[] = [{ k: "zone", pattern: "maw", cells: neighbors(at).filter(inBoard), dmg: sp.dmg + 4 + (u.fury ?? 0) }]
+      const out: Intent[] = [{ k: "zone", pattern: "maw", cells: neighbors(at).filter(inBoard), dmg: sp.dmg + 2 + (u.fury ?? 0) }]
       const cells = devourPlan(cs, at)
       if (cells.length) out.push({ k: "devour", cells })
       return out
     }
     case "clockmaker":
-      return [{ k: "rewind", n: 3 - (cs.turn % 3) }]
+      return [{ k: "rewind", n: 4 - (cs.turn % 4) }]
     case "lighthouse": {
       const d = mod6(cs.turn + (u.beam ?? 0) + (u.id.charCodeAt(1) ?? 0))
       return [{ k: "zone", pattern: "beam", cells: [...lighthouseBeam(cs, at, d), ...lighthouseBeam(cs, at, mod6(d + 3))], dmg }]

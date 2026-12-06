@@ -675,6 +675,7 @@ export function shieldApplies(cs: CombatState, target: Unit, from: Hex | undefin
 
 export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): number {
   if (target.hp <= 0 || amount <= 0) return 0
+  if (src.unit && src.unit !== target && src.unit.side === "enemy" && target.side === "enemy" && !(src.unit.charm ?? 0) && speciesOf(c.cs, src.unit)?.tier === "boss") return 0
   if (c.breach && src.unit === c.cs.hero && src.kind === "normal") src = { ...src, pierce: true }
   let n = amount
   const parts: Loc[] = []
@@ -2447,13 +2448,14 @@ function bossGuard(c: Ctx, boss: Unit, mech: BossMech, n: number, src: DmgSource
       return Math.ceil(n * 1.5)
     case "back": {
       if (src.kind !== "normal") return n
-      if (src.indirect || !src.from || eq(src.from, boss.pos)) return Math.ceil(n / 2)
+      if (src.indirect || !src.from || eq(src.from, boss.pos)) return n
       const d = dirTo(boss.pos, src.from)
       const off = Math.min(mod6(d - boss.facing), mod6(boss.facing - d))
-      if (off <= 1) {
+      if (off === 0) {
         c.ev.push({ t: "text", at: boss.pos, text: { fr: "Carapace", en: "Carapace" } })
         return 0
       }
+      if (off === 1) return Math.ceil(n / 2)
       if (off === 3) {
         c.ev.push({ t: "text", at: boss.pos, text: { fr: "Point faible !", en: "Weak spot!" } })
         return n * 2
@@ -2621,7 +2623,7 @@ function bossTurnStart(c: Ctx): void {
   const cs = c.cs
   for (const u of [...cs.enemies]) {
     const mech = speciesOf(cs, u)?.mech
-    if (mech === "clockmaker" && u.hist && cs.turn % 3 === 0 && u.hist.length >= 3) {
+    if (mech === "clockmaker" && u.hist && cs.turn % 4 === 0 && u.hist.length >= 3) {
       const back = u.hist[u.hist.length - 3]
       const thisTurn = Math.max(0, u.hist[u.hist.length - 1] - u.hp)
       const to = Math.min(u.maxHp, Math.max(u.hp, u.hp + Math.floor((back - thisTurn - u.hp) / 2)))
@@ -2647,6 +2649,8 @@ function bossTurnStart(c: Ctx): void {
   }
   for (const u of cs.enemies) {
     if (!u.twin || u.struck !== cs.turn) continue
+    const mate = cs.enemies.find((e) => e.id === u.twin && e.hp > 0)
+    if (mate && mate.struck === cs.turn) continue
     u.intents = [{ k: "idle" }]
     c.ev.push({ t: "text", at: u.pos, text: { fr: "Sonné", en: "Dazed" } })
     clog(c, "good", (l) => (l === "fr" ? `${unitName(cs, u, l)} a été frappé ce tour : il ne peut pas attaquer.` : `${unitName(cs, u, l)} was hit this turn: it cannot attack.`))

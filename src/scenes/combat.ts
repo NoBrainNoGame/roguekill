@@ -3077,18 +3077,19 @@ export class CombatScene extends Scene {
                 : sp.mech === "cataclysm"
                   ? (lang === "fr" ? `Cataclysme dans ${u.cata ?? 3} tour(s). Concentration : ${cs.bossBurst ?? 0}/${focusThreshold(u)} dégâts ce tour.` : `Cataclysm in ${u.cata ?? 3} turn(s). Focus: ${cs.bossBurst ?? 0}/${focusThreshold(u)} damage this turn.`)
                   : sp.mech === "clockmaker"
-                    ? (lang === "fr" ? `Rembobinage à la fin du tour ${Math.ceil(cs.turn / 3) * 3}.` : `Rewind at the end of turn ${Math.ceil(cs.turn / 3) * 3}.`)
+                    ? (lang === "fr" ? `Rembobinage à la fin du tour ${Math.ceil(cs.turn / 4) * 4}.` : `Rewind at the end of turn ${Math.ceil(cs.turn / 4) * 4}.`)
                     : sp.mech === "swarm"
                       ? (lang === "fr" ? `Fragments restants : ${cs.enemies.filter((e) => e.swarm).length}.` : `Fragments left: ${cs.enemies.filter((e) => e.swarm).length}.`)
                       : sp.mech === "tyrant"
                         ? cs.tyrant ? (lang === "fr" ? `Lignée opprimée : ${aspectName(cs.tyrant, lang)} (+1 coût).` : `Oppressed lineage: ${aspectName(cs.tyrant, lang)} (+1 cost).`) : (lang === "fr" ? "Aucune lignée opprimée pour l'instant." : "No lineage oppressed yet.")
                         : sp.mech === "collector" && cs.stolen
                           ? (lang === "fr" ? `A volé : ${cs.stolen.relic ? cs.stolen.relic.name.fr : KEYS[cs.stolen.key!].name.fr}. ${cs.turn <= 6 ? `Tue-le avant la fin du tour 6 (tour ${cs.turn}).` : "Trop tard : il la garde."}` : `Stole: ${cs.stolen.relic ? cs.stolen.relic.name.en : KEYS[cs.stolen.key!].name.en}. ${cs.turn <= 6 ? `Kill it before the end of turn 6 (turn ${cs.turn}).` : "Too late: it keeps it."}`)
-                          : sp.mech === "twins" && u.struck === cs.turn
+                          : sp.mech === "twins" && u.struck === cs.turn && !cs.enemies.some((e) => e.id === u.twin && e.hp > 0 && e.struck === cs.turn)
                             ? (lang === "fr" ? "Frappé ce tour : il n'attaquera pas." : "Hit this turn: it will not attack.")
                             : ""
           if (state) lines.push({ text: state, size: 15, color: palette.accent })
         }
+        lines.push({ text: lang === "fr" ? "Ses attaques épargnent ses alliés." : "Its attacks spare its allies.", size: 15, color: PAPER })
         if (u.stunGuard) lines.push({ text: lang === "fr" ? `Tenace : immunisé à l'étourdissement (${u.stunGuard} tours).` : `Tenacious: immune to stun (${u.stunGuard} turns).`, size: 15, color: palette.accent })
         if (u.fury) lines.push({ text: lang === "fr" ? `Furie : attaques +${u.fury}.` : `Fury: attacks +${u.fury}.`, size: 15, color: palette.accent })
       }

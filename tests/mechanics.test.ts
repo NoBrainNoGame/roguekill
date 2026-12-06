@@ -868,11 +868,11 @@ describe("new puzzle bosses", () => {
     return { run, cs }
   }
 
-  it("devourer eats up to 4 edge cells, far from it and close to the hero, and stops at one cell", () => {
+  it("devourer eats up to 3 edge cells, far from it and close to the hero, and stops at one cell", () => {
     const { cs } = boss("devourer")
     cs.enemies[0].pos = { q: 6, r: 1 }
     const plan = devourPlan(cs, cs.enemies[0].pos)
-    expect(plan.length).toBe(4)
+    expect(plan.length).toBe(3)
     const edges = edgeCells(cs)
     for (const h of plan) expect(edges.some((e) => e.q === h.q && e.r === h.r)).toBe(true)
     expect(plan.every((h) => !(h.q === cs.hero.pos.q && h.r === cs.hero.pos.r))).toBe(true)
@@ -911,13 +911,13 @@ describe("new puzzle bosses", () => {
     expect(cs.cells[key(b.pos)].t).not.toBe("void")
   })
 
-  it("clockmaker rewinds every 3 turns, recovering half of the earlier losses", () => {
+  it("clockmaker rewinds every 4 turns, recovering half of the earlier losses", () => {
     const { run, cs } = boss("clockmaker")
     const b = cs.enemies[0]
     b.hp = b.maxHp = 100
     b.hist = [100, 80, 60]
     b.hp = 50
-    cs.turn = 3
+    cs.turn = 4
     cs.hand = []
     b.intents = [{ k: "idle" }]
     endTurn(cs, run)
@@ -946,6 +946,21 @@ describe("new puzzle bosses", () => {
     playCard(t.cs, t.run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
     expect(y.hp).toBe(x.hp)
     expect(x.struck).toBe(t.cs.turn)
+    const dazed = (both: boolean) => {
+      const u = boss("twins")
+      const a = u.cs.enemies[0]
+      const b = enemy("t2", 4, 1)
+      a.twin = b.id
+      b.twin = a.id
+      u.cs.enemies.push(b)
+      a.struck = u.cs.turn
+      b.struck = both ? u.cs.turn : -1
+      u.cs.hand = []
+      endTurn(u.cs, u.run)
+      return JSON.stringify(u.cs.log ?? []).includes("cannot attack")
+    }
+    expect(dazed(false)).toBe(true)
+    expect(dazed(true)).toBe(false)
   })
 
   it("tyrant taxes the most played lineage; collector steals and returns", () => {
