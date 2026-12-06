@@ -623,7 +623,7 @@ describe("puzzle bosses", () => {
     return { run, cs }
   }
 
-  it("cores: each live core cuts damage by 35%; a broken core stuns and hurts", () => {
+  it("cores: each live core cuts damage by 40%; a broken core stuns and hurts", () => {
     const { run, cs } = boss("cores")
     const core = enemy("c1", 1, 0)
     core.core = true

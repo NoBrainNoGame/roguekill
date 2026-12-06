@@ -2435,7 +2435,7 @@ function bossGuard(c: Ctx, boss: Unit, mech: BossMech, n: number, src: DmgSource
         const live = cs.enemies.filter((e) => e.core && e.hp > 0).length
         if (!live) return n
         c.ev.push({ t: "text", at: boss.pos, text: { fr: `Noyaux −${live * 35}%`, en: `Cores −${live * 35}%` } })
-        return Math.floor(n * Math.max(0.1, 1 - 0.35 * live))
+        return Math.floor(n * Math.max(0.1, 1 - 0.4 * live))
       }
     case "mirror":
       if (src.unit !== cs.hero || src.indirect || src.kind !== "normal" || c.enemyTurn) return mirrorReflecting(cs) ? n : Math.ceil(n * 1.25)
@@ -2536,7 +2536,7 @@ function setupBossMech(c: Ctx, rng: Rng): void {
     const copies = mech === "swarm" ? 3 : 1
     const spots = spread(copies, [boss.pos, cs.hero.pos]).filter((h) => dist(h, cs.hero.pos) >= 2)
     boss.leader = true
-    if (mech === "twins") boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 1.7)
+    if (mech === "twins") boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 2)
     if (mech === "swarm") {
       boss.swarm = true
       boss.maxHp = boss.hp = Math.ceil(boss.maxHp / 3)
@@ -2769,6 +2769,11 @@ function lineageRhythm(c: Ctx, card: Card): void {
   const cs = c.cs
   cs.turnAspects ??= {}
   cs.aspectCounts ??= {}
+  const tyrant = cs.tyrant && card.tpl !== "consumable" && cardHasAspect(card, cs.tyrant) ? cs.enemies.find((e) => e.hp > 0 && speciesOf(cs, e)?.mech === "tyrant") : undefined
+  if (tyrant && (tyrant.fury ?? 0) < 3) {
+    tyrant.fury = (tyrant.fury ?? 0) + 1
+    clog(c, "bad", (l) => (l === "fr" ? `Le Tyran se repaît de l'oppression : attaques +${tyrant.fury}.` : `The Tyrant feeds on oppression: attacks +${tyrant.fury}.`))
+  }
   for (const a of cardAspects(card)) if (a !== "neutral") {
     cs.turnAspects[a] = (cs.turnAspects[a] ?? 0) + 1
     cs.aspectCounts[a] = (cs.aspectCounts[a] ?? 0) + 1

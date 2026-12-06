@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.16.1",
+    "date": "2026-12-06",
+    "fr": [
+      "Jumeaux : réserve de PV commune doublée.",
+      "Noyaux : chaque Noyau réduit les dégâts de 40 %.",
+      "Phare : faisceaux plus brûlants.",
+      "Tyran : chaque carte opprimée jouée le rend plus furieux."
+    ],
+    "en": [
+      "Twins: shared HP pool doubled.",
+      "Cores: each Core reduces damage by 40%.",
+      "Lighthouse: hotter beams.",
+      "Tyrant: each oppressed card you play makes it angrier."
+    ]
+  },
+  {
     "version": "0.16.0",
     "date": "2026-12-06",
     "fr": [
