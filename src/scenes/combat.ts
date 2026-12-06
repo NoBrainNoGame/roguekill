@@ -63,6 +63,7 @@ import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyp
 import { inspectConsumable, topBarWithMenu } from "./map"
 import { pixelLine, quip, type QuipKind } from "../game/quips"
 import { creatureSprite } from "../gfx/pixcore"
+import { setStatus, statusFilter, type StatusWeights } from "../gfx/statusfx"
 import { burnFx, damageFlash, healFx, rainbowPulse, wavePulse } from "../ui/screenfx"
 import { applyRunAccent } from "./menus"
 
@@ -74,6 +75,9 @@ const BOARD_W = 7 * CW + CW / 2
 interface UnitView {
   c: Container
   body: Sprite
+  skin: Container
+  fx?: Filter | null
+  fxW?: StatusWeights
   hp: Text
   hpBox: Graphics
   blockBox: Graphics
@@ -535,7 +539,9 @@ export class CombatScene extends Scene {
     body.anchor.set(0.5, 0.5)
     body.scale.set(2)
     body.position.set(0, boss ? -4 : -2)
-    c.addChild(body)
+    const skin = new Container()
+    skin.addChild(body)
+    c.addChild(skin)
     c.addChild(aura)
     const hud = new Container()
     this.stats.addChild(hud)
@@ -555,7 +561,7 @@ export class CombatScene extends Scene {
     const p = this.px(u.pos)
     c.position.set(p.x, p.y)
     this.units.addChild(c)
-    const v: UnitView = { c, body, hp, hpBox, blockBox, blockTxt, aura, extras, bottom, hud, shield, pos: { ...u.pos }, hpVal: u.hp, blockVal: u.block }
+    const v: UnitView = { c, body, skin, hp, hpBox, blockBox, blockTxt, aura, extras, bottom, hud, shield, pos: { ...u.pos }, hpVal: u.hp, blockVal: u.block }
     this.views.set(u.id, v)
     this.updateView(u, v)
     return v
@@ -876,6 +882,34 @@ export class CombatScene extends Scene {
       v.hud.position.set(v.c.x, v.c.y)
       v.hud.alpha = v.c.alpha
       v.hud.visible = v.c.visible
+    }
+    this.tickStatusFx()
+  }
+
+  private tickStatusFx(): void {
+    const cs = this.cs
+    const now = performance.now()
+    const sc = 2 * G.scale
+    for (const [id, v] of this.views) {
+      if (v.c.destroyed || v.skin.destroyed) continue
+      const u = id === "hero" ? cs.hero : cs.enemies.find((x) => x.id === id) ?? cs.allies?.find((x) => x.id === id)
+      const on = (n?: number) => (u && u.hp > 0 && (n ?? 0) > 0 ? 1 : 0)
+      const target: StatusWeights = { burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), root: on(u?.root), mark: on(u?.mark), charm: on(u?.charm) }
+      const w = (v.fxW ??= { burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, root: 0, mark: 0, charm: 0 })
+      let any = false
+      for (const k of Object.keys(w) as (keyof StatusWeights)[]) {
+        w[k] += (target[k] - w[k]) * 0.12
+        if (Math.abs(w[k] - target[k]) < 0.01) w[k] = target[k]
+        if (w[k] > 0) any = true
+      }
+      if (!any) {
+        if (v.skin.filters) v.skin.filters = null
+        continue
+      }
+      if (v.fx === undefined) v.fx = statusFilter(sc)
+      if (!v.fx) continue
+      if (!v.skin.filters) v.skin.filters = [v.fx]
+      setStatus(v.fx, w, sc, now)
     }
   }
 

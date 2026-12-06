@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.9.0",
+    "date": "2026-12-06",
+    "fr": [
+      "Chaque état a son propre effet visuel sur les personnages : flammes, givre, gouttes de sang, acide, fissures, étoiles d'étourdissement, racines, contour de cible, aura de charme."
+    ],
+    "en": [
+      "Each status has its own visual effect on characters: flames, frost, blood drips, acid, cracks, dizzy stars, roots, target outline, charm aura."
+    ]
+  },
+  {
     "version": "0.8.1",
     "date": "2026-12-06",
     "fr": [
