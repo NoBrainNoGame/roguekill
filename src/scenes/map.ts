@@ -393,10 +393,11 @@ function linkLabel(card: Card, run: RunState): string | null {
   return null
 }
 
-function linkText(card: Card, run: RunState, x: number, y: number, parent: Container): Container | null {
+function linkText(card: Card, run: RunState, x: number, y: number, parent: Container, maxW = CARD_W + 36): Container | null {
   const link = linkLabel(card, run)
   if (!link) return null
-  const lt = txt(link, { size: 13, ax: 0.5, color: palette.accent, wrap: CARD_W + 8, align: "center" })
+  const lt = txt(link, { size: 13, ax: 0.5, color: palette.accent })
+  if (lt.width > maxW) lt.scale.set(maxW / lt.width)
   lt.position.set(x, y)
   parent.addChild(lt)
   const r = deckReactions(card, run.deck)
@@ -1279,10 +1280,10 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       })
       scene.root.addChild(cv)
       roll?.wrap(cv, 450 + (slot + i) * 380, () => cardView(fakes.card(), { mods }))
-      const lt = linkText(card, run, gap + i * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 2, scene.root)
+      const lt = linkText(card, run, gap + i * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 14, scene.root, CARD_W + gap - 4)
       roll?.reveal(450 + (slot + i) * 380, lt)
     })
-    y += CARD_H + (roll || r.cards.some((cd) => linkLabel(cd, run)) ? 34 : 10)
+    y += CARD_H + (roll || r.cards.some((cd) => linkLabel(cd, run)) ? 44 : 10)
   }
   if (freeRewardsLeft(run) > 0) {
     const all = button(t("takeAll"), 200, 42, () => {
@@ -1383,7 +1384,7 @@ export class ShopScene extends MapScene {
         this.root.addChild(pg)
       }
       if (!it.sold) {
-        const lt = linkText(it.card!, run, gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 22, this.root)
+        const lt = linkText(it.card!, run, gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 24, this.root, CARD_W + gap - 4)
         if (roll) {
           roll.custom(
             lock,

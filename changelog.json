@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.15.1",
+    "date": "2026-12-06",
+    "fr": [
+      "Fin de combat : bouton « Inspecter » pour revoir le plateau et le journal, puis « Retour ».",
+      "Le libellé « Multi-lignée » tient sur une ligne et ne chevauche plus les icônes de lignée."
+    ],
+    "en": [
+      "Combat end: an “Inspect” button to review the board and log, then “Back”.",
+      "The “Multi-lineage” label fits on one line and no longer overlaps lineage icons."
+    ]
+  },
+  {
     "version": "0.15.0",
     "date": "2026-12-06",
     "fr": [

@@ -2486,6 +2486,19 @@ export class CombatScene extends Scene {
         const btn = button(retry ? t("giveUp") : t("next"), retry ? 260 : 220, 52, go, { accent: !retry, allowWhenLocked: true, size: retry ? 18 : 22 })
         btn.position.set(W / 2 - (retry ? 130 : 110), G.H - 96)
         btns.push(btn)
+        const fr = getLang() === "fr"
+        const peek = button(fr ? "Inspecter" : "Inspect", 160, 40, () => {
+          if (done || layer.destroyed) return
+          layer.visible = false
+          const back = button(fr ? "◂ Retour" : "◂ Back", 160, 44, () => {
+            back.destroy({ children: true })
+            if (!layer.destroyed) layer.visible = true
+          }, { accent: true, allowWhenLocked: true, size: 18 })
+          back.position.set(W / 2 - 80, G.H - 92)
+          G.overlay.addChild(back)
+        }, { allowWhenLocked: true, size: 16 })
+        peek.position.set(W / 2 - 80, (retry ? G.H - 160 : G.H - 96) - 64)
+        btns.push(peek)
         for (const b of btns) {
           const y0 = b.y
           b.alpha = 0
