@@ -7,7 +7,7 @@ export function greedPrice(greedy: boolean | undefined, n: number): number {
 export const BALANCE = {
   enemyHpActGrowth: 0.55,
   enemyDmgPerAct: 2,
-  bossHp: [0, 112, 158, 225],
+  bossHp: [0, 118, 158, 225],
   bossDmgBonus: 3,
   bossStunGuard: 3,
   seedBloom: 4,

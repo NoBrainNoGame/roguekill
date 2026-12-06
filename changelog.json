@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.17.5",
+    "date": "2026-12-06",
+    "fr": [
+      "Boss de l'acte 1 : un peu plus de PV."
+    ],
+    "en": [
+      "Act 1 bosses: a bit more HP."
+    ]
+  },
+  {
     "version": "0.17.4",
     "date": "2026-12-06",
     "fr": [
