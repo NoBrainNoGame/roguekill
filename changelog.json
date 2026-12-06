@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.13.1",
+    "date": "2026-12-06",
+    "fr": [
+      "Boutique : l'icône des éclats s'affiche à côté des prix."
+    ],
+    "en": [
+      "Shop: the shard icon now appears next to prices."
+    ]
+  },
+  {
     "version": "0.13.0",
     "date": "2026-12-06",
     "fr": [

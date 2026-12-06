@@ -39,7 +39,7 @@ import { finishEngraving } from "../game/run"
 import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
-import { BIG_H, box, button, cardView, CARD_H, CARD_W, closeInspector, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
+import { BIG_H, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
 import { grossWords, rainbowPulse, screenFlash, type WaveCtx, wavePulse } from "../ui/screenfx"
 
@@ -1060,6 +1060,12 @@ function shopRow([icon, label, sub]: RowData, price: string, sold: boolean, affo
   const p = txt(price, { size: 20, ax: 1, color: sold ? SHADOW : affordable ? palette.accent : 0x8a5555 })
   p.position.set(W - 52, 12)
   c.addChild(p)
+  if (!sold) {
+    const g = glyph("gold", affordable ? "accent" : "paper", 2)
+    g.position.set(p.x - p.width - 16, p.y + p.height / 2)
+    if (!affordable) g.alpha = 0.5
+    c.addChild(g)
+  }
   return c
 }
 
@@ -1362,8 +1368,20 @@ export class ShopScene extends MapScene {
       const lock = 450 + slot * 300
       if (!it.sold) roll?.wrap(cv, 450 + slot++ * 300, () => cardView(fakes.card(), { mods }))
       const p = txt(it.sold ? t("sold") : String(it.price), { size: 18, ax: 0.5, color: it.sold ? SHADOW : run.gold >= it.price ? PAPER : 0x8a5555 })
-      p.position.set(gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 2)
+      const px = gap + k * (CARD_W + gap) + CARD_W / 2
+      p.position.set(px, y + CARD_H + 2)
       this.root.addChild(p)
+      const pg = it.sold ? null : glyph("gold", "paper", 2)
+      const placeGlyph = () => {
+        if (!pg) return
+        p.x = px + 8
+        pg.position.set(p.x - p.width / 2 - 16, p.y + p.height / 2)
+      }
+      if (pg) {
+        if (run.gold < it.price) pg.alpha = 0.5
+        placeGlyph()
+        this.root.addChild(pg)
+      }
       if (!it.sold) {
         const lt = linkText(it.card!, run, gap + k * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 22, this.root)
         if (roll) {
@@ -1372,10 +1390,12 @@ export class ShopScene extends MapScene {
             () => {
               p.text = String(fakes.number(Math.round(it.price * 0.6), Math.round(it.price * 1.5)))
               p.alpha = 0.55
+              placeGlyph()
             },
             () => {
               p.text = String(it.price)
               p.alpha = 1
+              placeGlyph()
             },
           )
           roll.reveal(lock, lt)
