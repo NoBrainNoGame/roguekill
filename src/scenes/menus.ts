@@ -46,6 +46,17 @@ interface Shot {
   g: Graphics
   vx: number
   vy: number
+  owner: Drifter
+  fg: boolean
+}
+
+interface Boom {
+  g: Graphics
+  vx: number
+  vy: number
+  life: number
+  max: number
+  ring?: boolean
 }
 
 interface Drifter {
@@ -62,6 +73,7 @@ interface Drifter {
   modeUntil: number
   sx: number
   base: number
+  shade: number
   dieAt: number
   fg: boolean
   spec: { sprite: number; body: number; tier: string; behaviors: string[]; traits: string[] }
@@ -83,6 +95,7 @@ export class TitleScene extends Scene {
   private armed = false
   private drifters: Drifter[] = []
   private shots: Shot[] = []
+  private booms: Boom[] = []
   private back!: Container
   private front!: Container
   private lastTick = 0
@@ -90,31 +103,46 @@ export class TitleScene extends Scene {
   private bgBlur = new BlurFilter({ strength: 0, quality: 3 })
   private fgBlur = new BlurFilter({ strength: 2, quality: 3 })
   private fgSolid = new ColorMatrixFilter()
-  private btnRect = new Rectangle()
   private driftRng = new Rng(Math.floor(Math.random() * 2 ** 31))
 
   build(): void {
     setAccentHue((Date.now() / 60000) % 1)
-    starfield(this.root, 70)
+    const scene = new Container()
+    scene.filters = [this.bgBlur]
+    this.bgBlur.enabled = false
+    this.focus = 0
+    this.root.addChild(scene)
+    starfield(scene, 70)
     this.back = new Container()
-    this.root.addChild(this.back)
+    scene.addChild(this.back)
     this.drifters = []
     this.shots = []
+    this.booms = []
     for (let i = 0; i < 7; i++) this.spawnDrifter(false, true)
-    const title = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: PAPER })
-    title.position.set(W / 2, G.H * 0.2)
-    this.root.addChild(title)
+    const fadeH = 110
+    const fadeG = new Graphics()
+    for (let i = 0; i < fadeH; i += 2) {
+      const p = i / fadeH
+      fadeG.rect(0, G.H - fadeH + i, W, 2).fill({ color: INK, alpha: p * p })
+    }
+    fadeG.eventMode = "none"
+    scene.addChild(fadeG)
+    const ui = new Container()
+    scene.addChild(ui)
     const shadow = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: palette.accent })
     shadow.position.set(W / 2 + 3, G.H * 0.2 + 3)
-    this.root.addChildAt(shadow, this.root.children.length - 1)
+    ui.addChild(shadow)
+    const title = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: PAPER })
+    title.position.set(W / 2, G.H * 0.2)
+    ui.addChild(title)
     const sub = txt(t("subtitle"), { size: 20, ax: 0.5, color: 0xa9a59b })
     sub.position.set(W / 2, G.H * 0.2 + 56)
-    this.root.addChild(sub)
+    ui.addChild(sub)
     let y = G.H * 0.46
     const add = (label: string, fn: () => void, accent = false, sub2?: string, icon?: string) => {
       const b = button(label, 250, sub2 ? 54 : 46, fn, { accent, sub: sub2, icon })
       b.position.set(W / 2 - 125, y)
-      this.root.addChild(b)
+      ui.addChild(b)
       y += sub2 ? 64 : 56
       return b
     }
@@ -138,17 +166,10 @@ export class TitleScene extends Scene {
     add(t("settings"), () => showMenu(() => {}, () => {}, () => this.rebuild()), false, undefined, "gear")
     const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 16, ax: 0.5, color: 0x77746c })
     foot.position.set(W / 2, G.H - 28)
-    this.root.addChild(foot)
+    ui.addChild(foot)
     const studio = txt(getLang() === "fr" ? "un jeu NoBrainNoGame" : "a NoBrainNoGame game", { size: 14, ax: 0.5, color: 0x77746c })
     studio.position.set(W / 2, G.H - 48)
-    this.root.addChild(studio)
-    this.btnRect = new Rectangle(W / 2 - 125, G.H * 0.46 - 30, 250, y - G.H * 0.46 + 10)
-    const scene = new Container()
-    scene.addChild(...this.root.removeChildren())
-    scene.filters = [this.bgBlur]
-    this.bgBlur.enabled = false
-    this.focus = 0
-    this.root.addChild(scene)
+    ui.addChild(studio)
     this.front = new Container()
     this.front.eventMode = "none"
     this.front.filters = [this.fgBlur, this.fgSolid]
@@ -197,13 +218,16 @@ export class TitleScene extends Scene {
         vy = -Math.abs(vy) - 6
       }
     }
-    const base = fg ? 1 : 0.06 + depth * 0.28
+    const base = 1
+    const v = Math.round(55 + depth * 170)
+    const shade = fg ? 0xffffff : (v << 16) | (v << 8) | v
     s.alpha = base
+    s.tint = shade
     const sx = Math.abs(s.scale.x)
     s.rotation = Math.atan2(vy, vx) + Math.PI / 2
     ;(fg ? this.front : this.back).addChild(s)
     const cruise = Math.hypot(vx, vy)
-    this.drifters.push({ s, vx, vy, spin: 0, turn: 0, speed: cruise, head: Math.atan2(vy, vx), cruise, target: cruise, mode: "cruise", modeUntil: performance.now() + rng.int(1200, 3500), sx, base, dieAt: performance.now() + (fg ? 14000 : 70000), fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
+    this.drifters.push({ s, vx, vy, spin: 0, turn: 0, speed: cruise, head: Math.atan2(vy, vx), cruise, target: cruise, mode: "cruise", modeUntil: performance.now() + rng.int(1200, 3500), sx, base, shade, dieAt: performance.now() + (fg ? 14000 : 70000), fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
   }
 
   protected _onTick(): void {
@@ -213,7 +237,8 @@ export class TitleScene extends Scene {
     this.lastTick = now
     const rng = this.driftRng
     const m = 90
-    const over = this.drifters.some((d) => d.fg && !d.s.destroyed && this.btnRect.intersects(d.s.getBounds().rectangle))
+    const pad = 48
+    const over = this.drifters.some((d) => d.fg && !d.s.destroyed && d.s.x > pad && d.s.x < W - pad && d.s.y > pad && d.s.y < G.H - pad)
     this.focus = Math.max(0, Math.min(1, this.focus + (over ? 4 : -3) * dt))
     this.fgBlur.strength = 2 * (1 - this.focus)
     this.fgBlur.enabled = this.focus < 0.98
@@ -225,9 +250,40 @@ export class TitleScene extends Scene {
     for (const sh of [...this.shots]) {
       sh.g.x += sh.vx * dt
       sh.g.y += sh.vy * dt
-      if (sh.g.destroyed || sh.g.x < -m || sh.g.x > W + m || sh.g.y < -m || sh.g.y > G.H + m) {
+      let hit: Drifter | undefined
+      if (!sh.g.destroyed) {
+        hit = this.drifters.find(
+          (d) =>
+            d !== sh.owner &&
+            d.fg === sh.fg &&
+            !d.s.destroyed &&
+            Math.hypot(sh.g.x - d.s.x, sh.g.y - d.s.y) < Math.max(d.s.texture.width, d.s.texture.height) * d.sx * 0.45,
+        )
+      }
+      if (hit) {
+        sh.g.destroy()
+        this.shots.splice(this.shots.indexOf(sh), 1)
+        this.explode(hit)
+      } else if (sh.g.destroyed || sh.g.x < -m || sh.g.x > W + m || sh.g.y < -m || sh.g.y > G.H + m) {
         if (!sh.g.destroyed) sh.g.destroy()
         this.shots.splice(this.shots.indexOf(sh), 1)
+      }
+    }
+    for (const b of [...this.booms]) {
+      b.life += dt
+      const p = b.life / b.max
+      if (b.g.destroyed || p >= 1) {
+        if (!b.g.destroyed) b.g.destroy()
+        this.booms.splice(this.booms.indexOf(b), 1)
+        continue
+      }
+      if (b.ring) {
+        b.g.scale.set(0.4 + p * 2.2)
+        b.g.alpha = (1 - p) * 0.8
+      } else {
+        b.g.x += b.vx * dt
+        b.g.y += b.vy * dt
+        b.g.alpha = 1 - p
       }
     }
     for (const d of [...this.drifters]) {
@@ -251,7 +307,7 @@ export class TitleScene extends Scene {
         d.s.x += rng.int(-3, 3)
         if (rng.chance(0.25)) d.s.texture = speciesTexture(rollSpec(rng))
       } else {
-        d.s.tint = 0xffffff
+        d.s.tint = d.shade
         d.s.skew.x = 0
         d.s.alpha = d.base
         if (d.s.texture !== speciesTexture(d.spec)) d.s.texture = speciesTexture(d.spec)
@@ -325,9 +381,35 @@ export class TitleScene extends Scene {
     g.alpha = d.fg ? 1 : Math.min(1, d.base * 2)
     ;(d.fg ? this.front : this.back).addChild(g)
     const v = d.fg ? 520 : 90 + d.sx * 30
-    this.shots.push({ g, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v })
+    this.shots.push({ g, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, owner: d, fg: d.fg })
     d.speed = -d.cruise * 0.4
     d.target = d.cruise
+  }
+
+  private explode(d: Drifter): void {
+    const rng = this.driftRng
+    const layer = d.fg ? this.front : this.back
+    const count = d.fg ? 16 : 10
+    const ring = new Graphics()
+    ring.circle(0, 0, Math.max(12, d.sx * 6)).stroke({ color: palette.accent, width: d.fg ? 3 : 1.5 })
+    ring.position.set(d.s.x, d.s.y)
+    layer.addChild(ring)
+    this.booms.push({ g: ring, vx: 0, vy: 0, life: 0, max: 0.38, ring: true })
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + rng.float(-0.25, 0.25)
+      const sp = (d.fg ? 220 : 45 + d.sx * 16) * rng.float(0.5, 1.3)
+      const sz = d.fg ? rng.int(4, 8) : Math.max(2, Math.round(d.sx * rng.float(0.8, 1.5)))
+      const g = new Graphics()
+      g.rect(-sz / 2, -sz / 2, sz, sz).fill(rng.chance(0.55) ? palette.accent : PAPER)
+      g.position.set(d.s.x, d.s.y)
+      g.alpha = d.fg ? 1 : Math.min(1, d.base * 2.5)
+      layer.addChild(g)
+      this.booms.push({ g, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rng.float(0.3, 0.65) })
+    }
+    d.s.destroy()
+    this.drifters.splice(this.drifters.indexOf(d), 1)
+    const hasFg = this.drifters.some((x) => x.fg)
+    this.spawnDrifter(!d.fg && !hasFg && rng.chance(0.08))
   }
 
   private startRun(seed: number, daily: boolean, legacy?: Legacy): void {
