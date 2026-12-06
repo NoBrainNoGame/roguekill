@@ -337,7 +337,8 @@ function bossExtras(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit
       return [{ k: "rewind", n: 4 - (cs.turn % 4) }]
     case "lighthouse": {
       const d = mod6(cs.turn + (u.beam ?? 0) + (u.id.charCodeAt(1) ?? 0))
-      return [{ k: "zone", pattern: "beam", cells: [...lighthouseBeam(cs, at, d), ...lighthouseBeam(cs, at, mod6(d + 2)), ...lighthouseBeam(cs, at, mod6(d + 4))], dmg: dmg + 3 }]
+      const cells = [...neighbors(at).filter(inBoard), ...lighthouseBeam(cs, at, d), ...lighthouseBeam(cs, at, mod6(d + 2)), ...lighthouseBeam(cs, at, mod6(d + 4))]
+      return [{ k: "zone", pattern: "beam", cells: cells.filter((h, i) => cells.findIndex((x) => eq(x, h)) === i), dmg: dmg + 3 }]
     }
     case "runekeeper":
       if (!u.phase2 && cs.turn % 2 === 1) return []

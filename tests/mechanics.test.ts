@@ -924,7 +924,7 @@ describe("new puzzle bosses", () => {
     expect(b.hp).toBe(70)
   })
 
-  it("swarm fragments grow when one dies alone; twins share HP and the struck one is dazed", () => {
+  it("swarm fragments grow when one dies alone; twins enrage when one dies and the struck one is dazed", () => {
     const { run, cs } = boss("swarm")
     const a = cs.enemies[0]
     a.swarm = true
@@ -943,9 +943,15 @@ describe("new puzzle bosses", () => {
     x.twin = y.id
     y.twin = x.id
     t.cs.enemies.push(y)
+    const yHp = y.hp
     playCard(t.cs, t.run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
-    expect(y.hp).toBe(x.hp)
+    expect(y.hp).toBe(yHp)
     expect(x.struck).toBe(t.cs.turn)
+    x.hp = 1
+    playCard(t.cs, t.run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
+    expect(t.cs.enemies.includes(x)).toBe(false)
+    expect(y.fury).toBe(3)
+    expect(y.twin).toBeUndefined()
     const dazed = (both: boolean) => {
       const u = boss("twins")
       const a = u.cs.enemies[0]

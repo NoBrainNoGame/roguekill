@@ -752,14 +752,6 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   const dealt = n - blocked
   target.hp -= dealt
   if (target.side === "enemy" && dealt > 0 && !c.enemyTurn) target.struck = c.cs.turn
-  if (target.twin) {
-    const tw = c.cs.enemies.find((e) => e.id === target.twin)
-    if (tw && tw.hp > 0) {
-      tw.hp = target.hp
-      if (dealt > 0) c.ev.push({ t: "damage", id: tw.id, amount: dealt, blocked: 0, kind: "normal" })
-      if (tw.hp <= 0) kill(c, tw, { kind: "normal", unit: src.unit })
-    }
-  }
   if (dealt > 0 && target.side === "enemy" && !c.enemyTurn && speciesOf(c.cs, target)?.mech === "cataclysm") breakFocus(c, target, dealt)
   if (blocked > 0 && target.side === "enemy" && src.unit === c.cs.hero && hasPerk(c.cs, "rust")) gainBlock(c, c.cs.hero, blocked)
   if (target === c.cs.hero && dealt > 0 && !c.enemyTurn && hasPerk(c.cs, "blood") && (c.cs.bloodGuard ?? 0) < 6) {
@@ -821,6 +813,13 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
   }
   chainHook(c, "kill")
   if (u.core) coreBroken(c)
+  const mate = u.twin ? c.cs.enemies.find((e) => e.id === u.twin && e.hp > 0) : undefined
+  if (mate) {
+    mate.fury = (mate.fury ?? 0) + 3
+    mate.twin = undefined
+    c.ev.push({ t: "text", at: mate.pos, text: { fr: "Deuil furieux", en: "Furious grief" } })
+    clog(c, "bad", (l) => (l === "fr" ? `${unitName(c.cs, mate, l)} hurle la mort de son jumeau : attaques +3.` : `${unitName(c.cs, mate, l)} howls at its twin's death: attacks +3.`))
+  }
   if (u.swarm && !c.enemyTurn) c.cs.swarmKill = c.cs.turn
   if (u.illusion) {
     c.ev.push({ t: "text", at: u.pos, text: TXT.illusion })
@@ -2535,7 +2534,6 @@ function setupBossMech(c: Ctx, rng: Rng): void {
     const copies = mech === "swarm" ? 3 : 1
     const spots = spread(copies, [boss.pos, cs.hero.pos]).filter((h) => dist(h, cs.hero.pos) >= 2)
     boss.leader = true
-    if (mech === "twins") boss.maxHp = boss.hp = Math.ceil(boss.maxHp * 2)
     if (mech === "swarm") {
       boss.swarm = true
       boss.maxHp = boss.hp = Math.ceil(boss.maxHp / 3)
@@ -3195,8 +3193,8 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
     }
     if (sp.tier === "boss") {
       if ((u.stunGuard ?? 0) > 0) u.stunGuard! -= 1
-      if (foes(cs).length === 1) {
-        u.fury = Math.min(2, (u.fury ?? 0) + 1)
+      if (foes(cs).length === 1 && (u.fury ?? 0) < 2) {
+        u.fury = (u.fury ?? 0) + 1
         clog(c, "bad", (l) => (l === "fr" ? `${unitName(cs, u, l)} est seul et enrage : attaques +${u.fury}.` : `${unitName(cs, u, l)} is alone and rages: attacks +${u.fury}.`))
       }
     }

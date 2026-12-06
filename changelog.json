@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.17.1",
+    "date": "2026-12-06",
+    "fr": [
+      "Phare : il brûle aussi les cases autour de lui.",
+      "Jumeaux : chacun ses propres PV. Quand l'un meurt, l'autre gagne +3 dégâts et n'est plus jamais sonné."
+    ],
+    "en": [
+      "Lighthouse: it also burns the tiles around it.",
+      "Twins: each has its own HP. When one dies, the other gains +3 damage and is never stunned again."
+    ]
+  },
+  {
     "version": "0.17.0",
     "date": "2026-12-06",
     "fr": [
