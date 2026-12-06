@@ -221,6 +221,140 @@ EVENT_TPLS.push({
   },
 })
 
+const C = (id: string, fr: string, en: string, hfr: string, hen: string, disabled?: boolean): EventChoice => ({ id, label: { fr, en }, hint: { fr: hfr, en: hen }, ...(disabled ? { disabled } : {}) })
+
+EVENT_TPLS.push(
+  {
+    id: "wreck",
+    build: (rng, ctx) => {
+      const who = cosmicName(rng, 2)
+      return {
+        title: { fr: `Carcasse de ${who}`, en: `Husk of ${who}` },
+        text: {
+          fr: `Un automate géant gît sur le flanc. Ses rouages tournent encore, lentement, comme s'il rêvait.`,
+          en: `A giant automaton lies on its side. Its gears still turn, slowly, as if it were dreaming.`,
+        },
+        choices: [
+          C("strip", "Le dépecer", "Strip it", "+4 Ferraille, +2 Cendre. 30 % : il se débat (-6 PV).", "+4 Scrap, +2 Ash. 30%: it thrashes (-6 HP)."),
+          C("wake", "Le ranimer (25 éclats)", "Revive it (25 shards)", "Il améliore une carte de ton choix.", "It upgrades a card of your choice.", ctx.gold < 25),
+          leave(),
+        ],
+      }
+    },
+  },
+  {
+    id: "ossuary",
+    build: (_rng, ctx) => ({
+      title: { fr: "Ossuaire chantant", en: "Singing Ossuary" },
+      text: {
+        fr: "Des milliers de crânes fredonnent la même note. Certains connaissent les paroles de tes cartes.",
+        en: "Thousands of skulls hum the same note. Some of them know the words of your cards.",
+      },
+      choices: [
+        C("dig", "Fouiller", "Dig", "+5 Os, +2 corruption.", "+5 Bone, +2 corruption."),
+        C("sing", "Chanter avec eux", "Sing along", "Oublie une carte et soigne 5 PV.", "Forget a card and heal 5 HP.", ctx.deckSize <= 5),
+        leave(),
+      ],
+    }),
+  },
+  {
+    id: "comet",
+    build: (rng) => {
+      const who = cosmicName(rng, 2)
+      return {
+        title: { fr: `La comète ${who}`, en: `The comet ${who}` },
+        text: {
+          fr: "Une comète agonise au ras du sol. Sa queue s'effiloche en poussière tiède.",
+          en: "A comet lies dying just above the ground. Its tail frays into warm dust.",
+        },
+        choices: [
+          C("catch", "Recueillir la poussière", "Gather the dust", "+4 Poussière stellaire, soigne 8 PV.", "+4 Stardust, heal 8 HP."),
+          C("ride", "S'accrocher à elle", "Hold on to it", "50 % : choisis une carte épique. Sinon : -10 PV.", "50%: pick an epic card. Otherwise: -10 HP."),
+          leave(),
+        ],
+      }
+    },
+  },
+  {
+    id: "library",
+    build: () => ({
+      title: { fr: "Bibliothèque engloutie", en: "Sunken Library" },
+      text: {
+        fr: "Les livres flottent entre les étagères. Leurs pages s'ouvrent quand tu passes, avides d'être lues.",
+        en: "Books float between the shelves. Their pages open as you pass, hungry to be read.",
+      },
+      choices: [
+        C("read", "Lire", "Read", "Améliore une carte de ton choix. +2 corruption.", "Upgrade a card of your choice. +2 corruption."),
+        C("burn", "Faire un feu", "Make a fire", "Soigne 12 PV, +3 Cendre.", "Heal 12 HP, +3 Ash."),
+        leave(),
+      ],
+    }),
+  },
+  {
+    id: "well",
+    build: (_rng, ctx) => ({
+      title: { fr: "Puits sans fond", en: "Bottomless Well" },
+      text: {
+        fr: "Tu lâches un caillou. Longtemps après, quelque chose le renvoie.",
+        en: "You drop a pebble. Long after, something throws it back.",
+      },
+      choices: [
+        C("coin", "Jeter 15 éclats", "Throw 15 shards", "50 % : le puits te rend un objet fabricable.", "50%: the well returns a craftable item.", ctx.gold < 15),
+        C("descend", "Descendre", "Climb down", "60 % : des ressources variées. Sinon : -9 PV.", "60%: assorted resources. Otherwise: -9 HP."),
+        leave(),
+      ],
+    }),
+  },
+  {
+    id: "butcher",
+    build: (rng, ctx) => {
+      const who = cosmicName(rng, 2)
+      return {
+        title: { fr: `${who}, boucher d'étoiles`, en: `${who}, star butcher` },
+        text: {
+          fr: `${who} découpe une créature que tu ne sais pas nommer. Il jauge ta carcasse d'un œil expert.`,
+          en: `${who} carves a creature you cannot name. He sizes up your carcass with an expert eye.`,
+        },
+        choices: [
+          C("sell", "Vendre un morceau (8 PV)", "Sell a cut (8 HP)", "+55 éclats.", "+55 shards.", ctx.hp <= 8),
+          C("buy", "Acheter des abats (30 éclats)", "Buy offal (30 shards)", "+3 Ichor, +3 Os, soigne 10 PV.", "+3 Ichor, +3 Bone, heal 10 HP.", ctx.gold < 30),
+          leave(),
+        ],
+      }
+    },
+  },
+  {
+    id: "clock",
+    build: () => ({
+      title: { fr: "Horloge arrêtée", en: "Stopped Clock" },
+      text: {
+        fr: "Une horloge haute comme une tour. Son balancier est figé à mi-course, au-dessus de ta tête.",
+        en: "A clock as tall as a tower. Its pendulum hangs frozen mid-swing, right above your head.",
+      },
+      choices: [
+        C("wind", "Remonter le temps", "Wind back time", "Soin complet, +5 corruption.", "Full heal, +5 corruption."),
+        C("gear", "Arracher un rouage", "Tear out a gear", "45 % : une relique rare. Sinon : le balancier frappe (-8 PV).", "45%: a rare relic. Otherwise: the pendulum strikes (-8 HP)."),
+        leave(),
+      ],
+    }),
+  },
+  {
+    id: "garden",
+    build: () => ({
+      title: { fr: "Jardin de verre", en: "Glass Garden" },
+      text: {
+        fr: "Des fleurs de verre poussent dans le vide. Elles tintent quand tu respires.",
+        en: "Glass flowers grow out of the void. They chime when you breathe.",
+      },
+      choices: [
+        C("pick", "Cueillir une fleur", "Pick a flower", "Un consommable. 35 % : tu te coupes (-5 PV).", "A consumable. 35%: you cut yourself (-5 HP)."),
+        C("rest", "S'allonger parmi elles", "Lie down among them", "Soigne 15 PV. 30 % : une mutation.", "Heal 15 HP. 30%: a mutation."),
+        leave(),
+      ],
+    }),
+  },
+)
+
 export const RIFT_EVENT: EventTpl = {
   id: "rift",
   build: () => ({
@@ -307,6 +441,11 @@ export const KEY_CHOICES: Record<string, { id: string; need: KeyId; label: Loc; 
   nest: [K("yolk", "vial", "Recueillir le jaune", "Collect the yolk", "2 consommables. La fiole est consommée.", "2 consumables. The vial is used up.")],
   pilgrim: [K("kin", "mask", "Lui montrer le masque", "Show him the mask", "Il te confie une carte épique au choix. Le masque reste.", "He entrusts you with an epic card of your choice. The mask stays.")],
   engraver: [K("master", "chisel", "Gravure de maître", "Master engraving", "Compose une carte épique, gratuitement. Le burin reste.", "Compose an epic card, for free. The chisel stays.")],
+  wreck: [K("core", "chisel", "Dégager son noyau", "Carve out its core", "+6 Ferraille et une relique rare. Le burin reste.", "+6 Scrap and a rare relic. The chisel stays.")],
+  ossuary: [K("choir", "mask", "Rejoindre le chœur", "Join the choir", "+6 PV max et +4 Os. Le masque reste.", "+6 max HP and +4 Bone. The mask stays.")],
+  library: [K("lamp", "lantern", "Lire à la lanterne", "Read by lantern light", "Améliore une carte de ton choix et choisis une carte rare. La lanterne reste.", "Upgrade a card of your choice and pick a rare card. The lantern stays.")],
+  butcher: [K("heart", "heart", "Lui vendre le cœur d'ichor", "Sell him the ichor heart", "+120 éclats. Le cœur est consommé.", "+120 shards. The heart is used up.")],
+  clock: [K("die", "die", "Parier sur l'heure", "Bet on the hour", "Une relique rare, sans risque. Le dé reste.", "A rare relic, no risk. The die stays.")],
   rift: [K("compass", "compass", "Suivre la boussole", "Follow the compass", "Une relique épique, sans risque. La boussole reste.", "An epic relic, no risk. The compass stays.")],
 }
 

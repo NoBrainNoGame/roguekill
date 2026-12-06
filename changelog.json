@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.12.0",
+    "date": "2026-12-06",
+    "fr": [
+      "8 nouveaux événements : carcasse d'automate, ossuaire chantant, comète mourante, bibliothèque engloutie, puits sans fond, boucher d'étoiles, horloge arrêtée, jardin de verre.",
+      "Plusieurs d'entre eux rapportent des ressources de fabrication.",
+      "Certains objets clés ouvrent des choix inédits dans ces nouveaux lieux."
+    ],
+    "en": [
+      "8 new events: automaton husk, singing ossuary, dying comet, sunken library, bottomless well, star butcher, stopped clock, glass garden.",
+      "Several of them yield crafting resources.",
+      "Some key items unlock new choices in these places."
+    ]
+  },
+  {
     "version": "0.11.0",
     "date": "2026-12-06",
     "fr": [

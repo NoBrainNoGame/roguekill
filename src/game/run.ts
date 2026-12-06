@@ -1,5 +1,5 @@
 import { engraveCard, engraveOptions, ENGRAVE_STEPS, type EngraveState, type FxDef } from "../gen/cards"
-import { addKey, addRes, CRAFTABLE, inventory, KEYS, resText, takeKey, type KeyId, type ResourceId } from "./inventory"
+import { addKey, addRes, CRAFTABLE, inventory, KEYS, RESOURCES, resText, takeKey, type KeyId, type ResourceId } from "./inventory"
 import { Rng, seedFrom } from "../engine/rng"
 import { composeTemplates, generateCard, lineageAspects, pickAspectForReward, rollLineage, rollRarity, type TplDesc, upgradeCard } from "../gen/cards"
 import { generateBestiary } from "../gen/enemies"
@@ -819,6 +819,137 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "rift:compass":
       run.reward = { cards: [], relics: [newRelic(run, rng, "epic")], gold: 0 }
       out = res("L'aiguille ne tremble pas. Tu ressors indemne, les mains pleines.", "The needle never trembles. You come out unharmed, hands full.")
+      break
+    case "wreck:strip":
+      addRes(run, "scrap", 4)
+      addRes(run, "ash", 2)
+      if (rng.chance(0.3)) {
+        run.hp -= 6
+        out = res("Il se débat dans son sommeil. (+4 Ferraille, +2 Cendre, -6 PV)", "It thrashes in its sleep. (+4 Scrap, +2 Ash, -6 HP)")
+      } else out = res("Il se laisse faire. (+4 Ferraille, +2 Cendre)", "It lets you. (+4 Scrap, +2 Ash)")
+      break
+    case "wreck:wake":
+      run.gold -= 25
+      run.pick = { purpose: "upgrade", then: "event" }
+      out = res("Ses yeux s'allument. Il tend une main vers tes cartes.", "Its eyes light up. It reaches for your cards.")
+      break
+    case "wreck:core":
+      addRes(run, "scrap", 6)
+      run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+      out = res("Le burin trouve la jointure. Le noyau bat encore. (+6 Ferraille)", "The chisel finds the seam. The core still beats. (+6 Scrap)")
+      break
+    case "ossuary:dig":
+      addRes(run, "bone", 5)
+      addCorruption(run, 2)
+      out = res("Les crânes se taisent pendant que tu creuses. (+5 Os, +2 corruption)", "The skulls fall silent while you dig. (+5 Bone, +2 corruption)")
+      break
+    case "ossuary:sing":
+      run.hp = Math.min(run.maxHp, run.hp + 5)
+      run.pick = { purpose: "remove", then: "event" }
+      out = res("Ta voix se mêle aux leurs. Une carte s'efface de ta mémoire. (+5 PV)", "Your voice joins theirs. A card fades from your memory. (+5 HP)")
+      break
+    case "ossuary:choir":
+      run.maxHp += 6
+      run.hp += 6
+      addRes(run, "bone", 4)
+      out = res("Ils te prennent pour l'un des leurs et t'offrent leurs os. (+6 PV max, +4 Os)", "They take you for one of their own and offer their bones. (+6 max HP, +4 Bone)")
+      break
+    case "comet:catch":
+      addRes(run, "dust", 4)
+      run.hp = Math.min(run.maxHp, run.hp + 8)
+      out = res("La poussière est tiède comme une main. (+4 Poussière stellaire, +8 PV)", "The dust is warm as a hand. (+4 Stardust, +8 HP)")
+      break
+    case "comet:ride":
+      if (rng.chance(0.5)) {
+        run.reward = { cards: rewardCards(run, rng, 3, true, "epic"), relics: [], gold: 0 }
+        out = res("Tu vois l'autre bout de l'univers, puis tu retombes.", "You see the far end of the universe, then you fall back.")
+      } else {
+        run.hp -= 10
+        out = res("Elle te jette au sol. (-10 PV)", "It throws you to the ground. (-10 HP)")
+      }
+      break
+    case "library:read":
+      addCorruption(run, 2)
+      run.pick = { purpose: "upgrade", then: "event" }
+      out = res("Les mots te lisent autant que tu les lis. (+2 corruption)", "The words read you as much as you read them. (+2 corruption)")
+      break
+    case "library:burn":
+      run.hp = Math.min(run.maxHp, run.hp + 12)
+      addRes(run, "ash", 3)
+      out = res("Les livres hurlent un peu, puis te réchauffent. (+12 PV, +3 Cendre)", "The books scream a little, then warm you. (+12 HP, +3 Ash)")
+      break
+    case "library:lamp":
+      run.reward = { cards: rewardCards(run, rng, 3, true, "rare"), relics: [], gold: 0 }
+      run.pick = { purpose: "upgrade", then: "event" }
+      out = res("Sous la lumière, les pages cessent de mentir.", "Under the light, the pages stop lying.")
+      break
+    case "well:coin":
+      run.gold -= 15
+      if (rng.chance(0.5)) {
+        const k = rng.pick(CRAFTABLE)
+        addKey(run, k)
+        out = { fr: `Le puits te renvoie un objet : ${KEYS[k].name.fr}.`, en: `The well throws back an item: ${KEYS[k].name.en}.` }
+      } else out = res("Le puits garde tes éclats. (-15 éclats)", "The well keeps your shards. (-15 shards)")
+      break
+    case "well:descend":
+      if (rng.chance(0.6)) {
+        const [a, b] = rng.shuffle(["scrap", "bone", "ichor", "ash", "dust"] as ResourceId[])
+        addRes(run, a, 3)
+        addRes(run, b, 2)
+        out = { fr: `Tu remontes les poches pleines. (+3 ${RESOURCES[a].name.fr}, +2 ${RESOURCES[b].name.fr})`, en: `You climb back with full pockets. (+3 ${RESOURCES[a].name.en}, +2 ${RESOURCES[b].name.en})` }
+      } else {
+        run.hp -= 9
+        out = res("La corde n'était pas assez longue. (-9 PV)", "The rope was not long enough. (-9 HP)")
+      }
+      break
+    case "butcher:sell":
+      run.hp -= 8
+      run.gold += 55
+      out = res("Une coupe nette. Il paie bien. (+55 éclats, -8 PV)", "A clean cut. He pays well. (+55 shards, -8 HP)")
+      break
+    case "butcher:buy":
+      run.gold -= 30
+      addRes(run, "ichor", 3)
+      addRes(run, "bone", 3)
+      run.hp = Math.min(run.maxHp, run.hp + 10)
+      out = res("Tu manges un peu, tu gardes le reste. (+3 Ichor, +3 Os, +10 PV)", "You eat a little and keep the rest. (+3 Ichor, +3 Bone, +10 HP)")
+      break
+    case "butcher:heart":
+      takeKey(run, "heart")
+      run.gold += 120
+      out = res("Il pèse le cœur, l'écoute battre, et paie sans discuter. (+120 éclats)", "He weighs the heart, listens to it beat, and pays without haggling. (+120 shards)")
+      break
+    case "clock:wind":
+      run.hp = run.maxHp
+      addCorruption(run, 5)
+      out = res("Tes blessures n'ont jamais eu lieu. Presque. (soin complet, +5 corruption)", "Your wounds never happened. Almost. (full heal, +5 corruption)")
+      break
+    case "clock:gear":
+      if (rng.chance(0.45)) {
+        run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+        out = res("Le rouage vient. Le balancier ne bouge pas.", "The gear comes loose. The pendulum does not move.")
+      } else {
+        run.hp -= 8
+        out = res("Le balancier se souvient de sa course. (-8 PV)", "The pendulum remembers its swing. (-8 HP)")
+      }
+      break
+    case "clock:die":
+      run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+      out = res("Le dé annonce l'heure exacte. L'horloge, beau joueur, te paie.", "The die calls the exact hour. The clock, a good sport, pays you.")
+      break
+    case "garden:pick":
+      run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
+      if (rng.chance(0.35)) {
+        run.hp -= 5
+        out = res("La tige est un éclat de verre. (-5 PV)", "The stem is a shard of glass. (-5 HP)")
+      } else out = res("La fleur se détache en chantant.", "The flower comes loose, singing.")
+      break
+    case "garden:rest":
+      run.hp = Math.min(run.maxHp, run.hp + 15)
+      if (rng.chance(0.3)) {
+        applyMutation(run, generateMutation(rng, nextUid(run, "m")))
+        out = res("Une fleur a poussé en toi pendant ton sommeil. (+15 PV)", "A flower grew inside you while you slept. (+15 HP)")
+      } else out = res("Tu dors sans rêve. (+15 PV)", "You sleep without dreams. (+15 HP)")
       break
     case "arcade_invaders:play":
     case "arcade_maze:play":
