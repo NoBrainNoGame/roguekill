@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.19.1",
+    "date": "2026-12-07",
+    "fr": [
+      "Reliques d'éclats nerfées : 4 éclats maximum par déclenchement.",
+      "Plus de reliques d'éclats sur les déclencheurs fréquents (cartes jouées, début ou fin de tour, déplacements…).",
+      "Les reliques d'éclats déjà obtenues sont plafonnées à 4."
+    ],
+    "en": [
+      "Shard relics nerfed: 4 shards max per trigger.",
+      "No more shard relics on frequent triggers (cards played, turn start or end, moves…).",
+      "Shard relics you already own are capped at 4."
+    ]
+  },
+  {
     "version": "0.19.0",
     "date": "2026-12-07",
     "fr": [

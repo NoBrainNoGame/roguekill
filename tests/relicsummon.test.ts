@@ -23,3 +23,15 @@ describe("summon relics", () => {
     expect(h.relics[0]).toMatchObject({ trigger: "summoned", effect: { k: "block", n: 3 } })
   })
 })
+
+describe("gold relics", () => {
+  it("never give more than 4 shards per trigger", () => {
+    for (let i = 0; i < 2000; i++) {
+      const r = generateRelic(new Rng(i), { uid: `r${i}`, aspects: [], families: [] })
+      if (r.effect.k === "gold") {
+        expect(r.effect.n).toBeLessThanOrEqual(4)
+        expect(r.trigger).not.toBe("cardsPlayed")
+      }
+    }
+  })
+})

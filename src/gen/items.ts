@@ -224,7 +224,7 @@ const PAYLOADS: Partial<Record<RelicEffect["k"], PayInfo>> = {
   nextDraw: { unit: 3, triggers: ["turnEnd"], max: 1 },
   moves: { unit: 2.5, max: 2 },
   feast: { unit: 6, aspect: "hunger", max: 1 },
-  gold: { unit: 0.25 },
+  gold: { unit: 1, max: 4, never: ["turnStart", "turnEnd", "move", "cardsPlayed", "aspectPlayed", "damaged", "burnTick", "displaced", "push", "bump", "zeroCost", "ghostPlayed", "exhaust", "healed", "riftUsed"] },
   afflict: { unit: 1.3, triggers: ["displaced", "bump"], max: 3 },
 }
 
