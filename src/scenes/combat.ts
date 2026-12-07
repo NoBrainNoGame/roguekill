@@ -1676,7 +1676,7 @@ export class CombatScene extends Scene {
     )
     const label = relicEffectShort(r, n, getLang())
     if (label) this.hudFloat(p.x, p.y + 24, label, palette.accent, 14)
-    const selfFx = ["block", "heal", "draw", "energy", "empower", "feast", "storeEnergy", "nextDraw", "summonAuto", "gold"]
+    const selfFx = ["block", "heal", "draw", "energy", "empower", "feast", "storeEnergy", "nextDraw", "gold"]
     const hv = this.views.get(this.cs.hero.id)
     if (selfFx.includes(r.effect.k) && hv) {
       const to = { x: this.board.x + hv.c.x, y: this.board.y + hv.c.y - 10 }

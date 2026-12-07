@@ -152,8 +152,8 @@ export const RELIC_TPLS: RelicTpl[] = [
   R("forge", "rare", "summoned", () => ({ k: "draw", n: 1 }), { aspect: "forge", every: [2, 2] }),
   R("forge", "rare", "summoned", () => ({ k: "empower", n: 2 }), { aspect: "forge" }),
   R("forge", "rare", "passive", () => ({ k: "stat", stat: "automatonPower", n: 1 }), { aspect: "forge" }),
-  R("forge", "common", "combatStart", (r) => ({ k: "summonAuto", auto: "decoy", n: r.int(6, 8) }), { aspect: "forge" }),
-  R("forge", "rare", "combatStart", () => ({ k: "summonAuto", auto: "turret", n: 2 }), { aspect: "forge" }),
+  R("forge", "common", "summoned", (r) => ({ k: "dmgRandom", n: r.int(2, 3) }), { aspect: "forge" }),
+  R("forge", "rare", "summoned", () => ({ k: "heal", n: 2 }), { aspect: "forge" }),
   R("forge", "common", "turnStart", () => ({ k: "block", n: 2 }), { aspect: "forge", scale: "allies" }),
   R("forge", "rare", "turnEnd", () => ({ k: "empower", n: 1 }), { aspect: "forge", scale: "allies" }),
 ]
@@ -225,11 +225,8 @@ const PAYLOADS: Partial<Record<RelicEffect["k"], PayInfo>> = {
   moves: { unit: 2.5, max: 2 },
   feast: { unit: 6, aspect: "hunger", max: 1 },
   gold: { unit: 0.25 },
-  summonAuto: { unit: 3, aspect: "forge", max: 3 },
   afflict: { unit: 1.3, triggers: ["displaced", "bump"], max: 3 },
 }
-
-const AUTOS_BASE = ["turret", "drone", "decoy"] as const
 
 function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: Aspect[]; families: string[]; unlocked?: string[]; force?: Trigger }): Relic | null {
   const has = (a?: Aspect) => !a || opts.aspects.includes(a)
@@ -267,7 +264,7 @@ function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: A
   if (pi.max) n = Math.min(pi.max, n)
   if (every === 1) every = undefined
   const aspect = trigger === "aspectPlayed" ? rng.pick(opts.aspects) : ti.aspect ?? pi.aspect
-  const effect: RelicEffect = k === "summonAuto" ? { k: "summonAuto", auto: rng.pick([...AUTOS_BASE]), n } : k === "afflict" ? { k: "afflict", status: rng.pick(["burn", "fracture", "bleed", "corrode", "mark"] as const), n } : ({ k, n } as RelicEffect)
+  const effect: RelicEffect = k === "afflict" ? { k: "afflict", status: rng.pick(["burn", "fracture", "bleed", "corrode", "mark"] as const), n } : ({ k, n } as RelicEffect)
   const name = relicName(rng, { trigger, effect, aspect })
   const parts = [...new Set([trigger === "aspectPlayed" ? aspect : ti.aspect, pi.aspect].filter((a): a is Aspect => !!a))]
   const out: Relic = { uid: opts.uid, name, trigger, aspect: aspect ?? parts[0], every, effect, rarity, icon: Math.floor(rng.next() * 2 ** 31), family: ti.aspect ?? "core" }

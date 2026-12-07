@@ -237,7 +237,6 @@ export type RelicEffect =
   | { k: "nextDraw"; n: number }
   | { k: "gold"; n: number }
   | { k: "fractureRandom"; n: number }
-  | { k: "summonAuto"; auto: AutoKind; n: number }
   | { k: "afflict"; status: "burn" | "fracture" | "bleed" | "corrode" | "mark"; n: number }
   | { k: "stat"; stat: StatKey; n: number }
 

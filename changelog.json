@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.19.0",
+    "date": "2026-12-07",
+    "fr": [
+      "Les reliques n'invoquent plus d'automates : elles ne tuent plus tes invocations importantes.",
+      "Nouvelles reliques d'Ingénieur qui se déclenchent quand tu invoques un automate.",
+      "Les reliques d'invocation déjà obtenues donnent désormais 3 d'Armure à chaque invocation.",
+      "Jusqu'à 6 automates à la fois (au lieu de 4)."
+    ],
+    "en": [
+      "Relics no longer summon automatons: they won't kill your key summons anymore.",
+      "New Engineer relics that trigger when you summon an automaton.",
+      "Summoning relics you already own now grant 3 Block on each summon.",
+      "Up to 6 automatons at once (instead of 4)."
+    ]
+  },
+  {
     "version": "0.18.2",
     "date": "2026-12-07",
     "fr": [

@@ -440,7 +440,7 @@ const NOUN_OBJ: [RegExp, string][] = [
 const PAYLOAD_OBJ: Record<string, string> = {
   block: "shield", draw: "book", nextDraw: "book", energy: "battery", storeEnergy: "battery", dmgAdjacent: "thorn", dmgRandom: "dagger",
   burnRandom: "torch", burnAll: "lantern", fractureRandom: "hammer", fractureAll: "hammer", heal: "chalice", thorns: "thorn", feast: "fang",
-  empower: "gauntlet", moves: "boot", gold: "purse", summonAuto: "gear", afflict: "thorn", stat: "amulet",
+  empower: "gauntlet", moves: "boot", gold: "purse", afflict: "thorn", stat: "amulet",
 }
 
 const TRIGGER_BADGE: Record<string, string[]> = {

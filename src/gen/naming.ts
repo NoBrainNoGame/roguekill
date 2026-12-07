@@ -22,7 +22,6 @@ const EFFECT_NOUNS: Record<string, Loc[]> = {
   moves: [L("Botte", "Boot"), L("Sandale", "Sandal"), L("Plume", "Feather")],
   nextDraw: [L("Signet", "Signet"), L("Sablier", "Hourglass")],
   gold: [L("Bourse", "Purse"), L("Pièce", "Coin"), L("Balance", "Scales")],
-  summonAuto: [L("Rouage", "Cog"), L("Boulon", "Bolt"), L("Plan d'atelier", "Blueprint")],
   afflict: [L("Aiguillon", "Goad"), L("Croc", "Barb")],
 }
 

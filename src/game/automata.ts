@@ -13,7 +13,7 @@ export interface AutoDef {
   up: Loc
 }
 
-export const MAX_ALLIES = 4
+export const MAX_ALLIES = 6
 
 export const AUTO: Record<AutoKind, AutoDef> = {
   turret: {

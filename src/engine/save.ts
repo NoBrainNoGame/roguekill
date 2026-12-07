@@ -54,7 +54,15 @@ export function migrateHolder(h: { aspects: string[]; deck: object[]; relics: ob
     fixAspects(c as { aspect?: string })
     fixBreach(c as { effects?: { k: string; n?: number }[] })
   }
-  for (const r of h.relics) fixAspects(r as { aspect?: string })
+  for (const r of h.relics) {
+    fixAspects(r as { aspect?: string })
+    const x = r as { trigger?: string; every?: number; effect?: { k: string; n?: number; auto?: string } }
+    if (x.effect?.k === "summonAuto") {
+      x.trigger = "summoned"
+      x.every = undefined
+      x.effect = { k: "block", n: 3 }
+    }
+  }
 }
 
 export const loadRun = () => {

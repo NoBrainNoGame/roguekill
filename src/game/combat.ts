@@ -541,11 +541,6 @@ function applyRelicInner(c: Ctx, r: Relic, n: number, source?: Unit): void {
     case "afflict":
       if (source && source.hp > 0 && source.side === "enemy") afflict(c, source, e.status, n)
       break
-    case "summonAuto": {
-      const free = neighbors(hero.pos).filter((h) => canStand(c.cs, h))
-      if (free.length) spawnAlly(c, e.auto, n, c.rng.pick(free))
-      break
-    }
     case "gold":
       c.run.gold += n
       c.ev.push({ t: "text", at: hero.pos, text: { fr: `+${n} éclats`, en: `+${n} shards` } })

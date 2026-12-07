@@ -480,7 +480,7 @@ export const KEYWORDS: Record<string, Loc> = {
   aftershock: L("Réplique X : X dégâts aux ennemis juste autour de la zone touchée.", "Aftershock X: X damage to enemies right around the area hit."),
   bulwark: L("Rempart : ton Armure n'est pas remise à zéro au début de ton prochain tour.", "Bulwark: your Block is not reset at the start of your next turn."),
   bossKit: L("Gardien : gagne {c} Armure à la fin de chaque tour ennemi. Après un étourdissement, il est Tenace (immunisé) pendant 3 tours. Ne tombe jamais dans le vide. Phase 2 (sous la moitié de ses PV) : +2 aux attaques et appelle 1 renfort. Seul sur le plateau, il enrage : +1 aux attaques à chaque tour (max +2).", "Guardian: gains {c} Block at the end of every enemy turn. After being stunned, it is Tenacious (immune) for 3 turns. Never falls into the void. Phase 2 (below half HP): +2 to attacks and calls 1 reinforcement. Alone on the board, it rages: +1 to attacks every turn (max +2)."),
-  automaton: L("Automate : allié qui agit seul à la fin de ton tour. Maximum 4 : le plus ancien disparaît. Il bloque les ennemis (toi, tu échanges ta place avec lui en te déplaçant), peut être repoussé, tomber dans le vide ou être détruit. Il ne subit pas tes attaques, mais tes poussées le déplacent.", "Automaton: an ally that acts on its own at the end of your turn. Max 4: the oldest vanishes. It blocks enemies (you swap places with it when you move), can be pushed, fall into the void or be destroyed. Your attacks don't hurt it, but your pushes move it."),
+  automaton: L("Automate : allié qui agit seul à la fin de ton tour. Maximum 6 : le plus ancien disparaît. Il bloque les ennemis (toi, tu échanges ta place avec lui en te déplaçant), peut être repoussé, tomber dans le vide ou être détruit. Il ne subit pas tes attaques, mais tes poussées le déplacent.", "Automaton: an ally that acts on its own at the end of your turn. Max 6: the oldest vanishes. It blocks enemies (you swap places with it when you move), can be pushed, fall into the void or be destroyed. Your attacks don't hurt it, but your pushes move it."),
   tutor: L("Pioche ciblée : cherche dans ta pioche, puis dans ta défausse, une carte de ce type (titre, effet ou lignée). S'il n'y en a aucune, pioche une carte normale.", "Targeted draw: searches your draw pile, then your discard, for a card of that type (title, effect or lineage). If there is none, draws a normal card."),
   empower: L("Puissance X : ta prochaine carte qui inflige des dégâts ou donne de l'Armure gagne +X (sur chaque coup). Se cumule, dure jusqu'à utilisation.", "Power X: your next card that deals damage or grants Block gets +X (on every hit). Stacks, lasts until used."),
   self: L("Soi : s'applique à toi.", "Self: applies to you."),
@@ -792,7 +792,6 @@ const COND: Record<string, Loc> = {
 }
 
 export function relicEffectShort(r: Relic, n: number, lang: Lang): string {
-  if (r.effect.k === "summonAuto") return autoName(r.effect.auto, lang)
   const f = RFX[r.effect.k]
   if (!f) return ""
   const s = tr(f, lang, { n }).replace(/\s*\(.*\)$/, "")
@@ -811,10 +810,6 @@ export function relicText(r: Relic, lang: Lang): string {
   if (r.effect.k === "afflict") {
     const st = { burn: L("Brûlure", "Burn"), fracture: L("Fracture", "Fracture"), bleed: L("Saignement", "Bleed"), corrode: L("Corrosion", "Corrode"), mark: L("Proie", "Prey") }[r.effect.status]
     return `${trig}${lang === "fr" ? " : " : ": "}${st[lang]} ${r.effect.n} ${lang === "fr" ? "à cet ennemi" : "to that enemy"}.`
-  }
-  if (r.effect.k === "summonAuto") {
-    const e = r.effect
-    return `${trig}${lang === "fr" ? " : " : ": "}${lang === "fr" ? "invoque" : "summon"} ${autoName(e.auto, lang)} (${autoStat(e.auto, e.n, lang)}).`
   }
   if (r.scale) {
     const unit = tr(SCALE_UNIT[r.scale], lang)

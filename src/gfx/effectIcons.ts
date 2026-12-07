@@ -362,7 +362,6 @@ export function relicPayloadShape(k: string, stat?: string): string {
     empower: "hand",
     moves: "wing",
     gold: "coin",
-    summonAuto: "gear",
     afflict: "spikes",
   }
   return m[k] ?? "star"
