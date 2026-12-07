@@ -23,13 +23,11 @@ import {
   itemsTotal,
   nextReveal,
   nextTrophy,
-  type Pack,
-  packAvailable,
-  packDone,
-  PACKS,
+  REVEALS,
+  revealAvailable,
   revealCost,
   terrainUnlocked,
-  VICTORY_PACKS,
+  TROPHIES,
   traitUnlocked,
   triggerUnlocked,
 } from "../game/unlocks"
@@ -217,23 +215,21 @@ function progressTab(c: Container): number {
   })
   y += Math.ceil(BOSS_MECHS.length / 2) * 46 + 14
 
-  y = section(c, y, t("cxTrophies"), [itemsDone(u, VICTORY_PACKS), itemsTotal(VICTORY_PACKS)])
+  y = section(c, y, t("cxTrophies"), [itemsDone(u, TROPHIES), itemsTotal(TROPHIES)])
   y = para(c, y, t("cxTrophiesHint"), { color: GREY, size: 14 })
   const nt = nextTrophy(meta)
   if (nt) y = para(c, y, t("cxNextTrophy", { x: itemLabel(nt.id, lang) }), { color: palette.accent, size: 16 })
-  VICTORY_PACKS.forEach((p, i) => {
-    const ok = packDone(u, p)
-    const some = ok || p.items.some((id) => u.includes(id))
-    const avail = packAvailable(u, p)
+  TROPHIES.forEach((r) => {
+    const ok = u.includes(r.id)
+    const avail = revealAvailable(u, r)
     y = framed(c, y, ok ? palette.accent : SHADOW, (inner) => {
       const ic = sprite(glyphTexture("trophy", ok ? "accent" : "paper"), 2, 0, 0)
       ic.position.set(10, 8)
       if (!ok) ic.alpha = 0.35
       inner.addChild(ic)
-      let yy = rowText(inner, 6, `${t("cxTrophyN", { n: i + 1 })} · ${some ? p.name[lang].replace(/^[^:]+:\s*/, "") : t("cxLocked")}${some && !ok ? ` (${p.items.filter((id) => u.includes(id)).length}/${p.items.length})` : ""}`, { size: 16, color: ok ? palette.accent : PAPER, x: 34 })
-      const req = (p.aspects ?? []).map((a) => aspectName(a, lang)).join(" + ")
+      let yy = rowText(inner, 6, ok ? itemLabel(r.id, lang) : t("cxLocked"), { size: 16, color: ok ? palette.accent : PAPER, x: 34 })
+      const req = r.aspect ? aspectName(r.aspect, lang) : ""
       yy = rowText(inner, yy, `${t("cxRequires")} : ${req || "—"}${!ok && !avail ? " (" + t("cxLineageMissing") + ")" : ""}`, { size: 13, color: GREY, x: 34 })
-      if (some) for (const id of p.items) yy = rowText(inner, yy, "• " + (ok || u.includes(id) ? itemLabel(id, lang) : "???"), { size: 14, color: ok || u.includes(id) ? PAPER : DIM, x: 34 })
       return Math.max(yy, 36)
     })
   })
@@ -247,7 +243,7 @@ function progressTab(c: Container): number {
   } else y = para(c, y, t("cxAllDone"), { color: palette.accent })
   y = para(c, y, t("cxHow"), { color: GREY, size: 14 })
   y += 6
-  const all = PACKS.flatMap((p: Pack) => p.items)
+  const all = REVEALS.map((r) => r.id)
   const got = all.filter((id) => u.includes(id))
   y = framed(c, y, SHADOW, (inner) => {
     let yy = 6

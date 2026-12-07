@@ -28,60 +28,156 @@ export const ADV_TRAITS: Trait[] = ["pyrophore", "minelayer", "mirage", "explosi
 export const BASE_TERRAINS: Terrain[] = ["floor", "rock", "void", "crystal", "star", "pulsar"]
 export const ADV_TERRAINS: Terrain[] = ["ember", "rift", "sanctum"]
 
-export interface Pack {
+export interface Unlockable {
   id: string
-  name: Loc
-  aspects?: Aspect[]
-  items: string[]
+  aspect?: Aspect
 }
 
-export const PACKS: Pack[] = [
-  { id: "p-ember2", name: L("Braise : le feu qui se propage", "Ember: fire that spreads"), aspects: ["ember"], items: ["fx:ember", "fx:combust", "fx:stoke", "relic:contagion"] },
-  { id: "p-crystal2", name: L("Bastion : la détonation", "Bastion: detonation"), aspects: ["crystal"], items: ["fx:shatter", "relic:crystalBreak"] },
-  { id: "p-forge2", name: L("Ménagerie : nouveaux automates", "Menagerie: new automatons"), aspects: ["forge"], items: ["fx:summon:grapple", "fx:summon:repulsor", "fx:summon:aegis"] },
-  { id: "p-rift2", name: L("Gravité : les trous de ver", "Gravity: wormholes"), aspects: ["void"], items: ["fx:portal", "fx:impact", "relic:riftUsed"] },
-  { id: "p-entropy2", name: L("Fêlure : réactions en chaîne", "Fissure: chain reactions"), aspects: ["entropy"], items: ["fx:fracturedmg", "relic:disintegrate"] },
-  { id: "p-void2", name: L("Gravité : les trous noirs", "Gravity: black holes"), aspects: ["void"], items: ["relic:voidFall", "relic:bump"] },
-  { id: "p-echo2", name: L("Écho : les Répliques", "Echo: Replicas"), aspects: ["echo"], items: ["fx:echo", "relic:ghostPlayed", "relic:zeroCost"] },
-  { id: "p-eye2", name: L("Emprise : l'Envoûtement", "Dominion: Thrall"), aspects: ["eye"], items: ["fx:charm", "relic:charmed", "relic:stunned"] },
-  { id: "p-hunger2", name: L("Avidité : le Festin", "Greed: the Feast"), aspects: ["hunger"], items: ["fx:feast", "fx:corrupt"] },
-  { id: "p-forge3", name: L("Ménagerie : la maintenance", "Menagerie: maintenance"), aspects: ["forge"], items: ["fx:summon:mender", "fx:repair"] },
-  { id: "p-forge4", name: L("Ménagerie : la cadence", "Menagerie: cadence"), aspects: ["forge"], items: ["fx:summon:seismic", "fx:warp", "fx:forgetick"] },
-  { id: "p-tools", name: L("Outils du vagabond", "Wanderer's tools"), items: ["fx:move", "fx:tutor", "fx:empower", "relic:consumable"] },
-  { id: "p-ruses", name: L("Ruses du survivant", "Survivor's tricks"), items: ["fx:weaken", "fx:spikes"] },
-  { id: "p-greed", name: L("L'avidité", "Greed"), items: ["fx:plunder"] },
-  { id: "p-convert", name: L("Reliques de conversion", "Conversion relics"), items: ["relic:terrainMade"] },
-  { id: "p-tide2", name: L("Marée : le Ressac", "Tide: the Undertow"), aspects: ["tide"], items: ["fx:undertow"] },
-  { id: "p-sap2", name: L("Sève : la Récolte", "Sap: the Harvest"), aspects: ["sap"], items: ["fx:harvest"] },
-  { id: "p-blood2", name: L("Sang : la Transfusion", "Blood: Transfusion"), aspects: ["blood"], items: ["fx:transfuse"] },
-  { id: "p-thunder2", name: L("Tonnerre : la Décharge", "Thunder: Discharge"), aspects: ["thunder"], items: ["fx:discharge"] },
-  { id: "p-rust2", name: L("Rouille : la Dissolution", "Rust: Dissolve"), aspects: ["rust"], items: ["fx:dissolve"] },
-  { id: "p-shadow2", name: L("Ombre : l'Embuscade", "Shadow: Ambush"), aspects: ["shadow"], items: ["fx:ambush"] },
-  { id: "p-choir2", name: L("Tempo : le Silence", "Tempo: Silence"), aspects: ["choir"], items: ["fx:silence"] },
-  { id: "p-moon2", name: L("Lune : l'Éclipse", "Moon: the Eclipse"), aspects: ["moon"], items: ["fx:eclipse"] },
-  { id: "p-chance2", name: L("Hasard : la pièce truquée", "Chance: the loaded coin"), aspects: ["chance"], items: ["fx:loaded"] },
-  { id: "p-aim2", name: L("Visée : le tir de recul", "Aim: recoil shot"), aspects: ["aim"], items: ["fx:recoil"] },
-  { id: "p-rune2", name: L("Rune : l'air", "Rune: air"), aspects: ["rune"], items: ["fx:runeair"] },
-  { id: "p-bastion3", name: L("Bastion : le Rempart", "Bastion: the Bulwark"), aspects: ["crystal"], items: ["fx:bulwark"] },
-  { id: "p-ember3", name: L("Braise : la poudre", "Ember: powder"), aspects: ["ember"], items: ["fx:bomb"] },
-  { id: "p-shadow3", name: L("Ombre : les pièges", "Shadow: traps"), aspects: ["shadow"], items: ["fx:trap"] },
-  { id: "p-greed3", name: L("Avidité : le pot-de-vin", "Greed: the bribe"), aspects: ["hunger"], items: ["fx:bribe"] },
-  { id: "p-blood3", name: L("Sang : la Colère", "Blood: Wrath"), aspects: ["blood"], items: ["fx:wrath"] },
-  { id: "p-sap3", name: L("Sève : le mot soignant", "Sap: mending word"), aspects: ["sap"], items: ["fx:mend"] },
-  { id: "p-dominion3", name: L("Emprise : la Proie", "Dominion: Prey"), aspects: ["eye"], items: ["fx:mark"] },
-  { id: "p-quake2", name: L("Séisme : les répliques", "Quake: aftershocks"), aspects: ["quake"], items: ["fx:aftershock"] },
-  { id: "p-frost2", name: L("Givre : la Lance de glace", "Frost: the Ice lance"), aspects: ["frost"], items: ["fx:icelance"] },
-  { id: "p-pyro", name: L("Les Brasiers et les pyromanes", "Pyres and pyromaniacs"), items: ["terrain:ember", "enemy:pyro", "trait:pyrophore"] },
-  { id: "p-blink", name: L("Les Trous de ver et les rôdeurs", "Wormholes and stalkers"), items: ["terrain:rift", "enemy:blinker", "trait:mirage"] },
-  { id: "p-mines", name: L("Les mineurs et les pulsars", "Minelayers and pulsars"), items: ["trait:minelayer"] },
-  { id: "p-kamikaze", name: L("Les kamikazes", "Kamikazes"), items: ["enemy:kamikaze", "trait:explosive"] },
-  { id: "p-leech", name: L("Les sangsues", "Leeches"), items: ["enemy:leech", "trait:regen"] },
-  { id: "p-shover", name: L("Les cogneurs", "Shovers"), items: ["enemy:shover", "trait:thorns"] },
-  { id: "p-harpoon", name: L("Les harponneurs", "Harpooners"), items: ["enemy:harpooner", "trait:berserk"] },
-  { id: "p-hexer", name: L("Les sorciers voilés", "Veiled hexers"), items: ["enemy:hexer", "trait:veiled"] },
-  { id: "p-healer", name: L("Les guérisseurs", "Healers"), items: ["enemy:healer", "trait:splitting"] },
-  { id: "p-sanctum", name: L("Les sanctuaires", "Sanctums"), items: ["terrain:sanctum"] },
+export const REVEALS: Unlockable[] = [
+  { id: "fx:move" },
+  { id: "fx:tutor" },
+  { id: "fx:empower" },
+  { id: "relic:consumable" },
+  { id: "fx:ember", aspect: "ember" },
+  { id: "fx:combust", aspect: "ember" },
+  { id: "fx:stoke", aspect: "ember" },
+  { id: "relic:contagion", aspect: "ember" },
+  { id: "fx:shatter", aspect: "crystal" },
+  { id: "relic:crystalBreak", aspect: "crystal" },
+  { id: "fx:summon:grapple", aspect: "forge" },
+  { id: "fx:summon:repulsor", aspect: "forge" },
+  { id: "fx:summon:aegis", aspect: "forge" },
+  { id: "fx:portal", aspect: "void" },
+  { id: "fx:impact", aspect: "void" },
+  { id: "relic:riftUsed", aspect: "void" },
+  { id: "fx:fracturedmg", aspect: "entropy" },
+  { id: "relic:disintegrate", aspect: "entropy" },
+  { id: "relic:voidFall", aspect: "void" },
+  { id: "relic:bump" },
+  { id: "fx:echo", aspect: "echo" },
+  { id: "relic:ghostPlayed", aspect: "echo" },
+  { id: "relic:zeroCost", aspect: "echo" },
+  { id: "fx:charm", aspect: "eye" },
+  { id: "relic:charmed", aspect: "eye" },
+  { id: "relic:stunned", aspect: "eye" },
+  { id: "fx:feast", aspect: "hunger" },
+  { id: "fx:corrupt", aspect: "hunger" },
+  { id: "fx:summon:mender", aspect: "forge" },
+  { id: "fx:repair", aspect: "forge" },
+  { id: "fx:summon:seismic", aspect: "forge" },
+  { id: "fx:warp", aspect: "forge" },
+  { id: "fx:forgetick", aspect: "forge" },
+  { id: "fx:weaken" },
+  { id: "fx:spikes" },
+  { id: "fx:plunder" },
+  { id: "relic:terrainMade" },
+  { id: "fx:undertow", aspect: "tide" },
+  { id: "fx:harvest", aspect: "sap" },
+  { id: "fx:transfuse", aspect: "blood" },
+  { id: "fx:discharge", aspect: "thunder" },
+  { id: "fx:dissolve", aspect: "rust" },
+  { id: "fx:ambush", aspect: "shadow" },
+  { id: "fx:silence", aspect: "choir" },
+  { id: "fx:eclipse", aspect: "moon" },
+  { id: "fx:loaded", aspect: "chance" },
+  { id: "fx:recoil", aspect: "aim" },
+  { id: "fx:runeair", aspect: "rune" },
+  { id: "fx:bulwark", aspect: "crystal" },
+  { id: "fx:bomb", aspect: "ember" },
+  { id: "fx:trap", aspect: "shadow" },
+  { id: "fx:bribe", aspect: "hunger" },
+  { id: "fx:wrath", aspect: "blood" },
+  { id: "fx:mend", aspect: "sap" },
+  { id: "fx:mark", aspect: "eye" },
+  { id: "fx:aftershock", aspect: "quake" },
+  { id: "fx:icelance", aspect: "frost" },
+  { id: "terrain:ember" },
+  { id: "enemy:pyro" },
+  { id: "trait:pyrophore" },
+  { id: "terrain:rift" },
+  { id: "enemy:blinker" },
+  { id: "trait:mirage" },
+  { id: "trait:minelayer" },
+  { id: "enemy:kamikaze" },
+  { id: "trait:explosive" },
+  { id: "enemy:leech" },
+  { id: "trait:regen" },
+  { id: "enemy:shover" },
+  { id: "trait:thorns" },
+  { id: "enemy:harpooner" },
+  { id: "trait:berserk" },
+  { id: "enemy:hexer" },
+  { id: "trait:veiled" },
+  { id: "enemy:healer" },
+  { id: "trait:splitting" },
+  { id: "terrain:sanctum" },
 ]
+
+export const TROPHIES: Unlockable[] = [
+  { id: "fx:replay", aspect: "echo" },
+  { id: "relic:illusion", aspect: "eye" },
+  { id: "fx:execute", aspect: "hunger" },
+  { id: "fx:activate", aspect: "forge" },
+  { id: "relic:reshuffle" },
+  { id: "fx:voidify", aspect: "void" },
+  { id: "relic:scale" },
+  { id: "fx:decay", aspect: "entropy" },
+  { id: "fx:overclock", aspect: "forge" },
+  { id: "fx:inferno", aspect: "ember" },
+]
+
+const LEGACY_PACKS: Record<string, string[]> = {
+  "p-ember2": ["fx:ember", "fx:combust", "fx:stoke", "relic:contagion"],
+  "p-crystal2": ["fx:shatter", "relic:crystalBreak"],
+  "p-forge2": ["fx:summon:grapple", "fx:summon:repulsor", "fx:summon:aegis"],
+  "p-rift2": ["fx:portal", "fx:impact", "relic:riftUsed"],
+  "p-entropy2": ["fx:fracturedmg", "relic:disintegrate"],
+  "p-void2": ["relic:voidFall", "relic:bump"],
+  "p-echo2": ["fx:echo", "relic:ghostPlayed", "relic:zeroCost"],
+  "p-eye2": ["fx:charm", "relic:charmed", "relic:stunned"],
+  "p-hunger2": ["fx:feast", "fx:corrupt"],
+  "p-forge3": ["fx:summon:mender", "fx:repair"],
+  "p-tools": ["fx:move", "fx:tutor", "fx:empower", "relic:consumable"],
+  "p-ruses": ["fx:weaken", "fx:spikes"],
+  "p-greed": ["fx:plunder"],
+  "p-convert": ["relic:terrainMade"],
+  "p-tide2": ["fx:undertow"],
+  "p-sap2": ["fx:harvest"],
+  "p-blood2": ["fx:transfuse"],
+  "p-thunder2": ["fx:discharge"],
+  "p-rust2": ["fx:dissolve"],
+  "p-shadow2": ["fx:ambush"],
+  "p-choir2": ["fx:silence"],
+  "p-moon2": ["fx:eclipse"],
+  "p-chance2": ["fx:loaded"],
+  "p-aim2": ["fx:recoil"],
+  "p-rune2": ["fx:runeair"],
+  "p-bastion3": ["fx:bulwark"],
+  "p-ember3": ["fx:bomb"],
+  "p-shadow3": ["fx:trap"],
+  "p-greed3": ["fx:bribe"],
+  "p-blood3": ["fx:wrath"],
+  "p-sap3": ["fx:mend"],
+  "p-dominion3": ["fx:mark"],
+  "p-quake2": ["fx:aftershock"],
+  "p-frost2": ["fx:icelance"],
+  "p-pyro": ["terrain:ember", "enemy:pyro", "trait:pyrophore"],
+  "p-blink": ["terrain:rift", "enemy:blinker", "trait:mirage"],
+  "p-mines": ["trait:minelayer"],
+  "p-kamikaze": ["enemy:kamikaze", "trait:explosive"],
+  "p-leech": ["enemy:leech", "trait:regen"],
+  "p-shover": ["enemy:shover", "trait:thorns"],
+  "p-harpoon": ["enemy:harpooner", "trait:berserk"],
+  "p-hexer": ["enemy:hexer", "trait:veiled"],
+  "p-healer": ["enemy:healer", "trait:splitting"],
+  "p-sanctum": ["terrain:sanctum"],
+  "v-1": ["fx:replay", "relic:illusion"],
+  "v-2": ["fx:execute", "fx:activate", "relic:reshuffle"],
+  "v-3": ["fx:voidify", "relic:scale"],
+  "v-4": ["fx:decay"],
+  "v-5": ["fx:overclock"],
+  "v-6": ["fx:inferno"],
+}
 
 export const BASE_ASPECT_LIST: Aspect[] = []
 export const ASPECT_ORDER: Aspect[] = ["void", "ember", "crystal", "entropy", "forge", "echo", "eye", "hunger", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune", "quake", "frost"]
@@ -100,8 +196,6 @@ export interface OrderMeta {
 const seeded = <T>(arr: readonly T[], seed: number | undefined, salt: number): T[] => (seed ? new Rng((seed ^ salt) >>> 0).shuffle([...arr]) : [...arr])
 
 export const aspectOrder = (seed?: number): Aspect[] => seeded(ASPECT_ORDER, seed, 0x51a7)
-export const packOrder = (seed?: number): Pack[] => seeded(PACKS, seed, 0x9e37)
-export const victoryOrder = (seed?: number): Pack[] => seeded(VICTORY_PACKS, seed, 0x7f4a)
 
 export function nextAspectByKills(meta: OrderMeta): { aspect: Aspect; at: number } | null {
   const order = aspectOrder(meta.seed)
@@ -121,27 +215,16 @@ export function applyKills(meta: OrderMeta & { kills: number }): Aspect[] {
   return out
 }
 
-export const VICTORY_PACKS: Pack[] = [
-  { id: "v-1", name: L("Trophée : l'écho du triomphe", "Trophy: echo of triumph"), aspects: ["echo", "crystal"], items: ["fx:replay", "relic:illusion"] },
-  { id: "v-2", name: L("Trophée : le goût du sang", "Trophy: taste of blood"), aspects: ["hunger", "forge"], items: ["fx:execute", "fx:activate", "relic:reshuffle"] },
-  { id: "v-3", name: L("Trophée : maîtrise du vide", "Trophy: mastery of the void"), aspects: ["void", "eye"], items: ["fx:voidify", "relic:scale"] },
-  { id: "v-4", name: L("Trophée : la lente pourriture", "Trophy: the slow rot"), aspects: ["entropy", "void"], items: ["fx:decay"] },
-  { id: "v-5", name: L("Trophée : les engrenages sacrés", "Trophy: sacred gears"), aspects: ["forge"], items: ["fx:overclock"] },
-  { id: "v-6", name: L("Trophée : la fournaise", "Trophy: the inferno"), aspects: ["ember", "crystal"], items: ["fx:inferno"] },
-]
+export type Reveal = Unlockable
 
-export interface Reveal {
-  id: string
-  pack: Pack
-}
-
-const flatten = (packs: Pack[]): Reveal[] => packs.flatMap((p) => p.items.map((id) => ({ id, pack: p })))
-const itemOrder = (seed?: number) => flatten(packOrder(seed))
-const trophyOrder = (seed?: number) => flatten(victoryOrder(seed))
-export const packOfItem = (id: string): Pack | undefined => allPacks().find((p) => p.items.includes(id))
+const itemOrder = (seed?: number) => seeded(REVEALS, seed, 0x9e37)
+const trophyOrder = (seed?: number) => seeded(TROPHIES, seed, 0x7f4a)
+export const revealOf = (id: string): Unlockable | undefined => REVEALS.find((r) => r.id === id) ?? TROPHIES.find((r) => r.id === id)
+export const isTrophy = (id: string) => TROPHIES.some((r) => r.id === id)
+export const revealAvailable = (unlocked: string[], r: Unlockable) => !r.aspect || aspectUnlockedIn(unlocked, r.aspect)
 
 function pending(meta: OrderMeta, key: "nextReveal" | "nextTrophy", order: Reveal[]): Reveal | null {
-  const ok = (r: Reveal) => !meta.unlocked.includes(r.id) && !meta.unlocked.includes(r.pack.id) && packAvailable(meta.unlocked, r.pack)
+  const ok = (r: Reveal) => !meta.unlocked.includes(r.id) && revealAvailable(meta.unlocked, r)
   const kept = order.find((r) => r.id === meta[key])
   if (kept && ok(kept)) return kept
   const r = order.find(ok) ?? null
@@ -150,23 +233,16 @@ function pending(meta: OrderMeta, key: "nextReveal" | "nextTrophy", order: Revea
   return r
 }
 
-function unlockItem(meta: OrderMeta, r: Reveal): void {
-  meta.unlocked.push(r.id)
-  if (r.pack.items.every((i) => meta.unlocked.includes(i)) && !meta.unlocked.includes(r.pack.id)) meta.unlocked.push(r.pack.id)
-}
-
 export const nextReveal = (meta: OrderMeta): Reveal | null => pending(meta, "nextReveal", itemOrder(meta.seed))
 export const nextTrophy = (meta: OrderMeta): Reveal | null => pending(meta, "nextTrophy", trophyOrder(meta.seed))
 
 export function applyVictory(meta: OrderMeta): string | null {
   const r = nextTrophy(meta)
   if (!r) return null
-  unlockItem(meta, r)
+  meta.unlocked.push(r.id)
   nextTrophy(meta)
   return r.id
 }
-
-export const allPacks = () => [...PACKS, ...VICTORY_PACKS]
 
 export const has = (unlocked: string[], id: string) => unlocked.includes(id)
 export const fxUnlocked = (unlocked: string[], id: string, aspect: Aspect | "neutral") => (aspect === "neutral" || aspectUnlockedIn(unlocked, aspect)) && (!ADV_FX.has(id) || unlocked.includes(`fx:${id}`))
@@ -176,18 +252,12 @@ export const traitUnlocked = (unlocked: string[], t: Trait) => BASE_TRAITS.inclu
 export const terrainUnlocked = (unlocked: string[], t: Terrain) => BASE_TERRAINS.includes(t) || unlocked.includes(`terrain:${t}`)
 export const aspectUnlockedIn = (unlocked: string[], a: Aspect) => BASE_ASPECT_LIST.includes(a) || unlocked.includes(`aspect:${a}`)
 
-export function packDone(unlocked: string[], p: Pack): boolean {
-  return unlocked.includes(p.id) || p.items.every((i) => unlocked.includes(i))
-}
-
 export function syncPacks(meta: { unlocked: string[] }): void {
-  for (const p of [...PACKS, ...VICTORY_PACKS]) if (meta.unlocked.includes(p.id)) for (const i of p.items) if (!meta.unlocked.includes(i)) meta.unlocked.push(i)
+  for (const [p, items] of Object.entries(LEGACY_PACKS)) if (meta.unlocked.includes(p)) for (const i of items) if (!meta.unlocked.includes(i)) meta.unlocked.push(i)
 }
 
-export const packAvailable = (unlocked: string[], p: Pack) => (p.aspects ?? []).every((a) => aspectUnlockedIn(unlocked, a))
-
-export const itemsDone = (unlocked: string[], packs: Pack[] = PACKS) => packs.reduce((n, p) => n + (unlocked.includes(p.id) ? p.items.length : p.items.filter((i) => unlocked.includes(i)).length), 0)
-export const itemsTotal = (packs: Pack[] = PACKS) => packs.reduce((n, p) => n + p.items.length, 0)
+export const itemsDone = (unlocked: string[], list: Unlockable[] = REVEALS) => list.filter((r) => unlocked.includes(r.id)).length
+export const itemsTotal = (list: Unlockable[] = REVEALS) => list.length
 
 export function revealCost(unlocked: string[]): number {
   return 2 + Math.floor(itemsDone(unlocked) / 5)
@@ -233,7 +303,7 @@ export function applyInsight(meta: OrderMeta & { insight?: number }, gained: num
     const cost = revealCost(meta.unlocked)
     if (meta.insight < cost) break
     meta.insight -= cost
-    unlockItem(meta, r)
+    meta.unlocked.push(r.id)
     out.push(r.id)
   }
   nextReveal(meta)

@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.20.1",
+    "date": "2026-12-07",
+    "fr": [
+      "Chaque effet se débloque seul, dans un ordre aléatoire, sans palier.",
+      "Seule condition : avoir débloqué la lignée de l'effet.",
+      "Les trophées de victoire sont listés un par un dans le codex."
+    ],
+    "en": [
+      "Each effect unlocks on its own, in a random order, with no tiers.",
+      "The only requirement: having unlocked the effect's lineage.",
+      "Victory trophies are listed one by one in the codex."
+    ]
+  },
+  {
     "version": "0.20.0",
     "date": "2026-12-07",
     "fr": [

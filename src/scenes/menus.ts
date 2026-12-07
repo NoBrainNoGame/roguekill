@@ -1,6 +1,6 @@
 import { showCombatLog, showVessel } from "../ui/vessel"
 import { itemLabel, scrollPanel, showCodex } from "../ui/codex"
-import { allPacks, nextReveal, packOfItem, PACKS, revealCost } from "../game/unlocks"
+import { isTrophy, nextReveal, revealOf, REVEALS, revealCost, TROPHIES } from "../game/unlocks"
 import { DEPTH_MODS, depthLines, MAX_DEPTH } from "../game/depth"
 import { BlurFilter, ColorMatrixFilter, Container, Graphics, Rectangle, Sprite } from "pixi.js"
 import { audio } from "../engine/audio"
@@ -1122,7 +1122,7 @@ export class RevealScene extends Scene {
     title.position.set(W / 2, 30)
     this.root.addChild(title)
     const fresh = run?.newUnlocks ?? []
-    const items = fresh.filter((id) => !!packOfItem(id))
+    const items = fresh.filter((id) => !!revealOf(id))
     const feats: { name: Loc; sub?: string; aspect?: Aspect }[] = fresh.map((id) => UNLOCKS.find((u) => u.id === id)).filter((u): u is (typeof UNLOCKS)[number] => !!u).map((u) => ({ name: u.name }))
     for (const id of fresh) {
       if (id.startsWith("aspect:")) {
@@ -1214,9 +1214,8 @@ export class RevealScene extends Scene {
         y += bh + 8
       }
       for (const id of items) {
-        const p = packOfItem(id)!
         const card = new Container()
-        const pool = (p.id.startsWith("v-") ? allPacks().filter((x) => x.id.startsWith("v-")) : PACKS).flatMap((x) => x.items)
+        const pool = (isTrophy(id) ? TROPHIES : REVEALS).map((x) => x.id)
         const label = (i: string) => `${t("revealNew")} ${itemLabel(i, lang)}`
         const head = txt(label(id), { size: 19, color: palette.accent, wrap: W - 48 })
         head.position.set(10, 8)

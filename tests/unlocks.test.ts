@@ -4,7 +4,7 @@ import { Rng } from "../src/engine/rng"
 import { fxIdsOfCard } from "../src/gen/cards"
 import { migrateMeta, newMeta, recordRun } from "../src/game/meta"
 import { chooseHero, newRun, rewardCards } from "../src/game/run"
-import { ADV_BEHAVIORS, ADV_FX, applyInsight, applyKills, applyVictory, aspectKillThreshold, nextReveal, PACKS, revealCost } from "../src/game/unlocks"
+import { ADV_BEHAVIORS, ADV_FX, applyInsight, applyKills, applyVictory, aspectKillThreshold, nextReveal, REVEALS, revealCost, revealOf, TROPHIES } from "../src/game/unlocks"
 
 describe("aspects by kills", () => {
   it("aspects unlock on a gently steepening kill curve", () => {
@@ -59,7 +59,7 @@ describe("progressive unlocks", () => {
     applyInsight(meta, 10_000)
     expect(nextReveal(meta)).toBeNull()
     while (applyVictory(meta));
-    expect(PACKS.every((p) => meta.unlocked.includes(p.id))).toBe(true)
+    expect([...REVEALS, ...TROPHIES].every((r) => meta.unlocked.includes(r.id))).toBe(true)
     const run = newRun(5, newMeta())
     chooseHero(run, run.heroChoices![0])
     run.step = 4
@@ -135,11 +135,22 @@ describe("pantheon", () => {
 })
 
 describe("aspect-gated revelations", () => {
+  it("gates each effect only by its own lineage, in a shuffled order", () => {
+    const meta = { ...newMeta(), unlocked: ["aspect:forge"] }
+    applyInsight(meta, 100_000)
+    for (const id of ["fx:summon:seismic", "fx:warp", "fx:forgetick", "fx:summon:mender"]) expect(meta.unlocked).toContain(id)
+    expect(meta.unlocked).not.toContain("fx:echo")
+    for (const r of [...REVEALS, ...TROPHIES]) expect(r.aspect === undefined || typeof r.aspect === "string").toBe(true)
+  })
+
   it("never reveals an effect of a locked aspect", () => {
     const meta = newMeta()
     const items = applyInsight(meta, 10_000)
     expect(items.length).toBeGreaterThan(0)
-    for (const id of items) for (const a of PACKS.find((p) => p.items.includes(id))!.aspects ?? []) expect(["void", "ember", "crystal"]).toContain(a)
+    for (const id of items) {
+      const a = revealOf(id)!.aspect
+      if (a) expect(["void", "ember", "crystal"]).toContain(a)
+    }
     expect(meta.unlocked).not.toContain("fx:echo")
     meta.unlocked.push("aspect:echo")
     applyInsight(meta, 10_000)
