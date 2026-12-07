@@ -250,6 +250,7 @@ export function needsEnemyInArea(card: Card): boolean {
 
 export function validTargets(cs: CombatState, card: Card): Hex[] {
   const raw = rawTargets(cs, card)
+  if (card.effects.some((e) => e.k === "warp") && !(cs.allies ?? []).some((a) => a.hp > 0)) return []
   if (!needsEnemyInArea(card)) return raw
   const movesUnits = card.effects.some((e) => e.k === "push" || e.k === "pull")
   const useful = (h: Hex) => isTargetAt(cs, card, h) || (movesUnits && (cs.allies ?? []).some((a) => eq(a.pos, h)))
@@ -1222,6 +1223,8 @@ function fillGaugeOnce(c: Ctx): void {
     c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Timeout : +1 Énergie", en: "Timeout: +1 Energy" } })
   }
   pulse(c)
+  if (cs.allies?.length && cs.phase === "player") alliesAct(c)
+  if (cs.phase !== "player") return
   let n = 0
   for (const u of cs.enemies) {
     if (u.hp <= 0 || u.stun > 0) continue
@@ -1411,6 +1414,14 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           triggerRelics(c, "summoned")
         }
         break
+      case "warp": {
+        const a = tgt && canStand(cs, tgt) ? (cs.allies ?? []).filter((x) => x.hp > 0).sort((x, y) => dist(x.pos, tgt) - dist(y.pos, tgt))[0] : undefined
+        if (!a || !tgt) break
+        const from = a.pos
+        a.pos = { q: tgt.q, r: tgt.r }
+        c.ev.push({ t: "teleport", id: a.id, from, to: a.pos })
+        break
+      }
       case "activate":
         alliesAct(c)
         break
@@ -3143,7 +3154,6 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   if (cs.allies?.length) {
     for (const a of [...cs.allies]) tickStatuses(c, a)
     tuneAllies(c)
-    alliesAct(c)
     if (cs.phase !== "player") return done(c)
   }
   c.ev.push({ t: "phase", side: "enemy" })
@@ -3719,6 +3729,15 @@ function alliesAct(c: Ctx, only?: Unit): void {
         const far = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) >= 2 && dist(x.pos, a.pos) <= 3 + lv).sort((x, y) => dist(x.pos, a.pos) - dist(y.pos, a.pos))
         for (const e of far) pushUnit(c, e, dirTo(e.pos, a.pos), 1, { pull: true, stopAt: a.pos })
         for (const e of cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) === 1)) damage(c, e, p, { kind: "normal", unit: a, indirect: true })
+        break
+      }
+      case "seismic": {
+        const near = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) <= 1 + lv)
+        if (!near.length) break
+        c.ev.push({ t: "blast", cells: spiral(a.pos, 1 + lv).filter((h) => cellAt(cs, h)) })
+        grouped(c, () => {
+          for (const e of near) damage(c, e, p, { kind: "normal", unit: a, indirect: true })
+        })
         break
       }
       case "totem": {

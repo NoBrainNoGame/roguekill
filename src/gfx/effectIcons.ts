@@ -122,6 +122,7 @@ const EFFECT_SHAPE: Record<string, string> = {
   resonance: "note",
   chord: "note",
   crescendo: "note",
+  warp: "blink",
   silence: "star",
   silver: "moon",
   moontide: "moon",

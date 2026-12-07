@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { key } from "../src/engine/hex"
+import { key, neighbors } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
 import { planEnemy } from "../src/game/ai"
-import { endTurn, playCard } from "../src/game/combat"
+import { playCard, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { AutoKind, Card, Cell, RunState, Species, Unit } from "../src/game/types"
@@ -33,14 +33,24 @@ function setup(): RunState {
 const enemy = (id: string, q: number, r: number): Unit => ({ id, side: "enemy", species: "t", pos: { q, r }, hp: 30, maxHp: 30, block: 0, burn: 0, fracture: 0, stun: 0, facing: 3, intents: [{ k: "idle" }] })
 const summon = (auto: AutoKind, n: number): Card => ({ uid: "s" + Math.random(), tpl: "t", aspect: "forge", cost: 0, rarity: "common", kind: "skill", target: { kind: "cell", range: 2, needsEmpty: true }, effects: [{ k: "summon", auto, n }], icon: 1 })
 
+const TICK: Card = { uid: "tick", tpl: "t", aspect: "choir", cost: 0, rarity: "common", kind: "skill", target: { kind: "self" }, effects: [{ k: "crescendo" }], icon: 1 }
+function timeout(cs: NonNullable<RunState["combat"]>, run: RunState): void {
+  for (let i = 0; i < 20; i++) if (playCard(cs, run, { ...TICK, uid: "tick" + i }, null).some((e) => e.t === "timeout")) return
+  throw new Error("no timeout")
+}
+
 describe("automatons", () => {
-  it("a turret shoots the nearest visible enemy at end of turn", () => {
+  it("a turret shoots on the timing timeout, not at end of turn", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies = [enemy("e1", 5, 2)]
+    cs.enemies[0].intents = [{ k: "idle" }]
     playCard(cs, run, summon("turret", 4), { q: 2, r: 2 })
     expect(cs.allies!.length).toBe(1)
-    endTurn(cs, run)
+    cs.moveCount = 0
+    playCard(cs, run, { ...TICK, uid: "t0" }, null)
+    expect(cs.enemies[0].hp).toBe(30)
+    timeout(cs, run)
     expect(cs.enemies[0].hp).toBe(26)
   })
 
@@ -50,7 +60,7 @@ describe("automatons", () => {
     cs.enemies = [enemy("e1", 6, 2)]
     cs.enemies[0].intents = [{ k: "idle" }]
     playCard(cs, run, summon("grapple", 3), { q: 2, r: 2 })
-    endTurn(cs, run)
+    timeout(cs, run)
     expect(cs.enemies[0].pos.q).toBeLessThanOrEqual(5)
   })
 
@@ -71,7 +81,7 @@ describe("automatons", () => {
     for (let r = 0; r <= 3; r++) cs.cells[key({ q: 2, r })].t = "rock"
     cs.enemies = [enemy("e1", 7, 2)]
     playCard(cs, run, summon("drone", 1), { q: 1, r: 2 })
-    endTurn(cs, run)
+    timeout(cs, run)
     const d = cs.allies![0]
     expect(d.pos).not.toEqual({ q: 1, r: 2 })
   })
@@ -95,6 +105,34 @@ describe("automatons", () => {
     cs.enemies = [enemy("e1", 6, 4)]
     for (let i = 0; i < 5; i++) playCard(cs, run, summon("drone", 1), { q: 1 + (i % 2), r: i % 2 === 0 ? 1 : 3 - (i > 2 ? 0 : 0) })
     expect(cs.allies!.length).toBeLessThanOrEqual(4)
+  })
+
+  it("a seismic automaton hits every enemy around it", () => {
+    const run = setup()
+    const cs = run.combat!
+    const around = neighbors({ q: 1, r: 2 }).filter((h) => !(h.q === 0 && h.r === 2))
+    cs.enemies = [enemy("e1", around[0].q, around[0].r), enemy("e2", around[2].q, around[2].r), enemy("e3", 6, 2)]
+    for (const e of cs.enemies) e.intents = [{ k: "idle" }]
+    playCard(cs, run, summon("seismic", 3), { q: 1, r: 2 })
+    timeout(cs, run)
+    expect(cs.enemies.find((e) => e.id === "e1")!.hp).toBe(27)
+    expect(cs.enemies.find((e) => e.id === "e2")!.hp).toBe(27)
+    expect(cs.enemies.find((e) => e.id === "e3")!.hp).toBe(30)
+  })
+
+  it("a warp card teleports the closest automaton and advances the timing", () => {
+    const run = setup()
+    const cs = run.combat!
+    const warp: Card = { uid: "w", tpl: "t", aspect: "forge", cost: 0, rarity: "common", kind: "skill", target: { kind: "cell", range: 9, needsEmpty: true }, effects: [{ k: "warp" }, { k: "crescendo" }], icon: 1 }
+    cs.enemies = [enemy("e1", 6, 4)]
+    cs.enemies[0].intents = [{ k: "idle" }]
+    expect(validTargets(cs, warp).length).toBe(0)
+    playCard(cs, run, summon("turret", 2), { q: 1, r: 1 })
+    cs.moveCount = 0
+    const to = validTargets(cs, warp).sort((a, b) => b.q - a.q)[0]
+    playCard(cs, run, warp, to)
+    expect(cs.allies![0].pos).toEqual(to)
+    expect(cs.moveCount).toBe(1)
   })
 
   it("forge cards generate with sane summons", () => {

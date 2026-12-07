@@ -8,7 +8,7 @@ export interface Loc {
 
 export const ALL_ASPECTS = ["void", "ember", "crystal", "entropy", "echo", "eye", "hunger", "forge", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune", "quake", "frost"] as const
 
-export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy", "clone", "salamander", "golem", "bramble", "spring", "coil", "shade", "singularity", "totem"] as const
+export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy", "clone", "salamander", "golem", "bramble", "spring", "coil", "shade", "singularity", "totem", "seismic"] as const
 export type AutoKind = (typeof AUTO_KINDS)[number]
 export type Aspect = (typeof ALL_ASPECTS)[number]
 
@@ -101,6 +101,7 @@ export type Effect =
   | { k: "resonance"; n: number }
   | { k: "chord"; n: number }
   | { k: "crescendo" }
+  | { k: "warp" }
   | { k: "silence" }
   | { k: "silver"; n: number }
   | { k: "moontide"; n: number }

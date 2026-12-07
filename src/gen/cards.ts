@@ -244,6 +244,8 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 4 * m
     case "crescendo":
       return 1.5
+    case "warp":
+      return 1.5
     case "silence":
       return 6
     case "eclipse":
@@ -371,7 +373,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "chain", aspect: "echo", kind: "skill", rider: { needs: "power", spec: () => S("chain", 0.4, 1, 3) } },
   { id: "echo", aspect: "echo", kind: "skill", rider: { needs: "any", spec: () => F({ k: "echo" }) } },
   { id: "replay", aspect: "echo", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "replay" })], minRarity: "rare" } },
-  ...(["turret", "drone", "decoy", "grapple", "repulsor", "aegis", "mender"] as AutoKind[]).map(
+  ...(["turret", "drone", "decoy", "grapple", "repulsor", "aegis", "mender", "seismic"] as AutoKind[]).map(
     (a): FxDef => ({ id: `summon:${a}`, aspect: "forge", kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, a === "grapple" ? 2 : a === "decoy" ? 4 : 1, a === "grapple" ? 3 : undefined)], costs: a === "drone" || a === "decoy" ? [0, 1] : a === "mender" ? [2] : [1, 2] } }),
   ),
   ...([["clone", "echo"], ["salamander", "ember"], ["golem", "crystal"], ["bramble", "sap"], ["spring", "tide"], ["coil", "thunder"], ["shade", "shadow"], ["singularity", "void"], ["totem", "quake"]] as [AutoKind, Aspect][]).map(
@@ -383,6 +385,8 @@ export const FX_DEFS: FxDef[] = [
   { id: "hoard", aspect: "hunger", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("hoard", 1)] } },
   { id: "syncopate", aspect: "choir", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "syncopate" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
   { id: "breach", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("dmg", 1), F({ k: "breach" })] }, rider: { needs: "dmg", spec: () => F({ k: "breach" }) } },
+  { id: "warp", aspect: "forge", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "warp" }), F({ k: "crescendo" }), S("block", 1, 0)], costs: [0, 1] } },
+  { id: "forgetick", aspect: "forge", kind: "skill", rider: { needs: "any", spec: () => F({ k: "crescendo" }) } },
   { id: "activate", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "activate" }), S("block", 1, 0)] } },
   { id: "overclock", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("overclock", 0.7, 1, 3), S("draw", 0.3, 0, 1)], costs: [0, 1] } },
   { id: "repair", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("repair", 1, 2)], costs: [0] } },

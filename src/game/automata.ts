@@ -19,7 +19,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   turret: {
     name: L("Tourelle", "Turret"),
     stat: L("tir {n}", "shot {n}"),
-    desc: L("Tourelle : à la fin de ton tour, tire sur l'ennemi le plus proche en ligne de vue (portée 4) et lui inflige {n}.", "Turret: at the end of your turn, shoots the nearest enemy in line of sight (range 4) for {n}."),
+    desc: L("Tourelle : à chaque timeout du timing, tire sur l'ennemi le plus proche en ligne de vue (portée 4) et lui inflige {n}.", "Turret: on each timing timeout, shoots the nearest enemy in line of sight (range 4) for {n}."),
     hp: () => 6,
     base: 3,
     per: 2.4,
@@ -29,7 +29,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   grapple: {
     name: L("Grappin", "Grapple"),
     stat: L("attire {n}", "pull {n}"),
-    desc: L("Grappin : à la fin de ton tour, attire de {n} cases vers lui l'ennemi le plus proche aligné avec lui (portée 5).", "Grapple: at the end of your turn, pulls the nearest enemy aligned with it {n} cells toward it (range 5)."),
+    desc: L("Grappin : à chaque timeout du timing, attire de {n} cases vers lui l'ennemi le plus proche aligné avec lui (portée 5).", "Grapple: on each timing timeout, pulls the nearest enemy aligned with it {n} cells toward it (range 5)."),
     hp: () => 6,
     base: 3,
     per: 2,
@@ -39,7 +39,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   repulsor: {
     name: L("Répulseur", "Repulsor"),
     stat: L("repousse, {n}", "push, {n}"),
-    desc: L("Répulseur : à la fin de ton tour, inflige {n} aux ennemis adjacents et les repousse de 1.", "Repulsor: at the end of your turn, deals {n} to adjacent enemies and pushes them 1."),
+    desc: L("Répulseur : à chaque timeout du timing, inflige {n} aux ennemis adjacents et les repousse de 1.", "Repulsor: on each timing timeout, deals {n} to adjacent enemies and pushes them 1."),
     hp: () => 7,
     base: 3,
     per: 2.2,
@@ -49,7 +49,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   aegis: {
     name: L("Égide", "Aegis"),
     stat: L("+{n} Armure", "+{n} Block"),
-    desc: L("Égide : à la fin de ton tour, te donne {n} Armure si tu es à 2 cases ou moins. Les mécanismes ne peuvent pas gagner d'Armure.", "Aegis: at the end of your turn, gives you {n} Block if you are within 2 cells. Mechanisms cannot gain Block."),
+    desc: L("Égide : à chaque timeout du timing, te donne {n} Armure si tu es à 2 cases ou moins. Les mécanismes ne peuvent pas gagner d'Armure.", "Aegis: on each timing timeout, gives you {n} Block if you are within 2 cells. Mechanisms cannot gain Block."),
     hp: () => 8,
     base: 3,
     per: 1.6,
@@ -59,7 +59,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   mender: {
     name: L("Soigneur", "Mender"),
     stat: L("soin {n}", "heal {n}"),
-    desc: L("Soigneur : à la fin de ton tour, te soigne de {n} si tu es à 2 cases ou moins.", "Mender: at the end of your turn, heals you for {n} if you are within 2 cells."),
+    desc: L("Soigneur : à chaque timeout du timing, te soigne de {n} si tu es à 2 cases ou moins.", "Mender: on each timing timeout, heals you for {n} if you are within 2 cells."),
     hp: () => 6,
     base: 3.5,
     per: 3,
@@ -69,7 +69,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   drone: {
     name: L("Drone", "Drone"),
     stat: L("frappe {n}", "hit {n}"),
-    desc: L("Drone : à la fin de ton tour, avance de 2 vers l'ennemi le plus proche et le frappe pour {n} s'il est au contact.", "Drone: at the end of your turn, moves 2 toward the nearest enemy and hits it for {n} if adjacent."),
+    desc: L("Drone : à chaque timeout du timing, avance de 2 vers l'ennemi le plus proche et le frappe pour {n} s'il est au contact.", "Drone: on each timing timeout, moves 2 toward the nearest enemy and hits it for {n} if adjacent."),
     hp: () => 4,
     base: 2,
     per: 2,
@@ -89,7 +89,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   clone: {
     name: L("Clone", "Clone"),
     stat: L("frappe {n}", "hit {n}"),
-    desc: L("Clone : ton double. À la fin de ton tour, frappe un ennemi au contact pour {n}. Les ennemis plus proches de lui que de toi le prennent pour cible.", "Clone: your double. At the end of your turn, hits an adjacent enemy for {n}. Enemies closer to it than to you target it instead."),
+    desc: L("Clone : ton double. À chaque timeout du timing, frappe un ennemi au contact pour {n}. Les ennemis plus proches de lui que de toi le prennent pour cible.", "Clone: your double. On each timing timeout, hits an adjacent enemy for {n}. Enemies closer to it than to you target it instead."),
     hp: (n) => 3 + n,
     base: 2.5,
     per: 2,
@@ -99,7 +99,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   salamander: {
     name: L("Salamandre", "Salamander"),
     stat: L("Brûlure {n}", "Burn {n}"),
-    desc: L("Salamandre : à la fin de ton tour, avance de 2 vers l'ennemi le plus proche en laissant des Brasiers derrière elle, puis applique Brûlure {n} aux ennemis au contact.", "Salamander: at the end of your turn, moves 2 toward the nearest enemy leaving Pyres behind, then applies Burn {n} to adjacent enemies."),
+    desc: L("Salamandre : à chaque timeout du timing, avance de 2 vers l'ennemi le plus proche en laissant des Brasiers derrière elle, puis applique Brûlure {n} aux ennemis au contact.", "Salamander: on each timing timeout, moves 2 toward the nearest enemy leaving Pyres behind, then applies Burn {n} to adjacent enemies."),
     hp: () => 5,
     base: 3,
     per: 2,
@@ -109,7 +109,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   golem: {
     name: L("Golem de cristal", "Crystal golem"),
     stat: L("frappe {n}", "slam {n}"),
-    desc: L("Golem de cristal : robuste. À la fin de ton tour, avance de 1 vers l'ennemi le plus proche, puis frappe un ennemi au contact pour {n} et le repousse de 1.", "Crystal golem: sturdy. At the end of your turn, moves 1 toward the nearest enemy, then slams an adjacent enemy for {n} and pushes it 1."),
+    desc: L("Golem de cristal : robuste. À chaque timeout du timing, avance de 1 vers l'ennemi le plus proche, puis frappe un ennemi au contact pour {n} et le repousse de 1.", "Crystal golem: sturdy. On each timing timeout, moves 1 toward the nearest enemy, then slams an adjacent enemy for {n} and pushes it 1."),
     hp: (n) => 10 + n,
     base: 4,
     per: 2.2,
@@ -119,7 +119,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   bramble: {
     name: L("Ronce", "Bramble"),
     stat: L("épines {n}", "thorns {n}"),
-    desc: L("Ronce : à la fin de ton tour, inflige {n} aux ennemis au contact et les enracine.", "Bramble: at the end of your turn, deals {n} to adjacent enemies and roots them."),
+    desc: L("Ronce : à chaque timeout du timing, inflige {n} aux ennemis au contact et les enracine.", "Bramble: on each timing timeout, deals {n} to adjacent enemies and roots them."),
     hp: () => 7,
     base: 3.5,
     per: 2.2,
@@ -129,7 +129,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   spring: {
     name: L("Source", "Spring"),
     stat: L("vague {n}", "wave {n}"),
-    desc: L("Source : à la fin de ton tour, inonde le sol autour d'elle et inflige {n} aux ennemis au contact.", "Spring: at the end of your turn, floods the floor around it and deals {n} to adjacent enemies."),
+    desc: L("Source : à chaque timeout du timing, inonde le sol autour d'elle et inflige {n} aux ennemis au contact.", "Spring: on each timing timeout, floods the floor around it and deals {n} to adjacent enemies."),
     hp: () => 6,
     base: 3,
     per: 2.2,
@@ -139,7 +139,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   coil: {
     name: L("Bobine", "Coil"),
     stat: L("éclair {n}", "bolt {n}"),
-    desc: L("Bobine : à la fin de ton tour, lance une Chaîne d'éclairs : elle commence sur l'ennemi le plus proche à 3 cases ou moins et se propage à chaque ennemi collé à un ennemi touché ; {n} à chacun, tous en même temps.", "Coil: at the end of your turn, casts a Chain lightning: it starts on the nearest enemy within 3 cells and spreads to every enemy next to a hit enemy; {n} each, all at once."),
+    desc: L("Bobine : à chaque timeout du timing, lance une Chaîne d'éclairs : elle commence sur l'ennemi le plus proche à 3 cases ou moins et se propage à chaque ennemi collé à un ennemi touché ; {n} à chacun, tous en même temps.", "Coil: on each timing timeout, casts a Chain lightning: it starts on the nearest enemy within 3 cells and spreads to every enemy next to a hit enemy; {n} each, all at once."),
     hp: () => 5,
     base: 3.5,
     per: 2.6,
@@ -149,7 +149,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   shade: {
     name: L("Ombre portée", "Shade"),
     stat: L("lame {n}", "blade {n}"),
-    desc: L("Ombre portée : à la fin de ton tour, se glisse à côté de l'ennemi le plus faible et le frappe pour {n}.", "Shade: at the end of your turn, slips next to the weakest enemy and strikes it for {n}."),
+    desc: L("Ombre portée : à chaque timeout du timing, se glisse à côté de l'ennemi le plus faible et le frappe pour {n}.", "Shade: on each timing timeout, slips next to the weakest enemy and strikes it for {n}."),
     hp: () => 4,
     base: 3,
     per: 2.2,
@@ -159,7 +159,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   singularity: {
     name: L("Singularité", "Singularity"),
     stat: L("attire, {n}", "pull, {n}"),
-    desc: L("Singularité : à la fin de ton tour, attire d'une case vers elle les ennemis à 3 cases ou moins, puis inflige {n} à ceux au contact.", "Singularity: at the end of your turn, pulls enemies within 3 cells one cell toward it, then deals {n} to those adjacent."),
+    desc: L("Singularité : à chaque timeout du timing, attire d'une case vers elle les ennemis à 3 cases ou moins, puis inflige {n} à ceux au contact.", "Singularity: on each timing timeout, pulls enemies within 3 cells one cell toward it, then deals {n} to those adjacent."),
     hp: () => 6,
     base: 4,
     per: 2,
@@ -169,10 +169,20 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   totem: {
     name: L("Totem sismique", "Quake totem"),
     stat: L("onde {n}", "wave {n}"),
-    desc: L("Totem sismique : à la fin de ton tour, inflige {n} à tous les ennemis à 2 cases ou moins.", "Quake totem: at the end of your turn, deals {n} to every enemy within 2 cells."),
+    desc: L("Totem sismique : à chaque timeout du timing, inflige {n} à tous les ennemis à 2 cases ou moins.", "Quake totem: on each timing timeout, deals {n} to every enemy within 2 cells."),
     hp: () => 7,
     base: 4,
     per: 3,
+    glyph: "boom",
+    up: L("+1 rayon", "+1 radius"),
+  },
+  seismic: {
+    name: L("Sismique", "Seismic"),
+    stat: L("séisme {n}", "quake {n}"),
+    desc: L("Sismique : à chaque timeout du timing, fait trembler le sol tout autour de lui et inflige {n} à chaque ennemi au contact.", "Seismic: on each timing timeout, shakes the ground all around it and deals {n} to every adjacent enemy."),
+    hp: () => 7,
+    base: 3,
+    per: 2.2,
     glyph: "boom",
     up: L("+1 rayon", "+1 radius"),
   },

@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.20.0",
+    "date": "2026-12-07",
+    "fr": [
+      "Les automates agissent désormais à chaque timeout du timing, plus à la fin de ton tour.",
+      "Nouvel automate Sismique : frappe tous les ennemis autour de lui.",
+      "Nouvelle carte Ingénieur : téléporte un automate et avance le timing.",
+      "Certaines cartes Ingénieur peuvent aussi avancer le timing."
+    ],
+    "en": [
+      "Automatons now act on each timing timeout instead of at the end of your turn.",
+      "New Seismic automaton: hits every enemy around it.",
+      "New Engineer card: teleports an automaton and advances the timing.",
+      "Some Engineer cards can also advance the timing."
+    ]
+  },
+  {
     "version": "0.19.1",
     "date": "2026-12-07",
     "fr": [
