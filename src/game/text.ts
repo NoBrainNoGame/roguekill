@@ -218,7 +218,9 @@ export function summonFace(card: Card, lang: Lang, mods?: Mods): { title: string
   if (e.k === "summon") {
     const p = e.n + (mods?.automatonPower ?? 0)
     const st = autoStat(e.auto, p, lang)
-    return { title: autoName(e.auto, lang), lines: [`${AUTO[e.auto].hp(e.n)} ${hp}`, st.charAt(0).toUpperCase() + st.slice(1), ...extra], desc: AUTO[e.auto].desc[lang].replace(/\{n\}/g, String(p)).replace(/^[^:]+:\s*/, "") }
+    const hpLine = `${AUTO[e.auto].hp(p)} ${hp}`
+    const statLine = st.charAt(0).toUpperCase() + st.slice(1)
+    return { title: autoName(e.auto, lang), lines: [hpLine, ...(statLine === hpLine ? [] : [statLine]), ...extra], desc: AUTO[e.auto].desc[lang].replace(/\{n\}/g, String(p)).replace(/^[^:]+:\s*/, "") }
   }
   if (e.k !== "crystal") return null
   const many = card.target.kind === "arc" ? "3 " : card.target.kind === "nova" ? " " : ""

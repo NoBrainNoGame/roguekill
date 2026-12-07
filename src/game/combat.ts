@@ -3516,7 +3516,7 @@ function spawnAlly(c: Ctx, auto: AutoKind, n: number, pos: Hex): void {
     kill(c, old, { kind: "self" })
   }
   cs.uid += 1
-  const hp = AUTO[auto].hp(n)
+  const hp = AUTO[auto].hp(n + c.mods.automatonPower)
   const a: Unit = { id: `a${cs.uid}`, side: "ally", auto, power: n, pos, hp, maxHp: hp, block: 0, burn: 0, fracture: 0, stun: 0, facing: 2, intents: [] }
   cs.allies.push(a)
   c.ev.push({ t: "spawn", id: a.id })

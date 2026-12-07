@@ -398,20 +398,21 @@ class Maze extends GridGame {
   constructor(c: Ctx) {
     super(c)
     this.duration = 45
-    this.setup(9, 11)
+    this.setup(11, 13)
     this.carve()
     this.drawWalls()
     this.start = [5, this.rows - 2]
+    const spots: [number, number][] = []
     for (let y = 0; y < this.rows; y++)
-      for (let x = 0; x < this.cols; x++) {
-        if (this.wall[y][x] || (x === this.start[0] && y === this.start[1])) continue
-        const s = spr(tileTexture("crystal", x * 3 + y, true), 15)
-        s.position.set(this.px(x), this.py(y))
-        c.layer.addChild(s)
-        this.pellets.set(`${x},${y}`, s)
-      }
+      for (let x = 0; x < this.cols; x++) if (!this.wall[y][x] && Math.abs(x - this.start[0]) + Math.abs(y - this.start[1]) > 1) spots.push([x, y])
+    for (const [x, y] of c.rng.shuffle(spots).slice(0, 24)) {
+      const s = spr(tileTexture("crystal", x * 3 + y, true), 15)
+      s.position.set(this.px(x), this.py(y))
+      c.layer.addChild(s)
+      this.pellets.set(`${x},${y}`, s)
+    }
     this.max = this.pellets.size
-    this.hero = new Walker(this.start[0], this.start[1], 5.6)
+    this.hero = new Walker(this.start[0], this.start[1], 4.5)
     this.heroS = spr(c.hero, this.cell * 0.9)
     c.layer.addChild(this.heroS)
     const homes: [number, number][] = [
@@ -422,7 +423,7 @@ class Maze extends GridGame {
     homes.forEach((h, i) => {
       const s = spr(c.foes[i % c.foes.length], this.cell * 0.85)
       c.layer.addChild(s)
-      this.foes.push({ w: new Walker(h[0], h[1], 3.2), s, home: h })
+      this.foes.push({ w: new Walker(h[0], h[1], 2.6), s, home: h })
     })
   }
 
@@ -463,11 +464,11 @@ class Maze extends GridGame {
           this.wall[y + DY[d]][x + DX[d]] = false
         }
       }
-    for (let i = 0; i < 3; i++) {
-      const x = 2 * rng.int(0, rw - 2) + 2
-      const y = 2 * rng.int(0, rh - 1) + 1
-      this.wall[y][x] = false
-    }
+    for (let y = 1; y < this.rows - 1; y++)
+      for (let x = 1; x < this.cols - 1; x++)
+        if ((x + y) % 2 === 1 && this.wall[y][x] && rng.chance(0.35)) this.wall[y][x] = false
+    const mid = 2 * Math.floor(rh / 2) + 1
+    for (let x = 1; x < this.cols - 1; x++) this.wall[mid][x] = false
   }
 
   down(p: Pt): void {
@@ -497,7 +498,7 @@ class Maze extends GridGame {
     this.heroS.position.set(this.px(this.hero.x), this.py(this.hero.y))
     this.heroS.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
     for (const f of this.foes) {
-      f.w.speed = (3.1 + 1.8 * prog + elapsed * 0.02) * (c.gear ? 0.6 : 1)
+      f.w.speed = 0.8 * (3.1 + 1.8 * prog + elapsed * 0.02) * (c.gear ? 0.6 : 1)
       f.w.step(dt, (w) => {
         const back = w.dir >= 0 ? (w.dir + 2) % 4 : -1
         let opts = [0, 1, 2, 3].filter((d) => this.open(w.cx, w.cy, d) && d !== back)

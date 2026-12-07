@@ -79,7 +79,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   decoy: {
     name: L("Leurre", "Decoy"),
     stat: L("{n} PV", "{n} HP"),
-    desc: L("Leurre : {n} PV. Tant qu'il tient debout, les ennemis le ciblent en priorité à ta place.", "Decoy: {n} HP. While it stands, enemies target it instead of you."),
+    desc: L("Leurre : tant qu'il tient debout, les ennemis le ciblent en priorité à ta place.", "Decoy: while it stands, enemies target it instead of you."),
     hp: (n) => n,
     base: 1,
     per: 0.5,

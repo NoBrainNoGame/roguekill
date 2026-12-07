@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.18.1",
+    "date": "2026-12-07",
+    "fr": [
+      "Leurre : les PV ne s'affichent plus qu'une fois et tiennent compte de la puissance des automates.",
+      "Les Galeries : tout va 20 % moins vite.",
+      "Les Galeries : labyrinthe plus grand avec plus de couloirs, et seulement 24 éclats à récolter."
+    ],
+    "en": [
+      "Decoy: HP now shows once and includes automaton power.",
+      "The Galleries: everything moves 20% slower.",
+      "The Galleries: larger maze with more corridors, and only 24 shards to gather."
+    ]
+  },
+  {
     "version": "0.18.0",
     "date": "2026-12-06",
     "fr": [
