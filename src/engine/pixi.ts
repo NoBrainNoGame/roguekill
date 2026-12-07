@@ -244,6 +244,7 @@ export abstract class Scene extends Composite {
   }
 
   protected _onTerminate(): void {
+    this.roulette?.finish()
     this.roulette = null
     clearTimeout(this._resizeTimer)
     G.lock = 0
@@ -280,7 +281,10 @@ export abstract class Scene extends Composite {
   startRoulette(key: string, onDone?: () => void): Roulette | null {
     if (!firstTime(key)) return null
     const r = new Roulette(() => {
-      if (this.roulette === r) this.roulette = null
+      if (this.roulette === r) {
+        this.roulette = null
+        setScan(false)
+      }
       onDone?.()
     })
     this.roulette = r
@@ -298,6 +302,7 @@ export abstract class Scene extends Composite {
   }
 
   go(screen?: string): void {
+    if (this.state !== "active") return
     persist()
     this.terminate(new Signal(screen ?? screenFor(G.run)))
   }

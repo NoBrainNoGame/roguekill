@@ -1,6 +1,6 @@
 [
   {
-    "version": "0.18.1",
+    "version": "0.18.2",
     "date": "2026-12-07",
     "fr": [
       "Leurre : les PV ne s'affichent plus qu'une fois et tiennent compte de la puissance des automates.",
@@ -11,6 +11,18 @@
       "Decoy: HP now shows once and includes automaton power.",
       "The Galleries: everything moves 20% slower.",
       "The Galleries: larger maze with more corridors, and only 24 shards to gather."
+    ]
+  },
+  {
+    "version": "0.18.1",
+    "date": "2026-12-07",
+    "fr": [
+      "Correctif : empêche le jeu de se figer ou d'afficher un écran noir lors des transitions et des roulettes (notamment sur Firefox).",
+      "Correctif : protection contre les doubles clics lors du passage d'un écran à l'autre."
+    ],
+    "en": [
+      "Fix: prevent the game from freezing or going black during scene transitions and roulettes (especially on Firefox).",
+      "Fix: guard against double-taps when transitioning between screens."
     ]
   },
   {
