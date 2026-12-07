@@ -57,10 +57,14 @@ async function boot(): Promise<void> {
   }
   const sm = new StateMachine(states, { startingState: "title" })
   const runner = new Runner(sm)
-  const proto = runner as unknown as { _onTick: () => void; _isRunning: boolean }
+  const proto = runner as unknown as { _onTick: () => void; _isRunning: boolean; _lastTimeStamp: number }
   const tick = proto._onTick.bind(runner)
   proto._onTick = () => {
     try {
+      if (proto._isRunning && performance.now() <= proto._lastTimeStamp) {
+        requestAnimationFrame(() => proto._onTick())
+        return
+      }
       tick()
     } catch (err) {
       console.error("tick failed", err)
