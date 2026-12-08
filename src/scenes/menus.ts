@@ -9,7 +9,7 @@ import { Sequence, Wait } from "@ghom/booyah"
 import { Scene, press, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { buzz } from "../engine/haptics"
 import { Rng, seedFrom } from "../engine/rng"
-import { G, W, persist } from "../engine/services"
+import { G, W, exitQuickBattle, persist } from "../engine/services"
 import { chosenLineages, maxLineages, recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/meta"
 import { breedHero, DEFAULT_GENES, defaultGenes, type Gene, GENE_SOURCES, GENES, type GeneSrc, type Parent, pantheonParent } from "../game/genesis"
 import { nextUid } from "../game/mods"
@@ -21,6 +21,7 @@ import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/palette"
 import { glyphTexture, heroTexture, potionTex, relicTex, speciesTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
+import { enterQuickBattle, showQuickBattle } from "../ui/quick"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
 import { setRainbow } from "../ui/screenfx"
@@ -106,6 +107,11 @@ export class TitleScene extends Scene {
   private driftRng = new Rng(Math.floor(Math.random() * 2 ** 31))
 
   build(): void {
+    if (G.run?.quick) {
+      exitQuickBattle()
+      audio.setCombat(false)
+      audio.setDoom(false)
+    }
     setAccentHue((Date.now() / 60000) % 1)
     const scene = new Container()
     scene.filters = [this.bgBlur]
@@ -155,13 +161,12 @@ export class TitleScene extends Scene {
         return
       }
       if (run) abandonRun()
-      this.startRun(Math.floor(Math.random() * 2 ** 31), false)
+      this.startRun(Math.floor(Math.random() * 2 ** 31))
     }, !run, undefined, "door")
-    add(t("daily"), () => {
-      if (run) abandonRun()
-      const d = new Date()
-      this.startRun(seedFrom("daily", d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), true)
-    }, false, undefined, "calendar")
+    add(t("quickBattle"), () => showQuickBattle((cfg) => {
+      enterQuickBattle(cfg)
+      this.go()
+    }), false, undefined, "strike")
     add(t("codex"), () => this.showLore(), false, undefined, "book")
     add(t("settings"), () => showMenu(() => {}, () => {}, () => this.rebuild()), false, undefined, "gear")
     const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 16, ax: 0.5, color: 0x77746c })
@@ -412,17 +417,17 @@ export class TitleScene extends Scene {
     this.spawnDrifter(!d.fg && !hasFg && rng.chance(0.08))
   }
 
-  private startRun(seed: number, daily: boolean, legacy?: Legacy): void {
+  private startRun(seed: number, legacy?: Legacy): void {
     audio.play("door")
     triggerGlitch(0.8, 250)
-    G.run = newRun(seed, G.meta, daily, legacy)
+    G.run = newRun(seed, G.meta, legacy)
     this.go()
   }
 
   private showLore(): void {
     showCodex("progress", (l) => {
       if (G.run && !G.run.ended) abandonRun()
-      this.startRun(Math.floor(Math.random() * 2 ** 31), false, l)
+      this.startRun(Math.floor(Math.random() * 2 ** 31), l)
     })
   }
 }
@@ -1280,7 +1285,7 @@ export class RevealScene extends Scene {
     this.root.addChild(again)
     const codexB = button(t("codex"), 106, 42, () =>
       showCodex("progress", (l) => {
-        G.run = newRun(Math.floor(Math.random() * 2 ** 31), G.meta, false, l)
+        G.run = newRun(Math.floor(Math.random() * 2 ** 31), G.meta, l)
         this.go()
       }),
     )

@@ -14,6 +14,7 @@ export const G = {
   scale: 1,
   textRes: 2,
   run: null as RunState | null,
+  savedRun: null as RunState | null,
   meta: null as unknown as MetaState,
   settings: null as unknown as Settings,
   lock: 0,
@@ -23,9 +24,16 @@ export const G = {
 }
 
 export function persist(): void {
-  saveRun(G.run)
+  if (!G.run?.quick) saveRun(G.run)
   saveMeta(G.meta)
   saveSettings(G.settings)
+}
+
+export function exitQuickBattle(): void {
+  if (G.run?.quick) {
+    G.run = G.savedRun
+    G.savedRun = null
+  }
 }
 
 export function screenFor(run: RunState | null): string {

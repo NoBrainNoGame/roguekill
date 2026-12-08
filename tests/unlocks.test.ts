@@ -127,7 +127,7 @@ describe("pantheon", () => {
     const e = meta.pantheon![0]
     expect(e.deck.length).toBe(run.deck.length)
     const legacy = { name: e.name, aspects: e.aspects, passive: e.relics[0] }
-    const next = newRun(99, meta, false, legacy)
+    const next = newRun(99, meta, legacy)
     const h = next.heroChoices![0]
     expect(h.aspects).toEqual(e.aspects)
     expect(h.passive.name).toEqual(e.relics[0].name)

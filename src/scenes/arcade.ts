@@ -4,14 +4,16 @@ import { buzz } from "../engine/haptics"
 import { getLang, t, type UiKey } from "../engine/i18n"
 import { Scene } from "../engine/pixi"
 import { Rng, seedFrom } from "../engine/rng"
-import { G, W, persist } from "../engine/services"
+import { G, W, exitQuickBattle, persist } from "../engine/services"
 import { GEAR, hasKey, KEYS, takeKey } from "../game/inventory"
-import { finishArcade } from "../game/run"
+import { arcadeTier, finishArcade } from "../game/run"
 import { mutationText } from "../game/text"
 import type { ArcadeKind, Mutation } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { glyphTexture, heroTexture, itemTexture, mutationTexture, speciesTexture, tileTexture } from "../gfx/sprites"
 import { box, button, sprite, txt } from "../ui/kit"
+import { applyRunAccent } from "./menus"
+import { enterQuickBattle, showQuickBattle } from "../ui/quick"
 
 type Pt = { x: number; y: number }
 type Dir = 0 | 1 | 2 | 3 | -1
@@ -873,6 +875,10 @@ export class ArcadeScene extends Scene {
     }
     const info = GAMES[a.kind]
     const lang = getLang()
+    if (run.quick) {
+      applyRunAccent()
+      audio.setDrone(run.act, run.corruption)
+    }
     for (const asp of run.aspects) if (BOON_OF[asp]) this.boons.add(BOON_OF[asp])
     this.gear = !a.started && hasKey(run, GEAR[a.kind])
     if (this.boons.has("vigor")) this.lives = this.maxLives = 4
@@ -946,6 +952,16 @@ export class ArcadeScene extends Scene {
     hit.on("pointerup", release)
     hit.on("pointerupoutside", release)
     this.root.addChild(hit)
+    if (run.quick) {
+      const quit = button("", 32, 26, () => {
+        exitQuickBattle()
+        audio.setCombat(false)
+        audio.setDoom(false)
+        this.go("title")
+      }, { icon: "back" })
+      quit.position.set(10, 6)
+      this.root.addChild(quit)
+    }
     if (a.started) {
       this.finish(true)
       return
@@ -955,7 +971,9 @@ export class ArcadeScene extends Scene {
 
   private intro(name: string, how: string, close: string): void {
     const o = new Container()
-    o.addChild(new Graphics().rect(0, 0, W, G.H).fill({ color: INK, alpha: 0.82 }))
+    const bg = new Graphics().rect(0, 0, W, G.H).fill({ color: INK, alpha: 0.82 })
+    bg.eventMode = "static"
+    o.addChild(bg)
     const lang = getLang()
     const hs = sprite(heroTexture(G.run!.heroSprite, G.run!.aspects), 4)
     hs.position.set(W / 2, G.H / 2 - 150)
@@ -964,9 +982,13 @@ export class ArcadeScene extends Scene {
     const d = txt(how, { size: 20, ax: 0.5, align: "center", wrap: W - 50 })
     d.position.set(W / 2, G.H / 2 - 40)
     const rules = txt(
-      lang === "fr"
-        ? `${close}\nChaque blessure laisse une mutation néfaste. Après ${this.maxLives}, tu dois fuir.\nTout abattre : un coffre cosmique.`
-        : `${close}\nEach wound leaves a harmful mutation. After ${this.maxLives}, you must flee.\nSlay them all: a cosmic chest.`,
+      G.run!.quick
+        ? lang === "fr"
+          ? `${close}\nTu as ${this.maxLives} vies. Abats tout avant la fin du temps.`
+          : `${close}\nYou have ${this.maxLives} lives. Clear everything before time runs out.`
+        : lang === "fr"
+          ? `${close}\nChaque blessure laisse une mutation néfaste. Après ${this.maxLives}, tu dois fuir.\nTout abattre : un coffre cosmique.`
+          : `${close}\nEach wound leaves a harmful mutation. After ${this.maxLives}, you must flee.\nSlay them all: a cosmic chest.`,
       { size: 18, ax: 0.5, align: "center", wrap: W - 50, color: 0xb8b3a6 },
     )
     rules.position.set(W / 2, d.y + d.height + 20)
@@ -1002,19 +1024,30 @@ export class ArcadeScene extends Scene {
     const go = txt(lang === "fr" ? "Toucher pour t'élancer" : "Tap to charge in", { size: 22, ax: 0.5, color: palette.accent })
     go.position.set(W / 2, gy + 24)
     o.addChild(go)
-    o.eventMode = "static"
-    o.on("pointertap", () => {
+    bg.on("pointertap", () => {
       o.destroy({ children: true })
       const run = G.run!
       if (run.arcade) {
         run.arcade.started = true
         if (this.gear) takeKey(run, GEAR[run.arcade.kind])
       }
+      if (run.quick) audio.setCombat(true)
       persist()
       this.phase = "play"
       this.last = performance.now()
       audio.play("door")
     })
+    if (G.run!.quick) {
+      const back = button(t("backToTitle"), 200, 40, () => {
+        o.destroy({ children: true })
+        exitQuickBattle()
+        audio.setCombat(false)
+        audio.setDoom(false)
+        this.go("title")
+      }, { icon: "back" })
+      back.position.set(W / 2 - 100, G.H - 58)
+      o.addChild(back)
+    }
     this.root.addChild(o)
     let tt = 0
     const blink = () => {
@@ -1112,6 +1145,15 @@ export class ArcadeScene extends Scene {
     const score = aborted ? 0 : g.score
     const lost = aborted ? 0 : this.maxLives - this.lives
     const max = g.max
+    if (run.quick) {
+      const tier = arcadeTier(score, max)
+      audio.combatEnd(this.lives > 0 && score > 0)
+      if (tier === 4) audio.play("relic")
+      else if (this.lives <= 0) audio.play("death")
+      else audio.play("reward")
+      this.showEnd(score, max, lost, tier, [], aborted, this.closed)
+      return
+    }
     const res = finishArcade(run, score, max, lost)
     persist()
     if (res.tier === 4) audio.play("relic")
@@ -1163,12 +1205,46 @@ export class ArcadeScene extends Scene {
         y += Math.max(30, nm.height + 8)
       }
     }
-    const b = button(lang === "fr" ? "Ouvrir le coffre" : "Open the chest", W - 80, 56, () => {
-      persist()
-      this.go()
-    }, { accent: true })
-    b.position.set(40, Math.max(y + 16, G.H - 110))
-    o.addChild(b)
+    const quick = G.run?.quick
+    if (quick) {
+      let by = Math.max(y + 18, G.H - 204)
+      const replay = button(t("quickReplay"), 240, 48, () => {
+        o.destroy({ children: true })
+        enterQuickBattle(quick)
+        this.go()
+      }, { accent: true, icon: "play" })
+      replay.position.set(W / 2 - 120, by)
+      o.addChild(replay)
+      by += 56
+
+      const change = button(t("quickChange"), 240, 44, () => {
+        showQuickBattle((cfg) => {
+          o.destroy({ children: true })
+          enterQuickBattle(cfg)
+          this.go()
+        })
+      }, { icon: "dice" })
+      change.position.set(W / 2 - 120, by)
+      o.addChild(change)
+      by += 52
+
+      const back = button(t("backToTitle"), 240, 44, () => {
+        o.destroy({ children: true })
+        exitQuickBattle()
+        audio.setCombat(false)
+        audio.setDoom(false)
+        this.go("title")
+      }, { icon: "back" })
+      back.position.set(W / 2 - 120, by)
+      o.addChild(back)
+    } else {
+      const b = button(lang === "fr" ? "Ouvrir le coffre" : "Open the chest", W - 80, 56, () => {
+        persist()
+        this.go()
+      }, { accent: true })
+      b.position.set(40, Math.max(y + 16, G.H - 110))
+      o.addChild(b)
+    }
     this.root.addChild(o)
   }
 }

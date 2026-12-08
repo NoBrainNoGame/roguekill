@@ -560,6 +560,13 @@ export interface RewardState {
 
 export type ArcadeKind = "invaders" | "maze" | "bomber" | "rocks"
 
+export type QuickMode = "normal" | "elite" | "boss" | ArcadeKind
+
+export interface QuickConfig {
+  act: 1 | 2 | 3
+  mode: QuickMode
+}
+
 export interface ArcadeState {
   kind: ArcadeKind
   seed: number
@@ -603,7 +610,7 @@ export interface Bestiary {
 export interface RunState {
   version: number
   seed: number
-  daily?: boolean
+  quick?: QuickConfig
   act: number
   step: number
   screen: Screen

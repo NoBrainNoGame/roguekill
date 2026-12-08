@@ -360,6 +360,7 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     y += 12
     confirmBtn(t("wipeSave"), t("wipeConfirm"), "trash", () => {
       G.run = null
+      G.savedRun = null
       G.meta = newMeta()
       persist()
       location.reload()
@@ -391,10 +392,11 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
       close()
       onTitle()
     }, false, "back")
-    confirmBtn(t("abandon"), t("abandonConfirm"), "flag", () => {
-      close()
-      onAbandon()
-    })
+    if (!run.quick)
+      confirmBtn(t("abandon"), t("abandonConfirm"), "flag", () => {
+        close()
+        onAbandon()
+      })
   }
   const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 15, color: SHADOW + 0x555555, ax: 0.5 })
   foot.position.set(W / 2, G.H - 30)

@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.21.0",
+    "date": "2026-12-08",
+    "fr": [
+      "Nouveau mode Combat rapide (remplace la Run du jour) : héros, deck, reliques et ennemis aléatoires sans toucher à ta run en cours.",
+      "Choix de l'acte (1 à 3, qui règle la musique, la qualité du deck et le niveau des ennemis) et du type : Normal, Élite, Boss ou mini-jeu au choix.",
+      "Musique retravaillée : snare de l'Acte 1 renforcé, basse psytrance de l'Acte 3 plus ronde sans clic agressif, drone adouci et fausses notes/accords corrigés sur les 3 actes.",
+      "Correction d'un crash possible en quittant un combat pendant l'animation de roulette."
+    ],
+    "en": [
+      "New Quick battle mode (replaces Daily run): random hero, deck, relics and enemies without touching your current run.",
+      "Pick the act (1 to 3, scaling music, deck quality and enemy level) and encounter type: Normal, Elite, Boss or any minigame.",
+      "Music polish: stronger Act 1 snare, smoother click-free Act 3 psytrance bass, tamed drone and fixed out-of-key notes & chords across all 3 acts.",
+      "Fixed a crash when leaving a combat during the opening roulette animation."
+    ]
+  },
+  {
     "version": "0.20.1",
     "date": "2026-12-07",
     "fr": [

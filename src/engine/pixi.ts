@@ -285,7 +285,7 @@ export abstract class Scene extends Composite {
         this.roulette = null
         setScan(false)
       }
-      onDone?.()
+      if (this.state === "active") onDone?.()
     })
     this.roulette = r
     this.root.hitArea = new Rectangle(-60, -60, W + 120, G.H + 120)
@@ -341,6 +341,7 @@ export abstract class Scene extends Composite {
   }
 
   spawn(chip: Chip): void {
+    if (this.state !== "active") return
     this._activateChildChip(chip)
   }
 }

@@ -7,7 +7,7 @@ import { audio } from "../engine/audio"
 import { buzz } from "../engine/haptics"
 import { getLang, loc, t, type UiKey } from "../engine/i18n"
 import { Scene, press, triggerGlitch } from "../engine/pixi"
-import { G, W, persist } from "../engine/services"
+import { G, W, exitQuickBattle, persist } from "../engine/services"
 import { computeMods } from "../game/mods"
 import { advance, rewardRelicTaken, takeRewardMutation,
   applyPick,
@@ -101,8 +101,22 @@ export function topBarWithMenu(scene: Scene, hp?: number, maxHp?: number, block 
   const run = G.run!
   return topBar2(run, hp, maxHp, block, () =>
     showMenu(
-      () => scene.go("title"),
       () => {
+        if (G.run?.quick) {
+          exitQuickBattle()
+          audio.setCombat(false)
+          audio.setDoom(false)
+        }
+        scene.go("title")
+      },
+      () => {
+        if (G.run?.quick) {
+          exitQuickBattle()
+          audio.setCombat(false)
+          audio.setDoom(false)
+          scene.go("title")
+          return
+        }
         abandonRun()
         scene.go()
       },

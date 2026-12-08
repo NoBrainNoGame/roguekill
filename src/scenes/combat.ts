@@ -6,7 +6,7 @@ import { buzz } from "../engine/haptics"
 import { type Hex, axialToOffset, dist, eq, key } from "../engine/hex"
 import { getLang, loc, t } from "../engine/i18n"
 import { Scene, press, toLocal, triggerGlitch, tween, safeLambda } from "../engine/pixi"
-import { G, W, persist } from "../engine/services"
+import { G, W, exitQuickBattle, persist } from "../engine/services"
 import {
   type GameEvent,
   affectedCells,
@@ -66,6 +66,7 @@ import { creatureSprite } from "../gfx/pixcore"
 import { setStatus, statusFilter, type StatusWeights } from "../gfx/statusfx"
 import { burnFx, damageFlash, healFx, rainbowPulse, wavePulse } from "../ui/screenfx"
 import { applyRunAccent } from "./menus"
+import { enterQuickBattle, quickModeLabel, showQuickBattle } from "../ui/quick"
 
 const CW = 44
 const RS = 36
@@ -2434,10 +2435,77 @@ export class CombatScene extends Scene {
         return
       }
     }
+    if (this.run.quick) {
+      this.showQuickEnd(won)
+      return
+    }
     if (won) winCombat(this.run)
     else loseCombat(this.run)
     persist()
     this.go()
+  }
+
+  private showQuickEnd(won: boolean): void {
+    const q = this.run.quick!
+    const fr = getLang() === "fr"
+    const o = new Container()
+    o.addChild(new Graphics().rect(0, 0, W, G.H).fill({ color: INK, alpha: 0.88 }))
+    o.eventMode = "static"
+
+    const hs = sprite(heroTexture(this.run.heroSprite, this.run.aspects), 4)
+    hs.position.set(W / 2, G.H * 0.22)
+    o.addChild(hs)
+
+    const head = txt(won ? t("victoryCombat") : t("gameOver"), { size: 30, title: true, ax: 0.5, color: won ? palette.accent : PAPER })
+    head.position.set(W / 2, G.H * 0.22 + 52)
+    o.addChild(head)
+
+    const meta = txt(`${t("act", { n: q.act })} · ${quickModeLabel(q.mode)}`, { size: 19, ax: 0.5, color: palette.accent })
+    meta.position.set(W / 2, head.y + 42)
+    o.addChild(meta)
+
+    const hpLeft = Math.max(0, this.cs.hero.hp)
+    const info = txt(
+      fr
+        ? `${loc(this.run.heroName)}\n${this.cs.turn} tour${this.cs.turn > 1 ? "s" : ""} · ${hpLeft}/${this.cs.hero.maxHp} PV`
+        : `${loc(this.run.heroName)}\n${this.cs.turn} turn${this.cs.turn > 1 ? "s" : ""} · ${hpLeft}/${this.cs.hero.maxHp} HP`,
+      { size: 18, ax: 0.5, align: "center", wrap: W - 48, color: 0xb8b3a6 },
+    )
+    info.position.set(W / 2, meta.y + 34)
+    o.addChild(info)
+
+    let y = Math.max(info.y + info.height + 34, G.H - 210)
+    const replay = button(t("quickReplay"), 240, 48, () => {
+      o.destroy({ children: true })
+      enterQuickBattle(q)
+      this.go()
+    }, { accent: true, icon: "play" })
+    replay.position.set(W / 2 - 120, y)
+    o.addChild(replay)
+    y += 58
+
+    const change = button(t("quickChange"), 240, 44, () => {
+      showQuickBattle((cfg) => {
+        o.destroy({ children: true })
+        enterQuickBattle(cfg)
+        this.go()
+      })
+    }, { icon: "dice" })
+    change.position.set(W / 2 - 120, y)
+    o.addChild(change)
+    y += 54
+
+    const back = button(t("backToTitle"), 240, 44, () => {
+      o.destroy({ children: true })
+      exitQuickBattle()
+      audio.setCombat(false)
+      audio.setDoom(false)
+      this.go("title")
+    }, { icon: "back" })
+    back.position.set(W / 2 - 120, y)
+    o.addChild(back)
+
+    G.overlay.addChild(o)
   }
 
   private heldBanner(text: string, retry = false): () => Promise<boolean> {

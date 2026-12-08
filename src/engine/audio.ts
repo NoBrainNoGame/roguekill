@@ -32,8 +32,8 @@ export type Sfx =
   | "gulp"
   | "zap"
 
-const DRONE_IDLE = 0.045
-const DRONE_COMBAT = 0.035
+const DRONE_IDLE = [0.024, 0.016, 0.022]
+const DRONE_COMBAT = [0.016, 0.008, 0.015]
 const AMB_IDLE = 0.5
 const AMB_COMBAT = 0.22
 const ACT_BPM = [172, 182, 194]
@@ -482,19 +482,19 @@ class Synth {
     const filter = ctx.createBiquadFilter()
     filter.type = "lowpass"
     filter.frequency.value = 260
-    filter.Q.value = 6
+    filter.Q.value = 2.2
     const lfo = ctx.createOscillator()
     lfo.frequency.value = 0.07
     const lfoGain = ctx.createGain()
     lfoGain.gain.value = 140
     lfo.connect(lfoGain).connect(filter.frequency)
     lfo.start()
-    const freqs = [55, 82.4, 110.5]
+    const freqs = [55, 82.4, 110]
     this.droneOsc = freqs.map((f, i) => {
       const o = ctx.createOscillator()
       o.type = i === 1 ? "sawtooth" : "sine"
       o.frequency.value = f
-      o.detune.value = i * 7
+      o.detune.value = [-2, 2, 0][i]
       const g = ctx.createGain()
       g.gain.value = i === 2 ? 0 : 0.5
       o.connect(g).connect(filter)
@@ -503,7 +503,7 @@ class Synth {
       return o
     })
     filter.connect(this.droneBus!)
-    this.droneBus!.gain.setTargetAtTime(DRONE_IDLE, ctx.currentTime, 2)
+    this.droneBus!.gain.setTargetAtTime(DRONE_IDLE[this.actIdx()], ctx.currentTime, 2)
     this.applyDrone()
   }
 
@@ -643,7 +643,7 @@ class Synth {
     this.beatBus?.gain.cancelScheduledValues(t)
     this.beatBus?.gain.setTargetAtTime(0, t, 0.8)
     this.droneBus?.gain.cancelScheduledValues(t)
-    this.droneBus?.gain.setTargetAtTime(DRONE_IDLE, t, 0.6)
+    this.droneBus?.gain.setTargetAtTime(DRONE_IDLE[this.actIdx()], t, 0.6)
     this.ambBus?.gain.setTargetAtTime(AMB_IDLE, t, 1.5)
   }
 
@@ -712,7 +712,7 @@ class Synth {
       const L = this.layers
       const inBreak = this.step >= this.breakFrom && this.step < this.breakUntil
       if (L.has("chop")) this.chopStep(t, st, sixteenth, ramp)
-      else if (st === 0) this.droneBus.gain.setTargetAtTime(DRONE_COMBAT, t, 0.2)
+      else if (st === 0) this.droneBus.gain.setTargetAtTime(DRONE_COMBAT[this.actIdx()], t, 0.2)
       if (inBreak) this.breakStep(t, this.breakUntil - this.step, sixteenth, amt)
       else {
         if (this.step === this.breakUntil) this.noiseHit(t, "highpass", 6000, 0.03 * amt, 0.9)
@@ -739,17 +739,18 @@ class Synth {
   }
 
   private breakStep(t: number, left: number, len: number, amt: number): void {
+    const m = this.actIdx() === 0 ? 1.8 : 1
     if (left <= 4) {
-      this.noiseHit(t, "bandpass", 1600 + (4 - left) * 250, (0.012 + (4 - left) * 0.004) * amt, 0.06)
-      this.noiseHit(t + len / 2, "bandpass", 1800 + (4 - left) * 250, (0.01 + (4 - left) * 0.004) * amt, 0.05)
+      this.noiseHit(t, "bandpass", 1600 + (4 - left) * 250, (0.012 + (4 - left) * 0.004) * amt * m, 0.06)
+      this.noiseHit(t + len / 2, "bandpass", 1800 + (4 - left) * 250, (0.01 + (4 - left) * 0.004) * amt * m, 0.05)
     } else if (left % 4 === 0) this.noiseHit(t, "highpass", 7000, 0.004 * amt, 0.03)
   }
 
   private chopStep(t: number, st: number, len: number, amt: number): void {
     const pattern = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0]
     const g = this.droneBus!.gain
-    const hi = DRONE_COMBAT
-    const lo = DRONE_COMBAT * (1 - 0.7 * amt)
+    const hi = DRONE_COMBAT[this.actIdx()]
+    const lo = hi * (1 - 0.7 * amt)
     g.setValueAtTime(pattern[st] ? hi : lo, t)
     if (pattern[st]) g.setTargetAtTime(lo, t + len * 0.4, len * 0.6)
   }
@@ -859,31 +860,50 @@ class Synth {
     if (st % 4 === 0) return
     const ctx = this.ctx!
     const run = [[1, 1, 1], [1, 1, 1.059], [1, 1.26, 1], [1, 1, 2]][(bar + (st >> 2)) % 4]
-    const m = this.fit(run[(st % 4) - 1])
+    const slot = (st % 4) - 1
+    const m = this.fit(run[slot])
+    const freq = this.root() * m
+    // Slight sidechain duck on the 16th right after the kick for a smooth rolling K-b-b-b groove
+    const vel = [0.78, 1.0, 0.92][slot] * amt
+    const atk = 0.009
+    const hold = len * 0.68
+    const rel = len * 0.98
+
+    // Warm sawtooth through cascaded 24 dB/oct gentle lowpass (no harsh Q=4 click)
     const o = ctx.createOscillator()
     o.type = "sawtooth"
-    o.frequency.setValueAtTime(this.root() * m, t)
-    const f = ctx.createBiquadFilter()
-    f.type = "lowpass"
-    f.Q.value = 4
-    f.frequency.setValueAtTime(1300 + this.danger * 900, t)
-    f.frequency.exponentialRampToValueAtTime(160, t + len * 0.9)
+    o.frequency.setValueAtTime(freq, t)
+    const f1 = ctx.createBiquadFilter()
+    f1.type = "lowpass"
+    f1.Q.value = 0.9
+    const cutStart = 520 + this.danger * 340
+    f1.frequency.setValueAtTime(cutStart, t)
+    f1.frequency.exponentialRampToValueAtTime(115, t + len * 0.82)
+    const f2 = ctx.createBiquadFilter()
+    f2.type = "lowpass"
+    f2.Q.value = 0.7
+    f2.frequency.setValueAtTime(cutStart * 1.15, t)
+    f2.frequency.exponentialRampToValueAtTime(140, t + len * 0.85)
     const g = ctx.createGain()
     g.gain.setValueAtTime(0, t)
-    g.gain.linearRampToValueAtTime(0.12 * amt, t + 0.004)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len * 0.95)
-    o.connect(f).connect(g).connect(this.beatBus!)
+    g.gain.linearRampToValueAtTime(0.11 * vel, t + atk)
+    g.gain.linearRampToValueAtTime(0.085 * vel, t + hold)
+    g.gain.linearRampToValueAtTime(0, t + rel)
+    o.connect(f1).connect(f2).connect(g).connect(this.beatBus!)
     o.start(t)
-    o.stop(t + len)
+    o.stop(t + len + 0.005)
+
+    // Clean full-body sine sub with click-free envelope (>2 cycles of 41.2 Hz)
     const sub = ctx.createOscillator()
-    sub.frequency.value = this.root() * m
+    sub.frequency.setValueAtTime(freq, t)
     const sg = ctx.createGain()
     sg.gain.setValueAtTime(0, t)
-    sg.gain.linearRampToValueAtTime(0.11 * amt, t + 0.004)
-    sg.gain.exponentialRampToValueAtTime(0.0001, t + len * 0.9)
+    sg.gain.linearRampToValueAtTime(0.115 * vel, t + atk)
+    sg.gain.linearRampToValueAtTime(0.09 * vel, t + hold)
+    sg.gain.linearRampToValueAtTime(0, t + rel)
     sub.connect(sg).connect(this.beatBus!)
     sub.start(t)
-    sub.stop(t + len)
+    sub.stop(t + len + 0.005)
   }
 
   private acidStep(t: number, st: number, bar: number, len: number, amt: number): void {
@@ -1006,7 +1026,7 @@ class Synth {
     const ctx = this.ctx!
     const o = ctx.createOscillator()
     o.type = (["triangle", "square", "sawtooth"] as OscillatorType[])[this.actIdx()]
-    o.frequency.value = this.root() * 8 * m * (this.danger > 0.8 && st % 4 === 3 ? 1.06 : 1)
+    o.frequency.value = this.root() * 8 * m
     const g = ctx.createGain()
     g.gain.setValueAtTime(0, t)
     g.gain.linearRampToValueAtTime([0.0055, 0.0032, 0.0026][this.actIdx()] * amt * (st % 4 === 0 ? 1.4 : 1), t + 0.005)
@@ -1022,20 +1042,20 @@ class Synth {
       [
         [1, 1.189, 1.5],
         [0.891, 1.122, 1.335],
-        [0.794, 1, 1.189],
+        [1, 1.335, 1.5],
         [0.891, 1.189, 1.335],
       ],
       [
         [1, 1.189, 1.5],
-        [1.059, 1.26, 1.587],
         [1, 1.189, 1.5],
+        [1.059, 1.335, 1.587],
         [0.891, 1.059, 1.335],
       ],
       [
         [1, 1.26, 1.5],
         [1.059, 1.335, 1.587],
         [1, 1.26, 1.5],
-        [0.891, 1.122, 1.335],
+        [0.891, 1.059, 1.335],
       ],
     ][this.actIdx()]
     const ch = chords[(bar >> 1) % chords.length]
@@ -1043,7 +1063,7 @@ class Synth {
       const o = ctx.createOscillator()
       o.type = "sawtooth"
       o.frequency.value = this.root() * 4 * this.fit(m)
-      o.detune.value = (Math.random() - 0.5) * 12
+      o.detune.value = (Math.random() - 0.5) * 8
       const f = ctx.createBiquadFilter()
       f.type = "lowpass"
       f.frequency.value = 900 + this.danger * 1200
@@ -1091,7 +1111,7 @@ class Synth {
     }
     if (L.has("snare") && SNARES[v].includes(st)) {
       const main = A === 2 ? st === 8 : !(st === 7 || st === 15)
-      this.noiseHit(t, "bandpass", A === 1 ? 2400 : 1700, (main ? (A === 2 ? 0.04 : A === 1 ? 0.02 : 0.027) : 0.016) * amt, A === 2 && main ? 0.22 : 0.09)
+      this.noiseHit(t, "bandpass", A === 1 ? 2400 : 1700, (main ? (A === 2 ? 0.04 : A === 1 ? 0.02 : 0.086) : (A === 0 ? 0.051 : 0.016)) * amt, A === 2 && main ? 0.22 : 0.09)
       if (A === 2 && main) {
         const o = ctx.createOscillator()
         o.frequency.setValueAtTime(220, t)
@@ -1105,7 +1125,7 @@ class Synth {
       }
     }
     if (A === 1 && L.has("hats") && st % 4 === 2) this.noiseHit(t, "highpass", 6500, 0.009 * amt, 0.09)
-    if (L.has("ghost") && (GHOSTS[v].includes(st) || (st === 15 && bar % 2 === 1))) this.noiseHit(t, "bandpass", 1900, 0.006 * amt, 0.04)
+    if (L.has("ghost") && (GHOSTS[v].includes(st) || (st === 15 && bar % 2 === 1))) this.noiseHit(t, "bandpass", 1900, (A === 0 ? 0.011 : 0.006) * amt, 0.04)
     const hat16 = this.danger > 0.5 || A === 1
     if (A === 2 && L.has("hats") && bar % 2 === 1 && st >= 12) this.noiseHit(t + len * 0.66, "highpass", 7500, 0.004 * amt, 0.02)
     if (A === 2 && L.has("snare") && (st === 2 || st === 10) && bar % 2 === 0) {
@@ -1146,7 +1166,7 @@ class Synth {
       const o = ctx.createOscillator()
       o.type = "square"
       o.frequency.setValueAtTime(this.root() * 16, t)
-      o.frequency.setValueAtTime(this.root() * 16 * 1.06, t + len * 4)
+      o.frequency.setValueAtTime(this.root() * 16 * this.fit(1.4983), t + len * 4)
       const g = ctx.createGain()
       g.gain.setValueAtTime(0, t)
       g.gain.linearRampToValueAtTime(0.0025 * amt, t + 0.02)
@@ -1199,48 +1219,47 @@ class Synth {
     if (!ctx || !this.ambBus) return
     const now = ctx.currentTime
     const root = this.root() * 4
-    const sour = Math.min(1, this.droneTarget.corruption / 30)
     const A = this.actIdx()
     if (A > 0 && !this.combat) this.ambientGrid(now, A, root)
-    if (now >= this.nextPad) {
-      this.nextPad = now + [6, 5, 4][A] + Math.random() * [4, 3, 2][A]
+    if (!this.combat && now >= this.nextPad) {
+      this.nextPad = now + [6, 5, 4][A] + Math.random() * [3, 2, 2][A]
       const chords = [
-        [[1, 1.5, 2.378], [0.891, 1.335, 2], [1.122, 1.5, 2.244], [0.794, 1.189, 1.782]],
-        [[1, 1.5, 2.378], [1.059, 1.587, 2.118], [1, 1.189, 2], [0.891, 1.335, 2.118]],
-        [[1, 1.5, 2.52], [1.059, 1.587, 2.118], [1, 1.26, 2], [0.891, 1.335, 2.118]],
+        [[1, 1.5, 2.378], [0.891, 1.335, 2], [1, 1.189, 1.5]],
+        [[1, 1.5, 2], [1, 1.189, 2]],
+        [[1, 1.5, 2], [1, 1.26, 2]],
       ][A]
       const ch = chords[Math.floor(Math.random() * chords.length)]
       for (const m of ch) {
         const o = ctx.createOscillator()
         o.type = (["triangle", "sine", "sine"] as OscillatorType[])[A]
         o.frequency.value = root * this.fit(m)
-        o.detune.value = (Math.random() - 0.5) * (8 + sour * 40)
+        o.detune.value = (Math.random() - 0.5) * 6
         const f = ctx.createBiquadFilter()
         f.type = "lowpass"
         f.frequency.value = [1100, 1400, 1300][A]
         const g = ctx.createGain()
         g.gain.setValueAtTime(0, now)
-        g.gain.linearRampToValueAtTime([0.05, 0.045, 0.035][A], now + 2.5)
-        g.gain.setTargetAtTime(0, now + 5, 1.6)
+        g.gain.linearRampToValueAtTime([0.045, 0.038, 0.032][A], now + 2.2)
+        g.gain.setTargetAtTime(0, now + 4.8, 1.5)
         o.connect(f).connect(g).connect(this.ambBus)
         o.start(now)
-        o.stop(now + 11)
+        o.stop(now + 10)
       }
     }
     if (A === 0 && now >= this.nextBell) {
-      this.nextBell = now + 1.6 + Math.random() * 3.2
-      const penta = [1, 1.122, 1.335, 1.5, 1.782, 2, 2.244, 2.67]
+      this.nextBell = now + 1.8 + Math.random() * 3.0
+      const penta = [1, 1.189, 1.335, 1.5, 1.782, 2, 2.378, 2.67]
       const m = this.fit(penta[Math.floor(Math.random() * penta.length)])
       const o = ctx.createOscillator()
       o.type = "sine"
-      o.frequency.value = root * 4 * m * (sour > 0.3 && Math.random() < sour ? 1.06 : 1)
+      o.frequency.value = root * 4 * m
       const g = ctx.createGain()
       g.gain.setValueAtTime(0, now)
-      g.gain.linearRampToValueAtTime(0.04, now + 0.01)
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6)
+      g.gain.linearRampToValueAtTime(0.035, now + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4)
       o.connect(g).connect(this.ambBus)
       o.start(now)
-      o.stop(now + 2.7)
+      o.stop(now + 2.5)
     }
   }
 
@@ -1337,9 +1356,10 @@ class Synth {
     const base = [55, 49, 41.2][Math.min(2, act - 1)] ?? 55
     const t = this.ctx.currentTime
     this.droneOsc[0].frequency.setTargetAtTime(base, t, 1.5)
-    this.droneOsc[1].frequency.setTargetAtTime(base * 1.498, t, 1.5)
-    this.droneOsc[2].frequency.setTargetAtTime(base * 2.12, t, 1.5)
-    ;(this.droneNodes[2] as GainNode).gain.setTargetAtTime(Math.min(0.5, corruption / 30), t, 1)
+    this.droneOsc[1].frequency.setTargetAtTime(act === 2 ? base * 2.0 : base * 1.4983, t, 1.5)
+    this.droneOsc[2].frequency.setTargetAtTime(base * 2.0, t, 1.5)
+    ;(this.droneNodes[2] as GainNode).gain.setTargetAtTime(Math.min(0.28, (corruption / 30) * 0.28), t, 1)
+    if (!this.combat && this.droneBus) this.droneBus.gain.setTargetAtTime(DRONE_IDLE[this.actIdx()], t, 1)
   }
 }
 

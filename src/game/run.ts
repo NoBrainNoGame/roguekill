@@ -14,7 +14,7 @@ import { aspectName, cardArchetype, cardText } from "./text"
 import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
 import { chosenLineages, type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
-import type { ArcadeKind, Aspect, Card, Mutation, Door, Legacy, DoorType, HeroDef, Loc, Relic, RewardState, RunState, ShopItem } from "./types"
+import type { ArcadeKind, Aspect, Card, Mutation, Door, Legacy, DoorType, HeroDef, Loc, QuickConfig, Relic, RewardState, RunState, ShopItem } from "./types"
 
 export const STEPS_PER_ACT = 6
 import { greedPrice, MAX_DECK } from "./balance"
@@ -23,13 +23,12 @@ export const MIN_DECK = 5
 export const MAX_CONSUMABLES = 6
 export const ACTS = 3
 
-export function newRun(seed: number, meta: MetaState, daily = false, legacy?: Legacy): RunState {
+export function newRun(seed: number, meta: MetaState, legacy?: Legacy): RunState {
   const rng = new Rng(seedFrom(seed, "run"))
   const aspects = unlockedAspects(meta.unlocked)
   const run: RunState = {
     version: 1,
     seed,
-    daily,
     act: 1,
     step: 0,
     screen: "heroSelect",
@@ -1044,4 +1043,106 @@ export function finishArcade(run: RunState, score: number, max: number, livesLos
       : `${place}: ${score}/${max} slain${livesLost ? `, ${livesLost} wound${livesLost > 1 ? "s" : ""}` : ""}.`
   })
   return { tier, banes }
+}
+
+export function createQuickRun(meta: MetaState, cfg: QuickConfig): RunState {
+  const seed = Math.floor(Math.random() * 2 ** 31)
+  const rng = new Rng(seedFrom(seed, "quick"))
+  const run = newRun(seed, meta)
+  run.quick = { act: cfg.act, mode: cfg.mode }
+  run.act = cfg.act
+  run.corruption = [0, 5, 10][cfg.act - 1]
+  chooseHero(run, rollHero(run))
+
+  const act = cfg.act
+  const isBoss = cfg.mode === "boss"
+  const isElite = cfg.mode === "elite"
+
+  // Scale hero vitality with chosen act
+  const hpBonus = [0, 10, 20][act - 1] + (isBoss ? 4 : 0)
+  run.maxHp += hpBonus
+  run.hp = run.maxHp
+
+  // Trim weak starter commons in later acts so deck quality scales authentically
+  const trimCount = [0, 1, 2][act - 1]
+  for (let i = 0; i < trimCount; i++) {
+    const idx = run.deck.findIndex((c) => c.rarity === "common" && !c.upgraded)
+    if (idx >= 0 && run.deck.length > MIN_DECK) run.deck.splice(idx, 1)
+  }
+
+  // Add act-scaled cards matching the hero's lineages & synergies
+  const addCount = [2, 4, 6][act - 1]
+  const aspects = unlockedAspects(run.unlocked)
+  let guard = 0
+  let added = 0
+  while (added < addCount && run.deck.length < MAX_DECK && guard++ < 60) {
+    const pick = pickAspectForReward(rng, run.aspects, run.archetypes, aspects)
+    const forced: Card["rarity"] | undefined =
+      act === 3 && added === 0 ? "epic" : act >= 2 && added <= 1 ? "rare" : undefined
+    const rarity = forced ?? rollRarity(rng, act, act >= 2 || isElite || isBoss)
+    const card = generateCard(rng, {
+      aspect: pick.aspect,
+      aspects: pick.aspects,
+      rarity,
+      uid: nextUid(run, "c"),
+      deck: run.deck,
+      tpls: cardTpls(run),
+      fxOk: (d) => fxUnlocked(run.unlocked, d.id, d.aspect),
+    })
+    if (!cardSupported(card, run.deck)) continue
+    run.deck.push(card)
+    added++
+  }
+
+  // Upgrade random cards according to act & fight difficulty
+  const upgradeCount = [1, 3, 5][act - 1] + (isBoss ? 1 : 0)
+  const indices = rng.shuffle(run.deck.map((_, i) => i))
+  let upgraded = 0
+  for (const idx of indices) {
+    if (upgraded >= upgradeCount) break
+    if (!run.deck[idx].upgraded) {
+      run.deck[idx] = upgradeCard(run.deck[idx])
+      upgraded++
+    }
+  }
+
+  // Add act-appropriate relics (filtered for deck synergy)
+  const relicRarities: Relic["rarity"][] =
+    act === 1
+      ? isBoss || rng.chance(0.5)
+        ? ["common"]
+        : []
+      : act === 2
+        ? ["common", "rare"]
+        : isBoss
+          ? ["common", "rare", "rare", "epic"]
+          : ["common", "rare", "epic"]
+  for (const rar of relicRarities) {
+    const r = newRelic(run, rng.fork(`qr${run.relics.length}`), rar)
+    run.relics.push(r)
+  }
+
+  // Add act-appropriate consumables
+  const targetCons = [1, 2, 3][act - 1] + (isBoss ? 1 : 0)
+  while (run.consumables.length < Math.min(MAX_CONSUMABLES, targetCons)) {
+    run.consumables.push(generateConsumable(rng.fork(`qc${run.consumables.length}`), nextUid(run, "k")))
+  }
+
+  // Add boon mutations in Act 2 & Act 3
+  const boons = [0, 1, 2][act - 1]
+  for (let i = 0; i < boons; i++) {
+    applyMutation(run, generateMutation(rng.fork(`qm${i}`), nextUid(run, "m"), false, true))
+  }
+  run.hp = run.maxHp
+
+  if (cfg.mode === "normal" || cfg.mode === "elite" || cfg.mode === "boss") {
+    run.step = cfg.mode === "boss" ? STEPS_PER_ACT : cfg.mode === "elite" ? [3, 4, 5][act - 1] : [1, 3, 4][act - 1]
+    run.combat = createCombat(run, cfg.mode, seedFrom(seed, "quick-combat"))
+    run.screen = "combat"
+  } else {
+    run.arcade = { kind: cfg.mode, seed: seedFrom(seed, "quick-arcade") }
+    run.screen = "arcade"
+  }
+
+  return run
 }
