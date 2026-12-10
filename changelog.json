@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.22.1",
+    "date": "2026-12-10",
+    "fr": [
+      "Le Leurre n'attire plus que les attaques des ennemis qui l'ont à portée : un ennemi qui peut te frapper sans pouvoir atteindre le Leurre t'attaque toi.",
+      "Équilibrage : le Leurre a deux fois moins de PV (minimum 2)."
+    ],
+    "en": [
+      "The Decoy now only draws attacks from enemies that can reach it: an enemy that can hit you but not the Decoy attacks you.",
+      "Balance: the Decoy has half as much HP (minimum 2)."
+    ]
+  },
+  {
     "version": "0.22.0",
     "date": "2026-12-10",
     "fr": [

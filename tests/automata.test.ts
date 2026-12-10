@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { key, neighbors } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
-import { planEnemy } from "../src/game/ai"
+import { pickTarget, planEnemy } from "../src/game/ai"
 import { playCard, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
@@ -73,6 +73,27 @@ describe("automatons", () => {
     const dest = plan.path[plan.path.length - 1]
     const decoy = cs.allies![0]
     expect(Math.abs(dest.q - decoy.pos.q) + Math.abs(dest.r - decoy.pos.r)).toBeLessThan(Math.abs(dest.q - cs.hero.pos.q) + Math.abs(dest.r - cs.hero.pos.r) + 1)
+  })
+
+  it("an enemy that reaches the hero but not the decoy attacks the hero", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("e1", 1, 2)]
+    playCard(cs, run, summon("decoy", 8), { q: 0, r: 0 })
+    cs.allies![0].pos = { q: 8, r: 0 }
+    const e = cs.enemies[0]
+    expect(pickTarget(cs, e, [e.pos]).side).toBe("hero")
+    const plan = planEnemy(cs, e, new Rng(1))
+    expect(plan.intents.some((i) => i.k === "strike")).toBe(true)
+  })
+
+  it("an enemy that can reach both strikes the decoy", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("e1", 1, 2)]
+    playCard(cs, run, summon("decoy", 8), { q: 1, r: 1 })
+    const e = cs.enemies[0]
+    expect(pickTarget(cs, e, [e.pos]).auto).toBe("decoy")
   })
 
   it("a drone walks around walls toward the nearest enemy", () => {

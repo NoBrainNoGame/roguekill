@@ -15,6 +15,11 @@ export interface AutoDef {
 
 export const MAX_ALLIES = 6
 
+/** Decoys are fragile: half the summon power in HP (min 2). */
+function decoyHp(n: number): number {
+  return Math.max(2, Math.round(n / 2))
+}
+
 export const AUTO: Record<AutoKind, AutoDef> = {
   turret: {
     name: L("Tourelle", "Turret"),
@@ -79,8 +84,8 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   decoy: {
     name: L("Leurre", "Decoy"),
     stat: L("{n} PV", "{n} HP"),
-    desc: L("Leurre : tant qu'il tient debout, les ennemis le ciblent en priorité à ta place.", "Decoy: while it stands, enemies target it instead of you."),
-    hp: (n) => n,
+    desc: L("Leurre : tant qu'il tient debout, les ennemis qui l'ont à portée le frappent à ta place. Les autres s'en approchent.", "Decoy: while it stands, enemies that can reach it strike it instead of you. The others close in on it."),
+    hp: decoyHp,
     base: 1,
     per: 0.5,
     glyph: "lure",
@@ -193,7 +198,7 @@ export function autoName(k: AutoKind, lang: Lang): string {
 }
 
 export function autoStat(k: AutoKind, n: number, lang: Lang): string {
-  return AUTO[k].stat[lang].replace("{n}", String(n))
+  return AUTO[k].stat[lang].replace("{n}", String(k === "decoy" ? decoyHp(n) : n))
 }
 
 export const MAX_AUTO_LEVEL = 3

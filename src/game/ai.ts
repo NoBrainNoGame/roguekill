@@ -177,13 +177,29 @@ function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex,
   }
 }
 
-export function pickTarget(cs: CombatState, u: Unit): Unit {
+/**
+ * A decoy only draws the attacks of enemies that can hit it this turn (from one of `from`,
+ * defaulting to where the enemy stands). An enemy that can hit the hero but not the decoy
+ * attacks the hero. With nothing in reach, the decoy still lures the enemy's movement.
+ */
+export function pickTarget(cs: CombatState, u: Unit, from?: Hex[]): Unit {
   if ((u.charm ?? 0) > 0) {
     const other = cs.enemies.filter((v) => v !== u && v.hp > 0).sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]
     if (other) return other
   }
-  const decoys = (cs.allies ?? []).filter((a) => a.auto === "decoy" && a.hp > 0)
-  if (decoys.length) return decoys.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]
+  const decoys = (cs.allies ?? []).filter((a) => a.auto === "decoy" && a.hp > 0).sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))
+  if (!decoys.length) return heroTarget(cs, u)
+  const sp = speciesOf(cs, u)
+  if (!sp) return decoys[0]
+  const cells = from ?? [u.pos]
+  const hits = (t: Unit) => cells.some((c) => !eq(c, t.pos) && sp.behaviors.some((b) => b !== "healer" && canAttackFrom(cs, sp, b, c, t.pos, u)))
+  const lured = decoys.find(hits)
+  if (lured) return lured
+  const other = heroTarget(cs, u)
+  return hits(other) ? other : decoys[0]
+}
+
+function heroTarget(cs: CombatState, u: Unit): Unit {
   const heroAt = (cs.veil ?? 0) > 0 && cs.lastSeen ? cs.lastSeen : cs.hero.pos
   const clone = (cs.allies ?? []).filter((a) => a.auto === "clone" && a.hp > 0 && dist(a.pos, u.pos) < dist(heroAt, u.pos)).sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]
   if (clone) return clone
@@ -215,10 +231,10 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
   if (u.mine) return { path: [u.pos], intents: [{ k: "idle" }], facing: u.facing }
   u.planTurn = cs.turn
   const sp = speciesOf(cs, u)!
-  const target = pickTarget(cs, u)
+  const reach = reachable(cs, u, sp.move)
+  const target = pickTarget(cs, u, [...reach.values()].map((p) => p[p.length - 1]))
   const hero = target.pos
   const primary = sp.behaviors[0]
-  const reach = reachable(cs, u, sp.move)
   const danger = dangerMap(cs)
   let best: Hex[] = [u.pos]
   let bestScore = -Infinity
