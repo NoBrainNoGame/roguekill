@@ -2,7 +2,7 @@ import { Rng, seedFrom } from "../engine/rng"
 import { generateMutation } from "../gen/items"
 import { journal } from "./journal"
 import { mutationText } from "./text"
-import type { Mutation, RunState, StatKey } from "./types"
+import type { Loc, Mutation, RunState, StatKey } from "./types"
 
 export type Mods = Record<StatKey, number>
 
@@ -79,4 +79,40 @@ export function addCorruption(run: RunState, n: number): Mutation[] {
     added.push(mu)
   }
   return added
+}
+
+export function countBanes(run: RunState): number {
+  return run.mutations.filter((m) => !!m.bane).length
+}
+
+export function purgeBane(run: RunState, rng: Rng): { name: Loc; removed: boolean } | null {
+  const pure = run.mutations.filter((m) => !m.boon && !!m.bane)
+  const pool = pure.length ? pure : run.mutations.filter((m) => !!m.bane)
+  if (!pool.length) return null
+  const mu = rng.pick(pool)
+  const bane = mu.bane!
+  if (bane.stat === "maxHp" && bane.n < 0) {
+    run.maxHp = Math.max(5, run.maxHp - bane.n)
+    run.hp = Math.min(run.maxHp, run.hp - bane.n)
+    if (run.combat) {
+      run.combat.hero.maxHp = run.maxHp
+      run.combat.hero.hp = Math.min(run.maxHp, run.combat.hero.hp - bane.n)
+    }
+  }
+  const removed = !mu.boon
+  if (removed) {
+    const idx = run.mutations.indexOf(mu)
+    if (idx >= 0) run.mutations.splice(idx, 1)
+    journal(run, "heart", "good", (l) => (l === "fr" ? `Mutation purgée : ${mu.name.fr}.` : `Mutation purged: ${mu.name.en}.`))
+  } else {
+    mu.bane = null
+    journal(run, "heart", "good", (l) => (l === "fr" ? `Malus purgé : ${mu.name.fr}.` : `Bane cleansed: ${mu.name.en}.`))
+  }
+  return { name: mu.name, removed }
+}
+
+export function purgeAllBanes(run: RunState, rng: Rng): number {
+  let n = 0
+  while (purgeBane(run, rng)) n++
+  return n
 }

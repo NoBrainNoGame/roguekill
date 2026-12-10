@@ -203,6 +203,7 @@ describe("move bonuses are epic only", () => {
       const r = generateRelic(new Rng(i), { uid: "r" + i, aspects: ["void", "echo", "choir"], families: [] })
       const moves = r.effect.k === "moves" || (r.effect.k === "stat" && r.effect.stat === "freeMoves")
       if (moves) expect(r.rarity).toBe("epic")
+      if (r.effect.k === "moves") expect(r.effect.n).toBe(1)
     }
   })
 })

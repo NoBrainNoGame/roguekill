@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.22.0",
+    "date": "2026-12-10",
+    "fr": [
+      "Deux nouveaux événements permettent de purger tes mutations néfastes : l'Écorcheur blanc et la Source d'oubli (avec interactions d'objets clés).",
+      "Le Bassin d'étoiles et le Boucher d'étoiles proposent désormais aussi une option pour retirer une mutation néfaste (ou nettoyer le malus d'une mutation mixte).",
+      "Équilibrage : les reliques donnant des déplacements sur événement sont désormais plafonnées à +1 Déplacement (y compris sur les reliques déjà obtenues)."
+    ],
+    "en": [
+      "Two new events let you purge harmful mutations: the Pale Surgeon and the Spring of Oblivion (including key-item options).",
+      "The Star Pool and Star Butcher now also offer an option to remove a harmful mutation (or cleanse the bane from a mixed mutation).",
+      "Balance: triggered relics granting extra moves are now capped at +1 Move (including relics you already own)."
+    ]
+  },
+  {
     "version": "0.21.4",
     "date": "2026-12-10",
     "fr": [

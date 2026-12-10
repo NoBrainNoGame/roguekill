@@ -7,7 +7,7 @@ import { KEYS, type KeyId } from "../game/inventory"
 export interface EventTpl {
   id: string
   unlock?: string
-  build: (rng: Rng, ctx: { hp: number; gold: number; deckSize: number; greedy?: boolean }) => { title: Loc; text: Loc; choices: EventChoice[] }
+  build: (rng: Rng, ctx: { hp: number; gold: number; deckSize: number; greedy?: boolean; banes?: number }) => { title: Loc; text: Loc; choices: EventChoice[] }
 }
 
 const leave = (): EventChoice => ({ id: "leave", label: { fr: "Partir", en: "Leave" }, hint: { fr: "Rien ne se passe.", en: "Nothing happens." } })
@@ -33,7 +33,7 @@ export const EVENT_TPLS: EventTpl[] = [
   },
   {
     id: "pool",
-    build: (rng) => {
+    build: (rng, ctx) => {
       const place = cosmicName(rng, 2)
       return {
         title: { fr: `Bassin de ${place}`, en: `Pool of ${place}` },
@@ -44,6 +44,7 @@ export const EVENT_TPLS: EventTpl[] = [
         choices: [
           { id: "drink", label: { fr: "Boire", en: "Drink" }, hint: { fr: "Soigne 10 PV, +4 corruption.", en: "Heal 10 HP, +4 corruption." } },
           { id: "bathe", label: { fr: "S'immerger", en: "Immerse" }, hint: { fr: "Une mutation aléatoire.", en: "A random mutation." } },
+          { id: "purify", label: { fr: "Se purifier (20 éclats)", en: "Purify yourself (20 shards)" }, hint: { fr: "Retire une mutation néfaste et -3 corruption.", en: "Remove a harmful mutation and -3 corruption." }, disabled: !(ctx.banes ?? 0) || ctx.gold < greedPrice(ctx.greedy, 20) },
           leave(),
         ],
       }
@@ -318,6 +319,7 @@ EVENT_TPLS.push(
         choices: [
           C("sell", "Vendre un morceau (8 PV)", "Sell a cut (8 HP)", "+55 éclats.", "+55 shards.", ctx.hp <= 8),
           C("buy", "Acheter des abats (30 éclats)", "Buy offal (30 shards)", "+3 Ichor, +3 Os, soigne 10 PV.", "+3 Ichor, +3 Bone, heal 10 HP.", ctx.gold < greedPrice(ctx.greedy, 30)),
+          C("excise", "Exciser une mutation (8 PV)", "Excise a mutation (8 HP)", "Il tranche une mutation néfaste.", "He carves out a harmful mutation.", !(ctx.banes ?? 0) || ctx.hp <= 8),
           leave(),
         ],
       }
@@ -349,6 +351,41 @@ EVENT_TPLS.push(
       choices: [
         C("pick", "Cueillir une fleur", "Pick a flower", "Un consommable. 35 % : tu te coupes (-5 PV).", "A consumable. 35%: you cut yourself (-5 HP)."),
         C("rest", "S'allonger parmi elles", "Lie down among them", "Soigne 15 PV. 30 % : une mutation.", "Heal 15 HP. 30%: a mutation."),
+        leave(),
+      ],
+    }),
+  },
+  {
+    id: "surgeon",
+    build: (rng, ctx) => {
+      const who = cosmicName(rng, 2)
+      const hasBane = (ctx.banes ?? 0) > 0
+      return {
+        title: { fr: `${who}, l'Écorcheur blanc`, en: `${who}, the Pale Surgeon` },
+        text: {
+          fr: `Dans une salle de marbre pâle, des scalpels flottent en cercle autour d'une table vide. ${who} essuie ses gants sans mains.`,
+          en: `In a room of pale marble, scalpels hover in a circle around an empty table. ${who} wipes gloves with no hands.`,
+        },
+        choices: [
+          C("operate", "Opérer (25 éclats)", "Operate (25 shards)", "Retire une mutation néfaste (ou le malus d'une mutation).", "Remove a harmful mutation (or a mutation's bane).", !hasBane || ctx.gold < greedPrice(ctx.greedy, 25)),
+          C("purge", "Purge totale (12 PV)", "Full purge (12 HP)", "Retire toutes tes mutations néfastes et -5 corruption.", "Remove all your harmful mutations and -5 corruption.", !hasBane || ctx.hp <= 12),
+          C("rest", "S'allonger sur la table", "Lie on the table", hasBane ? "Soigne 12 PV." : "Soigne 12 PV et +4 PV max.", hasBane ? "Heal 12 HP." : "Heal 12 HP and +4 max HP."),
+          leave(),
+        ],
+      }
+    },
+  },
+  {
+    id: "spring",
+    build: (_rng, ctx) => ({
+      title: { fr: "Source d'oubli", en: "Spring of Oblivion" },
+      text: {
+        fr: "Une eau si claire qu'elle efface le reflet de ce qu'elle touche. Les cicatrices y disparaissent avant la peau.",
+        en: "Water so clear it erases the reflection of whatever it touches. Scars vanish in it before the skin does.",
+      },
+      choices: [
+        C("wash", "Se laver", "Wash yourself", "Retire une mutation néfaste et -4 corruption.", "Remove a harmful mutation and -4 corruption.", !(ctx.banes ?? 0)),
+        C("drink", "Boire à pleines mains", "Drink deeply", "Soigne 14 PV et -3 corruption.", "Heal 14 HP and -3 corruption."),
         leave(),
       ],
     }),
@@ -446,6 +483,8 @@ export const KEY_CHOICES: Record<string, { id: string; need: KeyId; label: Loc; 
   library: [K("lamp", "lantern", "Lire à la lanterne", "Read by lantern light", "Améliore une carte de ton choix et choisis une carte rare. La lanterne reste.", "Upgrade a card of your choice and pick a rare card. The lantern stays.")],
   butcher: [K("heart", "heart", "Lui vendre le cœur d'ichor", "Sell him the ichor heart", "+120 éclats. Le cœur est consommé.", "+120 shards. The heart is used up.")],
   clock: [K("die", "die", "Parier sur l'heure", "Bet on the hour", "Une relique rare, sans risque. Le dé reste.", "A rare relic, no risk. The die stays.")],
+  surgeon: [K("distill", "vial", "Distiller la chair", "Distill the flesh", "Retire toutes tes mutations néfastes et gagne une mutation bénéfique. La fiole est consommée.", "Remove all harmful mutations and gain a beneficial mutation. The vial is used up.")],
+  spring: [K("probe", "lantern", "Sonder le fond", "Probe the depths", "Retire toutes tes mutations néfastes et soigne 10 PV. La lanterne reste.", "Remove all harmful mutations and heal 10 HP. The lantern stays.")],
   rift: [K("compass", "compass", "Suivre la boussole", "Follow the compass", "Une relique épique, sans risque. La boussole reste.", "An epic relic, no risk. The compass stays.")],
 }
 
@@ -454,9 +493,17 @@ export function keyEventFor(tplId: string | undefined, keys: string[]): KeyId | 
   return (KEY_CHOICES[tplId] ?? []).find((k) => keys.includes(k.need))?.need ?? null
 }
 
-export function pickEventTpl(rng: Rng, unlocked: string[], keys: string[]): string {
+const CLEANSE_EVENTS = new Set(["surgeon", "spring", "pool", "butcher"])
+
+export function pickEventTpl(rng: Rng, unlocked: string[], keys: string[], banes = 0): string {
   const pool = EVENT_TPLS.filter((e) => !e.unlock || unlocked.includes(e.unlock))
-  return rng.weighted(pool.map((e) => [e.id, keyEventFor(e.id, keys) ? 1.5 : e.id.startsWith("arcade_") ? 0.6 : 1] as [string, number]))
+  return rng.weighted(
+    pool.map((e) => {
+      let w = keyEventFor(e.id, keys) ? 1.5 : e.id.startsWith("arcade_") ? 0.6 : 1
+      if (banes > 0 && CLEANSE_EVENTS.has(e.id)) w *= 1.7
+      return [e.id, w] as [string, number]
+    }),
+  )
 }
 
 const UNFAVORABLE = new Set(["forge:stoke", "pilgrim:rob", "wreck:strip", "garden:pick", "garden:rest"])
@@ -466,7 +513,7 @@ function luckyHint(h: Loc, favorable: boolean): Loc {
   return { fr: h.fr.replace(/(\d+) %/g, (_, n) => `${adj(n)} %`), en: h.en.replace(/(\d+)%/g, (_, n) => `${adj(n)}%`) }
 }
 
-export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[]; lucky?: boolean; greedy?: boolean }, forceRift = false, tplId?: string): EventState {
+export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[]; lucky?: boolean; greedy?: boolean; banes?: number }, forceRift = false, tplId?: string): EventState {
   const pool = EVENT_TPLS.filter((e) => !e.unlock || unlocked.includes(e.unlock))
   const tpl = forceRift ? RIFT_EVENT : (tplId && pool.find((e) => e.id === tplId)) || rng.pick(pool)
   const seed = Math.floor(rng.next() * 2 ** 31)

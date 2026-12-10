@@ -13,7 +13,7 @@ import { createCombat } from "./combat"
 import { aspectName, cardArchetype, cardText } from "./text"
 import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
 import { chosenLineages, type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
-import { addCorruption, applyMutation, computeMods, nextUid } from "./mods"
+import { addCorruption, applyMutation, computeMods, countBanes, nextUid, purgeAllBanes, purgeBane } from "./mods"
 import type { ArcadeKind, Aspect, Card, Mutation, Door, Legacy, DoorType, HeroDef, Loc, QuickConfig, Relic, RewardState, RunState, ShopItem } from "./types"
 
 export const STEPS_PER_ACT = 6
@@ -132,7 +132,7 @@ export function generateDoors(run: RunState): Door[] {
       pool.splice(pool.findIndex(([x]) => x === t), 1)
       out.push(door(t, rng.chance(veil)))
     }
-    for (const d of out) if (d.type === "event" && !d.event) d.event = pickEventTpl(rng.fork("ev" + d.seed), run.unlocked, inventory(run).keys)
+    for (const d of out) if (d.type === "event" && !d.event) d.event = pickEventTpl(rng.fork("ev" + d.seed), run.unlocked, inventory(run).keys, countBanes(run))
     return rng.shuffle(out)
   }
   if (run.step === 0) return fill([door("combat"), door("event", rng.chance(0.5))], extra ? 3 : 2, 0.3)
@@ -169,7 +169,7 @@ export function enterDoor(run: RunState, index: number): void {
       break
     case "event":
     case "rift":
-      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys, lucky: run.aspects.includes("chance"), greedy: isGreedy(run) }, d.type === "rift", d.event)
+      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys, lucky: run.aspects.includes("chance"), greedy: isGreedy(run), banes: countBanes(run) }, d.type === "rift", d.event)
       run.screen = "event"
       {
         const ev = run.event
@@ -558,6 +558,15 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       out = res("Tu ressors différent.", "You emerge different.")
       break
     }
+    case "pool:purify": {
+      run.gold -= greedPrice(isGreedy(run), 20)
+      addCorruption(run, -3)
+      const p = purgeBane(run, rng)
+      out = p
+        ? res(`L'eau dissout ${p.name.fr}. (-3 corruption)`, `The water dissolves ${p.name.en}. (-3 corruption)`)
+        : res("L'eau te lave sans rien trouver à arracher. (-3 corruption)", "The water washes over you, finding nothing to tear away. (-3 corruption)")
+      break
+    }
     case "hermit:remove":
       run.pick = { purpose: "remove", then: "event" }
       out = res("Les mains attendent.", "The hands wait.")
@@ -928,6 +937,14 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       run.gold += 120
       out = res("Il pèse le cœur, l'écoute battre, et paie sans discuter. (+120 éclats)", "He weighs the heart, listens to it beat, and pays without haggling. (+120 shards)")
       break
+    case "butcher:excise": {
+      run.hp -= 8
+      const p = purgeBane(run, rng)
+      out = p
+        ? res(`Un coup net : ${p.name.fr} tombe dans le seau. (-8 PV)`, `One clean slice: ${p.name.en} drops into the bucket. (-8 HP)`)
+        : res("Il tâte ta chair et hausse les épaules. (-8 PV)", "He probes your flesh and shrugs. (-8 HP)")
+      break
+    }
     case "clock:wind":
       run.hp = run.maxHp
       addCorruption(run, 5)
@@ -960,6 +977,67 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         out = res("Une fleur a poussé en toi pendant ton sommeil. (+15 PV)", "A flower grew inside you while you slept. (+15 HP)")
       } else out = res("Tu dors sans rêve. (+15 PV)", "You sleep without dreams. (+15 HP)")
       break
+    case "surgeon:operate": {
+      run.gold -= greedPrice(isGreedy(run), 25)
+      const p = purgeBane(run, rng)
+      out = p
+        ? res(`Les scalpels travaillent en silence : ${p.name.fr} n'est plus.`, `The scalpels work in silence: ${p.name.en} is gone.`)
+        : res("Les scalpels hésitent puis se reposent. Rien à retirer.", "The scalpels hover, then settle. Nothing to remove.")
+      break
+    }
+    case "surgeon:purge": {
+      run.hp -= 12
+      addCorruption(run, -5)
+      const n = purgeAllBanes(run, rng)
+      out = n
+        ? res(`Le marbre rougit. ${n} malus retiré${n > 1 ? "s" : ""}. (-12 PV, -5 corruption)`, `The marble turns red. ${n} bane${n > 1 ? "s" : ""} removed. (-12 HP, -5 corruption)`)
+        : res("Le marbre reste propre. (-12 PV, -5 corruption)", "The marble stays clean. (-12 HP, -5 corruption)")
+      break
+    }
+    case "surgeon:rest": {
+      const clean = countBanes(run) === 0
+      if (clean) {
+        run.maxHp += 4
+        run.hp = Math.min(run.maxHp, run.hp + 16)
+        out = res("Les gants referment tes plaies et renforcent tes os. (+12 PV, +4 PV max)", "The gloves stitch your wounds and reinforce your bones. (+12 HP, +4 max HP)")
+      } else {
+        run.hp = Math.min(run.maxHp, run.hp + 12)
+        out = res("Un calme glacial t'enveloppe. (+12 PV)", "An icy calm wraps around you. (+12 HP)")
+      }
+      break
+    }
+    case "surgeon:distill": {
+      takeKey(run, "vial")
+      const n = purgeAllBanes(run, rng)
+      const mu = generateMutation(rng, nextUid(run, "m"), false, true)
+      applyMutation(run, mu)
+      e.resultMutation = mu.uid
+      out = n
+        ? res(`${n} malus distillé${n > 1 ? "s" : ""} en un élixir pur : ${mu.name.fr}.`, `${n} bane${n > 1 ? "s" : ""} distilled into a pure elixir: ${mu.name.en}.`)
+        : res(`La fiole se remplit d'un don pur : ${mu.name.fr}.`, `The vial fills with a pure gift: ${mu.name.en}.`)
+      break
+    }
+    case "spring:wash": {
+      addCorruption(run, -4)
+      const p = purgeBane(run, rng)
+      out = p
+        ? res(`L'eau emporte ${p.name.fr} sans laisser de trace. (-4 corruption)`, `The water carries ${p.name.en} away without a trace. (-4 corruption)`)
+        : res("Ton reflet s'éclaircit. (-4 corruption)", "Your reflection clears. (-4 corruption)")
+      break
+    }
+    case "spring:drink":
+      run.hp = Math.min(run.maxHp, run.hp + 14)
+      addCorruption(run, -3)
+      out = res("Une fraîcheur sans âge coule dans tes veines. (+14 PV, -3 corruption)", "An ageless coolness flows through your veins. (+14 HP, -3 corruption)")
+      break
+    case "spring:probe": {
+      const n = purgeAllBanes(run, rng)
+      run.hp = Math.min(run.maxHp, run.hp + 10)
+      out = n
+        ? res(`La lanterne éclaire le fond : ${n} malus s'évapore${n > 1 ? "nt" : ""}. (+10 PV)`, `The lantern lights the depths: ${n} bane${n > 1 ? "s" : ""} dissolve. (+10 HP)`)
+        : res("La lumière apaise tes blessures. (+10 PV)", "The light soothes your wounds. (+10 HP)")
+      break
+    }
     case "arcade_invaders:play":
     case "arcade_maze:play":
     case "arcade_bomber:play":

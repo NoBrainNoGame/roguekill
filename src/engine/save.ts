@@ -63,6 +63,7 @@ export function migrateHolder(h: { aspects: string[]; deck: object[]; relics: ob
       x.effect = { k: "block", n: 3 }
     }
     if (x.effect?.k === "gold" && (x.effect.n ?? 0) > 4) x.effect.n = 4
+    if (x.effect?.k === "moves" && (x.effect.n ?? 0) > 1) x.effect.n = 1
   }
 }
 

@@ -8,7 +8,7 @@ import { buzz } from "../engine/haptics"
 import { getLang, loc, t, type UiKey } from "../engine/i18n"
 import { Scene, press, triggerGlitch } from "../engine/pixi"
 import { G, W, exitQuickBattle, persist } from "../engine/services"
-import { computeMods } from "../game/mods"
+import { computeMods, countBanes } from "../game/mods"
 import { advance, rewardRelicTaken, takeRewardMutation,
   applyPick,
   buyShopItem,
@@ -312,7 +312,7 @@ export class DoorsScene extends MapScene {
     const reveal = (d: (typeof doors)[number]) => {
       const k = keyEventFor(d.type === "rift" ? "rift" : d.event, keys)
       if (!k) return null
-      const ev = generateEvent(new Rng(d.seed), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys, lucky: run.aspects.includes("chance"), greedy: run.aspects.includes("hunger") }, d.type === "rift", d.event)
+      const ev = generateEvent(new Rng(d.seed), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys, lucky: run.aspects.includes("chance"), greedy: run.aspects.includes("hunger"), banes: countBanes(run) }, d.type === "rift", d.event)
       const ch = ev.choices.find((x) => (x as { need?: string }).need === k)
       return { key: k, title: ev.title, choice: ch }
     }

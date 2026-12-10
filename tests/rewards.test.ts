@@ -24,10 +24,11 @@ describe("full deck replacement", () => {
   })
 })
 
-import { EVENT_TPLS } from "../src/gen/events"
+import { EVENT_TPLS, generateEvent } from "../src/gen/events"
 import { resolveEvent } from "../src/game/run"
 import { KEY_CHOICES, RIFT_EVENT } from "../src/gen/events"
 import { addKey, addRes, craft, inventory } from "../src/game/inventory"
+import { applyMutation, countBanes } from "../src/game/mods"
 
 describe("events", () => {
   it("every choice of every event resolves with a result", () => {
@@ -47,6 +48,35 @@ describe("events", () => {
           if (ch.id !== "leave") expect(out!.fr).not.toBe("Tu passes ton chemin.")
         }
       }
+  })
+
+  it("cleansing events remove pure banes first, cleanse mixed banes, and restore maxHp", () => {
+    const run = newRun(42, newMeta())
+    chooseHero(run, run.heroChoices![0])
+    const baseMaxHp = run.maxHp
+    run.gold = 100
+    run.corruption = 10
+    applyMutation(run, { uid: "b1", name: { fr: "Stigmate", en: "Stigma" }, boon: null, bane: { stat: "maxHp", n: -6 }, icon: 1 })
+    applyMutation(run, { uid: "m1", name: { fr: "Greffe", en: "Graft" }, boon: { stat: "attackBonus", n: 2 }, bane: { stat: "blockBonus", n: -1 }, icon: 2 })
+    expect(run.maxHp).toBe(baseMaxHp - 6)
+    expect(countBanes(run)).toBe(2)
+
+    // Spring wash removes the pure bane first and restores the lost maxHp
+    run.screen = "event"
+    run.event = generateEvent(new Rng(1), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, banes: countBanes(run) }, false, "spring")
+    expect(run.event.choices.find((c) => c.id === "wash")?.disabled).toBeFalsy()
+    resolveEvent(run, "wash")
+    expect(run.maxHp).toBe(baseMaxHp)
+    expect(run.mutations.some((m) => m.uid === "b1")).toBe(false)
+    expect(countBanes(run)).toBe(1)
+
+    // Surgeon operate strips the bane off the mixed mutation while preserving its boon
+    run.event = generateEvent(new Rng(2), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, banes: countBanes(run) }, false, "surgeon")
+    resolveEvent(run, "operate")
+    expect(countBanes(run)).toBe(0)
+    const kept = run.mutations.find((m) => m.uid === "m1")
+    expect(kept?.boon).toEqual({ stat: "attackBonus", n: 2 })
+    expect(kept?.bane).toBeNull()
   })
 })
 
