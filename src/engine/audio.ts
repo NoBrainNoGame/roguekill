@@ -97,6 +97,7 @@ class Synth {
   private doomTac = false
   private doomStep = 0
   private scaleIds: (string | null)[] = [null, null, null]
+  private paused = false
 
   unlock(): void {
     if (!this.ctx) {
@@ -133,7 +134,24 @@ class Synth {
         this.setCombat(true)
       }
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume()
+    if (!this.paused && this.ctx.state === "suspended") void this.ctx.resume()
+  }
+
+  setPaused(p: boolean): void {
+    if (this.paused === p) return
+    this.paused = p
+    const ctx = this.ctx
+    if (!ctx) return
+    if (p) {
+      if (ctx.state === "running") void ctx.suspend()
+    } else {
+      const now = ctx.currentTime
+      this.nextStep = now + 0.08
+      this.nextAmbBeat = now + 0.1
+      this.nextPad = Math.max(this.nextPad, now + 0.8)
+      this.nextBell = Math.max(this.nextBell, now + 0.6)
+      if (ctx.state === "suspended") void ctx.resume()
+    }
   }
 
   setEnabled(v: boolean): void {
@@ -689,7 +707,7 @@ class Synth {
 
   private schedule(): void {
     const ctx = this.ctx
-    if (!ctx || !this.beatBus || !this.droneBus) return
+    if (!ctx || !this.beatBus || !this.droneBus || this.paused) return
     if (!this.combat) {
       clearInterval(this.beatTimer)
       this.beatTimer = 0
@@ -1216,7 +1234,7 @@ class Synth {
 
   private ambientTick(): void {
     const ctx = this.ctx
-    if (!ctx || !this.ambBus) return
+    if (!ctx || !this.ambBus || this.paused) return
     const now = ctx.currentTime
     const root = this.root() * 4
     const A = this.actIdx()

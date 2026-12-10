@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.21.1",
+    "date": "2026-12-10",
+    "fr": [
+      "Le jeu et la musique se mettent désormais entièrement en pause lorsque l'onglet ou l'application passe en arrière-plan (plus de rafales de tirs au retour).",
+      "Écran titre revisité : plus d'ennemis qui rebouclent d'un bord à l'autre de l'écran, transformations moins fréquentes, boutons semi-transparents et signature « NoBrainNoGame » au-dessus du titre.",
+      "Toutes les minutes sur l'écran titre, un héros aléatoire débarque pour exterminer tous les ennemis à l'écran avant de repartir."
+    ],
+    "en": [
+      "The game loop and music now pause completely when the tab or mobile app goes to the background (no more burst of shots on return).",
+      "Refreshed title screen: more background enemies wrapping across screen edges, rarer morphing glitches, 50% transparent buttons and \"NoBrainNoGame\" above the title.",
+      "Every minute on the title screen, a random hero arrives to hunt down every enemy on screen before dashing away."
+    ]
+  },
+  {
     "version": "0.21.0",
     "date": "2026-12-08",
     "fr": [

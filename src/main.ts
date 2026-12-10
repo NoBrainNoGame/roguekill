@@ -59,7 +59,13 @@ async function boot(): Promise<void> {
   const runner = new Runner(sm)
   const proto = runner as unknown as { _onTick: () => void; _isRunning: boolean; _lastTimeStamp: number }
   const tick = proto._onTick.bind(runner)
+  let bgPaused = document.hidden
+  let loopStopped = false
   proto._onTick = () => {
+    if (bgPaused) {
+      loopStopped = true
+      return
+    }
     try {
       if (proto._isRunning && performance.now() <= proto._lastTimeStamp) {
         requestAnimationFrame(() => proto._onTick())
@@ -68,8 +74,33 @@ async function boot(): Promise<void> {
       tick()
     } catch (err) {
       console.error("tick failed", err)
-      if (proto._isRunning) requestAnimationFrame(() => proto._onTick())
+      if (proto._isRunning && !bgPaused) requestAnimationFrame(() => proto._onTick())
+      else loopStopped = true
     }
+  }
+  const setBgPaused = (paused: boolean) => {
+    if (bgPaused === paused) return
+    bgPaused = paused
+    audio.setPaused(paused)
+    if (paused) {
+      G.app.ticker.stop()
+    } else {
+      proto._lastTimeStamp = performance.now()
+      G.app.ticker.start()
+      if (loopStopped && proto._isRunning) {
+        loopStopped = false
+        requestAnimationFrame(() => proto._onTick())
+      }
+    }
+  }
+  document.addEventListener("visibilitychange", () => setBgPaused(document.hidden))
+  window.addEventListener("pagehide", () => setBgPaused(true))
+  window.addEventListener("pageshow", () => setBgPaused(document.hidden))
+  document.addEventListener("freeze", () => setBgPaused(true))
+  document.addEventListener("resume", () => setBgPaused(document.hidden))
+  if (bgPaused) {
+    audio.setPaused(true)
+    G.app.ticker.stop()
   }
   runner.start()
   void screenFor

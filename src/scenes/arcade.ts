@@ -1103,7 +1103,8 @@ export class ArcadeScene extends Scene {
   protected _onTick(): void {
     super._onTick()
     const now = performance.now()
-    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000))
+    const gap = now - this.last
+    const dt = gap > 250 ? 0 : Math.min(0.05, Math.max(0, gap / 1000))
     this.last = now
     for (const p of [...this.parts]) {
       p.life -= dt

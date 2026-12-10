@@ -49,9 +49,18 @@ export function box(w: number, h: number, o: { fill?: number; border?: number; t
   const g = new Graphics()
   const b = o.thick ?? 2
   const border = o.border ?? PAPER
-  g.rect(b, 0, w - 2 * b, h).fill({ color: border })
-  g.rect(0, b, w, h - 2 * b).fill({ color: border })
-  g.rect(b, b, w - 2 * b, h - 2 * b).fill({ color: o.fill ?? INK, alpha: o.alpha ?? 1 })
+  const alpha = o.alpha ?? 1
+  if (alpha >= 1) {
+    g.rect(b, 0, w - 2 * b, h).fill({ color: border })
+    g.rect(0, b, w, h - 2 * b).fill({ color: border })
+    g.rect(b, b, w - 2 * b, h - 2 * b).fill({ color: o.fill ?? INK })
+  } else {
+    g.rect(b, 0, w - 2 * b, b).fill({ color: border })
+    g.rect(b, h - b, w - 2 * b, b).fill({ color: border })
+    g.rect(0, b, b, h - 2 * b).fill({ color: border })
+    g.rect(w - b, b, b, h - 2 * b).fill({ color: border })
+    g.rect(b, b, w - 2 * b, h - 2 * b).fill({ color: o.fill ?? INK, alpha })
+  }
   return g
 }
 
@@ -74,12 +83,13 @@ export interface ButtonOpts {
   long?: () => void
   icon?: string
   allowWhenLocked?: boolean
+  bgAlpha?: number
 }
 
 export function button(label: string, w: number, h: number, onTap: () => void, o: ButtonOpts = {}): Container {
   const c = new Container()
   const color = o.disabled ? SHADOW : o.accent ? palette.accent : PAPER
-  const bg = box(w, h, { border: color, fill: o.accent && !o.disabled ? palette.accentDim : INK })
+  const bg = box(w, h, { border: color, fill: o.accent && !o.disabled ? palette.accentDim : INK, alpha: o.bgAlpha })
   c.addChild(bg)
   const pad = o.icon ? 26 : 0
   const label1 = txt(label, { size: o.size ?? 20, color: o.disabled ? SHADOW : o.accent ? PAPER : PAPER, ax: 0.5, ay: 0.5, align: "center", wrap: w - 12 - pad })

@@ -47,8 +47,30 @@ interface Shot {
   g: Graphics
   vx: number
   vy: number
-  owner: Drifter
+  owner: Drifter | HeroHunter
   fg: boolean
+  fromHero?: boolean
+}
+
+interface HeroHunter {
+  s: Sprite
+  vx: number
+  vy: number
+  speed: number
+  head: number
+  cruise: number
+  target: number
+  mode: "cruise" | "turn" | "dash" | "stop" | "aim"
+  modeUntil: number
+  sx: number
+  targetEnemy: Drifter | null
+  fireReadyAt: number
+  aimShotAt: number
+  leaving: boolean
+  leavePauseUntil: number
+  leaveAngle: number
+  dodgeUntil: number
+  dodgeAngle: number
 }
 
 interface Boom {
@@ -92,14 +114,22 @@ function rollSpec(rng: Rng): Drifter["spec"] {
   return { sprite: Math.floor(rng.next() * 2 ** 31), body: rng.int(0, 8), tier, behaviors, traits }
 }
 
+const BG_DRIFTERS = 14
+const HERO_INTERVAL_MS = 60_000
+
 export class TitleScene extends Scene {
   private armed = false
   private drifters: Drifter[] = []
   private shots: Shot[] = []
   private booms: Boom[] = []
+  private hero: HeroHunter | null = null
   private back!: Container
   private front!: Container
   private lastTick = 0
+  private simMs = 0
+  private nextHeroAt = HERO_INTERVAL_MS
+  private nextRefillAt = 0
+  private nextFgAt = 16_000
   private focus = 0
   private bgBlur = new BlurFilter({ strength: 0, quality: 3 })
   private fgBlur = new BlurFilter({ strength: 2, quality: 3 })
@@ -124,7 +154,13 @@ export class TitleScene extends Scene {
     this.drifters = []
     this.shots = []
     this.booms = []
-    for (let i = 0; i < 7; i++) this.spawnDrifter(false, true)
+    this.hero = null
+    this.lastTick = 0
+    this.simMs = 0
+    this.nextHeroAt = HERO_INTERVAL_MS
+    this.nextRefillAt = 0
+    this.nextFgAt = this.driftRng.int(12_000, 24_000)
+    for (let i = 0; i < BG_DRIFTERS; i++) this.spawnDrifter(false, true)
     const fadeH = 110
     const fadeG = new Graphics()
     for (let i = 0; i < fadeH; i += 2) {
@@ -135,6 +171,9 @@ export class TitleScene extends Scene {
     scene.addChild(fadeG)
     const ui = new Container()
     scene.addChild(ui)
+    const studio = txt("NoBrainNoGame", { size: 13, ax: 0.5, color: 0x9a968c })
+    studio.position.set(W / 2, G.H * 0.2 - 18)
+    ui.addChild(studio)
     const shadow = txt("ROGUEKILL", { size: 40, title: true, ax: 0.5, color: palette.accent })
     shadow.position.set(W / 2 + 3, G.H * 0.2 + 3)
     ui.addChild(shadow)
@@ -146,7 +185,7 @@ export class TitleScene extends Scene {
     ui.addChild(sub)
     let y = G.H * 0.46
     const add = (label: string, fn: () => void, accent = false, sub2?: string, icon?: string) => {
-      const b = button(label, 250, sub2 ? 54 : 46, fn, { accent, sub: sub2, icon })
+      const b = button(label, 250, sub2 ? 54 : 46, fn, { accent, sub: sub2, icon, bgAlpha: 0.5 })
       b.position.set(W / 2 - 125, y)
       ui.addChild(b)
       y += sub2 ? 64 : 56
@@ -172,9 +211,6 @@ export class TitleScene extends Scene {
     const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 16, ax: 0.5, color: 0x77746c })
     foot.position.set(W / 2, G.H - 28)
     ui.addChild(foot)
-    const studio = txt(getLang() === "fr" ? "un jeu NoBrainNoGame" : "a NoBrainNoGame game", { size: 14, ax: 0.5, color: 0x77746c })
-    studio.position.set(W / 2, G.H - 48)
-    ui.addChild(studio)
     this.front = new Container()
     this.front.eventMode = "none"
     this.front.filters = [this.fgBlur, this.fgSolid]
@@ -232,17 +268,105 @@ export class TitleScene extends Scene {
     s.rotation = Math.atan2(vy, vx) + Math.PI / 2
     ;(fg ? this.front : this.back).addChild(s)
     const cruise = Math.hypot(vx, vy)
-    this.drifters.push({ s, vx, vy, spin: 0, turn: 0, speed: cruise, head: Math.atan2(vy, vx), cruise, target: cruise, mode: "cruise", modeUntil: performance.now() + rng.int(1200, 3500), sx, base, shade, dieAt: performance.now() + (fg ? 14000 : 70000), fg, spec, glitchUntil: 0, nextGlitch: performance.now() + rng.int(800, 4000) })
+    this.drifters.push({
+      s,
+      vx,
+      vy,
+      spin: 0,
+      turn: 0,
+      speed: cruise,
+      head: Math.atan2(vy, vx),
+      cruise,
+      target: cruise,
+      mode: "cruise",
+      modeUntil: this.simMs + rng.int(1200, 3500),
+      sx,
+      base,
+      shade,
+      dieAt: fg ? this.simMs + 14000 : Infinity,
+      fg,
+      spec,
+      glitchUntil: 0,
+      nextGlitch: this.simMs + rng.int(fg ? 3000 : 6000, fg ? 7000 : 16000),
+    })
+  }
+
+  private spawnHero(): void {
+    const rng = this.driftRng
+    const aspects = rng.sample([...ALL_ASPECTS], 2)
+    const spriteSeed = Math.floor(rng.next() * 2 ** 31)
+    const sx = 3.2
+    const s = sprite(heroTexture(spriteSeed, aspects), sx)
+    s.anchor.set(0.5)
+    s.eventMode = "none"
+    s.tint = 0xffffff
+    const m = 42
+    const side = rng.int(0, 3)
+    const edges: [number, number][] = [
+      [-m, rng.float(G.H * 0.15, G.H * 0.85)],
+      [W + m, rng.float(G.H * 0.15, G.H * 0.85)],
+      [rng.float(W * 0.15, W * 0.85), -m],
+      [rng.float(W * 0.15, W * 0.85), G.H + m],
+    ]
+    const start = edges[side]
+    s.position.set(start[0], start[1])
+    const head = Math.atan2(G.H * 0.5 - start[1], W * 0.5 - start[0])
+    const cruise = 64
+    s.rotation = head + Math.PI / 2
+    this.back.addChild(s)
+    this.hero = {
+      s,
+      vx: Math.cos(head) * cruise,
+      vy: Math.sin(head) * cruise,
+      speed: cruise * 1.4,
+      head,
+      cruise,
+      target: cruise * 1.6,
+      mode: "dash",
+      modeUntil: this.simMs + 450,
+      sx,
+      targetEnemy: null,
+      fireReadyAt: this.simMs + 350,
+      aimShotAt: 0,
+      leaving: false,
+      leavePauseUntil: 0,
+      leaveAngle: head,
+      dodgeUntil: 0,
+      dodgeAngle: head,
+    }
   }
 
   protected _onTick(): void {
     super._onTick()
-    const now = performance.now()
-    const dt = Math.min(0.05, this.lastTick ? (now - this.lastTick) / 1000 : 0)
-    this.lastTick = now
+    const rawNow = performance.now()
+    const rawGap = this.lastTick ? rawNow - this.lastTick : 0
+    this.lastTick = rawNow
+    // Ignore large gaps after background pause so timers never burst
+    const dt = rawGap > 250 ? 0 : Math.min(0.05, Math.max(0, rawGap / 1000))
+    this.simMs += dt * 1000
+    const now = this.simMs
     const rng = this.driftRng
     const m = 90
     const pad = 48
+
+    // Spawn a random hero hunter every 60s of active title screen time
+    if (!this.hero && now >= this.nextHeroAt && this.drifters.some((d) => !d.fg && !d.s.destroyed)) {
+      this.spawnHero()
+    }
+
+    // Gradual repopulation & occasional foreground flyby when no hero is active
+    if (!this.hero) {
+      const bgCount = this.drifters.filter((d) => !d.fg && !d.s.destroyed).length
+      if (bgCount < BG_DRIFTERS && now >= this.nextRefillAt) {
+        this.spawnDrifter(false, false)
+        this.nextRefillAt = now + 280
+      }
+      if (now >= this.nextFgAt && !this.drifters.some((d) => d.fg)) {
+        this.spawnDrifter(true, false)
+        this.nextFgAt = now + rng.int(16_000, 28_000)
+      }
+    }
+
     const over = this.drifters.some((d) => d.fg && !d.s.destroyed && d.s.x > pad && d.s.x < W - pad && d.s.y > pad && d.s.y < G.H - pad)
     this.focus = Math.max(0, Math.min(1, this.focus + (over ? 4 : -3) * dt))
     this.fgBlur.strength = 2 * (1 - this.focus)
@@ -252,17 +376,28 @@ export class TitleScene extends Scene {
     this.fgSolid.matrix = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, k, 0]
     this.bgBlur.strength = 4 * this.focus
     this.bgBlur.enabled = this.focus > 0.02
+
     for (const sh of [...this.shots]) {
       sh.g.x += sh.vx * dt
       sh.g.y += sh.vy * dt
       let hit: Drifter | undefined
       if (!sh.g.destroyed) {
+        // Enemy shots approaching the hero are deflected cleanly
+        if (!sh.fromHero && !sh.fg && this.hero && !this.hero.s.destroyed) {
+          const hd = Math.hypot(sh.g.x - this.hero.s.x, sh.g.y - this.hero.s.y)
+          if (hd < 15) {
+            this.spark(sh.g.x, sh.g.y)
+            sh.g.destroy()
+            this.shots.splice(this.shots.indexOf(sh), 1)
+            continue
+          }
+        }
         hit = this.drifters.find(
           (d) =>
             d !== sh.owner &&
             d.fg === sh.fg &&
             !d.s.destroyed &&
-            Math.hypot(sh.g.x - d.s.x, sh.g.y - d.s.y) < Math.max(d.s.texture.width, d.s.texture.height) * d.sx * 0.45,
+            Math.hypot(sh.g.x - d.s.x, sh.g.y - d.s.y) < Math.max(d.s.texture.width, d.s.texture.height) * d.sx * (sh.fromHero ? 0.55 : 0.45),
         )
       }
       if (hit) {
@@ -274,6 +409,7 @@ export class TitleScene extends Scene {
         this.shots.splice(this.shots.indexOf(sh), 1)
       }
     }
+
     for (const b of [...this.booms]) {
       b.life += dt
       const p = b.life / b.max
@@ -291,6 +427,7 @@ export class TitleScene extends Scene {
         b.g.alpha = 1 - p
       }
     }
+
     for (const d of [...this.drifters]) {
       if (d.s.destroyed) continue
       this.steer(d, now, dt)
@@ -298,9 +435,9 @@ export class TitleScene extends Scene {
       d.s.y += d.vy * dt
       const glitching = now < d.glitchUntil
       if (now > d.nextGlitch) {
-        d.glitchUntil = now + rng.int(80, 260)
-        d.nextGlitch = now + rng.int(d.fg ? 400 : 1500, d.fg ? 1200 : 5000)
-        if (rng.chance(0.45)) {
+        d.glitchUntil = now + rng.int(80, 220)
+        d.nextGlitch = now + rng.int(d.fg ? 3500 : 9000, d.fg ? 8000 : 22000)
+        if (rng.chance(0.15)) {
           d.spec = rollSpec(rng)
           d.s.texture = speciesTexture(d.spec)
         }
@@ -310,22 +447,239 @@ export class TitleScene extends Scene {
         d.s.skew.x = rng.float(-0.4, 0.4)
         d.s.alpha = rng.chance(0.3) ? d.base * 0.3 : d.base
         d.s.x += rng.int(-3, 3)
-        if (rng.chance(0.25)) d.s.texture = speciesTexture(rollSpec(rng))
+        if (rng.chance(0.08)) d.s.texture = speciesTexture(rollSpec(rng))
       } else {
         d.s.tint = d.shade
         d.s.skew.x = 0
         d.s.alpha = d.base
         if (d.s.texture !== speciesTexture(d.spec)) d.s.texture = speciesTexture(d.spec)
       }
-      const dying = now > d.dieAt
-      if (dying) d.s.alpha = Math.max(0, d.base * (1 - (now - d.dieAt) / 1200))
-      if (d.s.x < -m || d.s.x > W + m || d.s.y < -m || d.s.y > G.H + m || (dying && now - d.dieAt > 1200)) {
-        d.s.destroy()
-        this.drifters.splice(this.drifters.indexOf(d), 1)
-        const hasFg = this.drifters.some((x) => x.fg)
-
-        this.spawnDrifter(!d.fg && !hasFg && rng.chance(0.08))
+      if (!d.fg) {
+        // Background enemies wrap seamlessly to the opposite screen edge
+        const wm = Math.max(20, Math.max(d.s.texture.width, d.s.texture.height) * d.sx * 0.55)
+        if (d.s.x < -wm) d.s.x = W + wm
+        else if (d.s.x > W + wm) d.s.x = -wm
+        if (d.s.y < -wm) d.s.y = G.H + wm
+        else if (d.s.y > G.H + wm) d.s.y = -wm
+      } else {
+        const dying = now > d.dieAt
+        if (dying) d.s.alpha = Math.max(0, d.base * (1 - (now - d.dieAt) / 1200))
+        if (d.s.x < -m || d.s.x > W + m || d.s.y < -m || d.s.y > G.H + m || (dying && now - d.dieAt > 1200)) {
+          d.s.destroy()
+          this.drifters.splice(this.drifters.indexOf(d), 1)
+          this.nextFgAt = now + rng.int(16_000, 28_000)
+        }
       }
+    }
+
+    if (this.hero) this.tickHero(this.hero, now, dt)
+  }
+
+  private tickHero(h: HeroHunter, now: number, dt: number): void {
+    if (h.s.destroyed) {
+      this.hero = null
+      return
+    }
+    const SHOT_V = 290
+    const angleDiff = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+    const bgFoes = this.drifters.filter((d) => !d.fg && !d.s.destroyed)
+
+    // 1. Check if screen is completely cleaned -> brief pause then dash offscreen
+    if (bgFoes.length === 0) {
+      if (!h.leaving) {
+        if (!h.leavePauseUntil) {
+          h.leavePauseUntil = now + 450
+          h.mode = "stop"
+          h.target = 0
+        }
+        if (now >= h.leavePauseUntil) {
+          h.leaving = true
+          h.mode = "dash"
+          h.target = h.cruise * 2.4
+          // Head toward nearest edge to exit cleanly
+          const dists: [number, number][] = [
+            [h.s.x, Math.PI],
+            [W - h.s.x, 0],
+            [h.s.y, -Math.PI / 2],
+            [G.H - h.s.y, Math.PI / 2],
+          ]
+          dists.sort((a, b) => a[0] - b[0])
+          h.leaveAngle = dists[0][1]
+        }
+      }
+    } else {
+      h.leaving = false
+      h.leavePauseUntil = 0
+    }
+
+    // 2. Smart AI steering using the exact same cruise/turn/dash/stop/aim physics
+    let wantHead = h.head
+    let turnRate = 6.2
+
+    if (h.leaving) {
+      wantHead = h.leaveAngle
+      h.mode = "dash"
+      h.target = h.cruise * 2.4
+    } else {
+      // Lock onto one enemy at a time until destroyed, then pick the nearest survivor
+      if (!h.targetEnemy || h.targetEnemy.s.destroyed || !bgFoes.includes(h.targetEnemy)) {
+        let best: Drifter | null = null
+        let bestD = Infinity
+        for (const f of bgFoes) {
+          const d = Math.hypot(f.s.x - h.s.x, f.s.y - h.s.y)
+          if (d < bestD) {
+            bestD = d
+            best = f
+          }
+        }
+        h.targetEnemy = best
+        if (h.mode === "aim") h.mode = "cruise"
+      }
+
+      // Check incoming enemy shots to dodge smoothly
+      if (now >= h.dodgeUntil && h.mode !== "aim") {
+        for (const sh of this.shots) {
+          if (sh.fromHero || sh.fg || sh.g.destroyed) continue
+          const rx = h.s.x - sh.g.x
+          const ry = h.s.y - sh.g.y
+          const v2 = sh.vx * sh.vx + sh.vy * sh.vy
+          if (v2 < 1) continue
+          const tClosest = (rx * sh.vx + ry * sh.vy) / v2
+          if (tClosest > 0 && tClosest < 0.55) {
+            const cx = sh.g.x + sh.vx * tClosest - h.s.x
+            const cy = sh.g.y + sh.vy * tClosest - h.s.y
+            if (Math.hypot(cx, cy) < 24) {
+              const shotAng = Math.atan2(sh.vy, sh.vx)
+              const cross = sh.vx * ry - sh.vy * rx
+              h.dodgeAngle = shotAng + (cross >= 0 ? Math.PI / 2 : -Math.PI / 2)
+              h.dodgeUntil = now + 260
+              h.mode = "dash"
+              h.target = h.cruise * 2.2
+              break
+            }
+          }
+        }
+      }
+
+      const tgt = h.targetEnemy
+      if (now < h.dodgeUntil) {
+        wantHead = h.dodgeAngle
+        turnRate = 9
+        h.mode = "dash"
+        h.target = h.cruise * 2.2
+      } else if (tgt) {
+        // Two-pass predictive lead calculation so shots hit moving enemies dead-center
+        const dx0 = tgt.s.x - h.s.x
+        const dy0 = tgt.s.y - h.s.y
+        const dist0 = Math.hypot(dx0, dy0)
+        const t1 = Math.min(0.65, dist0 / SHOT_V)
+        const px1 = tgt.s.x + tgt.vx * t1
+        const py1 = tgt.s.y + tgt.vy * t1
+        const t2 = Math.min(0.65, Math.hypot(px1 - h.s.x, py1 - h.s.y) / SHOT_V)
+        const predX = tgt.s.x + tgt.vx * t2
+        const predY = tgt.s.y + tgt.vy * t2
+        const interceptAng = Math.atan2(predY - h.s.y, predX - h.s.x)
+        const tgtOnScreen = tgt.s.x > -6 && tgt.s.x < W + 6 && tgt.s.y > -6 && tgt.s.y < G.H + 6
+        const heroOnScreen = h.s.x > 16 && h.s.x < W - 16 && h.s.y > 16 && h.s.y < G.H - 16
+
+        if (h.mode === "aim") {
+          wantHead = interceptAng
+          turnRate = 11
+          h.target = h.cruise * 0.2
+          if (now >= h.aimShotAt) {
+            // Snap cleanly to intercept angle on fire frame
+            h.head = interceptAng
+            this.fireHero(h)
+            h.fireReadyAt = now + 310
+            h.mode = "dash"
+            h.target = h.cruise * 1.9
+            h.modeUntil = now + 240
+          }
+        } else if (heroOnScreen && tgtOnScreen && dist0 < 185 && now >= h.fireReadyAt) {
+          wantHead = interceptAng
+          turnRate = 10
+          h.mode = dist0 < 55 ? "stop" : "turn"
+          h.target = dist0 < 55 ? 0 : h.cruise * 0.65
+          if (Math.abs(angleDiff(h.head, interceptAng)) < 0.14) {
+            h.mode = "aim"
+            h.target = h.cruise * 0.2
+            h.aimShotAt = now + 150
+          }
+        } else {
+          wantHead = Math.atan2(dy0, dx0)
+          turnRate = 7.5
+          if (dist0 > 135 || !heroOnScreen) {
+            h.mode = "dash"
+            h.target = h.cruise * 2.15
+          } else {
+            h.mode = "cruise"
+            h.target = h.cruise * 1.15
+          }
+        }
+      }
+    }
+
+    // 3. Apply identical acceleration, steering, rotation, and squash-and-stretch as Drifter
+    const acc = h.target > h.speed ? h.cruise * 3.2 : h.cruise * 3.8
+    h.speed += Math.sign(h.target - h.speed) * Math.min(Math.abs(h.target - h.speed), acc * dt)
+    const hd = angleDiff(h.head, wantHead)
+    h.head += Math.sign(hd) * Math.min(Math.abs(hd), turnRate * dt)
+    h.vx = Math.cos(h.head) * h.speed
+    h.vy = Math.sin(h.head) * h.speed
+    h.s.x += h.vx * dt
+    h.s.y += h.vy * dt
+
+    // Keep hero gracefully inside the screen while hunting
+    if (!h.leaving && h.s.x > -30 && h.s.x < W + 30 && h.s.y > -30 && h.s.y < G.H + 30) {
+      if (h.s.x < 18 && h.vx < 0) h.s.x = 18
+      else if (h.s.x > W - 18 && h.vx > 0) h.s.x = W - 18
+      if (h.s.y < 18 && h.vy < 0) h.s.y = 18
+      else if (h.s.y > G.H - 18 && h.vy > 0) h.s.y = G.H - 18
+    }
+
+    const aiming = h.mode === "aim" ? Math.sin(now / 26) * 0.05 : 0
+    const wantRot = h.head + Math.PI / 2 + aiming
+    const rDiff = angleDiff(h.s.rotation, wantRot)
+    h.s.rotation += rDiff * Math.min(1, dt * 11)
+    const stretch = h.mode === "dash" ? 1.14 : h.mode === "stop" || h.mode === "aim" ? 0.94 : 1
+    h.s.scale.set(h.sx / Math.sqrt(stretch), h.sx * stretch)
+
+    // 4. Clean up after exiting the screen
+    const exitM = 60
+    if (h.leaving && (h.s.x < -exitM || h.s.x > W + exitM || h.s.y < -exitM || h.s.y > G.H + exitM)) {
+      h.s.destroy()
+      this.hero = null
+      this.nextHeroAt = now + HERO_INTERVAL_MS
+      this.nextRefillAt = now + 600
+      this.nextFgAt = now + this.driftRng.int(14_000, 24_000)
+    }
+  }
+
+  private fireHero(h: HeroHunter): void {
+    const ang = h.head
+    const len = 14
+    const g = new Graphics()
+    g.moveTo(0, 0).lineTo(len, 0).stroke({ color: palette.accent, width: 3 })
+    g.moveTo(2, 0).lineTo(len - 2, 0).stroke({ color: PAPER, width: 1.5 })
+    g.rotation = ang
+    const off = h.s.texture.height * h.sx * 0.5
+    g.position.set(h.s.x + Math.cos(ang) * off, h.s.y + Math.sin(ang) * off)
+    this.back.addChild(g)
+    const v = 290
+    this.shots.push({ g, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, owner: h, fg: false, fromHero: true })
+    h.speed = -h.cruise * 0.35
+    h.target = h.cruise
+  }
+
+  private spark(x: number, y: number): void {
+    const rng = this.driftRng
+    for (let i = 0; i < 5; i++) {
+      const a = rng.float(0, Math.PI * 2)
+      const sp = rng.float(40, 110)
+      const g = new Graphics().rect(-1.5, -1.5, 3, 3).fill(PAPER)
+      g.position.set(x, y)
+      this.back.addChild(g)
+      this.booms.push({ g, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: 0.24 })
     }
   }
 
@@ -413,8 +767,10 @@ export class TitleScene extends Scene {
     }
     d.s.destroy()
     this.drifters.splice(this.drifters.indexOf(d), 1)
-    const hasFg = this.drifters.some((x) => x.fg)
-    this.spawnDrifter(!d.fg && !hasFg && rng.chance(0.08))
+    if (!this.hero) {
+      const hasFg = this.drifters.some((x) => x.fg)
+      this.spawnDrifter(!d.fg && !hasFg && rng.chance(0.08))
+    }
   }
 
   private startRun(seed: number, legacy?: Legacy): void {
