@@ -49,6 +49,7 @@ interface Shot {
   vy: number
   owner: Drifter | HeroHunter
   fg: boolean
+  depth: number
   fromHero?: boolean
 }
 
@@ -62,6 +63,7 @@ interface HeroHunter {
   target: number
   mode: "cruise" | "turn" | "dash" | "stop" | "aim"
   modeUntil: number
+  depth: number
   sx: number
   targetEnemy: Drifter | null
   fireReadyAt: number
@@ -71,6 +73,13 @@ interface HeroHunter {
   leaveAngle: number
   dodgeUntil: number
   dodgeAngle: number
+}
+
+interface StarLayer {
+  a: Graphics
+  b: Graphics
+  y: number
+  speed: number
 }
 
 interface Boom {
@@ -95,6 +104,7 @@ interface Drifter {
   mode: "cruise" | "dash" | "turn" | "stop" | "aim"
   modeUntil: number
   sx: number
+  depth: number
   base: number
   shade: number
   dieAt: number
@@ -116,12 +126,14 @@ function rollSpec(rng: Rng): Drifter["spec"] {
 
 const BG_DRIFTERS = 14
 const HERO_INTERVAL_MS = 60_000
+const DEPTH_HIT_TOL = 0.14
 
 export class TitleScene extends Scene {
   private armed = false
   private drifters: Drifter[] = []
   private shots: Shot[] = []
   private booms: Boom[] = []
+  private starLayers: StarLayer[] = []
   private hero: HeroHunter | null = null
   private back!: Container
   private front!: Container
@@ -148,8 +160,9 @@ export class TitleScene extends Scene {
     this.bgBlur.enabled = false
     this.focus = 0
     this.root.addChild(scene)
-    starfield(scene, 70)
+    this.buildParallaxStars(scene)
     this.back = new Container()
+    this.back.sortableChildren = true
     scene.addChild(this.back)
     this.drifters = []
     this.shots = []
@@ -217,6 +230,36 @@ export class TitleScene extends Scene {
     this.root.addChild(this.front)
   }
 
+  private buildParallaxStars(root: Container): void {
+    this.starLayers = []
+    const specs = [
+      { n: 34, speed: 1.6, alpha: 0.42, size: 1.5, accentEvery: 15 },
+      { n: 24, speed: 3.8, alpha: 0.7, size: 2, accentEvery: 9 },
+      { n: 16, speed: 7.2, alpha: 1, size: 2, accentEvery: 6 },
+    ]
+    for (const sp of specs) {
+      const pts: { x: number; y: number; color: number }[] = []
+      for (let i = 0; i < sp.n; i++) {
+        pts.push({
+          x: Math.floor(Math.random() * W),
+          y: Math.floor(Math.random() * G.H),
+          color: i % sp.accentEvery === 0 ? palette.accent : SHADOW,
+        })
+      }
+      const makeTile = () => {
+        const g = new Graphics()
+        for (const p of pts) g.rect(p.x, p.y, sp.size, sp.size).fill({ color: p.color, alpha: sp.alpha })
+        g.eventMode = "none"
+        return g
+      }
+      const a = makeTile()
+      const b = makeTile()
+      b.y = -G.H
+      root.addChild(a, b)
+      this.starLayers.push({ a, b, y: 0, speed: sp.speed })
+    }
+  }
+
   private spawnDrifter(fg: boolean, anywhere = false): void {
     const rng = this.driftRng
     const spec = rollSpec(rng)
@@ -266,6 +309,7 @@ export class TitleScene extends Scene {
     s.tint = shade
     const sx = Math.abs(s.scale.x)
     s.rotation = Math.atan2(vy, vx) + Math.PI / 2
+    s.zIndex = Math.round(depth * 1000)
     ;(fg ? this.front : this.back).addChild(s)
     const cruise = Math.hypot(vx, vy)
     this.drifters.push({
@@ -281,6 +325,7 @@ export class TitleScene extends Scene {
       mode: "cruise",
       modeUntil: this.simMs + rng.int(1200, 3500),
       sx,
+      depth,
       base,
       shade,
       dieAt: fg ? this.simMs + 14000 : Infinity,
@@ -295,11 +340,14 @@ export class TitleScene extends Scene {
     const rng = this.driftRng
     const aspects = rng.sample([...ALL_ASPECTS], 2)
     const spriteSeed = Math.floor(rng.next() * 2 ** 31)
-    const sx = 3.2
+    const depth = 0.5
+    const sx = 1.5 + depth * 2.5
     const s = sprite(heroTexture(spriteSeed, aspects), sx)
     s.anchor.set(0.5)
     s.eventMode = "none"
-    s.tint = 0xffffff
+    const v = Math.round(115 + depth * 140)
+    s.tint = (v << 16) | (v << 8) | v
+    s.zIndex = Math.round(depth * 1000)
     const m = 42
     const side = rng.int(0, 3)
     const edges: [number, number][] = [
@@ -311,19 +359,20 @@ export class TitleScene extends Scene {
     const start = edges[side]
     s.position.set(start[0], start[1])
     const head = Math.atan2(G.H * 0.5 - start[1], W * 0.5 - start[0])
-    const cruise = 64
+    const cruise = 60
     s.rotation = head + Math.PI / 2
     this.back.addChild(s)
     this.hero = {
       s,
       vx: Math.cos(head) * cruise,
       vy: Math.sin(head) * cruise,
-      speed: cruise * 1.4,
+      speed: cruise * 1.3,
       head,
       cruise,
-      target: cruise * 1.6,
-      mode: "dash",
+      target: cruise * 1.3,
+      mode: "cruise",
       modeUntil: this.simMs + 450,
+      depth,
       sx,
       targetEnemy: null,
       fireReadyAt: this.simMs + 350,
@@ -348,6 +397,13 @@ export class TitleScene extends Scene {
     const rng = this.driftRng
     const m = 90
     const pad = 48
+
+    // Very slow parallax starfield drift
+    for (const l of this.starLayers) {
+      l.y = (l.y + l.speed * dt) % G.H
+      l.a.y = l.y
+      l.b.y = l.y - G.H
+    }
 
     // Spawn a random hero hunter every 60s of active title screen time
     if (!this.hero && now >= this.nextHeroAt && this.drifters.some((d) => !d.fg && !d.s.destroyed)) {
@@ -382,11 +438,11 @@ export class TitleScene extends Scene {
       sh.g.y += sh.vy * dt
       let hit: Drifter | undefined
       if (!sh.g.destroyed) {
-        // Enemy shots approaching the hero are deflected cleanly
-        if (!sh.fromHero && !sh.fg && this.hero && !this.hero.s.destroyed) {
+        // Enemy shots on the same depth plane approaching the hero are deflected cleanly
+        if (!sh.fromHero && !sh.fg && this.hero && !this.hero.s.destroyed && Math.abs(sh.depth - this.hero.depth) < DEPTH_HIT_TOL) {
           const hd = Math.hypot(sh.g.x - this.hero.s.x, sh.g.y - this.hero.s.y)
           if (hd < 15) {
-            this.spark(sh.g.x, sh.g.y)
+            this.spark(sh.g.x, sh.g.y, this.hero.depth)
             sh.g.destroy()
             this.shots.splice(this.shots.indexOf(sh), 1)
             continue
@@ -397,6 +453,7 @@ export class TitleScene extends Scene {
             d !== sh.owner &&
             d.fg === sh.fg &&
             !d.s.destroyed &&
+            (d.fg || Math.abs(sh.depth - d.depth) < DEPTH_HIT_TOL) &&
             Math.hypot(sh.g.x - d.s.x, sh.g.y - d.s.y) < Math.max(d.s.texture.width, d.s.texture.height) * d.sx * (sh.fromHero ? 0.55 : 0.45),
         )
       }
@@ -512,34 +569,40 @@ export class TitleScene extends Scene {
       h.leavePauseUntil = 0
     }
 
-    // 2. Smart AI steering using the exact same cruise/turn/dash/stop/aim physics
+    // 2. Smart AI steering: calm tactical range control + 3D depth matching
     let wantHead = h.head
-    let turnRate = 6.2
+    let wantDepth = h.depth
+    let turnRate = 7.5
+    const MAX_RANGE = 210
+    const STOP_RANGE = 150
+    const DEPTH_SPEED = 0.75
 
     if (h.leaving) {
       wantHead = h.leaveAngle
+      wantDepth = 0.65
       h.mode = "dash"
       h.target = h.cruise * 2.4
     } else {
-      // Lock onto one enemy at a time until destroyed, then pick the nearest survivor
+      // Lock onto one enemy at a time until destroyed, preferring nearest in 3D (2D + depth)
       if (!h.targetEnemy || h.targetEnemy.s.destroyed || !bgFoes.includes(h.targetEnemy)) {
         let best: Drifter | null = null
         let bestD = Infinity
         for (const f of bgFoes) {
-          const d = Math.hypot(f.s.x - h.s.x, f.s.y - h.s.y)
+          const d = Math.hypot(f.s.x - h.s.x, f.s.y - h.s.y, (f.depth - h.depth) * 190)
           if (d < bestD) {
             bestD = d
             best = f
           }
         }
         h.targetEnemy = best
-        if (h.mode === "aim") h.mode = "cruise"
+        if (h.mode === "aim") h.mode = "stop"
       }
 
-      // Check incoming enemy shots to dodge smoothly
+      // Only dodge enemy shots that are on the same depth plane
       if (now >= h.dodgeUntil && h.mode !== "aim") {
         for (const sh of this.shots) {
           if (sh.fromHero || sh.fg || sh.g.destroyed) continue
+          if (Math.abs(sh.depth - h.depth) >= DEPTH_HIT_TOL) continue
           const rx = h.s.x - sh.g.x
           const ry = h.s.y - sh.g.y
           const v2 = sh.vx * sh.vx + sh.vy * sh.vy
@@ -548,13 +611,13 @@ export class TitleScene extends Scene {
           if (tClosest > 0 && tClosest < 0.55) {
             const cx = sh.g.x + sh.vx * tClosest - h.s.x
             const cy = sh.g.y + sh.vy * tClosest - h.s.y
-            if (Math.hypot(cx, cy) < 24) {
+            if (Math.hypot(cx, cy) < 22) {
               const shotAng = Math.atan2(sh.vy, sh.vx)
               const cross = sh.vx * ry - sh.vy * rx
               h.dodgeAngle = shotAng + (cross >= 0 ? Math.PI / 2 : -Math.PI / 2)
-              h.dodgeUntil = now + 260
+              h.dodgeUntil = now + 240
               h.mode = "dash"
-              h.target = h.cruise * 2.2
+              h.target = h.cruise * 2.1
               break
             }
           }
@@ -566,8 +629,12 @@ export class TitleScene extends Scene {
         wantHead = h.dodgeAngle
         turnRate = 9
         h.mode = "dash"
-        h.target = h.cruise * 2.2
+        h.target = h.cruise * 2.1
       } else if (tgt) {
+        wantDepth = tgt.depth
+        const depthDiff = Math.abs(h.depth - tgt.depth)
+        const depthReady = depthDiff < 0.08
+
         // Two-pass predictive lead calculation so shots hit moving enemies dead-center
         const dx0 = tgt.s.x - h.s.x
         const dy0 = tgt.s.y - h.s.y
@@ -579,48 +646,57 @@ export class TitleScene extends Scene {
         const predX = tgt.s.x + tgt.vx * t2
         const predY = tgt.s.y + tgt.vy * t2
         const interceptAng = Math.atan2(predY - h.s.y, predX - h.s.x)
-        const tgtOnScreen = tgt.s.x > -6 && tgt.s.x < W + 6 && tgt.s.y > -6 && tgt.s.y < G.H + 6
-        const heroOnScreen = h.s.x > 16 && h.s.x < W - 16 && h.s.y > 16 && h.s.y < G.H - 16
+        const heroOnScreen = h.s.x > 18 && h.s.x < W - 18 && h.s.y > 18 && h.s.y < G.H - 18
 
         if (h.mode === "aim") {
           wantHead = interceptAng
-          turnRate = 11
-          h.target = h.cruise * 0.2
-          if (now >= h.aimShotAt) {
-            // Snap cleanly to intercept angle on fire frame
+          turnRate = 12
+          h.target = 0
+          if (!depthReady) {
+            h.mode = "stop"
+          } else if (now >= h.aimShotAt) {
             h.head = interceptAng
-            this.fireHero(h)
-            h.fireReadyAt = now + 310
-            h.mode = "dash"
-            h.target = h.cruise * 1.9
-            h.modeUntil = now + 240
+            this.fireHero(h, dist0)
+            h.fireReadyAt = now + 320
+            h.mode = "stop"
+            h.target = 0
           }
-        } else if (heroOnScreen && tgtOnScreen && dist0 < 185 && now >= h.fireReadyAt) {
-          wantHead = interceptAng
-          turnRate = 10
-          h.mode = dist0 < 55 ? "stop" : "turn"
-          h.target = dist0 < 55 ? 0 : h.cruise * 0.65
-          if (Math.abs(angleDiff(h.head, interceptAng)) < 0.14) {
-            h.mode = "aim"
-            h.target = h.cruise * 0.2
-            h.aimShotAt = now + 150
-          }
-        } else {
+        } else if (!heroOnScreen || dist0 > (h.mode === "cruise" || h.mode === "dash" ? STOP_RANGE : MAX_RANGE)) {
+          // Only move closer when out of comfortable shooting range (never hug!)
           wantHead = Math.atan2(dy0, dx0)
-          turnRate = 7.5
-          if (dist0 > 135 || !heroOnScreen) {
+          turnRate = 8
+          if (dist0 > 240 || !heroOnScreen) {
             h.mode = "dash"
-            h.target = h.cruise * 2.15
+            h.target = h.cruise * 1.95
           } else {
             h.mode = "cruise"
             h.target = h.cruise * 1.15
+          }
+        } else {
+          // Already in comfortable range: hold position, match depth, pivot cleanly and fire!
+          wantHead = interceptAng
+          turnRate = 11
+          h.mode = "stop"
+          h.target = 0
+          if (depthReady && now >= h.fireReadyAt && Math.abs(angleDiff(h.head, interceptAng)) < 0.14) {
+            h.mode = "aim"
+            h.target = 0
+            h.aimShotAt = now + 135
           }
         }
       }
     }
 
-    // 3. Apply identical acceleration, steering, rotation, and squash-and-stretch as Drifter
-    const acc = h.target > h.speed ? h.cruise * 3.2 : h.cruise * 3.8
+    // 3. Move smoothly in depth (updates scale, shading & zIndex to match enemy depth planes)
+    const dd = wantDepth - h.depth
+    h.depth += Math.sign(dd) * Math.min(Math.abs(dd), DEPTH_SPEED * dt)
+    h.sx = 1.5 + h.depth * 2.5
+    h.s.zIndex = Math.round(h.depth * 1000)
+    const hv = Math.round(115 + h.depth * 140)
+    h.s.tint = (hv << 16) | (hv << 8) | hv
+
+    // Apply identical acceleration, steering, rotation, and squash-and-stretch as Drifter
+    const acc = h.target > h.speed ? h.cruise * 3.0 : h.cruise * 4.2
     h.speed += Math.sign(h.target - h.speed) * Math.min(Math.abs(h.target - h.speed), acc * dt)
     const hd = angleDiff(h.head, wantHead)
     h.head += Math.sign(hd) * Math.min(Math.abs(hd), turnRate * dt)
@@ -655,29 +731,32 @@ export class TitleScene extends Scene {
     }
   }
 
-  private fireHero(h: HeroHunter): void {
+  private fireHero(h: HeroHunter, distToTarget = Infinity): void {
     const ang = h.head
-    const len = 14
+    const len = 7 + h.sx * 2.2
     const g = new Graphics()
-    g.moveTo(0, 0).lineTo(len, 0).stroke({ color: palette.accent, width: 3 })
-    g.moveTo(2, 0).lineTo(len - 2, 0).stroke({ color: PAPER, width: 1.5 })
+    g.moveTo(0, 0).lineTo(len, 0).stroke({ color: palette.accent, width: Math.max(1.8, h.sx * 0.9) })
+    g.moveTo(1.5, 0).lineTo(len - 1.5, 0).stroke({ color: PAPER, width: Math.max(0.9, h.sx * 0.45) })
     g.rotation = ang
-    const off = h.s.texture.height * h.sx * 0.5
+    g.zIndex = Math.round(h.depth * 1000)
+    const off = Math.min(h.s.texture.height * h.sx * 0.5, distToTarget * 0.4)
     g.position.set(h.s.x + Math.cos(ang) * off, h.s.y + Math.sin(ang) * off)
     this.back.addChild(g)
     const v = 290
-    this.shots.push({ g, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, owner: h, fg: false, fromHero: true })
-    h.speed = -h.cruise * 0.35
-    h.target = h.cruise
+    this.shots.push({ g, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, owner: h, fg: false, depth: h.depth, fromHero: true })
+    h.speed = -h.cruise * 0.25
+    h.target = 0
   }
 
-  private spark(x: number, y: number): void {
+  private spark(x: number, y: number, depth: number): void {
     const rng = this.driftRng
+    const z = Math.round(depth * 1000)
     for (let i = 0; i < 5; i++) {
       const a = rng.float(0, Math.PI * 2)
       const sp = rng.float(40, 110)
       const g = new Graphics().rect(-1.5, -1.5, 3, 3).fill(PAPER)
       g.position.set(x, y)
+      g.zIndex = z
       this.back.addChild(g)
       this.booms.push({ g, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: 0.24 })
     }
@@ -738,9 +817,10 @@ export class TitleScene extends Scene {
     const off = d.s.texture.height * d.sx * 0.5
     g.position.set(d.s.x + Math.cos(ang) * off, d.s.y + Math.sin(ang) * off)
     g.alpha = d.fg ? 1 : Math.min(1, d.base * 2)
+    g.zIndex = Math.round(d.depth * 1000)
     ;(d.fg ? this.front : this.back).addChild(g)
     const v = d.fg ? 520 : 90 + d.sx * 30
-    this.shots.push({ g, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, owner: d, fg: d.fg })
+    this.shots.push({ g, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, owner: d, fg: d.fg, depth: d.depth })
     d.speed = -d.cruise * 0.4
     d.target = d.cruise
   }
@@ -749,9 +829,11 @@ export class TitleScene extends Scene {
     const rng = this.driftRng
     const layer = d.fg ? this.front : this.back
     const count = d.fg ? 16 : 10
+    const z = Math.round(d.depth * 1000)
     const ring = new Graphics()
     ring.circle(0, 0, Math.max(12, d.sx * 6)).stroke({ color: palette.accent, width: d.fg ? 3 : 1.5 })
     ring.position.set(d.s.x, d.s.y)
+    ring.zIndex = z
     layer.addChild(ring)
     this.booms.push({ g: ring, vx: 0, vy: 0, life: 0, max: 0.38, ring: true })
     for (let i = 0; i < count; i++) {
@@ -762,6 +844,7 @@ export class TitleScene extends Scene {
       g.rect(-sz / 2, -sz / 2, sz, sz).fill(rng.chance(0.55) ? palette.accent : PAPER)
       g.position.set(d.s.x, d.s.y)
       g.alpha = d.fg ? 1 : Math.min(1, d.base * 2.5)
+      g.zIndex = z
       layer.addChild(g)
       this.booms.push({ g, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rng.float(0.3, 0.65) })
     }

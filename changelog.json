@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.21.2",
+    "date": "2026-12-10",
+    "fr": [
+      "Écran titre : étoiles en parallaxe 3 plans à défilement très lent.",
+      "Le héros chasseur de l'écran titre se déplace désormais aussi en profondeur pour s'aligner sur ses cibles, les tirs respectent la profondeur, et il reste à bonne portée sans coller les ennemis."
+    ],
+    "en": [
+      "Title screen: very slow 3-layer parallax starfield.",
+      "The title screen hunter hero now moves in depth to match each target's plane, shots only hit entities at the same depth, and the hero holds comfortable firing range instead of crowding targets."
+    ]
+  },
+  {
     "version": "0.21.1",
     "date": "2026-12-10",
     "fr": [
