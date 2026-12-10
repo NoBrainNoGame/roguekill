@@ -247,7 +247,8 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
   const { layer, close } = overlayBase()
   const run = G.run
   const fr = getLang() === "fr"
-  const again = (c: MenuCat | undefined = cat) => showMenu(onTitle, onAbandon, extra, c)
+  const open = (c?: MenuCat) => showMenu(onTitle, onAbandon, extra, c)
+  const again = () => open(cat)
   const CATS: Record<MenuCat, { label: string; icon: string }> = {
     display: { label: fr ? "Affichage" : "Display", icon: "palette" },
     audio: { label: fr ? "Son & vibrations" : "Sound & haptics", icon: "note" },
@@ -280,12 +281,12 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
   const sub = (c: MenuCat, badge = false) =>
     add(`${CATS[c].label}${badge ? " !" : ""}  ›`, () => {
       close()
-      again(c)
+      open(c)
     }, badge, CATS[c].icon)
   const backBtn = () => {
     const done = button(t("back"), 160, 40, () => {
       close()
-      again(undefined)
+      open()
     }, { icon: "back" })
     done.position.set(W / 2 - 80, G.H - 52)
     layer.addChild(done)

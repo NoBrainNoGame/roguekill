@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.21.4",
+    "date": "2026-12-10",
+    "fr": [
+      "Correction du bouton Retour qui ne ramenait pas au menu principal depuis les sous-menus (Affichage, Son & vibrations, Jeu & données)."
+    ],
+    "en": [
+      "Fixed the Back button in settings submenus (Display, Sound & haptics, Game & data) not returning to the main menu."
+    ]
+  },
+  {
     "version": "0.21.3",
     "date": "2026-12-10",
     "fr": [
