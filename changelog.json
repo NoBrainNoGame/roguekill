@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.21.3",
+    "date": "2026-12-10",
+    "fr": [
+      "Écran titre : toucher un ennemi fait surgir un héros aléatoire qui le cible, l'abat puis repart aussitôt."
+    ],
+    "en": [
+      "Title screen: tapping any enemy summons a random hero to hunt it down and dash away."
+    ]
+  },
+  {
     "version": "0.21.2",
     "date": "2026-12-10",
     "fr": [

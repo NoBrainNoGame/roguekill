@@ -65,6 +65,8 @@ interface HeroHunter {
   modeUntil: number
   depth: number
   sx: number
+  sweep: boolean
+  bountyTarget: Drifter | null
   targetEnemy: Drifter | null
   fireReadyAt: number
   aimShotAt: number
@@ -182,6 +184,13 @@ export class TitleScene extends Scene {
     }
     fadeG.eventMode = "none"
     scene.addChild(fadeG)
+    const bgHit = new Graphics().rect(0, 0, W, G.H).fill({ color: 0, alpha: 0.001 })
+    bgHit.eventMode = "static"
+    bgHit.on("pointertap", (e) => {
+      const p = this.back.toLocal(e.global)
+      this.onEnemyTap(p.x, p.y)
+    })
+    scene.addChild(bgHit)
     const ui = new Container()
     scene.addChild(ui)
     const studio = txt("NoBrainNoGame", { size: 13, ax: 0.5, color: 0x9a968c })
@@ -336,11 +345,52 @@ export class TitleScene extends Scene {
     })
   }
 
-  private spawnHero(): void {
+  private onEnemyTap(x: number, y: number): void {
+    let picked: Drifter | null = null
+    let bestScore = Infinity
+    for (const d of this.drifters) {
+      if (d.fg || d.s.destroyed) continue
+      const rad = Math.max(24, Math.max(d.s.texture.width, d.s.texture.height) * d.sx * 0.75)
+      const dist = Math.hypot(d.s.x - x, d.s.y - y)
+      if (dist <= rad) {
+        // Prefer closest to pointer, breaking ties by closer depth
+        const score = dist - d.depth * 6
+        if (score < bestScore) {
+          bestScore = score
+          picked = d
+        }
+      }
+    }
+    if (!picked) return
+    audio.play("ui")
+    // Subtle target lock ping ring around clicked enemy
+    const ring = new Graphics()
+    ring.circle(0, 0, Math.max(10, picked.sx * 5)).stroke({ color: palette.accent, width: 2 })
+    ring.position.set(picked.s.x, picked.s.y)
+    ring.zIndex = Math.round(picked.depth * 1000) + 1
+    this.back.addChild(ring)
+    this.booms.push({ g: ring, vx: 0, vy: 0, life: 0, max: 0.28, ring: true })
+
+    if (!this.hero) {
+      this.spawnHero(picked)
+    } else if (!this.hero.sweep) {
+      this.hero.bountyTarget = picked
+      this.hero.targetEnemy = picked
+      this.hero.leaving = false
+      this.hero.leavePauseUntil = 0
+      if (this.hero.mode === "aim") this.hero.mode = "stop"
+    } else {
+      this.hero.targetEnemy = picked
+      if (this.hero.mode === "aim") this.hero.mode = "stop"
+    }
+  }
+
+  private spawnHero(bountyTarget?: Drifter): void {
     const rng = this.driftRng
     const aspects = rng.sample([...ALL_ASPECTS], 2)
     const spriteSeed = Math.floor(rng.next() * 2 ** 31)
-    const depth = 0.5
+    const sweep = !bountyTarget
+    const depth = bountyTarget ? Math.max(0.18, Math.min(0.72, bountyTarget.depth + rng.float(-0.18, 0.18))) : 0.5
     const sx = 1.5 + depth * 2.5
     const s = sprite(heroTexture(spriteSeed, aspects), sx)
     s.anchor.set(0.5)
@@ -349,16 +399,32 @@ export class TitleScene extends Scene {
     s.tint = (v << 16) | (v << 8) | v
     s.zIndex = Math.round(depth * 1000)
     const m = 42
-    const side = rng.int(0, 3)
-    const edges: [number, number][] = [
-      [-m, rng.float(G.H * 0.15, G.H * 0.85)],
-      [W + m, rng.float(G.H * 0.15, G.H * 0.85)],
-      [rng.float(W * 0.15, W * 0.85), -m],
-      [rng.float(W * 0.15, W * 0.85), G.H + m],
-    ]
-    const start = edges[side]
+    let start: [number, number]
+    if (bountyTarget) {
+      const tx = Math.max(24, Math.min(W - 24, bountyTarget.s.x))
+      const ty = Math.max(24, Math.min(G.H - 24, bountyTarget.s.y))
+      const candidates: [number, [number, number]][] = [
+        [tx, [-m, ty]],
+        [W - tx, [W + m, ty]],
+        [ty, [tx, -m]],
+        [G.H - ty, [tx, G.H + m]],
+      ]
+      candidates.sort((a, b) => a[0] - b[0])
+      start = candidates[0][1]
+    } else {
+      const side = rng.int(0, 3)
+      const edges: [number, number][] = [
+        [-m, rng.float(G.H * 0.15, G.H * 0.85)],
+        [W + m, rng.float(G.H * 0.15, G.H * 0.85)],
+        [rng.float(W * 0.15, W * 0.85), -m],
+        [rng.float(W * 0.15, W * 0.85), G.H + m],
+      ]
+      start = edges[side]
+    }
     s.position.set(start[0], start[1])
-    const head = Math.atan2(G.H * 0.5 - start[1], W * 0.5 - start[0])
+    const aimX = bountyTarget ? bountyTarget.s.x : W * 0.5
+    const aimY = bountyTarget ? bountyTarget.s.y : G.H * 0.5
+    const head = Math.atan2(aimY - start[1], aimX - start[0])
     const cruise = 60
     s.rotation = head + Math.PI / 2
     this.back.addChild(s)
@@ -366,16 +432,18 @@ export class TitleScene extends Scene {
       s,
       vx: Math.cos(head) * cruise,
       vy: Math.sin(head) * cruise,
-      speed: cruise * 1.3,
+      speed: cruise * 1.4,
       head,
       cruise,
-      target: cruise * 1.3,
+      target: cruise * 1.4,
       mode: "cruise",
       modeUntil: this.simMs + 450,
       depth,
       sx,
-      targetEnemy: null,
-      fireReadyAt: this.simMs + 350,
+      sweep,
+      bountyTarget: bountyTarget ?? null,
+      targetEnemy: bountyTarget ?? null,
+      fireReadyAt: this.simMs + (bountyTarget ? 220 : 350),
       aimShotAt: 0,
       leaving: false,
       leavePauseUntil: 0,
@@ -410,8 +478,8 @@ export class TitleScene extends Scene {
       this.spawnHero()
     }
 
-    // Gradual repopulation & occasional foreground flyby when no hero is active
-    if (!this.hero) {
+    // Gradual repopulation & occasional foreground flyby when no full-sweep hero is active
+    if (!this.hero?.sweep) {
       const bgCount = this.drifters.filter((d) => !d.fg && !d.s.destroyed).length
       if (bgCount < BG_DRIFTERS && now >= this.nextRefillAt) {
         this.spawnDrifter(false, false)
@@ -541,11 +609,14 @@ export class TitleScene extends Scene {
     const angleDiff = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
     const bgFoes = this.drifters.filter((d) => !d.fg && !d.s.destroyed)
 
-    // 1. Check if screen is completely cleaned -> brief pause then dash offscreen
-    if (bgFoes.length === 0) {
+    // 1. Check if mission is complete (full sweep cleaned OR clicked bounty target eliminated)
+    const missionDone = h.sweep
+      ? bgFoes.length === 0
+      : !h.bountyTarget || h.bountyTarget.s.destroyed || !bgFoes.includes(h.bountyTarget)
+    if (missionDone) {
       if (!h.leaving) {
         if (!h.leavePauseUntil) {
-          h.leavePauseUntil = now + 450
+          h.leavePauseUntil = now + (h.sweep ? 450 : 280)
           h.mode = "stop"
           h.target = 0
         }
@@ -582,9 +653,14 @@ export class TitleScene extends Scene {
       wantDepth = 0.65
       h.mode = "dash"
       h.target = h.cruise * 2.4
+    } else if (missionDone) {
+      h.mode = "stop"
+      h.target = 0
     } else {
-      // Lock onto one enemy at a time until destroyed, preferring nearest in 3D (2D + depth)
-      if (!h.targetEnemy || h.targetEnemy.s.destroyed || !bgFoes.includes(h.targetEnemy)) {
+      // Lock onto one enemy at a time (bounty target in click mode, or nearest in 3D in sweep mode)
+      if (!h.sweep) {
+        h.targetEnemy = h.bountyTarget
+      } else if (!h.targetEnemy || h.targetEnemy.s.destroyed || !bgFoes.includes(h.targetEnemy)) {
         let best: Drifter | null = null
         let bestD = Infinity
         for (const f of bgFoes) {
@@ -630,7 +706,7 @@ export class TitleScene extends Scene {
         turnRate = 9
         h.mode = "dash"
         h.target = h.cruise * 2.1
-      } else if (tgt) {
+      } else if (tgt && !tgt.s.destroyed) {
         wantDepth = tgt.depth
         const depthDiff = Math.abs(h.depth - tgt.depth)
         const depthReady = depthDiff < 0.08
@@ -725,9 +801,11 @@ export class TitleScene extends Scene {
     if (h.leaving && (h.s.x < -exitM || h.s.x > W + exitM || h.s.y < -exitM || h.s.y > G.H + exitM)) {
       h.s.destroy()
       this.hero = null
-      this.nextHeroAt = now + HERO_INTERVAL_MS
-      this.nextRefillAt = now + 600
-      this.nextFgAt = now + this.driftRng.int(14_000, 24_000)
+      if (h.sweep) {
+        this.nextHeroAt = now + HERO_INTERVAL_MS
+        this.nextRefillAt = now + 600
+        this.nextFgAt = now + this.driftRng.int(14_000, 24_000)
+      }
     }
   }
 
@@ -850,7 +928,7 @@ export class TitleScene extends Scene {
     }
     d.s.destroy()
     this.drifters.splice(this.drifters.indexOf(d), 1)
-    if (!this.hero) {
+    if (!this.hero?.sweep) {
       const hasFg = this.drifters.some((x) => x.fg)
       this.spawnDrifter(!d.fg && !hasFg && rng.chance(0.08))
     }
