@@ -443,6 +443,7 @@ export const KEYWORDS: Record<string, Loc> = {
   chord: L("Accord X : X Armure, +2 par case remplie de la jauge de timing.", "Chord X: X Block, +2 per filled cell of the timing gauge."),
   warp: L("Téléportation : l'automate le plus proche de la case ciblée s'y téléporte.", "Teleport: the automaton closest to the target cell teleports there."),
   crescendo: L("Timing : remplit une case de la jauge de timing sans bouger (peut déclencher le timeout et le réajustement ennemi).", "Timing: fills one cell of the timing gauge without moving (may trigger the timeout and the enemy re-aim)."),
+  forgetick: L("Cadence mécanique : effet d'horloge sur tes cartes de Ménagerie, qui remplit une case de la jauge de timing (peut déclencher le timeout et faire agir tes automates).", "Mechanical cadence: clock effect on your Menagerie cards, filling one cell of the timing gauge (may trigger the timeout and make your automatons act)."),
   silence: L("Silence : étourdit tous les ennemis adjacents et vide ta jauge de timing.", "Silence: stuns every adjacent enemy and empties your timing gauge."),
   silver: L("Phases de la lune : nouvelle, croissante, pleine, décroissante, une par tour. Argent X : X dégâts, doublés à la pleine lune.", "Moon phases: new, waxing, full, waning, one per turn. Silver X: X damage, doubled at full moon."),
   chill: L("Givre X : ajoute X Givre. À 3 Givre, l'ennemi est gelé et passe son tour.", "Frost X: adds X Frost. At 3 Frost, the enemy freezes and skips its turn."),
@@ -1016,14 +1017,23 @@ const TRIG_HELP: Record<string, () => Loc> = {
   },
   pulse: () => KEYWORDS.timeout,
   contagion: () => L("Contagion : à la fin de chaque tour, un ennemi en feu transmet la moitié de sa Brûlure aux ennemis adjacents.", "Contagion: at the end of every turn, a burning enemy passes half its Burn to adjacent enemies."),
+  disintegrate: () => L("Désintégration : un ennemi qui meurt fracturé explose et inflige sa Fracture aux ennemis adjacents.", "Disintegration: an enemy that dies fractured explodes, dealing its Fracture to adjacent enemies."),
   crystalBreak: () => KEYWORDS.crystal,
+  riftUsed: () => TERRAIN.rift.desc,
   ghostPlayed: () => KEYWORDS.ghost,
+  charmed: () => KEYWORDS.charm,
+  illusion: () => TRAIT.mirage.desc,
   exhaust: () => KEYWORDS.exhaust,
   displaced: () => L("Déplacement forcé : un ennemi est poussé, tiré ou échangé de place par tes cartes.", "Forced move: an enemy is pushed, pulled or swapped by your cards."),
   terrainMade: () => L("Terrain : chaque case que tes cartes transforment (brasier, eau, cristal, trou noir, graine…).", "Terrain: every cell your cards transform (pyre, water, crystal, black hole, seed…)."),
   reshuffle: () => L("Remélange : ta pioche est vide et ta défausse est remélangée pour la reformer.", "Reshuffle: your draw pile is empty and your discard pile is shuffled back into it."),
   zeroCost: () => L("Carte à 0 : tu joues une carte qui coûte 0 Énergie.", "Zero-cost card: you play a card that costs 0 Energy."),
   burnTick: () => KEYWORDS.burn,
+}
+
+export function triggerHelp(trigger: string, lang: Lang): string {
+  const fn = TRIG_HELP[trigger]
+  return fn ? fn()[lang] : ""
 }
 
 const RELIC_FX_HELP: Record<string, string> = { burnRandom: "burn", burnAll: "burn", fractureAll: "fracture", fractureRandom: "fracture", feast: "feast", empower: "empower" }

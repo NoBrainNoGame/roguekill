@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.22.2",
+    "date": "2026-12-12",
+    "fr": [
+      "Les révélations (écran de fin de partie et Codex) affichent désormais une description quand un mot-clé ou un déclencheur mérite explication (comme Cadence mécanique ou les automates).",
+      "Dans le Codex, chaque automate affiche désormais sa propre description détaillée."
+    ],
+    "en": [
+      "Revelations (end-of-run screen and Codex) now show a description whenever a keyword or relic trigger needs explanation (such as Mechanical cadence or automatons).",
+      "In the Codex, each automaton now displays its own detailed description."
+    ]
+  },
+  {
     "version": "0.22.1",
     "date": "2026-12-10",
     "fr": [

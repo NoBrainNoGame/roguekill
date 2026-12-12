@@ -2,9 +2,10 @@ import { Container, Graphics, Rectangle } from "pixi.js"
 import { getLang, t } from "../engine/i18n"
 import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
+import { AUTO } from "../game/automata"
 import { UNLOCKS } from "../game/meta"
-import { aspectName, ASPECT_DESC, BOSS_MECH, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, REACTION, SYNERGY_RULES, TERRAIN, TRAIT, TRIG } from "../game/text"
-import { ALL_ASPECTS, BOSS_MECHS, REACTION_IDS, type Behavior, type Lang, type Legacy, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
+import { aspectName, ASPECT_DESC, BOSS_MECH, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, REACTION, SYNERGY_RULES, TERRAIN, TRAIT, TRIG, triggerHelp } from "../game/text"
+import { ALL_ASPECTS, BOSS_MECHS, REACTION_IDS, type AutoKind, type Behavior, type Lang, type Legacy, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
 import {
   ADV_BEHAVIORS,
   ADV_TERRAINS,
@@ -63,6 +64,31 @@ export function itemLabel(id0: string, lang: Lang): string {
       return `${lang === "fr" ? "Terrain" : "Terrain"} ${TERRAIN[v as Terrain].name[lang]} — ${TERRAIN[v as Terrain].desc[lang]}`
   }
   return id0
+}
+
+const OBVIOUS_RELIC_TRIGGERS = new Set(["bump", "voidFall", "zeroCost", "consumable", "stunned", "scale"])
+
+/** Returns an explanatory description for a revelation/trophy when its label alone is not self-explanatory. */
+export function itemDesc(id0: string, lang: Lang): string {
+  const [kind, v] = id0.split(":")
+  switch (kind) {
+    case "aspect":
+      return ASPECT_PERK[v]?.[lang] ?? ""
+    case "fx": {
+      const id = id0.slice(3)
+      if (id.startsWith("summon:")) {
+        const auto = AUTO[id.slice(7) as AutoKind]
+        return auto ? auto.desc[lang].replace(/\{n\}/g, "X") : KEYWORDS.automaton[lang]
+      }
+      return KEYWORDS[id]?.[lang] ?? ""
+    }
+    case "relic":
+      if (OBVIOUS_RELIC_TRIGGERS.has(v)) return ""
+      return triggerHelp(v, lang)
+    default:
+      // enemy / trait / terrain already embed their description in itemLabel
+      return ""
+  }
 }
 
 export function scrollPanel(layer: Container, top: number, bottom: number, render: (c: Container) => number, startAtEnd = false): void {
@@ -218,7 +244,11 @@ function progressTab(c: Container): number {
   y = section(c, y, t("cxTrophies"), [itemsDone(u, TROPHIES), itemsTotal(TROPHIES)])
   y = para(c, y, t("cxTrophiesHint"), { color: GREY, size: 14 })
   const nt = nextTrophy(meta)
-  if (nt) y = para(c, y, t("cxNextTrophy", { x: itemLabel(nt.id, lang) }), { color: palette.accent, size: 16 })
+  if (nt) {
+    y = para(c, y, t("cxNextTrophy", { x: itemLabel(nt.id, lang) }), { color: palette.accent, size: 16 })
+    const ntd = itemDesc(nt.id, lang)
+    if (ntd) y = para(c, y, ntd, { color: GREY, size: 14 })
+  }
   TROPHIES.forEach((r) => {
     const ok = u.includes(r.id)
     const avail = revealAvailable(u, r)
@@ -228,6 +258,10 @@ function progressTab(c: Container): number {
       if (!ok) ic.alpha = 0.35
       inner.addChild(ic)
       let yy = rowText(inner, 6, ok ? itemLabel(r.id, lang) : t("cxLocked"), { size: 16, color: ok ? palette.accent : PAPER, x: 34 })
+      if (ok) {
+        const rd = itemDesc(r.id, lang)
+        if (rd) yy = rowText(inner, yy, rd, { size: 13, color: PAPER, x: 34 })
+      }
       const req = r.aspect ? aspectName(r.aspect, lang) : ""
       yy = rowText(inner, yy, `${t("cxRequires")} : ${req || "—"}${!ok && !avail ? " (" + t("cxLineageMissing") + ")" : ""}`, { size: 13, color: GREY, x: 34 })
       return Math.max(yy, 36)
@@ -239,6 +273,8 @@ function progressTab(c: Container): number {
   const next = nextReveal(meta)
   if (next) {
     y = para(c, y, t("cxNextItem", { x: itemLabel(next.id, lang) }), { color: palette.accent, size: 16 })
+    const nd = itemDesc(next.id, lang)
+    if (nd) y = para(c, y, nd, { color: GREY, size: 14 })
     y = bar(c, y, meta.insight ?? 0, revealCost(u))
   } else y = para(c, y, t("cxAllDone"), { color: palette.accent })
   y = para(c, y, t("cxHow"), { color: GREY, size: 14 })
@@ -279,7 +315,7 @@ function contentTab(c: Container): number {
   y = para(c, y, t("cxCardsHint"), { color: GREY, size: 14 })
   for (const d of FX_DEFS) {
     const ok = fxUnlocked(u, d.id, d.aspect)
-    const kw = KEYWORDS[d.id.startsWith("summon:") ? "automaton" : d.id]?.[lang]
+    const kw = d.id.startsWith("summon:") ? AUTO[d.id.slice(7) as AutoKind]?.desc[lang]?.replace(/\{n\}/g, "X") : KEYWORDS[d.id]?.[lang]
     y = entry(c, y, ok, `${FX_NAME[d.id]?.[lang] ?? d.id} — ${aspectName(d.aspect, lang)}`, kw ? kw.replace(/^[^:]+:\s*/, "") : "")
   }
   const triggers = Object.keys(TRIG).filter((k) => !k.endsWith("Every")) as Trigger[]

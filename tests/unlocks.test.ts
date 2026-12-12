@@ -257,3 +257,27 @@ describe("enablers", () => {
     }
   })
 })
+
+describe("revelation descriptions", () => {
+  it("every fx revelation and non-obvious relic trigger has a bilingual description", async () => {
+    const { KEYWORDS, triggerHelp } = await import("../src/game/text")
+    const { AUTO } = await import("../src/game/automata")
+    for (const r of [...REVEALS, ...TROPHIES]) {
+      if (r.id.startsWith("fx:")) {
+        const id = r.id.slice(3)
+        if (id.startsWith("summon:")) {
+          const auto = AUTO[id.slice(7) as keyof typeof AUTO]
+          expect(auto?.desc.fr, r.id).toBeTruthy()
+          expect(auto?.desc.en, r.id).toBeTruthy()
+        } else {
+          expect(KEYWORDS[id]?.fr, r.id).toBeTruthy()
+          expect(KEYWORDS[id]?.en, r.id).toBeTruthy()
+        }
+      }
+    }
+    for (const trig of ["contagion", "disintegrate", "ghostPlayed", "charmed", "illusion", "crystalBreak", "riftUsed", "terrainMade", "reshuffle"]) {
+      expect(triggerHelp(trig, "fr"), trig).toBeTruthy()
+      expect(triggerHelp(trig, "en"), trig).toBeTruthy()
+    }
+  })
+})

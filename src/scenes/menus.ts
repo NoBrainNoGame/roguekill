@@ -1,5 +1,5 @@
 import { showCombatLog, showVessel } from "../ui/vessel"
-import { itemLabel, scrollPanel, showCodex } from "../ui/codex"
+import { itemDesc, itemLabel, scrollPanel, showCodex } from "../ui/codex"
 import { isTrophy, nextReveal, revealOf, REVEALS, revealCost, TROPHIES } from "../game/unlocks"
 import { DEPTH_MODS, depthLines, MAX_DEPTH } from "../game/depth"
 import { BlurFilter, ColorMatrixFilter, Container, Graphics, Rectangle, Sprite } from "pixi.js"
@@ -1688,6 +1688,13 @@ export class RevealScene extends Scene {
         nl.position.set(16, y)
         c.addChild(nl)
         y += nl.height + 4
+        const nd = itemDesc(nextP.id, lang)
+        if (nd) {
+          const ndt = txt(nd, { size: 14, color: 0xa9a59b, wrap: W - 32, lineHeight: 13 })
+          ndt.position.set(16, y)
+          c.addChild(ndt)
+          y += ndt.height + 6
+        }
         const cost = revealCost(G.meta.unlocked)
         const g = new Graphics()
         g.rect(16, y, W - 32, 12).fill({ color: SHADOW })
@@ -1748,8 +1755,18 @@ export class RevealScene extends Scene {
           m.destroy()
           return h
         }))
-        rolls.push({ at: appear.length, head, real: head.text, fake: () => label(spinRng.pick(pool)), hide: [] })
-        const hh = 8 + headH + 10
+        const hide: Container[] = []
+        let descH = 0
+        const desc = itemDesc(id, lang)
+        if (desc) {
+          const st = txt(desc, { size: 15, color: PAPER, wrap: W - 52, lineHeight: 14 })
+          st.position.set(10, 8 + head.height + 6)
+          card.addChild(st)
+          hide.push(st)
+          descH = st.height + 6
+        }
+        rolls.push({ at: appear.length, head, real: head.text, fake: () => label(spinRng.pick(pool)), hide })
+        const hh = Math.max(8 + headH + 10, 8 + head.height + descH + 10)
         card.addChildAt(box(W - 32, hh, { border: palette.accent, thick: 3 }), 0)
         card.position.set(16, y)
         c.addChild(card)
