@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.29.5",
+    "date": "2026-12-13",
+    "fr": [
+      "Les flammes du braisier dansent dans la case au lieu de flotter au-dessus."
+    ],
+    "en": [
+      "Brazier flames now dance inside the tile instead of floating above it."
+    ]
+  },
+  {
     "version": "0.29.4",
     "date": "2026-12-13",
     "fr": [

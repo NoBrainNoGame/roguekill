@@ -530,9 +530,12 @@ export function riftTexture(pair: number, frame: number): Texture {
   return cached(`rift:${pair % 3}:${frame % RIFT_FRAMES}`, () => riftPix(pair % 3, frame % RIFT_FRAMES))
 }
 
-export function tileTexture(t: Terrain, deco: number, bare = false): Texture {
+export const EMBER_FRAMES = 6
+
+export function tileTexture(t: Terrain, deco: number, bare = false, frame = 0): Texture {
   const v = deco % 4
-  return cached(`tile:${t}:${v}:${bare}`, () => {
+  const fr = t === "ember" ? frame % EMBER_FRAMES : 0
+  return cached(`tile:${t}:${v}:${bare}:${fr}`, () => {
     const p = new Pix(HEX_W, HEX_H)
     const rng = new Rng(deco * 31 + 7)
     if (t === "void") return bare ? outline(holePix(v, 4.2, true)) : holePix(v, 6.4)
@@ -596,8 +599,17 @@ export function tileTexture(t: Terrain, deco: number, bare = false): Texture {
       for (let i = 0; i < 9; i++) {
         const x = rng.int(5, HEX_W - 6)
         const y0 = rng.int(9, HEX_H - 6)
-        const hgt = rng.int(2, 5)
-        for (let k = 0; k < hgt; k++) p.set(x + (k % 2 && rng.chance(0.5) ? 1 : 0), y0 - k, k === hgt - 1 ? C.PAPER : C.TER)
+        const base = rng.int(2, 5)
+        const ph = rng.int(0, EMBER_FRAMES - 1)
+        const lean = rng.chance(0.5) ? 1 : -1
+        const f = (fr + ph) % EMBER_FRAMES
+        const hgt = Math.max(1, base + [0, 1, 1, 0, -1, -1][f])
+        const sway = [0, 0, 1, 1, 0, 0][f] * lean
+        for (let k = 0; k < hgt; k++) {
+          const xx = x + (k >= hgt - 2 && k > 0 ? sway : 0)
+          if (!inMask(xx, y0 - k)) continue
+          p.set(xx, y0 - k, k === hgt - 1 ? C.PAPER : k === 0 && f % 2 ? C.PAPER : C.TER)
+        }
       }
     }
     if (t === "water") {

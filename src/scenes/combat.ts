@@ -55,7 +55,7 @@ import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardArchetype, cardText, int
 import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
 import { veilFilter, setVeilTime } from "../gfx/veil"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
-import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
+import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, EMBER_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc, MAX_AUTO_LEVEL } from "../game/automata"
 import { relicStrip, showDeck } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
@@ -63,7 +63,7 @@ import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyp
 import { inspectConsumable, topBarWithMenu } from "./map"
 import { pixelLine, quip, type QuipKind } from "../game/quips"
 import { creatureSprite } from "../gfx/pixcore"
-import { setStatus, statusFilter, terrainBurnFilter, tickTerrainBurn, type StatusWeights } from "../gfx/statusfx"
+import { setStatus, statusFilter, type StatusWeights } from "../gfx/statusfx"
 import { burnFx, damageFlash, healFx, rainbowPulse, wavePulse } from "../ui/screenfx"
 import { applyRunAccent } from "./menus"
 import { enterQuickBattle, quickModeLabel, showQuickBattle } from "../ui/quick"
@@ -956,7 +956,7 @@ export class CombatScene extends Scene {
   }
 
   private tileTex(c: { q: number; r: number; t: Terrain; deco: number; pair?: string }): Texture {
-    return c.t === "rift" ? riftTexture(this.riftPair(c), this.riftFrame) : tileTexture(c.t, c.deco)
+    return c.t === "rift" ? riftTexture(this.riftPair(c), this.riftFrame) : tileTexture(c.t, c.deco, false, this.emberFrame)
   }
 
   private animateRifts(): void {
@@ -977,23 +977,22 @@ export class CombatScene extends Scene {
     G.app.ticker.add(tick)
   }
 
+  private emberFrame = 0
+
   private animateEmbers(): void {
     const tiles = this.tiles
-    const f = terrainBurnFilter(2 * G.scale)
-    if (!f) return
     const tick = () => {
       if (tiles.destroyed) {
         G.app.ticker.remove(tick)
-        f.destroy()
         return
       }
-      tickTerrainBurn(f, performance.now())
+      const f = Math.floor(performance.now() / 130) % EMBER_FRAMES
+      if (f === this.emberFrame) return
+      this.emberFrame = f
       for (const c of Object.values(this.cs.cells)) {
+        if ((this.tileShown.get(key(c)) ?? c.t) !== "ember") continue
         const s = this.tileSprites.get(key(c))
-        if (!s || s.destroyed) continue
-        const want = (this.tileShown.get(key(c)) ?? c.t) === "ember"
-        if (want && !s.filters) s.filters = [f]
-        else if (!want && s.filters) s.filters = null
+        if (s && !s.destroyed) s.texture = tileTexture("ember", c.deco, false, f)
       }
     }
     G.app.ticker.add(tick)

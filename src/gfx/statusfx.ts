@@ -192,19 +192,6 @@ export function statusFilter(scale: number): Filter | null {
   }
 }
 
-export function terrainBurnFilter(scale: number): Filter | null {
-  const f = statusFilter(scale)
-  if (!f) return null
-  const u = f.resources.statusUniforms.uniforms
-  ;(u.uA as Float32Array)[0] = 1
-  ;(u.uC as Float32Array)[3] = 1
-  return f
-}
-
-export function tickTerrainBurn(f: Filter, now: number): void {
-  ;(f.resources.statusUniforms.uniforms.uC as Float32Array)[2] = (now / 1000) % 1000
-}
-
 export function setStatus(f: Filter, w: StatusWeights, scale: number, now: number): void {
   const u = f.resources.statusUniforms.uniforms
   const a = u.uA as Float32Array
