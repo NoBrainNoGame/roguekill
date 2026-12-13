@@ -53,9 +53,12 @@ public class LauncherActivity
             @Override
             protected TrustedWebActivityIntent onPrepareIntent(TrustedWebActivityIntent intent) {
                 try {
-                    Field f = TwaLauncher.class.getDeclaredField("mSession");
-                    f.setAccessible(true);
-                    bridge().attach((CustomTabsSession) f.get(this));
+                    // Look the field up by type: R8 renames it in release builds.
+                    for (Field f : TwaLauncher.class.getDeclaredFields()) {
+                        if (f.getType() != CustomTabsSession.class) continue;
+                        f.setAccessible(true);
+                        bridge().attach((CustomTabsSession) f.get(this));
+                    }
                 } catch (Exception e) {
                     android.util.Log.w("RKPlayGames", "no session", e);
                 }

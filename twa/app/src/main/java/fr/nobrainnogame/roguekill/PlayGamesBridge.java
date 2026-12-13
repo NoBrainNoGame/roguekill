@@ -35,6 +35,9 @@ public class PlayGamesBridge extends CustomTabsCallback {
     private boolean validated;
     private boolean channelReady;
     private boolean authenticated;
+    private boolean heard;
+    private int retries;
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Set<String> unlockedHere = new HashSet<>();
 
     public PlayGamesBridge(Activity activity, Uri origin) {
@@ -81,10 +84,15 @@ public class PlayGamesBridge extends CustomTabsCallback {
     public void onMessageChannelReady(@Nullable Bundle extras) {
         channelReady = true;
         send(state());
+        // The page may not listen yet when the port arrives: re-offer it until it says hello.
+        handler.postDelayed(() -> {
+            if (!heard && retries++ < 5) requestChannel();
+        }, 3000);
     }
 
     @Override
     public void onPostMessage(String message, @Nullable Bundle extras) {
+        heard = true;
         activity.runOnUiThread(() -> handle(message));
     }
 
