@@ -310,14 +310,16 @@ export class DoorsScene extends MapScene {
     const roll = this.startRoulette(`d:${run.seed}:${run.act}:${run.step}`)
     const fakes = new Fakes(run)
     const keys = inventory(run).keys
+    const eventOf = (d: (typeof doors)[number]) => generateEvent(new Rng(d.seed), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys, lucky: run.aspects.includes("chance"), greedy: run.aspects.includes("hunger"), banes: countBanes(run) }, d.type === "rift", d.event)
+    const knownTitle = (d: (typeof doors)[number]) => (d.type === "event" && !d.veiled && d.event && run.knownEvents?.includes(d.event) ? eventOf(d).title[getLang()] : undefined)
     const reveal = (d: (typeof doors)[number]) => {
       const k = keyEventFor(d.type === "rift" ? "rift" : d.event, keys)
       if (!k) return null
-      const ev = generateEvent(new Rng(d.seed), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys, lucky: run.aspects.includes("chance"), greedy: run.aspects.includes("hunger"), banes: countBanes(run) }, d.type === "rift", d.event)
+      const ev = eventOf(d)
       const ch = ev.choices.find((x) => (x as { need?: string }).need === k)
       return { key: k, title: ev.title, choice: ch }
     }
-    const doorView = (d: { type: string; veiled: boolean; seed: number }, rv?: ReturnType<typeof reveal>) => {
+    const doorView = (d: { type: string; veiled: boolean; seed: number }, rv?: ReturnType<typeof reveal>, title?: string) => {
       const c = new Container()
       const tex = doorTexture(d.type, d.veiled, d.seed)
       const scale = Math.min(dw / 26, (doorH - 70) / 36)
@@ -345,19 +347,20 @@ export class DoorsScene extends MapScene {
         }
         return c
       }
-      const label = txt(d.veiled ? t("doorVeiled") : t(DOOR_LABEL[d.type]), { size: 20, ax: 0.5, color: d.type === "boss" || d.type === "elite" ? palette.accent : PAPER, align: "center", wrap: dw + gap - 4 })
+      const label = txt(d.veiled ? t("doorVeiled") : (title ?? t(DOOR_LABEL[d.type])), { size: title ? 17 : 20, lineHeight: title ? 17 : undefined, ax: 0.5, color: d.type === "boss" || d.type === "elite" ? palette.accent : PAPER, align: "center", wrap: dw + gap - 4 })
       label.position.set(dw / 2, s.height + 6)
       c.addChild(label)
       const hintKey = (d.veiled ? "doorVeiledHint" : DOOR_LABEL[d.type] + "Hint") as UiKey
       const hint = txt(t(hintKey), { size: 15, ax: 0.5, color: 0xa9a59b, align: "center", wrap: dw + gap - 6, lineHeight: 14 })
-      hint.position.set(dw / 2, s.height + 30)
+      hint.position.set(dw / 2, s.height + 10 + label.height)
       c.addChild(hint)
       return c
     }
     doors.forEach((d, i) => {
       const hintKey = (d.veiled ? "doorVeiledHint" : DOOR_LABEL[d.type] + "Hint") as UiKey
       const rv = reveal(d)
-      const c = rv ? doorView({ ...d, veiled: false }, rv) : doorView(d)
+      const title = knownTitle(d)
+      const c = rv ? doorView({ ...d, veiled: false }, rv) : doorView(d, undefined, title)
       c.position.set(gap + i * (dw + gap), y)
       press(c, {
         tap: () => {
@@ -370,7 +373,7 @@ export class DoorsScene extends MapScene {
         long: () =>
           rv
             ? inspect(rv.title[getLang()], [`${t(DOOR_LABEL[d.type])} — ✦ ${KEYS[rv.key].name[getLang()]}`, ...(rv.choice ? [`${rv.choice.label[getLang()]}${getLang() === "fr" ? " : " : ": "}${rv.choice.hint[getLang()]}`] : [])])
-            : inspect(d.veiled ? t("doorVeiled") : t(DOOR_LABEL[d.type]), [t(hintKey)]),
+            : inspect(d.veiled ? t("doorVeiled") : (title ?? t(DOOR_LABEL[d.type])), [t(hintKey)]),
       })
       this.root.addChild(c)
       const keyed = rv?.key

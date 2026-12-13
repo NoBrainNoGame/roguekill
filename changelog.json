@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.26.7",
+    "date": "2026-12-13",
+    "fr": [
+      "Le bazar n'est plus jamais voilé.",
+      "Un évènement déjà rencontré n'est plus voilé et sa porte affiche son nom."
+    ],
+    "en": [
+      "The bazaar is never veiled anymore.",
+      "An event you already met is no longer veiled and its door shows its name."
+    ]
+  },
+  {
     "version": "0.26.6",
     "date": "2026-12-13",
     "fr": [

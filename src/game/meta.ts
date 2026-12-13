@@ -20,6 +20,7 @@ export interface MetaState {
   lineages?: number
   nextReveal?: string
   nextTrophy?: string
+  seenEvents?: string[]
 }
 
 export const BASE_ASPECTS: Aspect[] = BASE_ASPECT_LIST
@@ -243,6 +244,7 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
   if (won) meta.wins += 1
   meta.bestAct = Math.max(meta.bestAct, run.act)
   meta.kills += run.stats.kills
+  meta.seenEvents = [...new Set([...(meta.seenEvents ?? []), ...(run.knownEvents ?? [])])]
   for (const k of run.unlocked) if (k.startsWith("react:") && !meta.unlocked.includes(k)) meta.unlocked.push(k)
   meta.history.unshift({ seed: run.seed, act: run.act, won, hero: run.heroName, date: Date.now() })
   meta.history = meta.history.slice(0, 20)

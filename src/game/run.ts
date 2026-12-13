@@ -49,6 +49,7 @@ export function newRun(seed: number, meta: MetaState, legacy?: Legacy): RunState
     stats: { kills: 0, voidKills: 0, bumpKills: 0, friendlyKills: 0, maxCardsInTurn: 0, flawless: 0, consumablesUsed: 0, bossesKilled: 0, elitesKilled: 0, damageTaken: 0, turns: 0 },
     uid: 0,
     unlocked: [...meta.unlocked],
+    knownEvents: [...(meta.seenEvents ?? [])],
     newUnlocks: [],
     hue: rng.next(),
     startedAt: Date.now(),
@@ -133,6 +134,7 @@ export function generateDoors(run: RunState): Door[] {
       out.push(door(t, rng.chance(veil)))
     }
     for (const d of out) if (d.type === "event" && !d.event) d.event = pickEventTpl(rng.fork("ev" + d.seed), run.unlocked, inventory(run).keys, countBanes(run))
+    for (const d of out) if (d.type === "shop" || (d.type === "event" && d.event && run.knownEvents?.includes(d.event))) d.veiled = false
     return rng.shuffle(out)
   }
   if (run.step === 0) return fill([door("combat"), door("event", rng.chance(0.5))], extra ? 3 : 2, 0.3)
@@ -171,6 +173,7 @@ export function enterDoor(run: RunState, index: number): void {
     case "rift":
       run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys, lucky: run.aspects.includes("chance"), greedy: isGreedy(run), banes: countBanes(run) }, d.type === "rift", d.event)
       run.screen = "event"
+      if (d.type === "event" && d.event && !(run.knownEvents ??= []).includes(d.event)) run.knownEvents.push(d.event)
       {
         const ev = run.event
         journal(run, "veiled", "info", (l) => (l === "fr" ? `Rencontre : ${ev.title.fr}.` : `Encounter: ${ev.title.en}.`))

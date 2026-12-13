@@ -26,4 +26,26 @@ describe("doors", () => {
       expect(generateDoors(run).length).toBeGreaterThanOrEqual(3)
     }
   })
+
+  it("never veils the bazaar nor an already known event", () => {
+    let known = 0
+    for (let seed = 1; seed < 80; seed++) {
+      const meta = newMeta()
+      const run = newRun(seed, meta)
+      chooseHero(run, run.heroChoices![0])
+      for (let step = 0; step < STEPS_PER_ACT; step++) {
+        run.step = step
+        const doors = generateDoors(run)
+        for (const d of doors) {
+          if (d.type === "shop") expect(d.veiled).toBe(false)
+          if (d.type === "event" && d.event && run.knownEvents?.includes(d.event)) {
+            known++
+            expect(d.veiled).toBe(false)
+          }
+        }
+        for (const d of doors) if (d.type === "event" && d.event) (run.knownEvents ??= []).push(d.event)
+      }
+    }
+    expect(known).toBeGreaterThan(0)
+  })
 })

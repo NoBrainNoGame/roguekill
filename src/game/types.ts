@@ -642,6 +642,7 @@ export interface RunState {
   stats: RunStats
   uid: number
   unlocked: string[]
+  knownEvents?: string[]
   newUnlocks: string[]
   craftAck?: string[]
   hue: number
