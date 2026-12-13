@@ -261,6 +261,31 @@ function clockBadge(x: number, y: number, size: number, playable: boolean, gs: n
   return b
 }
 
+const BOLT = ["...###", "..###.", ".###..", "######", "...##.", "..##..", ".##...", ".#...."]
+
+function costView(cost: number, border: number, playable: boolean, px: number, maxW: number): Container {
+  const c = new Container()
+  c.label = "cost"
+  c.position.set(-3, -3)
+  const fill = !playable ? INK : border === PAPER ? palette.accent : PAPER
+  if (cost <= 0) {
+    const label = txt(cost < 0 ? "?" : "FREE", { size: px === 3 ? 22 : 16, color: playable ? PAPER : SHADOW, ax: 0, ay: 0 })
+    const bg = new Graphics()
+    bg.rect(0, 0, label.width + px * 4, label.height + px * 2).fill({ color: INK }).stroke({ color: border, width: px, alignment: 1 })
+    label.position.set(px * 2, px)
+    c.addChild(bg, label)
+    return c
+  }
+  const bw = BOLT[0].length + 2
+  const step = Math.max(3, Math.min(bw - 1, Math.floor((maxW / px - bw) / Math.max(1, cost - 1))))
+  const g = new Graphics()
+  const pix = (ox: number, fn: (x: number, y: number) => void) => BOLT.forEach((row, y) => [...row].forEach((ch, x) => ch === "#" && fn(ox + x + 1, y + 1)))
+  for (let i = 0; i < cost; i++) pix(i * step, (x, y) => g.rect((x - 1) * px, y * px, px * 3, px).rect(x * px, (y - 1) * px, px, px * 3).fill({ color: border }))
+  for (let i = 0; i < cost; i++) pix(i * step, (x, y) => g.rect(x * px, y * px, px, px).fill({ color: fill }))
+  c.addChild(g)
+  return c
+}
+
 export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?: boolean; big?: boolean; tall?: boolean; hide?: { cost?: boolean; target?: boolean; text?: boolean } } = {}): Container {
   const c = new Container()
   const w = o.big ? 150 : CARD_W
@@ -275,15 +300,9 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     c.alpha = 0.92
   }
   const cost = o.cost ?? card.cost
-  const costBg = new Graphics()
   const cr = o.big ? 12 : 9
-  costBg.rect(0, 0, cr * 2, cr * 2).fill({ color: playable ? palette.accent : SHADOW })
-  costBg.position.set(-3, -3)
-  c.addChild(costBg)
-  const costT = txt(o.hide?.cost ? "?" : String(cost), { size: o.big ? 26 : 20, color: INK, ax: 0.5, ay: 0.5 })
-  costT.position.set(-3 + cr, -3 + cr)
-  c.addChild(costT)
   const gs = o.big ? 3 : 2
+  c.addChild(costView(o.hide?.cost ? -1 : cost, border, playable, gs, w - cr * 2))
   const clocked = gaugeSteps(card) > 0
   if (clocked) c.addChild(clockBadge(w - cr * 2 + 3, -3, cr * 2, playable, gs))
   const texs = cardAspects(card).map((a) => aspectTexture(a, !playable)).filter((t): t is Texture => !!t)

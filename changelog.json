@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.26.2",
+    "date": "2026-12-13",
+    "fr": [
+      "Le coût des cartes s'affiche en éclairs, et « FREE » quand la carte est gratuite."
+    ],
+    "en": [
+      "Card cost now shows as lightning bolts, and \"FREE\" when the card costs nothing."
+    ]
+  },
+  {
     "version": "0.26.1",
     "date": "2026-12-13",
     "fr": [
