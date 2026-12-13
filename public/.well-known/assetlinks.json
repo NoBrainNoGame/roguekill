@@ -1,11 +1,17 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls", "delegate_permission/common.use_as_origin"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.use_as_origin"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "fr.nobrainnogame.roguekill",
       "sha256_cert_fingerprints": [
-        "BD:D4:74:14:61:8E:E4:A8:CD:2C:76:7A:F5:F0:F8:20:8F:C1:CA:83:0F:6A:DE:D6:AD:7D:A2:D2:CA:A8:02:6C"
+        "BD:D4:74:14:61:8E:E4:A8:CD:2C:76:7A:F5:F0:F8:20:8F:C1:CA:83:0F:6A:DE:D6:AD:7D:A2:D2:CA:A8:02:6C",
+        "C5:4F:94:79:61:02:8C:CA:60:BD:D1:52:34:9C:10:EB:5B:81:E4:AB:BD:29:01:4E:36:06:08:B5:11:F6:B5:1D",
+        "57:A7:8B:A6:C5:D2:AE:73:76:52:E3:6E:0B:19:22:F2:40:52:D6:3E:BD:8C:3C:DE:A9:E1:46:4C:7E:4C:E1:11",
+        "F7:46:FA:EA:3A:80:24:D6:D1:DF:75:52:7C:3B:23:9D:57:22:4A:EC:C0:44:E5:0A:27:2B:F0:04:B1:94:FF:65"
       ]
     }
   }
