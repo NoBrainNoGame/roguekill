@@ -11,7 +11,7 @@ import { cardSupported, relicSupported } from "./synergy"
 import { fxUnlocked } from "./unlocks"
 import { createCombat } from "./combat"
 import { aspectName, cardArchetype, cardText } from "./text"
-import { enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
+import { cardLabel, enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
 import { chosenLineages, type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, countBanes, nextUid, purgeAllBanes, purgeBane } from "./mods"
 import type { ArcadeKind, Aspect, Card, Mutation, Door, Legacy, DoorType, HeroDef, Loc, QuickConfig, Relic, RewardState, RunState, ShopItem } from "./types"
@@ -524,6 +524,56 @@ export function finishEngraving(run: RunState, card: Card, choiceId: string): vo
   e.choices = []
 }
 
+export type SellKind = "card" | "consumable" | "key" | "res"
+
+const CARD_SELL: Record<Card["rarity"], number> = { common: 14, rare: 26, epic: 40, legendary: 58, cosmic: 80 }
+
+export function sellPrice(run: RunState, kind: SellKind, id: string): number {
+  if (kind === "card") {
+    const c = run.deck.find((x) => x.uid === id)
+    return c ? CARD_SELL[c.rarity] + (c.upgraded ? 8 : 0) : 0
+  }
+  if (kind === "consumable") return run.consumables.some((k) => k.uid === id) ? 12 : 0
+  const inv = inventory(run)
+  if (kind === "key") {
+    if (!inv.keys.includes(id as KeyId)) return 0
+    const rec = KEYS[id as KeyId].recipe
+    return rec ? Object.values(rec).reduce((a, n) => a + (n ?? 0), 0) * 2 : 40
+  }
+  return (inv.res[id as ResourceId] ?? 0) * 3
+}
+
+export function canSell(run: RunState, kind: SellKind, id: string): boolean {
+  if (kind === "card" && run.deck.length <= MIN_DECK) return false
+  return sellPrice(run, kind, id) > 0
+}
+
+export function sellItem(run: RunState, kind: SellKind, id: string): number {
+  if (!run.event?.sell || !canSell(run, kind, id)) return 0
+  const price = sellPrice(run, kind, id)
+  let name: Loc
+  if (kind === "card") {
+    const i = run.deck.findIndex((x) => x.uid === id)
+    const [c] = run.deck.splice(i, 1)
+    name = { fr: `la carte ${cardLabel(c, "fr")}`, en: `the card ${cardLabel(c, "en")}` }
+  } else if (kind === "consumable") {
+    const i = run.consumables.findIndex((k) => k.uid === id)
+    const [k] = run.consumables.splice(i, 1)
+    name = k.name
+  } else if (kind === "key") {
+    takeKey(run, id as KeyId)
+    name = KEYS[id as KeyId].name
+  } else {
+    const inv = inventory(run)
+    const n = inv.res[id as ResourceId] ?? 0
+    delete inv.res[id as ResourceId]
+    name = { fr: `${n} ${RESOURCES[id as ResourceId].name.fr}`, en: `${n} ${RESOURCES[id as ResourceId].name.en}` }
+  }
+  run.gold += price
+  journal(run, "gold", "good", (l) => (l === "fr" ? `Revend ${name.fr} pour ${price} éclats.` : `Sells ${name.en} for ${price} shards.`))
+  return price
+}
+
 export function luckOdds(run: { aspects: string[] }, p: number, favorable: boolean): number {
   if (!run.aspects.includes("chance")) return p
   return favorable ? Math.min(0.95, p + 0.2) : Math.max(0, p - 0.2)
@@ -595,6 +645,10 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       out = res("Le colporteur sourit avec trop de dents.", "The peddler smiles with too many teeth.")
       break
     }
+    case "fence:open":
+      e.sell = true
+      out = res("Fais ton choix. Je paie comptant.", "Take your pick. I pay in cash.")
+      break
     case "merchant:sell":
       run.gold += 45
       addCorruption(run, 3)

@@ -462,6 +462,21 @@ const arcadeTpl = (kind: string): EventTpl => ({
 
 EVENT_TPLS.push(...["invaders", "maze", "bomber", "rocks"].map(arcadeTpl))
 
+EVENT_TPLS.push({
+  id: "fence",
+  build: (rng) => {
+    const who = cosmicName(rng, 2)
+    return {
+      title: { fr: `L'étal de ${who}`, en: `${who}'s stall` },
+      text: {
+        fr: `${who} déroule une couverture mitée entre deux astres morts. « Je rachète tout. Cartes, babioles, fioles. Sans poser de questions. »`,
+        en: `${who} unrolls a moth-eaten blanket between two dead stars. "I buy everything. Cards, trinkets, vials. No questions asked."`,
+      },
+      choices: [C("open", "Vendre", "Sell", "Revends cartes, objets et consommables contre des éclats.", "Sell cards, items and consumables for shards."), leave()],
+    }
+  },
+})
+
 const K = (id: string, need: KeyId, fr: string, en: string, hfr: string, hen: string) => ({ id, need, label: { fr, en }, hint: { fr: hfr, en: hen } })
 
 export const KEY_CHOICES: Record<string, { id: string; need: KeyId; label: Loc; hint: Loc }[]> = {

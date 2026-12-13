@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.27.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Nouvel évènement : un receleur rachète tes cartes, objets et consommables contre des éclats."
+    ],
+    "en": [
+      "New event: a fence buys your cards, items and consumables for shards."
+    ]
+  },
+  {
     "version": "0.26.7",
     "date": "2026-12-13",
     "fr": [

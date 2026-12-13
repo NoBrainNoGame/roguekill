@@ -537,6 +537,7 @@ export interface EventState {
   result?: Loc
   resultCards?: [Card, Card]
   resultMutation?: string
+  sell?: boolean
 }
 
 export type PickPurpose = "upgrade" | "remove" | "duplicate" | "replace"

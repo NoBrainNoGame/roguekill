@@ -22,11 +22,12 @@ import { advance, rewardRelicTaken, takeRewardMutation,
   takeRewardCard,
   takeRewardConsumable,
   takeRewardRelic, discardConsumable } from "../game/run"
-import { aspectName, cardDiff, cardText, FX_NAME, mutationText, relicText } from "../game/text"
+import { aspectName, cardArchetype, cardDiff, cardText, FX_NAME, mainValue, mutationText, relicText } from "../game/text"
 import type { Aspect, AutoKind, Card, Consumable, Loc, Mutation, PickPurpose, Relic, RunState } from "../game/types"
+import { cardAspects } from "../game/types"
 import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { doorTexture, glyphTexture, mutationTexture, potionTex, relicTex, relicTexture, speciesTexture } from "../gfx/sprites"
+import { cardIcon, doorTexture, glyphTexture, mutationTexture, potionTex, relicTex, relicTexture, speciesTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, overlayBase, relicStrip, showDeck, showMenu } from "../ui/hud"
 import { deckReactions } from "../game/reactions"
 import { generateEvent, keyEventFor } from "../gen/events"
@@ -35,7 +36,7 @@ import { autoName } from "../game/automata"
 import { fxUnlocked } from "../game/unlocks"
 import { unlockedAspects } from "../game/meta"
 import { Rng, seedFrom } from "../engine/rng"
-import { finishEngraving } from "../game/run"
+import { canSell, finishEngraving, sellItem, sellPrice, type SellKind } from "../game/run"
 import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
@@ -1531,6 +1532,7 @@ export class EventScene extends MapScene {
       this.root.addChild(res)
       y += res.height + 14
     }
+    if (e.sell) y = this.sellList(run, y)
     if (e.resultCards) {
       const [before, after] = e.resultCards
       const mods = computeMods(run)
@@ -1563,6 +1565,60 @@ export class EventScene extends MapScene {
     next.position.set(W / 2 - 100, G.H - 62)
     this.root.addChild(next)
     scrollRest(this, from, top, run.reward && freeRewardsLeft(run) > 0 ? G.H - 120 : G.H - 70, y, this.root.children.filter((c) => c.label === "fixed" || c === next))
+  }
+
+  private sellList(run: RunState, y: number): number {
+    const lang = getLang()
+    const sell = (kind: SellKind, id: string) => {
+      closeInspector()
+      const gain = sellItem(run, kind, id)
+      if (!gain) return audio.play("error")
+      audio.play("reward")
+      buzz(20)
+      toast(`+${gain} ${lang === "fr" ? "éclats" : "shards"}`, 70)
+      persist()
+      this.go()
+    }
+    const chip = (kind: SellKind, id: string): InspectLine => {
+      const ok = canSell(run, kind, id)
+      const p = sellPrice(run, kind, id)
+      return ok
+        ? { text: "", chips: [{ label: lang === "fr" ? `Vendre (+${p} éclats)` : `Sell (+${p} shards)`, act: () => sell(kind, id) }] }
+        : { text: lang === "fr" ? `Ton deck ne peut pas descendre sous ${MIN_DECK} cartes.` : `Your deck cannot drop below ${MIN_DECK} cards.`, color: 0x8a5555, size: 15 }
+    }
+    const section = (fr: string, en: string) => {
+      const h = txt(lang === "fr" ? fr : en, { size: 18, color: palette.accent })
+      h.position.set(24, y)
+      this.root.addChild(h)
+      y += h.height + 6
+    }
+    const row = (data: RowData, kind: SellKind, id: string, open: () => void) => {
+      const c = shopRow(data, `+${sellPrice(run, kind, id)}`, false, canSell(run, kind, id))
+      c.position.set(20, y)
+      press(c, { tap: open, long: open })
+      this.root.addChild(c)
+      y += c.height + 6
+    }
+    const mods = computeMods(run)
+    section("Cartes", "Cards")
+    for (const c of run.deck) {
+      const mv = mainValue(c, mods)
+      const label = `${cardArchetype(c, lang)}${mv ? " " + mv : ""}${c.upgraded ? " +" : ""}`
+      const asp = cardAspects(c).map((a) => aspectName(a, lang)).join(" + ")
+      row([cardIcon(c), label, `${t(c.rarity)} · ${asp} — ${cardText(c, lang)}`], "card", c.uid, () => inspectCard(c, mods, [chip("card", c.uid)]))
+    }
+    if (run.consumables.length) {
+      section("Consommables", "Consumables")
+      for (const k of run.consumables) row([potionTex(k), k.name[lang], cardText(k.card, lang)], "consumable", k.uid, () => inspect(k.name[lang], [{ text: cardText(k.card, lang) }, chip("consumable", k.uid)], { icon: potionTex(k) }))
+    }
+    const inv = inventory(run)
+    const res = (Object.entries(inv.res) as [ResourceId, number][]).filter(([, n]) => n > 0)
+    if (inv.keys.length || res.length) {
+      section("Objets", "Items")
+      for (const k of [...new Set(inv.keys)]) row([itemTexture(k), KEYS[k].name[lang], KEYS[k].desc[lang]], "key", k, () => inspect(KEYS[k].name[lang], [{ text: KEYS[k].desc[lang] }, chip("key", k)], { icon: itemTexture(k) }))
+      for (const [r, n] of res) row([itemTexture(r), `${RESOURCES[r].name[lang]} ×${n}`, RESOURCES[r].desc[lang]], "res", r, () => inspect(`${RESOURCES[r].name[lang]} ×${n}`, [{ text: RESOURCES[r].desc[lang] }, chip("res", r)], { icon: itemTexture(r) }))
+    }
+    return y + 10
   }
 
   private mutationReveal(m: Mutation, y: number): number {
