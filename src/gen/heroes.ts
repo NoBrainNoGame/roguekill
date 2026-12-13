@@ -2,16 +2,38 @@ import { Rng } from "../engine/rng"
 import { BALANCE } from "../game/balance"
 import { cardSupported, relicSupported } from "../game/synergy"
 import type { Aspect, Card, HeroDef, Legacy, Relic } from "../game/types"
-import { generateCard, type TplDesc } from "./cards"
+import { fxUnlocked } from "../game/unlocks"
+import { composeTemplates, generateCard, type FxDef, type TplDesc } from "./cards"
 import { generateConsumable, generateRelic } from "./items"
 import { heroName } from "./lexicon"
 
-export function heroBasics(rng: Rng, uid: () => string): Card[] {
+const amount = (c: Card, k: "dmg" | "block") => c.effects.reduce((n, e) => (e.k === k ? n + e.n * (k === "dmg" && "hits" in e ? (e.hits ?? 1) : 1) : n), 0)
+
+function starterVariant(rng: Rng, k: "dmg" | "block", floor: number, uid: string, unlocked?: string[]): Card | null {
+  const fxOk = (d: FxDef) => d.aspect === "neutral" && d.id !== "tutor" && (!unlocked || fxUnlocked(unlocked, d.id, "neutral"))
+  for (let i = 0; i < 12; i++) {
+    const tpls = composeTemplates(rng.fork("tpl" + i), ["neutral"], fxOk).filter((d) => d.fx.some((x) => !("fixed" in x) && x.s === k && x.w >= 0.3))
+    if (!tpls.length) continue
+    const card = generateCard(rng.fork("card" + i), { tpls, rarity: "common", cost: 1, uid })
+    const self = card.target.kind === "self"
+    if (card.exhaust || card.cost !== 1 || card.effects.some((e) => e.k === "summon")) continue
+    if (k === "dmg" && self) continue
+    if (amount(card, k) >= floor) return card
+  }
+  return null
+}
+
+export function heroBasics(rng: Rng, uid: () => string, unlocked?: string[]): Card[] {
   const deck: Card[] = []
   const strike = generateCard(rng.fork("strike"), { tpl: "strike", rarity: "common", cost: 1, uid: "" })
-  for (let i = 0; i < 3; i++) deck.push({ ...strike, uid: uid() })
   const guard = generateCard(rng.fork("guard"), { tpl: "guard", rarity: "common", cost: 1, uid: "" })
-  for (let i = 0; i < 2; i++) deck.push({ ...guard, uid: uid() })
+  const slot = (base: Card, k: "dmg" | "block", i: number): Card => {
+    const r = rng.fork(k + i)
+    const v = r.chance(0.5) ? starterVariant(r, k, Math.ceil(amount(base, k) * 0.6), "", unlocked) : null
+    return { ...(v ?? base), uid: uid() }
+  }
+  for (let i = 0; i < 3; i++) deck.push(slot(strike, "dmg", i))
+  for (let i = 0; i < 2; i++) deck.push(slot(guard, "block", i))
   deck.push(generateCard(rng.fork("step"), { tpl: "step", rarity: "common", uid: uid() }))
   return deck
 }
@@ -39,7 +61,7 @@ export function generateHero(rng: Rng, aspects: Aspect[], families: string[], ui
   const passiveUid = uid()
   const passiveRare = rng.chance(0.25)
   let maxHp = rng.int(BALANCE.heroHp[0], BALANCE.heroHp[1])
-  const deck = heroBasics(rng, uid)
+  const deck = heroBasics(rng, uid, unlocked)
   for (const a of pair) deck.push(signatureCard(rng, a, deck, uid, tpls))
   padSignatures(rng, deck, pair.length, uid)
   let passive = heroPassive(rng, pair, families, deck, passiveUid, passiveRare, unlocked)

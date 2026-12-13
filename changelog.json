@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.23.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Le deck de départ est plus varié : chaque attaque de base peut devenir une autre carte commune qui inflige des dégâts.",
+      "Pareil pour l'Armure : toute carte commune qui en donne peut remplacer une Garde.",
+      "Le deck garde toujours 3 sources de dégâts et 2 d'Armure."
+    ],
+    "en": [
+      "The starting deck is more varied: each basic attack can become another common card that deals damage.",
+      "Same for Block: any common card that grants it can replace a Guard.",
+      "The deck always keeps 3 damage sources and 2 Block sources."
+    ]
+  },
+  {
     "version": "0.22.3",
     "date": "2026-12-13",
     "fr": [

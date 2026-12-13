@@ -72,7 +72,7 @@ export function defaultGenes(a: Parent, b: Parent): Record<Gene, GeneSrc> {
 export function breedHero(rng: Rng, a: Parent, b: Parent, genes: Record<Gene, GeneSrc>, o: BreedOpts): HeroDef {
   const aspects = breedLineages(rng.fork("lineages"), a.aspects, b.aspects, genes.lineages, o.count, o.pool)
   const pick = <T>(src: GeneSrc, x: T, y: T): T => (src === "b" ? y : x)
-  const deck = heroBasics(rng.fork("basics"), o.uid)
+  const deck = heroBasics(rng.fork("basics"), o.uid, o.unlocked)
   aspects.forEach((asp, i) => {
     const order = genes.deck === "a" ? [a] : genes.deck === "b" ? [b] : genes.deck === "fuse" ? (i % 2 ? [b, a] : [a, b]) : []
     const kept = order.map((p) => lineageCard(p, asp)).find((c) => c)
