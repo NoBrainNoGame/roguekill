@@ -137,8 +137,7 @@ function vesselTab(run: RunState, c: Container): number {
   y = section(c, y, t("aspects"))
   let ax = 12
   for (const a of run.aspects) {
-    const n = run.deck.filter((x) => cardHasAspect(x, a)).length
-    const chip = aspectChip(a, `${aspectName(a, lang)} · ${n}`, 17)
+    const chip = aspectChip(a, aspectName(a, lang), 17)
     chip.position.set(ax, y)
     c.addChild(chip)
     ax += chip.width + 8
@@ -220,7 +219,8 @@ function deckTab(run: RunState, c: Container): number {
   for (const a of order) {
     const cards = run.deck.filter((x) => (a === "neutral" ? x.aspect === a : cardHasAspect(x, a)))
     if (!cards.length) continue
-    y = section(c, y + 4, `${aspectName(a, lang)} (${cards.length})`)
+    const unit = lang === "fr" ? (cards.length > 1 ? "cartes" : "carte") : cards.length > 1 ? "cards" : "card"
+    y = section(c, y + 4, `${aspectName(a, lang)} · ${cards.length} ${unit}`)
     groupCards(cards).forEach((g, i) => {
       const cv = cardView(g.card, { mods })
       cv.position.set(gap + (i % cols) * (CARD_W + gap), y + Math.floor(i / cols) * (CARD_H + CARD_ROW_GAP))

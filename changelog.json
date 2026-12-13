@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.28.7",
+    "date": "2026-12-13",
+    "fr": [
+      "Le badge de lignée n'affiche plus de chiffre.",
+      "L'onglet Deck indique le nombre de cartes par lignée."
+    ],
+    "en": [
+      "The lineage badge no longer shows a number.",
+      "The Deck tab shows the card count per lineage."
+    ]
+  },
+  {
     "version": "0.28.6",
     "date": "2026-12-13",
     "fr": [
