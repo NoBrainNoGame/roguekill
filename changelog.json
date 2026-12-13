@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.31.2",
+    "date": "2026-12-13",
+    "fr": [
+      "Connexion Google Play plus fiable pour la prochaine version Android."
+    ],
+    "en": [
+      "More reliable Google Play connection for the next Android version."
+    ]
+  },
+  {
     "version": "0.31.1",
     "date": "2026-12-13",
     "fr": [

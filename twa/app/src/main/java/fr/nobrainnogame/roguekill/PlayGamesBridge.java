@@ -32,11 +32,12 @@ public class PlayGamesBridge extends CustomTabsCallback {
     private final Activity activity;
     private final Uri origin;
     private CustomTabsSession session;
-    private boolean validated;
     private boolean channelReady;
     private boolean authenticated;
     private boolean heard;
     private int retries;
+    private boolean validated;
+    private int validations;
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Set<String> unlockedHere = new HashSet<>();
 
@@ -58,21 +59,31 @@ public class PlayGamesBridge extends CustomTabsCallback {
         if (s == null || s == session) return;
         session = s;
         validated = false;
-        channelReady = false;
-        s.validateRelationship(CustomTabsService.RELATION_USE_AS_ORIGIN, origin, null);
+        validations = 0;
+        validate();
+    }
+
+    private void validate() {
+        if (session != null) session.validateRelationship(CustomTabsService.RELATION_USE_AS_ORIGIN, origin, null);
     }
 
     private void requestChannel() {
         if (session == null || !validated) return;
         channelReady = false;
-        session.requestPostMessageChannel(origin, origin, new Bundle());
+        if (!session.requestPostMessageChannel(origin, origin, new Bundle())) Log.w(TAG, "channel request refused");
     }
 
     @Override
     public void onRelationshipValidationResult(int relation, Uri requestedOrigin, boolean result, @Nullable Bundle extras) {
+        if (relation != CustomTabsService.RELATION_USE_AS_ORIGIN) return;
+        // Chrome re-validates on every channel request: only a first success opens one, or it loops.
+        boolean first = result && !validated;
         validated = result;
-        if (!result) Log.w(TAG, "use_as_origin not validated for " + requestedOrigin);
-        requestChannel();
+        if (first) requestChannel();
+        if (!result) {
+            Log.w(TAG, "use_as_origin not validated for " + requestedOrigin);
+            if (validations++ < 10) handler.postDelayed(this::validate, 15000);
+        }
     }
 
     @Override
