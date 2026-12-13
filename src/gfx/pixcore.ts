@@ -36,23 +36,48 @@ export function outline(src: Pix, color: Col = C.INK): Pix {
 
 export type Prob = (x: number, y: number, s: number) => number
 
+const ell = (t: number) => (Math.abs(t) >= 1 ? 0 : Math.sqrt(1 - t * t))
+const lobe = (w: number) => (x: number) => (w <= 0 ? -1 : 1.25 - x / w)
+
 const BODIES: Prob[] = [
-  (x, y, s) => 1.15 - Math.hypot(x / (s / 2), (y - s / 2) / (s / 2)),
-  (x, y, s) => (y < s * 0.3 ? 0.95 - x / (s * 0.25) : y < s * 0.7 ? 1 - x / (s * 0.4) : x > s * 0.08 && x < s * 0.3 ? 0.8 : 0.1),
-  (x, y, s) => (y > s * 0.25 && y < s * 0.7 ? 1 - x / (s * 0.55) + 0.2 : y >= s * 0.7 ? (x % 2 ? 0.7 : 0.1) : 0.25 - x / s),
-  (x, y, s) => 0.55 + 0.4 * Math.sin(x * 2.1 + y * 1.3) - x / (s * 0.8),
-  (x, y, s) => (y < s * 0.55 ? 1.1 - Math.hypot(x / (s * 0.45), (y - s * 0.35) / (s * 0.3)) : x % 2 === 0 ? 0.75 - x / s : 0.1),
-  (x, y, s) => 1.2 - Math.hypot(x / (s * 0.42), (y - s / 2) / (s * 0.42)),
+  (x, y, s) => lobe(s * 0.47 * ell((y - s * 0.42) / (s * 0.5)) * (y > s * 0.6 ? 1 - (y - s * 0.6) / (s * 0.5) : 1))(x),
+  (x, y, s) => {
+    const head = y < s * 0.34 ? s * 0.5 * ell((y - s * 0.17) / (s * 0.18)) : 0
+    const neck = y >= s * 0.2 && y < s * 0.62 ? s * 0.12 : 0
+    const bulb = s * 0.27 * ell((y - s * 0.76) / (s * 0.22))
+    return lobe(Math.max(head, neck, bulb))(x)
+  },
+  (x, y, s) => {
+    if (y < s * 0.5) return lobe(s * 0.42 * ell((y - s * 0.32) / (s * 0.3)))(x)
+    const cx = s * 0.3 - (y - s * 0.5) * 0.3
+    return Math.abs(x - cx) < s * 0.1 * (1.1 - (y - s * 0.5) / s) ? 0.95 : 0.04
+  },
+  (x, y, s) => {
+    const arc = Math.abs(Math.hypot(x, y - s * 0.95) - s * 0.6) < s * 0.11 && y < s * 0.8 ? 0.95 : 0.04
+    return Math.max(arc, lobe(s * 0.14 * ell((y - s * 0.5) / (s * 0.48)))(x))
+  },
+  (x, y, s) => lobe(y < s * 0.04 || y > s * 0.96 ? 0 : s * 0.3 * (0.72 + 0.28 * Math.sin((y / s) * Math.PI * 3 - 0.6)))(x),
+  (x, y, s) => {
+    const orb = 1.25 - Math.hypot(x / (s * 0.36), (y - s * 0.45) / (s * 0.36))
+    const fin = Math.abs(y - s * 0.45 - x * 0.35) < s * 0.07 && x < s * 0.5 ? 0.9 : 0.03
+    return Math.max(orb, fin)
+  },
   (x, y, s) => {
     const d = Math.hypot(x, y - s / 2)
     const a = Math.atan2(y - s / 2, x)
-    return d < s * 0.28 ? 1 : Math.cos(a * 6) > 0.75 && d < s * 0.5 ? 0.95 : 0.03
+    return d < s * 0.26 ? 1 : Math.cos(a * 3 + d * 0.5) > 0.7 && d < s * 0.5 ? 0.95 : 0.03
   },
   (x, y, s) => {
-    const cx = s * 0.12 + Math.sin((y / s) * Math.PI * 2) * s * 0.08
-    return y < s * 0.28 ? (x < s * 0.26 ? 0.95 : 0.05) : Math.abs(x - cx) < s * 0.12 ? 0.95 : 0.04
+    const cx = s * 0.1 + Math.sin((y / s) * Math.PI * 2) * s * 0.08
+    const head = s * 0.3 * ell((y - s * 0.16) / (s * 0.16))
+    return Math.max(lobe(head)(x), Math.abs(x - cx) < s * 0.13 * (1.1 - y / s) ? 0.95 : 0.04)
   },
-  (x, y, s) => (y > s * 0.3 && y < s * 0.62 ? (x < s * 0.45 ? 0.95 : 0.1) : (y >= s * 0.62 || y < s * 0.3) && Math.floor(x) % 2 === 0 && x < s * 0.48 ? 0.8 : 0.03),
+  (x, y, s) => {
+    const body = lobe(s * 0.24 * ell((y - s * 0.4) / (s * 0.38)))(x)
+    const r = Math.hypot(x - s * 0.08, y - s * 0.5)
+    const claw = Math.abs(r - s * 0.38) < s * 0.08 && y > s * 0.3 ? 0.92 : 0.03
+    return Math.max(body, claw)
+  },
 ]
 
 function smoothKeepLargest(g: boolean[][]): boolean[][] {
@@ -107,7 +132,7 @@ export function creaturePix(seed: number, size: number, body: number, fill: Col,
     for (let y = 0; y < size; y++) {
       const row: boolean[] = new Array(size).fill(false)
       for (let x = 0; x < half; x++) {
-        const v = rng.next() < prob(half - 1 - x + 0.5, y + 0.5, size)
+        const v = 0.2 + rng.next() * 0.6 < prob(half - 1 - x + 0.5, y + 0.5, size)
         row[x] = v
         row[size - 1 - x] = v
       }
@@ -118,12 +143,18 @@ export function creaturePix(seed: number, size: number, body: number, fill: Col,
   } while (g.flat().filter(Boolean).length < size * size * (tries > 12 ? 0.22 : 0.36) && tries < 24)
   const p = new Pix(size, size)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (g[y][x]) p.set(x, y, fill)
-  for (let y = 1; y < size - 1; y++)
-    for (let x = 1; x < half; x++) {
-      if (g[y][x] && (x + y * 2) % 4 === 0 && rng.chance(0.25) && y > size * 0.5) {
-        p.set(x, y, C.SHADOW)
-        p.set(size - 1 - x, y, C.SHADOW)
-      }
+  const seamA = Math.floor(size * (0.15 + rng.next() * 0.25))
+  const seamB = Math.min(size - 2, seamA + Math.floor(size * (0.25 + rng.next() * 0.2)))
+  for (let y = seamA; y <= seamB; y++) {
+    const l = g[y].indexOf(true)
+    if (l < 0 || half - l < 4) continue
+    p.set(l + 1, y, C.SHADOW)
+    p.set(size - 2 - l, y, C.SHADOW)
+  }
+  if (rng.chance(0.5))
+    for (let y = Math.floor(size * 0.55); y < size - 1; y += 2) if (g[y][half - 1] && g[y - 1][half - 1]) {
+      p.set(half - 1, y, C.SHADOW)
+      p.set(half, y, C.SHADOW)
     }
   const eyeRows: number[] = []
   for (let y = Math.floor(size * 0.2); y < size * 0.55; y++) if (g[y].filter(Boolean).length >= 4) eyeRows.push(y)
@@ -195,7 +226,6 @@ export function creatureSprite(o: CreatureSpec): Pix {
   const mid = Math.floor(W / 2)
   const rowAt = (y: number) => rows.find((r) => r.y === y) ?? rows[Math.floor(rows.length / 2)]
   const midY = Math.floor((top + bot) / 2)
-  const maxR = Math.max(...rows.map((r) => r.r))
   const minL = Math.min(...rows.map((r) => r.l))
   const sym = (x: number, y: number, c: Col) => {
     p.set(x, y, c)
@@ -260,15 +290,18 @@ export function creatureSprite(o: CreatureSpec): Pix {
     switch (b) {
       case "brute": {
         const r = rowAt(midY)
-        for (let y = midY; y <= midY + 2; y++) sym(r.l - 1, y, C.PAPER)
-        sym(r.l - 2, midY + 2, C.PAPER)
+        sym(r.l - 1, midY + 1, C.PAPER)
+        sym(r.l - 2, midY, C.PAPER)
+        sym(r.l - 2, midY - 1, C.PAPER)
+        sym(r.l - 2, midY - 2, C.PAPER)
+        sym(r.l - 1, midY - 3, MK)
         break
       }
       case "archer": {
-        const x = Math.min(W - 1, maxR + 2)
-        for (let y = midY - 3; y <= midY + 3; y++) p.set(x - (Math.abs(y - midY) >= 3 ? 1 : 0), y, C.PAPER)
-        for (let y = midY - 2; y <= midY + 2; y++) if (!has(y, x - 1)) p.set(x - 1, y, C.SHADOW)
-        p.set(x - 1, midY, MK)
+        const r = rowAt(midY)
+        const x = Math.max(0, r.l - 1)
+        for (let y = midY - 2; y <= midY + 2; y++) sym(x, y, y === midY + 2 ? C.SHADOW : C.PAPER)
+        sym(x, midY - 3, MK)
         break
       }
       case "mortar":
@@ -304,15 +337,15 @@ export function creatureSprite(o: CreatureSpec): Pix {
         p.set(mid - 1, top - 3, MK)
         break
       case "pyro":
-        for (const [dx, dy] of [[0, -1], [-1, -2], [1, -2], [0, -3], [-1, -1]]) p.set(mid + dx, top + dy, dy === -3 ? C.PAPER : MK)
+        for (const [dx, dy] of [[0, -1], [-1, -2], [0, -3]]) sym(mid - 1 + dx, top + dy, dy === -3 ? C.PAPER : MK)
         break
       case "blinker":
         for (const [x, y] of bodyPix()) if (!p.get(x + 2, y)) p.set(x + 2, y, MD)
         break
       case "kamikaze":
-        p.set(mid, top - 1, C.SHADOW)
-        p.set(mid + 1, top - 2, C.SHADOW)
-        p.set(mid + 2, top - 3, MK)
+        sym(mid - 1, top - 1, C.SHADOW)
+        sym(mid - 1, top - 2, C.SHADOW)
+        sym(mid - 1, top - 3, MK)
         break
       case "leech":
         for (let y = bot + 1; y <= bot + 3; y++) {
@@ -332,15 +365,15 @@ export function creatureSprite(o: CreatureSpec): Pix {
       }
       case "harpooner": {
         const r = rowAt(midY)
-        const x = r.r + 1
-        for (let y = top; y <= midY + 2; y++) p.set(x + 1, y, C.SHADOW)
-        p.set(x + 2, top, C.PAPER)
-        p.set(x + 2, top + 1, C.PAPER)
-        p.set(x + 1, top - 1, C.PAPER)
+        const x = Math.max(1, r.l - 2)
+        for (let y = top; y <= midY + 2; y++) sym(x, y, C.SHADOW)
+        sym(x - 1, top, C.PAPER)
+        sym(x - 1, top + 1, C.PAPER)
+        sym(x, top - 1, C.PAPER)
         break
       }
       case "healer":
-        for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) p.set(mid + dx, midY + 1 + dy, MK)
+        for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [0, 1]]) sym(mid - 1 + dx, midY + 1 + dy, MK)
         break
     }
   }

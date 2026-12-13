@@ -216,6 +216,19 @@ class Synth {
     o.stop(t + dur + 0.05)
   }
 
+  explosion(k = 1): void {
+    if (!this.ctx || !this.enabled) return
+    const v = Math.max(0.04, Math.min(1, k))
+    const near = v * v
+    this.burst(0.25 + v * 0.45, 600 + v * 2400, 0.7, 0.55 * v, "lowpass", 0, 60)
+    this.tone("sine", 70 + v * 60, 24, 0.25 + v * 0.4, 0.5 * near)
+    if (v > 0.45) {
+      this.burst(0.08, 3800, 1.2, 0.25 * near, "highpass")
+      this.tone("square", 180, 40, 0.18, 0.12 * near)
+      this.burst(0.5, 900, 0.9, 0.18 * near, "lowpass", 0.08, 70)
+    }
+  }
+
   chest(kind: "rattle" | "rise" | "open" | "sparkle" | "zoom" | "land", tier = 1, k = 1): void {
     if (!this.ctx || !this.enabled) return
     switch (kind) {

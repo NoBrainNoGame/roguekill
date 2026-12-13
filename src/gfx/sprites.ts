@@ -51,240 +51,227 @@ export function heroPix(seed: number, aspects: string[]): Pix {
     set(x, y, c)
     set(N - 1 - x, y, c)
   }
-  const headW = rng.int(1, 2)
-  const headTop = 2
-  const headBot = headTop + rng.int(2, 3)
-  const torsoW = rng.int(2, 3)
-  const shoulder = rng.int(0, 1)
-  const torsoTop = headBot + 2
-  const torsoBot = 11
-  const legGap = rng.int(0, 1)
-  const legW = rng.int(1, 2)
-  const armX = Math.max(1, 7 - torsoW - shoulder - 1)
-  const cape = rng.chance(0.45)
+  const noseTop = rng.int(0, 2)
+  const hw = rng.int(1, 2)
+  const tail = rng.int(11, 13)
+  const taper = rng.int(1, 2)
+  const hx = 7 - hw - 1
+  const span = rng.int(1, Math.min(3, hx - 1))
+  const w0 = rng.int(6, 8)
+  const wingType = rng.int(0, 3)
+  const engType = rng.int(0, 2)
 
-  for (let y = headTop; y <= headBot; y++) for (let x = 7 - headW; x <= 7; x++) sym(x, y, C.ACC)
-  if (rng.chance(0.5)) sym(7, headTop - 1, C.ACC)
-  sym(7, headBot + 1, C.ACC)
-  for (let y = torsoTop; y <= torsoBot; y++) {
-    const w = torsoW + (y <= torsoTop + 1 ? shoulder : 0) - (y >= torsoBot - 1 ? 1 : 0)
+  for (let y = noseTop; y <= tail; y++) {
+    const w = Math.min(hw, Math.floor((y - noseTop) / taper))
     for (let x = 7 - w; x <= 7; x++) sym(x, y, C.ACC)
   }
-  for (let y = torsoTop + 1; y <= torsoTop + 4; y++) sym(armX, y, C.ACC)
-  sym(armX, Math.min(13, torsoTop + 5), C.PAPER)
-  for (let y = 12; y < N; y++) for (let x = 7 - legGap - legW + 1; x <= 7 - legGap; x++) sym(x, y, C.ACC)
-  sym(7 - legGap - legW, N - 1, C.ACC)
-  if (cape) for (let y = torsoTop; y <= 13; y++) if (!get(armX - 1, y)) sym(armX - 1, y, C.DIM)
+  const wing: { x: number; top: number; bot: number }[] = []
+  for (let x = span; x <= hx; x++) {
+    const d = hx - x
+    let top = w0
+    let bot = w0 + 3
+    if (wingType === 0) {
+      top = w0 + d
+      bot = Math.max(top, tail - 1)
+    } else if (wingType === 1) {
+      top = w0 + d
+      bot = top + 2
+    } else if (wingType === 2) bot = w0 + 3 - (d > 2 ? 1 : 0)
+    else {
+      top = w0 - d + 1
+      bot = top + 2
+    }
+    bot = Math.min(bot, 14)
+    top = Math.min(top, bot)
+    wing.push({ x, top, bot })
+    for (let y = top; y <= bot; y++) sym(x, y, C.ACC)
+  }
+  const tip = wing[0]
+  const exhaust: [number, number][] = []
+  if (engType === 0) {
+    for (let x = 7 - Math.min(1, hw); x <= 7; x++) exhaust.push([x, tail + 1])
+  } else if (engType === 1) {
+    const ex = hx
+    for (let y = tail - 4; y <= tail; y++) sym(ex, y, C.ACC)
+    sym(ex, tail - 4, C.PAPER)
+    exhaust.push([ex, tail + 1])
+  } else {
+    for (let y = tip.bot - 2; y <= tip.bot + 1; y++) sym(tip.x, y, C.ACC)
+    sym(tip.x, tip.bot - 2, C.PAPER)
+    exhaust.push([tip.x, tip.bot + 2])
+  }
+  for (const [x, y] of exhaust) sym(x, y, C.SHADOW)
 
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       if (g[y][x] !== C.ACC) continue
       if (x >= 8 && !get(x + 1, y)) g[y][x] = C.DIM
-      else if (y >= 14 && x >= 8) g[y][x] = C.DIM
-      else if (x <= 7 && y <= torsoTop && !get(x - 1, y) && !get(x, y - 1)) g[y][x] = C.PAPER
+      else if (x >= 8 && !get(x, y + 1)) g[y][x] = C.DIM
+      else if (x <= 7 && !get(x - 1, y) && !get(x, y - 1)) g[y][x] = C.PAPER
     }
-  const eyeY = headTop + 1 + (headBot - headTop >= 3 ? 1 : 0)
-  const eyeL = headW === 2 ? 6 : 7
+  const eyeY = noseTop + 2 + (taper > 1 ? 1 : 0)
   const eyes = () => {
-    set(eyeL, eyeY, C.PAPER)
-    set(N - 1 - eyeL, eyeY, C.PAPER)
+    sym(7, eyeY, C.PAPER)
+    if (rng.chance(0.5)) sym(7, eyeY + 1, C.PAPER)
+    if (hw > 1 && rng.chance(0.4)) sym(6, eyeY + 1, C.PAPER)
   }
+  const hull = (y: number) => y >= noseTop && y <= tail
 
   const plainGear = () => {
-    const hat = rng.int(0, 3)
-    if (hat === 1) for (let x = 6 - headW; x <= 7; x++) sym(x, headTop - 1, C.DIM)
-    if (hat === 2) {
-      for (let x = 7 - headW; x <= 7; x++) sym(x, headTop - 1, C.ACC)
-      sym(6 - headW, headTop, C.ACC)
+    const kind = rng.int(0, 3)
+    if (kind === 1) for (let x = 7 - hw; x <= 7; x++) sym(x, tail - 2, C.SHADOW)
+    if (kind === 2) for (const w of wing) if ((w.x + seed) % 2 === 0) sym(w.x, w.bot, C.SHADOW)
+    if (kind === 3) sym(tip.x, tip.top, C.PAPER)
+    if (rng.chance(0.5)) sym(7 - hw, w0 + 2, C.SHADOW)
+    if (rng.chance(0.4)) for (let y = w0 - 1; y <= w0 + 1; y++) if (hull(y)) sym(7, y, C.SHADOW)
+    if (rng.chance(0.35)) {
+      sym(hx, w0 - 2, C.ACC)
+      sym(hx, w0 - 3, C.PAPER)
     }
-    if (hat === 3) {
-      set(7, headTop - 1, C.PAPER)
-      set(8 + (seed % 2), headTop - 1, C.PAPER)
-    }
-    if (rng.chance(0.6)) for (let x = 7 - torsoW + 1; x <= 7; x++) sym(x, torsoBot - 2, C.SHADOW)
-    if (rng.chance(0.4)) for (let x = 7 - headW + 1; x <= 7; x++) sym(x, headBot + 1, C.PAPER)
-    if (rng.chance(0.35)) for (let y = torsoTop + 2; y <= torsoTop + 4; y++) for (const x of [armX - 1, armX - 2]) set(x, y, y === torsoTop + 3 && x === armX - 2 ? C.PAPER : C.DIM)
   }
 
   const feature = (a: string, big: boolean) => {
     switch (a) {
-      case "void":
+      case "void": {
+        const cy = Math.min(tail - 2, w0 + 1)
+        sym(7, cy, C.INK)
         if (big) {
-          for (const x of [5, 7, 8, 10]) set(x, 0, C.PAPER)
-          set(4, 1, C.PAPER)
-          set(11, 1, C.PAPER)
-        }
-        set(7, torsoTop + 2, C.INK)
-        set(8, torsoTop + 2, C.INK)
-        if (big) {
-          set(7, torsoTop + 3, C.INK)
-          set(8, torsoTop + 3, C.INK)
+          sym(7, cy + 1, C.INK)
+          sym(4, 1, C.PAPER)
+          sym(5, 0, C.PAPER)
+          sym(1, 6, C.PAPER)
         }
         break
+      }
       case "ember":
-        if (big) {
-          for (let x = 6 - headW; x <= 9 + headW; x++) {
-            const inner = x >= 7 - headW && x <= 8 + headW
-            const h = (x + seed) % 2 === 0 ? rng.int(2, 3) - (inner ? 0 : 1) : inner ? 1 : 0
-            for (let k = 1; k <= h; k++) set(x, headTop - k, k === h ? C.PAPER : C.ACC)
-          }
-          sym(armX - 1, torsoTop + 5, C.PAPER)
-        } else {
-          set(armX, Math.min(13, torsoTop + 5) - 1, C.PAPER)
-          set(N - 1 - armX, Math.min(13, torsoTop + 5) - 1, C.PAPER)
+        for (const [x, y] of exhaust) {
+          sym(x, y, C.PAPER)
+          sym(x, y + 1, C.ACC)
+          if (big) sym(x, y + 2, (x + seed) % 2 ? C.ACC : C.DIM)
         }
+        if (big) sym(tip.x, tip.top - 1, C.PAPER)
         break
       case "crystal":
-        if (big) {
-          const sx = 7 - torsoW - shoulder
-          sym(sx, torsoTop - 1, C.PAPER)
-          sym(sx, torsoTop - 2, C.PAPER)
-          sym(sx - 1, torsoTop - 1, C.PAPER)
+        if (big) for (const w of wing.slice(0, 2)) {
+          sym(w.x, w.top - 1, C.PAPER)
+          sym(w.x, w.top - 2, C.PAPER)
         }
-        set(7, torsoTop + 1, C.PAPER)
-        set(8, torsoTop + 1, C.PAPER)
-        set(7, torsoTop + 2, C.ACC)
-        set(8, torsoTop + 2, C.ACC)
+        sym(7, w0, C.PAPER)
+        sym(7, w0 + 1, C.ACC)
         break
       case "rift":
-        if (big) {
-          for (let y = headTop; y <= torsoBot; y++) if (get(7, y)) set(8, y, y % 2 ? C.INK : C.PAPER)
-        } else {
-          set(14, 6, C.PAPER)
-          set(15, 7, C.ACC)
-          set(14, 8, C.PAPER)
-        }
+        for (let y = noseTop + 1; y <= tail; y++) if (get(7, y)) sym(7, y, y % 2 ? C.INK : C.PAPER)
         break
       case "entropy": {
-        const holes = big ? 7 : 3
+        const holes = big ? 4 : 2
         for (let i = 0; i < holes; i++) {
-          const x = rng.int(4, 11)
-          const y = rng.int(torsoTop, 14)
-          if (get(x, y)) set(x, y, big && i % 2 ? C.INK : 0)
+          const x = rng.int(span, 7)
+          const y = rng.int(w0, 14)
+          if (get(x, y)) sym(x, y, big && i % 2 ? C.INK : 0)
         }
-        if (big) for (let i = 0; i < 4; i++) set(6 + (i % 2), torsoTop + i, C.INK)
         break
       }
       case "echo":
         if (big) {
-          for (let y = 0; y < N; y++)
-            for (let x = N - 1; x >= 2; x--) if (g[y][x] && g[y][x] !== C.DIM && !get(x - 2, y)) set(x - 2, y, C.DIM)
+          for (let y = N - 1; y >= 2; y--)
+            for (let x = 0; x < N; x++) if (g[y - 2][x] && g[y - 2][x] !== C.DIM && !get(x, y)) set(x, y, C.DIM)
         }
-        set(1, eyeY, C.PAPER)
-        set(0, eyeY - 1, C.PAPER)
-        set(0, eyeY + 1, C.PAPER)
+        sym(0, eyeY + 4, C.PAPER)
+        sym(1, eyeY + 3, C.PAPER)
+        sym(1, eyeY + 5, C.PAPER)
         break
       case "eye":
         if (big) {
-          for (let x = 6; x <= 9; x++) set(x, eyeY, C.PAPER)
-          set(7, eyeY - 1, C.PAPER)
-          set(8, eyeY - 1, C.PAPER)
-          set(7, eyeY, C.INK)
-          set(8, eyeY, C.INK)
-        } else {
-          set(7, headTop, C.PAPER)
-          set(8, headTop, C.PAPER)
-        }
+          sym(6, eyeY, C.PAPER)
+          sym(7, eyeY, C.INK)
+          sym(7, eyeY - 1, C.PAPER)
+          sym(7, eyeY + 1, C.PAPER)
+        } else sym(7, eyeY, C.PAPER)
         break
-      case "hunger":
-        for (let x = 7 - headW; x <= 8 + headW; x++) set(x, headBot, x % 2 ? C.PAPER : C.INK)
-        if (big) {
-          sym(armX, Math.min(14, torsoTop + 6), C.PAPER)
-          sym(armX - 1, Math.min(14, torsoTop + 6), C.PAPER)
-        }
+      case "hunger": {
+        const fx = 7 - hw - 1
+        for (let y = noseTop + 1; y <= noseTop + 4; y++) sym(fx, y, y === noseTop + 1 ? C.PAPER : C.ACC)
+        if (big) sym(fx + 1, noseTop + 1, C.PAPER)
         break
+      }
       case "tide":
-        for (let x = 1; x < N - 1; x++) if ((x + seed) % 3 !== 0 && !get(x, 15)) set(x, 15, C.ACC)
-        sym(armX, torsoTop + 2, C.PAPER)
+        for (let x = 1; x <= 7; x++) if ((x + seed) % 3 !== 0 && !get(x, 15)) sym(x, 15, C.ACC)
+        sym(hx, w0 + 1, C.PAPER)
         break
       case "sap":
-        sym(7 - headW - 1, headTop, C.ACC)
-        sym(7 - headW - 2, headTop - 1, C.ACC)
-        sym(7 - torsoW - shoulder - 1, torsoTop, C.ACC)
+        sym(7 - hw - 1, noseTop + 3, C.ACC)
+        sym(7 - hw - 2, noseTop + 2, C.ACC)
+        sym(tip.x - 1, tip.top, C.ACC)
         break
       case "blood":
-        for (let y = torsoTop; y <= torsoBot; y += 2) if (get(7, y)) set(7, y, C.INK)
-        sym(armX, torsoTop + 4, C.ACC)
+        for (let y = w0 - 2; y <= tail; y += 2) if (get(7, y)) sym(7, y, C.INK)
+        sym(hx, w0 + 2, C.INK)
         break
       case "thunder":
-        set(7, headTop - 1, C.PAPER)
-        set(8, headTop - 2, C.PAPER)
-        set(7, headTop - 3, C.ACC)
-        sym(armX - 1, torsoTop + 1, C.ACC)
+        sym(tip.x, tip.top - 1, C.PAPER)
+        sym(tip.x + 1, tip.top - 2, C.PAPER)
+        sym(tip.x, tip.top - 3, C.ACC)
         break
       case "rust":
-        for (let i = 0; i < 5; i++) {
-          const x = rng.int(5, 10)
-          const y = rng.int(torsoTop, torsoBot)
-          if (get(x, y)) set(x, y, C.SHADOW)
+        for (let i = 0; i < 3; i++) {
+          const x = rng.int(span, 7)
+          const y = rng.int(w0, tail)
+          if (get(x, y)) sym(x, y, C.SHADOW)
         }
         break
       case "shadow":
-        for (let y = headTop - 1; y <= headBot; y++) {
-          sym(7 - headW - 1, y, C.DIM)
-        }
-        for (let x = 7 - headW; x <= 8 + headW; x++) set(x, headTop - 1, C.DIM)
+        for (const w of wing) for (let y = w.top; y <= w.bot; y++) if ((w.x + y) % 2 === 0) sym(w.x, y, C.DIM)
+        sym(7, eyeY, C.DIM)
         break
       case "choir":
-        sym(7 - headW - 1, headTop + 1, C.PAPER)
-        sym(7 - headW - 2, headTop, C.PAPER)
-        set(14, 3, C.ACC)
-        set(14, 4, C.ACC)
-        set(13, 5, C.ACC)
+        sym(hx, w0 - 2, C.PAPER)
+        sym(hx - 1, w0 - 3, C.PAPER)
+        sym(hx - 1, w0 - 4, C.ACC)
         break
       case "moon":
-        set(2, 1, C.PAPER)
-        set(1, 2, C.PAPER)
-        set(1, 3, C.PAPER)
-        set(2, 4, C.PAPER)
-        for (let x = 7 - headW; x <= 8 + headW; x++) set(x, headTop - 1, C.PAPER)
+        sym(tip.x, tip.top - 1, C.PAPER)
+        sym(Math.max(0, tip.x - 1), tip.top, C.PAPER)
+        sym(Math.max(0, tip.x - 1), tip.top + 1, C.PAPER)
+        sym(tip.x, tip.bot + 1, C.PAPER)
         break
       case "chance":
-        set(5, headTop - 1, C.PAPER)
-        set(10, headTop - 1, C.PAPER)
-        set(4, headTop - 2, C.PAPER)
-        set(11, headTop - 2, C.PAPER)
-        sym(armX, torsoTop + 5, C.ACC)
+        for (const w of wing) if ((w.x - span) % 2 === 0) sym(w.x, Math.floor((w.top + w.bot) / 2), C.PAPER)
         break
       case "aim":
-        for (let y = torsoTop - 1; y <= torsoBot; y++) if (!get(N - armX, y)) set(N - armX, y, (y - torsoTop) % 3 === 0 ? C.ACC : C.PAPER)
+        for (let y = 0; y <= w0; y++) if (!get(hx, y)) sym(hx, y, y % 3 === 0 ? C.ACC : C.PAPER)
         break
       case "rune":
-        set(1, 2, C.ACC)
-        set(14, 2, C.ACC)
-        set(0, 8, C.ACC)
-        set(15, 8, C.ACC)
+        sym(1, 2, C.ACC)
+        sym(0, 9, C.ACC)
         break
       case "frost":
-        set(1, 1, C.ACC)
-        set(14, 1, C.ACC)
-        sym(armX, Math.min(14, torsoTop + 3), C.PAPER)
+        for (const w of wing) if ((w.x - span) % 2 === 0) sym(w.x, w.bot + 1, C.PAPER)
+        sym(1, 1, C.ACC)
         break
       case "quake":
-        for (let x = 1; x < N - 1; x += 2) if (!get(x, 15)) set(x, 15, C.SHADOW)
-        for (let y = torsoTop; y <= torsoBot; y++) if (get(7, y) && y % 3 === 0) set(7, y, C.INK)
-        sym(armX, Math.min(14, torsoTop + 5), C.ACC)
+        for (let y = tail - 1; y <= 15; y++) if (!get(hx, y)) sym(hx, y, y === 15 ? C.SHADOW : C.ACC)
+        for (let y = w0; y <= tail; y++) if (get(7, y) && y % 3 === 0) sym(7, y, C.INK)
         break
       case "forge":
         if (big) {
-          for (let x = 7 - headW; x <= 8 + headW; x++) set(x, eyeY, C.PAPER)
-          for (let y = torsoTop + 1; y <= torsoTop + 5; y++) {
-            set(N - 1 - armX, y, C.PAPER)
-            set(N - armX, y, y % 2 ? C.PAPER : C.SHADOW)
-          }
+          sym(7, w0, C.PAPER)
+          sym(7, w0 + 1, C.SHADOW)
+          sym(6, w0, C.SHADOW)
+          sym(7, w0 - 1, C.PAPER)
         }
-        set(7 - torsoW - shoulder, torsoTop, C.PAPER)
-        set(7 - torsoW - shoulder - 1, torsoTop, C.SHADOW)
-        set(7 - torsoW - shoulder, torsoTop - 1, C.SHADOW)
+        sym(7, eyeY, C.PAPER)
+        sym(hx, w0 - 1, C.PAPER)
+        sym(hx, w0 - 2, C.SHADOW)
         break
     }
   }
   if (!aspects.includes("eye") && !aspects.includes("forge")) eyes()
   for (const a of [...aspects].reverse()) feature(a, true)
   if (!aspects.length) plainGear()
-  if (rng.chance(0.5) && !aspects.includes("forge")) {
-    const wx = N - 1 - armX + 1
-    for (let y = torsoTop - 2; y <= torsoBot + 2; y++) if (!get(wx, y)) set(wx, y, y === torsoTop - 2 ? C.ACC : C.PAPER)
+  if (rng.chance(0.5) && !aspects.includes("forge") && !aspects.includes("aim")) {
+    const wx = tip.x + 1 <= hx ? tip.x + 1 : tip.x
+    const wt = wing.find((w) => w.x === wx)?.top ?? w0
+    for (let y = wt - 3; y < wt; y++) if (!get(wx, y)) sym(wx, y, y === wt - 3 ? C.ACC : C.PAPER)
   }
   const p = new Pix(N, N)
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (g[y][x]) p.set(x, y, g[y][x])

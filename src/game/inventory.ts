@@ -33,7 +33,7 @@ export const KEYS: Record<KeyId, KeyDef> = {
   heart: { name: L("Cœur d'ichor", "Ichor heart"), desc: L("Bat encore. Les ermites et les marchands en raffolent.", "Still beating. Hermits and merchants crave it."), recipe: { ichor: 7, bone: 3 } },
   die: { name: L("Dé pipé", "Loaded die"), desc: L("Ne perd jamais aux jeux de hasard.", "Never loses at games of chance."), recipe: { bone: 7, dust: 4 } },
   chisel: { name: L("Burin d'os", "Bone chisel"), desc: L("Les graveurs s'en servent pour des chefs-d'œuvre.", "Engravers use it for masterpieces."), recipe: { bone: 7, scrap: 7 } },
-  quiver: { name: L("Carquois de ferraille", "Scrap quiver"), desc: L("Dans la Brèche, ton héros frappe deux fois plus vite.", "In the Rift, your hero strikes twice as fast."), recipe: { scrap: 5, ash: 3 } },
+  quiver: { name: L("Carquois de ferraille", "Scrap quiver"), desc: L("Dans la Brèche, ton vaisseau frappe deux fois plus vite.", "In the Rift, your ship strikes twice as fast."), recipe: { scrap: 5, ash: 3 } },
   pouch: { name: L("Sachet de cendre", "Ash pouch"), desc: L("Masque ton odeur : dans les Galeries, les chasseurs aveugles te pistent bien plus lentement.", "Masks your scent: in the Galleries, the blind hunters track you far more slowly."), recipe: { ash: 5, bone: 2 } },
   powder: { name: L("Poudre noire", "Black powder"), desc: L("Dans l'Arène, tes charges portent une case plus loin.", "In the Arena, your charges reach one tile further."), recipe: { ash: 4, dust: 3 } },
   anchor: { name: L("Ancre de poussière", "Dust anchor"), desc: L("Alourdit l'espace : dans la Dérive, les fragments dérivent bien plus lentement.", "Weighs down space: in the Drift, the fragments drift far more slowly."), recipe: { dust: 5, scrap: 3 } },

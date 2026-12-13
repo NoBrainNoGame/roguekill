@@ -35,6 +35,13 @@ interface Ctx {
   gear: boolean
 }
 
+function face(s: Sprite, dx: number, dy: number, dt: number): void {
+  if (Math.hypot(dx, dy) < 1e-3) return
+  const want = Math.atan2(dy, dx) + Math.PI / 2
+  const d = Math.atan2(Math.sin(want - s.rotation), Math.cos(want - s.rotation))
+  s.rotation += d * Math.min(1, dt * 14)
+}
+
 function spr(tex: Texture, size: number): Sprite {
   const s = new Sprite(tex)
   s.anchor.set(0.5)
@@ -497,6 +504,7 @@ class Maze extends GridGame {
         audio.play("tick")
       }
     }
+    face(this.heroS, this.px(this.hero.x) - this.heroS.x, this.py(this.hero.y) - this.heroS.y, dt)
     this.heroS.position.set(this.px(this.hero.x), this.py(this.hero.y))
     this.heroS.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
     for (const f of this.foes) {
@@ -624,6 +632,7 @@ class Bomber extends GridGame {
   update(dt: number, elapsed: number): void {
     const c = this.c
     this.hero.step(dt, (w) => this.route(w.cx, w.cy, (x, y) => this.blocked(x, y)))
+    face(this.heroS, this.px(this.hero.x) - this.heroS.x, this.py(this.hero.y) - this.heroS.y, dt)
     this.heroS.position.set(this.px(this.hero.x), this.py(this.hero.y))
     this.heroS.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
     for (const b of [...this.bombs]) {
@@ -734,10 +743,11 @@ class Rocks extends Mini {
     this.y += this.vy * dt
     this.wrap(this)
     this.ship.position.set(this.x, this.y)
-    if (Math.abs(this.vx) > 4) this.ship.scale.x = Math.abs(this.ship.scale.x) * Math.sign(this.vx)
     this.ship.alpha = c.invuln() ? 0.4 + 0.6 * (Math.floor(elapsed * 12) % 2) : 1
     this.cd -= dt
     const near = this.rocks.reduce<(typeof this.rocks)[number] | null>((a, r) => (!a || Math.hypot(r.x - this.x, r.y - this.y) < Math.hypot(a.x - this.x, a.y - this.y) ? r : a), null)
+    if (near) face(this.ship, near.x - this.x, near.y - this.y, dt)
+    else face(this.ship, this.vx, this.vy, dt)
     if (this.cd <= 0 && near) {
       this.cd = 0.24
       const lead = Math.hypot(near.x - this.x, near.y - this.y) / 400
@@ -798,7 +808,7 @@ const GAMES: Record<ArcadeKind, { make: (c: Ctx) => Mini; name: L; how: L; close
   invaders: {
     make: (c) => new Invaders(c),
     name: { fr: "La Brèche", en: "The Rift" },
-    how: { fr: "Pose le doigt où tu veux : ton héros se rapproche de lui. Il frappe de lui-même. Abats toute la horde.", en: "Hold your finger anywhere: your hero moves toward it. They strike on their own. Slay the whole horde." },
+    how: { fr: "Pose le doigt où tu veux : ton vaisseau s'en rapproche. Il frappe de lui-même. Abats toute la horde.", en: "Hold your finger anywhere: your ship moves toward it. It strikes on their own. Slay the whole horde." },
     close: (d) => ({ fr: `La brèche se referme dans ${d} secondes.`, en: `The rift closes in ${d} seconds.` }),
     closed: { fr: "La brèche s'est refermée", en: "The rift has closed" },
   },
@@ -812,14 +822,14 @@ const GAMES: Record<ArcadeKind, { make: (c: Ctx) => Mini; name: L; how: L; close
   bomber: {
     make: (c) => new Bomber(c),
     name: { fr: "L'Arène", en: "The Arena" },
-    how: { fr: "Touche une case pour t'y rendre. Touche ton héros pour poser une charge. Fais sauter toutes les créatures.", en: "Tap a tile to walk there. Tap your hero to set a charge. Blow up every creature." },
+    how: { fr: "Touche une case pour t'y rendre. Touche ton vaisseau pour poser une charge. Fais sauter toutes les créatures.", en: "Tap a tile to walk there. Tap your ship to set a charge. Blow up every creature." },
     close: (d) => ({ fr: `L'arène s'écroule dans ${d} secondes.`, en: `The arena crumbles in ${d} seconds.` }),
     closed: { fr: "L'arène s'est écroulée", en: "The arena has crumbled" },
   },
   rocks: {
     make: (c) => new Rocks(c),
     name: { fr: "La Dérive", en: "The Drift" },
-    how: { fr: "Pose le doigt n'importe où et glisse : tu files dans cette direction. Ton héros vise et frappe de lui-même. Brise chaque fragment.", en: "Put your finger anywhere and slide: you dash that way. Your hero aims and strikes on their own. Shatter every fragment." },
+    how: { fr: "Pose le doigt n'importe où et glisse : tu files dans cette direction. Ton vaisseau vise et frappe de lui-même. Brise chaque fragment.", en: "Put your finger anywhere and slide: you dash that way. Your ship aims and strikes on its own. Shatter every fragment." },
     close: (d) => ({ fr: `La dérive se disperse dans ${d} secondes.`, en: `The drift scatters in ${d} seconds.` }),
     closed: { fr: "La dérive s'est dispersée", en: "The drift has scattered" },
   },

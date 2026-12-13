@@ -899,6 +899,92 @@ export class CombatScene extends Scene {
       v.hud.visible = v.c.visible
     }
     this.tickStatusFx()
+    this.tickHeroFacing()
+  }
+
+  private explosionFx(v: UnitView): void {
+    const hv = this.views.get("hero")
+    const far = hv && !hv.c.destroyed ? Math.hypot(hv.c.x - v.c.x, hv.c.y - v.c.y) : 0
+    const size = Math.max(v.body.texture.width, v.body.texture.height)
+    const big = size >= 20
+    audio.explosion(Math.max(0.3, 1 - far / 420) * (big ? 1 : 0.85))
+    const x = v.c.x
+    const y = v.c.y - 2
+    const layer = new Container()
+    layer.position.set(x, y)
+    this.fx.addChild(layer)
+    const flash = new Graphics().circle(0, 0, big ? 22 : 14).fill({ color: PAPER })
+    const ring = new Graphics().circle(0, 0, 10).stroke({ color: palette.accent, width: 3 })
+    layer.addChild(ring, flash)
+    const bits: { g: Graphics; vx: number; vy: number; spin: number; life: number }[] = []
+    const n = big ? 26 : 16
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.5
+      const sp = (big ? 170 : 120) * (0.4 + Math.random())
+      const sz = 2 + Math.floor(Math.random() * (big ? 5 : 4))
+      const r = Math.random()
+      const g = new Graphics().rect(-sz / 2, -sz / 2, sz, sz).fill({ color: r < 0.4 ? palette.accent : r < 0.75 ? PAPER : SHADOW })
+      layer.addChild(g)
+      bits.push({ g, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, spin: (Math.random() - 0.5) * 12, life: 0.35 + Math.random() * 0.45 })
+    }
+    let t = 0
+    const tick = (tk: { deltaMS: number }) => {
+      if (layer.destroyed) return G.app.ticker.remove(tick)
+      const dt = tk.deltaMS / 1000
+      t += dt
+      flash.alpha = Math.max(0, 1 - t / 0.12)
+      flash.scale.set(1 + t * 4)
+      ring.scale.set(1 + t * (big ? 14 : 10))
+      ring.alpha = Math.max(0, 1 - t / 0.4)
+      let alive = false
+      for (const b of bits) {
+        const k = t / b.life
+        if (k >= 1) {
+          b.g.visible = false
+          continue
+        }
+        alive = true
+        const drag = Math.exp(-dt * 3)
+        b.vx *= drag
+        b.vy *= drag
+        b.g.x += b.vx * dt
+        b.g.y += b.vy * dt
+        b.g.rotation += b.spin * dt
+        b.g.alpha = 1 - k * k
+      }
+      if (!alive && t > 0.4) {
+        G.app.ticker.remove(tick)
+        layer.destroy({ children: true })
+      }
+    }
+    G.app.ticker.add(tick)
+  }
+
+  private heroLast: { x: number; y: number } | null = null
+  private heroAngle = 0
+
+  private tickHeroFacing(): void {
+    const v = this.views.get("hero")
+    if (!v || v.c.destroyed || v.body.destroyed) return
+    const last = this.heroLast
+    this.heroLast = { x: v.c.x, y: v.c.y }
+    let goal: number | null = null
+    if (this.preview && (this.selected || this.selectedCons)) {
+      const p = this.px(this.preview)
+      const dx = p.x - v.c.x
+      const dy = p.y - v.c.y
+      if (Math.hypot(dx, dy) > 4) goal = Math.atan2(dy, dx) + Math.PI / 2
+    }
+    if (goal === null && last) {
+      const dx = v.c.x - last.x
+      const dy = v.c.y - last.y
+      if (Math.hypot(dx, dy) > 0.3) goal = Math.atan2(dy, dx) + Math.PI / 2
+    }
+    if (goal !== null) this.heroAngle = goal
+    let d = this.heroAngle - v.body.rotation
+    d = Math.atan2(Math.sin(d), Math.cos(d))
+    const k = 1 - Math.exp(-G.app.ticker.deltaMS / 70)
+    v.body.rotation += d * k
   }
 
   private tickStatusFx(): void {
@@ -2869,10 +2955,11 @@ export class CombatScene extends Scene {
         const v = this.views.get(e.id)
         if (!v) return null
         return new Sequence([
-          this.sfx("death"),
+          e.id === "hero" ? this.sfx("death") : new Wait(0),
           safeLambda(() => {
             if (e.id !== "hero") buzz(15)
             if (e.id !== "hero") this.lastDeath = { x: v.c.x, y: v.c.y }
+            if (e.id !== "hero") this.explosionFx(v)
           }),
           tween(320, (k) => {
             v.c.alpha = 1 - k

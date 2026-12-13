@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.32.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Le héros devient un vaisseau : nouvelles silhouettes symétriques, technologie humaine.",
+      "Les vaisseaux portent des noms d'immatriculation (SV, NX, ISV…).",
+      "Les ennemis deviennent des vaisseaux aliens organiques.",
+      "Ton vaisseau pointe vers sa cible ou sa direction, en combat et dans les mini-jeux.",
+      "Les ennemis vaincus explosent, avec un son plus ou moins fort selon la distance.",
+      "Écran titre : touche le vaisseau ennemi au premier plan pour le faire exploser."
+    ],
+    "en": [
+      "The hero becomes a ship: new symmetric silhouettes, human technology.",
+      "Ships carry registry names (SV, NX, ISV…).",
+      "Enemies become organic alien ships.",
+      "Your ship points at its target or heading, in combat and mini-games.",
+      "Defeated enemies explode, louder or softer depending on distance.",
+      "Title screen: tap the foreground enemy ship to blow it up."
+    ]
+  },
+  {
     "version": "0.31.2",
     "date": "2026-12-13",
     "fr": [

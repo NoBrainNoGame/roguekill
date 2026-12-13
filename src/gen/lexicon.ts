@@ -165,24 +165,27 @@ const HERO_OBJECTS: Record<Aspect, [string, string][]> = {
 }
 
 const PLAIN_TITLES: [string, string][] = [
-  ["le Simplet", "the Simpleton"],
-  ["l'Avenger", "the Avenger"],
-  ["le Héros", "the Hero"],
-  ["le Zéro", "the Zero"],
-  ["le Quidam", "the Nobody"],
-  ["le Brave", "the Brave"],
+  ["le Rafiot", "the Tub"],
+  ["le Tas-de-Boulons", "the Bolt Bucket"],
+  ["l'Épave", "the Wreck"],
+  ["le Prototype", "the Prototype"],
+  ["le Grille-Pain", "the Toaster"],
+  ["le Cargo", "the Freighter"],
+  ["la Navette", "the Shuttle"],
   ["le Bleu", "the Rookie"],
   ["l'Inconnu", "the Unknown"],
-  ["le Banal", "the Plain"],
   ["le Têtu", "the Stubborn"],
-  ["le Costaud", "the Burly"],
+  ["l'Increvable", "the Unbreakable"],
   ["le Malchanceux", "the Unlucky"],
-  ["le Gars", "the Guy"],
+  ["la Bricole", "the Gadget"],
   ["le Champion", "the Champ"],
 ]
 
+const SHIP_PREFIX = ["SV", "NX", "ISV", "KX", "VSS", "RSV", "CX", "HV"]
+
 export function heroName(rng: Rng, aspects: Aspect[]): Loc {
-  const first = cosmicName(rng, rng.chance(0.12) ? 3 : 2)
+  const prefix = SHIP_PREFIX[Math.floor(rng.fork("prefix").next() * SHIP_PREFIX.length)]
+  const first = `${prefix} ${cosmicName(rng, rng.chance(0.12) ? 3 : 2)}`
   if (!aspects.length) {
     const [fr, en] = rng.pick(PLAIN_TITLES)
     return { fr: `${first}, ${fr}`, en: `${first}, ${en}` }

@@ -355,6 +355,12 @@ export class TitleScene extends Scene {
   }
 
   private onEnemyTap(x: number, y: number): void {
+    const fg = this.drifters.find((d) => d.fg && !d.s.destroyed && Math.hypot(d.s.x - x, d.s.y - y) <= Math.max(d.s.texture.width, d.s.texture.height) * d.sx * 0.6)
+    if (fg) {
+      buzz(30)
+      this.explode(fg)
+      return
+    }
     let picked: Drifter | null = null
     let bestScore = Infinity
     for (const d of this.drifters) {
@@ -935,6 +941,7 @@ export class TitleScene extends Scene {
       layer.addChild(g)
       this.booms.push({ g, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rng.float(0.3, 0.65) })
     }
+    audio.explosion(d.fg ? 1 : 0.12 + d.depth * 0.55)
     d.s.destroy()
     this.drifters.splice(this.drifters.indexOf(d), 1)
     if (!this.hero?.sweep) {
