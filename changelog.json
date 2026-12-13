@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.33.1",
+    "date": "2026-12-13",
+    "fr": [
+      "Le mot-clé « Charge » des attaques devient « Grappin », pour ne plus le confondre avec les Charges électriques."
+    ],
+    "en": [
+      "The attack keyword “Charge” is now “Grapple”, so it is no longer confused with electric Charges."
+    ]
+  },
+  {
     "version": "0.33.0",
     "date": "2026-12-13",
     "fr": [
