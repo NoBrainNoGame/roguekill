@@ -1519,6 +1519,7 @@ export class EventScene extends MapScene {
           }
           else if (k === "nest:eat") wavePulse("trip", 4000)
           else if (waveCtx[k]) wavePulse("trip", 4000, waveCtx[k])
+          if (k !== "pool:bathe" && run.event?.resultMutation) mutationRevealAt = performance.now() + (k === "nest:eat" || waveCtx[k] ? 3300 : 300)
           persist()
           this.go()
         }, { sub: loc(ch.hint), disabled: ch.disabled })

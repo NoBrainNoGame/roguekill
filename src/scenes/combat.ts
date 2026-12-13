@@ -738,6 +738,11 @@ export class CombatScene extends Scene {
   }
 
   private clock: { c: Container; face: Graphics; hand: Graphics } | null = null
+  private gaugeShown: number | null = null
+
+  private shownTiming(): number {
+    return this.gaugeShown ?? timing(this.cs)
+  }
 
   private buildClock(): Container {
     const cs = this.cs
@@ -750,7 +755,7 @@ export class CombatScene extends Scene {
     const hand = new Graphics()
     c.addChild(hit, face, hand)
     this.clock = { c, face, hand }
-    this.paintClock(timing(cs))
+    this.paintClock(this.shownTiming())
     press(c, {
       tap: () => {
         const step = timing(cs)
@@ -791,6 +796,7 @@ export class CombatScene extends Scene {
   }
 
   private clockGauge(n: number): void {
+    this.gaugeShown = n
     const k = this.clock
     if (!k || k.c.destroyed) return
     const every = retargetEvery(this.cs)
@@ -811,6 +817,7 @@ export class CombatScene extends Scene {
   }
 
   private clockTimeout(): void {
+    this.gaugeShown = 0
     const k = this.clock
     if (!k || k.c.destroyed) return
     this.paintClock(retargetEvery(this.cs), -1, true)
@@ -837,7 +844,7 @@ export class CombatScene extends Scene {
     const k = this.clock
     if (k && !k.c.destroyed) {
       const every = retargetEvery(this.cs)
-      const step = timing(this.cs)
+      const step = this.shownTiming()
       this.paintClock(step, tac ? -1 : Math.min(every - 1, step), false)
       this.spawn(
         tween(260, (e) => {
@@ -845,7 +852,7 @@ export class CombatScene extends Scene {
           const pop = Math.sin(e * Math.PI)
           k.c.scale.set(1 + 0.12 * pop)
           k.c.rotation = (tac ? -1 : 1) * 0.1 * pop
-          if (e >= 1) this.paintClock(timing(this.cs))
+          if (e >= 1) this.paintClock(this.shownTiming())
         }),
       )
     }
@@ -3060,7 +3067,7 @@ export class CombatScene extends Scene {
     if (u.burn) status.push(fr ? `Brûlure ${u.burn} : ${u.burn} dégâts à la fin de ton tour, puis -1.` : `Burn ${u.burn}: ${u.burn} damage at the end of your turn, then -1.`)
     if (u.fracture) status.push(fr ? `Fracture ${u.fracture} : +${u.fracture} dégâts sur chaque coup reçu.` : `Fracture ${u.fracture}: +${u.fracture} damage from every hit taken.`)
     if (u.stun) status.push(fr ? `Étourdi (${u.stun})` : `Stunned (${u.stun})`)
-    if (cs.spikes) status.push(fr ? `Épines ${cs.spikes} : chaque ennemi qui te frappe subit ${cs.spikes}.` : `Spikes ${cs.spikes}: every enemy that hits you takes ${cs.spikes}.`)
+    if (cs.spikes) status.push(fr ? `Épines ${cs.spikes} : chaque ennemi qui te frappe subit ${cs.spikes}, puis -1 par tour.` : `Spikes ${cs.spikes}: every enemy that hits you takes ${cs.spikes}, then -1 per turn.`)
     const chipRow = (label: string, xs: string[]) => xs.length && lines.push({ text: label, color: palette.accent, size: 15, chips: xs.map((x) => tip(x)) })
     chipRow(fr ? "Statuts :" : "Statuses:", status)
 

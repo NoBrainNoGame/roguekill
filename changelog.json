@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.28.8",
+    "date": "2026-12-13",
+    "fr": [
+      "La jauge de timing se remplit après les attaques ennemies, plus avant.",
+      "La mutation obtenue s'affiche à la fin de chaque événement.",
+      "Les épines restent et diminuent de 1 à chaque tour."
+    ],
+    "en": [
+      "The timing gauge now fills after enemy attacks, not before.",
+      "The mutation you gain is shown at the end of every event.",
+      "Spikes now persist and decrease by 1 each turn."
+    ]
+  },
+  {
     "version": "0.28.7",
     "date": "2026-12-13",
     "fr": [

@@ -3295,7 +3295,7 @@ function startPlayerTurn(c: Ctx): void {
   cs.freeMoves = 1 + c.mods.freeMoves + c.mods.hasteMoves + (cs.storedMoves ?? 0)
   cs.storedMoves = 0
   const blockLeft = cs.hero.block
-  cs.spikes = 0
+  cs.spikes = Math.max(0, (cs.spikes ?? 0) - 1)
   if (cs.keepBlock) cs.keepBlock = false
   else if (hasPerk(cs, "crystal")) cs.hero.block = Math.floor(cs.hero.block / 2)
   else cs.hero.block = 0

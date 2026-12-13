@@ -416,7 +416,7 @@ export const KEYWORDS: Record<string, Loc> = {
   activate: L("Surcharge : tes automates agissent immédiatement, en plus de leur action au timeout.", "Overclock: your automatons act right now, on top of their timeout action."),
   repair: L("Réparation : rend des PV à tous tes automates.", "Repair: restores HP to all your automatons."),
   weaken: L("Affaiblit X : réduit de X les dégâts de la prochaine attaque annoncée de la cible.", "Weaken X: reduces the target's next telegraphed attack by X damage."),
-  spikes: L("Épines X : jusqu'à ton prochain tour, chaque ennemi qui te frappe au corps à corps subit X dégâts.", "Spikes X: until your next turn, every enemy that hits you in melee takes X damage."),
+  spikes: L("Épines X : chaque ennemi qui te frappe au corps à corps subit X dégâts. Diminue de 1 au début de chaque tour.", "Spikes X: every enemy that hits you in melee takes X damage. Decreases by 1 at the start of each turn."),
   plunder: L("Pille X : gagne X éclats par ennemi touché.", "Plunder X: gain X shards per enemy hit."),
   decay: L("Décomposition : applique de la Fracture à tous les ennemis du plateau.", "Decay: applies Fracture to every enemy on the board."),
   overclock: L("Calibrage : tous tes automates gagnent définitivement de la puissance.", "Tune-up: all your automatons permanently gain power."),

@@ -609,6 +609,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
   const good = (p: number) => rng.chance(luckOdds(run, p, true))
   const bad = (p: number) => rng.chance(luckOdds(run, p, false))
   let out: Loc | null = null
+  const mutsBefore = new Set(run.mutations.map((m) => m.uid))
   switch (`${e.tpl}:${choiceId}`) {
     case "altar:card": {
       run.hp -= 7
@@ -1133,6 +1134,10 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     const label = e.choices.find((c) => c.id === choiceId)?.label
     const res = out
     journal(run, "veiled", "info", (l) => `${label ? label[l] : "…"} — ${res ? res[l] : ""}`)
+  }
+  if (!e.resultMutation) {
+    const fresh = run.mutations.filter((m) => !mutsBefore.has(m.uid))
+    if (fresh.length) e.resultMutation = fresh[fresh.length - 1].uid
   }
   e.result = out
   e.choices = []
