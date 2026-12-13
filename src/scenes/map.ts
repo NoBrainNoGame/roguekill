@@ -1196,7 +1196,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
     const taken = !!r.goldTaken
     row(glyphTexture("gold"), t("gold", { n: r.gold }), taken ? "" : t("tapToTake"), taken, () => {
       if (!takeGold(run)) return
-      audio.play("reward")
+      audio.play("coin")
       buzz(20)
       persist()
       scene.rebuild()
@@ -1308,7 +1308,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
     const all = button(t("takeAll"), 200, 42, () => {
       const gold = r.goldTaken ? 0 : r.gold
       if (!takeAllFree(run)) return
-      audio.play("reward")
+      audio.play(gold ? "coin" : "reward")
       buzz(25)
       persist()
       scene.rebuild()
@@ -1503,7 +1503,9 @@ export class EventScene extends MapScene {
             return
           }
           triggerGlitch(0.4, 160)
+          const goldBefore = run.gold
           resolveEvent(run, ch.id)
+          if (run.gold > goldBefore) audio.play("coin")
           const k = `${e.tpl}:${ch.id}`
           if (["nest:eat", "pool:drink"].includes(k)) {
             grossWords(getLang())
@@ -1573,7 +1575,7 @@ export class EventScene extends MapScene {
       closeInspector()
       const gain = sellItem(run, kind, id)
       if (!gain) return audio.play("error")
-      audio.play("reward")
+      audio.play("coin")
       buzz(20)
       toast(`+${gain} ${lang === "fr" ? "éclats" : "shards"}`, 70)
       persist()

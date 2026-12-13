@@ -97,6 +97,7 @@ const STEP_MS = 95
 
 export class CombatScene extends Scene {
   private lastHitSfx = 0
+  private coinSkip = false
   private board!: Container
   private tiles!: Container
   private overlays!: Container
@@ -1647,6 +1648,7 @@ export class CombatScene extends Scene {
     const parent = s.parent
     const p = this.root.toLocal(s.toGlobal({ x: s.texture.width / 2, y: s.texture.height / 2 }))
     audio.play(r.effect.k === "gold" ? "coin" : "relic")
+    if (r.effect.k === "gold") this.coinSkip = true
     const ring = new Graphics()
     this.cardFx.addChild(ring)
     this.spawn(
@@ -2972,7 +2974,14 @@ export class CombatScene extends Scene {
         return safeLambda(() => this.floatText({ x: v.c.x, y: v.c.y }, "!", palette.accent, 22))
       }
       case "text":
-        return new Sequence([safeLambda(() => this.floatText(this.px(e.at), loc(e.text), palette.accent, 15)), new Wait(120)])
+        return new Sequence([safeLambda(() => {
+          const s = loc(e.text)
+          if (/^\+\d+ (éclats|shards)/.test(s)) {
+            if (!this.coinSkip) audio.play("coin")
+            this.coinSkip = false
+          }
+          this.floatText(this.px(e.at), s, palette.accent, 15)
+        }), new Wait(120)])
       case "relic":
         return new Sequence([safeLambda(() => this.relicFx(e.uid, e.n)), new Wait(140)])
       case "draw":

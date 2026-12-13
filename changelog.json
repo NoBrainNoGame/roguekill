@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.28.6",
+    "date": "2026-12-13",
+    "fr": [
+      "Le bruit de pièce joue à chaque gain d'éclats."
+    ],
+    "en": [
+      "The coin sound plays on every shard gain."
+    ]
+  },
+  {
     "version": "0.28.5",
     "date": "2026-12-13",
     "fr": [
