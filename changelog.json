@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.31.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Préparation des succès Google Play sur Android (arrivent avec la prochaine mise à jour du Play Store)."
+    ],
+    "en": [
+      "Groundwork for Google Play achievements on Android (coming with the next Play Store update)."
+    ]
+  },
+  {
     "version": "0.30.0",
     "date": "2026-12-13",
     "fr": [
