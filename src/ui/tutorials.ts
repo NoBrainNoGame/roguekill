@@ -1,0 +1,79 @@
+import { audio } from "../engine/audio"
+import { getLang } from "../engine/i18n"
+import { G, W } from "../engine/services"
+import type { Loc } from "../game/types"
+import { palette } from "../gfx/palette"
+import { overlayBase } from "./hud"
+import { button, txt } from "./kit"
+
+export const TUTORIALS: { id: string; title: Loc }[] = [
+  { id: "RrH0Mut18ug", title: { fr: "La jauge de timing", en: "The timing gauge" } },
+  { id: "glqdvxS5qdo", title: { fr: "Les intentions ennemies", en: "Enemy intents" } },
+  { id: "sKzDHbPUvZU", title: { fr: "Déplacements et terrains", en: "Movement & terrain" } },
+  { id: "y4kXn9zB9ro", title: { fr: "Les statuts", en: "Statuses" } },
+  { id: "FYXBkc-YT7o", title: { fr: "Lignées et réactions", en: "Lineages & reactions" } },
+  { id: "_if4kx7JmIE", title: { fr: "Surcharge et invocations", en: "Surge & summons" } },
+]
+
+export function showTutorials(back?: () => void): void {
+  const { layer, close } = overlayBase()
+  const fr = getLang() === "fr"
+  const head = txt(fr ? "Tutoriels" : "Tutorials", { size: 26, title: true, ax: 0.5, color: palette.accent })
+  head.position.set(W / 2, 14)
+  layer.addChild(head)
+  const sub = txt(fr ? "Vidéos YouTube · 30 secondes" : "YouTube videos · narrated in French", { size: 15, ax: 0.5, color: 0xa9a59b })
+  sub.position.set(W / 2, 46)
+  layer.addChild(sub)
+  const bw = Math.min(320, W - 40)
+  const step = Math.min(60, (G.H - 150) / TUTORIALS.length)
+  TUTORIALS.forEach((v, i) => {
+    const b = button(v.title[fr ? "fr" : "en"], bw, step - 10, () => playTutorial(v.id), { icon: "play" })
+    b.position.set(W / 2 - bw / 2, 82 + i * step)
+    layer.addChild(b)
+  })
+  const closeB = button(fr ? "Fermer" : "Close", 180, 42, () => {
+    close()
+    back?.()
+  }, { icon: "back" })
+  closeB.position.set(W / 2 - 90, G.H - 50)
+  layer.addChild(closeB)
+}
+
+export function playTutorial(id: string): void {
+  const fr = getLang() === "fr"
+  const wrap = document.createElement("div")
+  wrap.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(10,9,8,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);font-family:inherit"
+  const frame = document.createElement("iframe")
+  frame.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1&hl=${fr ? "fr" : "en"}`
+  frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"
+  frame.allowFullscreen = true
+  frame.referrerPolicy = "strict-origin-when-cross-origin"
+  frame.style.cssText = "border:0;border-radius:8px;background:#000;height:min(80vh,calc(92vw*16/9));aspect-ratio:9/16;max-width:92vw"
+  const bar = document.createElement("div")
+  bar.style.cssText = "display:flex;gap:10px"
+  const mk = (label: string, fn: () => void) => {
+    const b = document.createElement("button")
+    b.textContent = label
+    b.style.cssText = "font:inherit;font-size:16px;padding:10px 18px;border-radius:6px;border:2px solid #e8e2d2;background:#141210;color:#e8e2d2;cursor:pointer"
+    b.onclick = fn
+    bar.appendChild(b)
+  }
+  const wasPaused = document.hidden
+  audio.setPaused(true)
+  const close = () => {
+    wrap.remove()
+    window.removeEventListener("keydown", onKey)
+    if (!wasPaused && !document.hidden) audio.setPaused(false)
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape") close()
+  }
+  window.addEventListener("keydown", onKey)
+  mk(fr ? "✕ Fermer" : "✕ Close", close)
+  mk("YouTube ↗", () => window.open(`https://www.youtube.com/shorts/${id}`, "_blank", "noopener"))
+  wrap.append(frame, bar)
+  wrap.onclick = (e) => {
+    if (e.target === wrap) close()
+  }
+  document.body.appendChild(wrap)
+}

@@ -1,3 +1,4 @@
+import { showTutorials } from "../ui/tutorials"
 import { showCombatLog, showVessel } from "../ui/vessel"
 import { itemDesc, itemLabel, scrollPanel, showCodex } from "../ui/codex"
 import { isTrophy, nextReveal, revealOf, REVEALS, revealCost, TROPHIES } from "../game/unlocks"
@@ -228,7 +229,14 @@ export class TitleScene extends Scene {
       enterQuickBattle(cfg)
       this.go()
     }), false, undefined, "strike")
-    add(t("codex"), () => this.showLore(), false, undefined, "book")
+    const half = (label: string, fn: () => void, icon: string, x: number) => {
+      const b = button(label, 122, 46, fn, { icon, bgAlpha: 0.5, size: 18 })
+      b.position.set(x, y)
+      ui.addChild(b)
+    }
+    half(t("codex"), () => this.showLore(), "book", W / 2 - 125)
+    half(t("tutorials"), () => showTutorials(), "play", W / 2 + 3)
+    y += 56
     add(t("settings"), () => showMenu(() => {}, () => {}, () => this.rebuild()), false, undefined, "gear")
     const foot = txt(t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { size: 16, ax: 0.5, color: 0x77746c })
     foot.position.set(W / 2, G.H - 28)
