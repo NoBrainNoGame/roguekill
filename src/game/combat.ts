@@ -739,6 +739,10 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
       return 0
     }
   }
+  if (target.side === "enemy" && (target.corrode ?? 0) > 0 && src.unit === c.cs.hero && hasPerk(c.cs, "rust")) {
+    n += 2
+    P("+2 Oxyde (Corrodé)", "+2 Oxide (Corroded)")
+  }
   if (src.pierce) P("perce l'Armure et les boucliers", "pierces Block and shields")
   let blocked = 0
   if (src.kind !== "self" && src.kind !== "fall" && !src.pierce) {
@@ -750,8 +754,8 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   if (target.side === "enemy" && dealt > 0 && !c.enemyTurn) target.struck = c.cs.turn
   if (dealt > 0 && target.side === "enemy" && !c.enemyTurn && speciesOf(c.cs, target)?.mech === "cataclysm") breakFocus(c, target, dealt)
   if (blocked > 0 && target.side === "enemy" && src.unit === c.cs.hero && hasPerk(c.cs, "rust")) gainBlock(c, c.cs.hero, blocked)
-  if (target === c.cs.hero && dealt > 0 && !c.enemyTurn && hasPerk(c.cs, "blood") && (c.cs.bloodGuard ?? 0) < 6) {
-    const g = Math.min(dealt, 6 - (c.cs.bloodGuard ?? 0))
+  if (target === c.cs.hero && dealt > 0 && !c.enemyTurn && hasPerk(c.cs, "blood") && (c.cs.bloodGuard ?? 0) < 10) {
+    const g = Math.min(dealt, 10 - (c.cs.bloodGuard ?? 0))
     c.cs.bloodGuard = (c.cs.bloodGuard ?? 0) + g
     target.block += g
     c.ev.push({ t: "block", id: target.id, amount: g })
@@ -834,6 +838,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     if (hasPerk(c.cs, "hunger") && !u.illusion) {
       c.cs.feast = (c.cs.feast ?? 0) + 1
       c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: "Festin +1", en: "Feast +1" } })
+      heal(c, c.cs.hero, 2)
     }
     if (u.fracture > 0) {
       const cells = neighbors(u.pos).filter((h) => cellAt(c.cs, h))
@@ -1221,6 +1226,7 @@ function fillGaugeOnce(c: Ctx): void {
   if (hasPerk(cs, "choir")) {
     cs.energy += 1
     c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Timeout : +1 Énergie", en: "Timeout: +1 Energy" } })
+    drawCards(c, 1)
   }
   pulse(c)
   if (cs.allies?.length && cs.phase === "player") alliesAct(c)
@@ -1302,7 +1308,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
 
   const cells = affectedCells(cs, card, tgt)
   const units = cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u && u !== hero)
-  if (hasPerk(cs, "quake") && isAreaCard(card)) zone = units.filter((u) => cs.enemies.includes(u)).length
+  if (hasPerk(cs, "quake") && isAreaCard(card)) {
+    const k = units.filter((u) => cs.enemies.includes(u)).length
+    zone = k > 0 ? k + 1 : 0
+  }
   const pushDir = new Map<Unit, number>()
   const center = tgt && card.target.kind === "cell" && card.target.radius ? tgt : null
   for (const u of units) {
@@ -2825,6 +2834,7 @@ function afflict(c: Ctx, u: Unit, s: Affliction, n: number, chained = false): vo
       u.chill -= need
       u.stun = Math.max(u.stun, 1)
       c.ev.push({ t: "text", at: u.pos, text: { fr: "Gelé !", en: "Frozen!" } })
+      if (hasPerk(c.cs, "frost") && u.side === "enemy") damage(c, u, 4, { kind: "normal", pierce: true, label: { fr: "Éclat de glace", en: "Ice shatter" } })
       clog(c, toneFor(c.cs, u, false), (l) => (l === "fr" ? `${unitName(c.cs, u, l)} est gelé et passera son tour.` : `${unitName(c.cs, u, l)} is frozen and will skip its turn.`))
     }
     return
@@ -3521,7 +3531,7 @@ function spawnAlly(c: Ctx, auto: AutoKind, n: number, pos: Hex): void {
     kill(c, old, { kind: "self" })
   }
   cs.uid += 1
-  const hp = AUTO[auto].hp(n + c.mods.automatonPower)
+  const hp = AUTO[auto].hp(n + c.mods.automatonPower) + (hasPerk(cs, "forge") ? 3 : 0)
   const a: Unit = { id: `a${cs.uid}`, side: "ally", auto, power: n, pos, hp, maxHp: hp, block: 0, burn: 0, fracture: 0, stun: 0, facing: 2, intents: [] }
   cs.allies.push(a)
   c.ev.push({ t: "spawn", id: a.id })
