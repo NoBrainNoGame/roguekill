@@ -1,22 +1,24 @@
 import { describe, expect, it } from "vitest"
 import { Rng } from "../src/engine/rng"
-import { heroBasics } from "../src/gen/heroes"
+import { ALL_ASPECTS } from "../src/game/types"
+import { isAttackCard, isDefenseCard, starterDeck } from "../src/gen/heroes"
 
 describe("starter deck", () => {
-  it("always has 3 damage dealers and 2 block givers, all common at cost 1", () => {
-    const kinds = new Set<string>()
+  it("has a basic strike and guard, 4 commons, 3 rares, 1 epic, at least 3 attacks and 3 defenses, and draws from its lineages", () => {
     let n = 0
-    for (let s = 1; s <= 60; s++) {
-      const d = heroBasics(new Rng(s), () => String(n++), [])
-      for (const c of d.slice(0, 5)) {
-        expect(c.rarity).toBe("common")
-        expect(c.cost).toBe(1)
-        expect(c.exhaust).toBeFalsy()
-      }
-      for (const c of d.slice(0, 3)) expect(c.effects.some((e) => e.k === "dmg" && e.n >= 4)).toBe(true)
-      for (const c of d.slice(3, 5)) expect(c.effects.some((e) => e.k === "block" && e.n >= 4)).toBe(true)
-      for (const c of d.slice(0, 5)) kinds.add(c.target.kind + c.effects.map((e) => e.k).join())
+    for (let s = 1; s <= 80; s++) {
+      const rng = new Rng(s)
+      const aspects = rng.sample(ALL_ASPECTS, 2)
+      const d = starterDeck(rng, aspects, () => String(n++), { unlocked: [] })
+      expect(d.length).toBe(8)
+      expect(d.some((c) => c.tpl === "strike" && c.rarity === "common")).toBe(true)
+      expect(d.some((c) => c.tpl === "guard" && c.rarity === "common")).toBe(true)
+      const count = (r: string) => d.filter((c) => c.rarity === r).length
+      expect([count("common"), count("rare"), count("epic")]).toEqual([4, 3, 1])
+      expect(d.filter(isAttackCard).length).toBeGreaterThanOrEqual(3)
+      expect(d.filter(isDefenseCard).length).toBeGreaterThanOrEqual(3)
+      expect(d.every((c) => c.cost <= 2)).toBe(true)
+      expect(new Set(d.map((c) => c.uid)).size).toBe(8)
     }
-    expect(kinds.size).toBeGreaterThan(4)
   })
 })

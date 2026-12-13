@@ -79,7 +79,7 @@ interface Scal {
   auto?: AutoKind
 }
 
-type FxSpec = Scal | { fixed: Effect }
+export type FxSpec = Scal | { fixed: Effect }
 
 interface Tpl {
   id: string

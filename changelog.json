@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.24.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Deck de départ : une Frappe et une Garde de base, puis 4 communes, 3 rares et 1 épique en tout.",
+      "Au moins 3 cartes qui infligent des dégâts et 3 cartes défensives.",
+      "Les autres cartes viennent de tes lignées ou du pool neutre."
+    ],
+    "en": [
+      "Starting deck: a basic Strike and Guard, then 4 commons, 3 rares and 1 epic in total.",
+      "At least 3 damage cards and 3 defensive cards.",
+      "Other cards come from your lineages or the neutral pool."
+    ]
+  },
+  {
     "version": "0.23.0",
     "date": "2026-12-13",
     "fr": [

@@ -1,7 +1,7 @@
 import { Rng } from "../engine/rng"
 import { cardHasAspect, type Aspect, type Card, type HeroDef, type Loc, type PantheonEntry } from "./types"
 import type { TplDesc } from "../gen/cards"
-import { heroBasics, heroPassive, padSignatures, signatureCard } from "../gen/heroes"
+import { heroPassive, starterDeck } from "../gen/heroes"
 import { generateConsumable } from "../gen/items"
 import { heroName } from "../gen/lexicon"
 
@@ -60,11 +60,6 @@ export function breedLineages(rng: Rng, a: Aspect[], b: Aspect[], src: GeneSrc, 
   return [...out, ...rng.sample(pool.filter((x) => !out.includes(x)), n - out.length)]
 }
 
-function lineageCard(p: Parent, a: Aspect): Card | null {
-  const own = p.deck.filter((c) => cardHasAspect(c, a))
-  return own.find((c) => c.rarity === "common") ?? own[0] ?? null
-}
-
 export function defaultGenes(a: Parent, b: Parent): Record<Gene, GeneSrc> {
   return { ...DEFAULT_GENES, consumable: a.consumable ? "a" : b.consumable ? "b" : "rand" }
 }
@@ -72,13 +67,12 @@ export function defaultGenes(a: Parent, b: Parent): Record<Gene, GeneSrc> {
 export function breedHero(rng: Rng, a: Parent, b: Parent, genes: Record<Gene, GeneSrc>, o: BreedOpts): HeroDef {
   const aspects = breedLineages(rng.fork("lineages"), a.aspects, b.aspects, genes.lineages, o.count, o.pool)
   const pick = <T>(src: GeneSrc, x: T, y: T): T => (src === "b" ? y : x)
-  const deck = heroBasics(rng.fork("basics"), o.uid, o.unlocked)
-  aspects.forEach((asp, i) => {
+  const kept = aspects.flatMap((asp, i) => {
     const order = genes.deck === "a" ? [a] : genes.deck === "b" ? [b] : genes.deck === "fuse" ? (i % 2 ? [b, a] : [a, b]) : []
-    const kept = order.map((p) => lineageCard(p, asp)).find((c) => c)
-    deck.push(kept ? { ...clone(kept), uid: o.uid() } : signatureCard(rng.fork("sig" + i), asp, deck, o.uid, o.tpls))
+    const own = order.map((p) => p.deck.filter((c) => cardHasAspect(c, asp))).find((l) => l.length)
+    return own ? [own.map(clone)] : []
   })
-  padSignatures(rng.fork("pad"), deck, aspects.length, o.uid)
+  const deck = starterDeck(rng.fork("basics"), aspects, o.uid, { unlocked: o.unlocked, tpls: o.tpls, kept })
   const passiveUid = o.uid()
   const fromParent = genes.passive === "rand" ? null : pick(genes.passive, a.passive, b.passive)
   const passive = fromParent ? { ...clone(fromParent), uid: passiveUid } : heroPassive(rng.fork("passive"), aspects, o.families, deck, passiveUid, rng.chance(0.25), o.unlocked)
