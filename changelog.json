@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.28.2",
+    "date": "2026-12-13",
+    "fr": [
+      "Les statuts d'un ennemi (Fracture, Brûlure, Givre, Armure…) sont cliquables dans sa fiche."
+    ],
+    "en": [
+      "An enemy's statuses (Fracture, Burn, Frost, Block…) are tappable in its details."
+    ]
+  },
+  {
     "version": "0.28.1",
     "date": "2026-12-13",
     "fr": [

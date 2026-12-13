@@ -3122,8 +3122,25 @@ export class CombatScene extends Scene {
       const sp = speciesOf(cs, u)!
       const idx = cs.enemies.indexOf(u) + 1
       const lines: InspectLine[] = []
-      lines.push({ text: `${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}${u.burn ? ` · ${KEYWORDS.burn[lang].split(":")[0]} ${u.burn}` : ""}${u.fracture ? ` · Fracture ${u.fracture}` : ""}${u.chill ? ` · ${lang === "fr" ? "Givre" : "Frost"} ${u.chill}` : ""}`, size: 17 })
-      if (u.charm) lines.push({ text: KEYWORDS.charm[lang].split(":")[0].replace("X", String(u.charm)) + (lang === "fr" ? " : attaque ses alliés." : ": attacks its allies."), color: palette.accent })
+      lines.push({ text: `${t("hp")} ${u.hp}/${u.maxHp}`, size: 17 })
+      const kw = (k: string, n?: number) => {
+        const full = KEYWORDS[k][lang]
+        const i = full.indexOf(":")
+        const name = full.slice(0, i).replace(/\s*X$/, "")
+        return tip(`${name} : ${full.slice(i + 1).trim()}`, n === undefined ? name : `${name} ${n}`)
+      }
+      const st: InspectChip[] = []
+      if (u.block) st.push(kw("block", u.block))
+      if (u.burn) st.push(kw("burn", u.burn))
+      if (u.fracture) st.push(kw("fracture", u.fracture))
+      if (u.chill) st.push(kw("chill", u.chill))
+      if (u.bleed) st.push(kw("bleed", u.bleed))
+      if (u.corrode) st.push(kw("acid", u.corrode))
+      if (u.mark) st.push(kw("mark", u.mark))
+      if (u.root) st.push(kw("root"))
+      if (u.stun > 0) st.push(kw("stun"))
+      if (u.charm) st.push(kw("charm", u.charm))
+      if (st.length) lines.push({ text: lang === "fr" ? "Statuts :" : "Statuses:", color: palette.accent, size: 15, chips: st })
       if (u.stun > 0) lines.push({ text: t("stunnedLabel"), color: palette.accent })
       else if (isVeiled(cs, u)) lines.push({ text: t("hidden"), color: palette.accent })
       else for (const it of u.intents) lines.push({ text: intentText(it as Intent, lang), color: palette.accent })
