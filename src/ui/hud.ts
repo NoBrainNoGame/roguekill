@@ -17,7 +17,7 @@ import { mutationTexture, potionTexture, relicTex } from "../gfx/sprites"
 import { showVessel } from "./vessel"
 import { showCodex } from "./codex"
 import { showScales } from "./scales"
-import { box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, hpBar, inspect, inspectAspect, inspectCard, type InspectLine, sprite, tip, txt } from "./kit"
+import { box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, closeInspector, glyph, hpBar, inspect, inspectAspect, inspectCard, type InspectLine, sprite, tip, txt } from "./kit"
 
 export function inspectRelic(r: RunState["relics"][number]): void {
   const lang = getLang()
@@ -165,7 +165,7 @@ export function showDeck(cards: Card[] | DeckSection[], title: string, onPick?: 
     }
     sec.cards.forEach((card, i) => {
       const cv = cardView(card, { mods })
-      cv.position.set(gap + (i % cols) * (CARD_W + gap), y0 + Math.floor(i / cols) * (CARD_H + 12))
+      cv.position.set(gap + (i % cols) * (CARD_W + gap), y0 + Math.floor(i / cols) * (CARD_H + CARD_ROW_GAP))
       press(cv, {
         tap: () => {
           if (onPick) {
@@ -179,7 +179,7 @@ export function showDeck(cards: Card[] | DeckSection[], title: string, onPick?: 
       })
       content.addChild(cv)
     })
-    y0 += Math.ceil(sec.cards.length / cols) * (CARD_H + 12) + (sec.label ? 10 : 0)
+    y0 += Math.ceil(sec.cards.length / cols) * (CARD_H + CARD_ROW_GAP) + (sec.label ? 10 : 0)
   }
   const contentH = y0 + 6
   let scrollY = 0

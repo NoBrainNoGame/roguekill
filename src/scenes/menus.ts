@@ -22,7 +22,7 @@ import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/pale
 import { glyphTexture, heroTexture, potionTex, relicTex, speciesTexture } from "../gfx/sprites"
 import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
 import { enterQuickBattle, showQuickBattle } from "../ui/quick"
-import { aspectChip, box, button, cardView, CARD_H, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
 import { setRainbow } from "../ui/screenfx"
 
@@ -1128,7 +1128,7 @@ export class HeroSelectScene extends Scene {
     const cols = Math.max(1, Math.ceil(nMax / 2))
     const rows = nMax > cols ? 2 : 1
     const deckBottom = G.H - ((G.meta.maxDepth ?? 0) > 0 || (!run.legacy && maxLineages(G.meta) > 1) ? 106 : 68)
-    const scale = Math.min(1.5, (W - 20 - (cols - 1) * 6) / (cols * CARD_W), (deckBottom - y - (rows - 1) * 6) / (rows * cardH))
+    const scale = Math.min(1.5, (W - 20 - (cols - 1) * 6) / (cols * CARD_W), (deckBottom - y - (rows - 1) * CARD_ROW_GAP) / (rows * cardH))
     const cw = CARD_W * scale
     const ch = cardH * scale
     const posAt = (i: number, k: number) => {
@@ -1136,7 +1136,7 @@ export class HeroSelectScene extends Scene {
       const row = Math.floor(i / c)
       const inRow = row === 0 ? Math.min(c, k) : k - c
       const col = i - row * c
-      return { x: (W - (inRow * cw + (inRow - 1) * 6)) / 2 + col * (cw + 6), y: y + row * (ch + 6) }
+      return { x: (W - (inRow * cw + (inRow - 1) * 6)) / 2 + col * (cw + 6), y: y + row * (ch + CARD_ROW_GAP) }
     }
     const mods = computeMods(run)
     const fakeCard = () => {

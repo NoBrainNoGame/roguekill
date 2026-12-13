@@ -132,6 +132,7 @@ export function rarityColor(r: Card["rarity"]): number {
 }
 
 export const TALL_H = 146
+export const CARD_ROW_GAP = 18
 
 const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, cosmic: 4 }
 export const rarityThick = (r: Rarity) => (RARITY_RANK[r] >= 2 ? 3 : 2)

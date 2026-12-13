@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.26.4",
+    "date": "2026-12-13",
+    "fr": [
+      "Rangées de cartes plus espacées : le coût ne chevauche plus les lignées."
+    ],
+    "en": [
+      "Card rows are spaced out so the cost no longer overlaps lineage tags."
+    ]
+  },
+  {
     "version": "0.26.3",
     "date": "2026-12-13",
     "fr": [

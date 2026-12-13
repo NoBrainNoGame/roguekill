@@ -16,7 +16,7 @@ import { persist } from "../engine/services"
 import type { Texture } from "pixi.js"
 import { inspectRelic, overlayBase } from "./hud"
 import { threatLabel } from "../scenes/map"
-import { aspectChip, box, button, cardView, CARD_H, CARD_W, hpBar, inspectCard, sprite, txt } from "./kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, hpBar, inspectCard, sprite, txt } from "./kit"
 
 export type VesselTab = "vessel" | "deck" | "relics" | "bag" | "journal"
 
@@ -223,7 +223,7 @@ function deckTab(run: RunState, c: Container): number {
     y = section(c, y + 4, `${aspectName(a, lang)} (${cards.length})`)
     groupCards(cards).forEach((g, i) => {
       const cv = cardView(g.card, { mods })
-      cv.position.set(gap + (i % cols) * (CARD_W + gap), y + Math.floor(i / cols) * (CARD_H + 10))
+      cv.position.set(gap + (i % cols) * (CARD_W + gap), y + Math.floor(i / cols) * (CARD_H + CARD_ROW_GAP))
       if (g.count > 1) {
         const b = new Graphics()
         b.rect(CARD_W - 26, CARD_H - 12, 28, 16).fill({ color: palette.accent })
@@ -235,7 +235,7 @@ function deckTab(run: RunState, c: Container): number {
       c.addChild(cv)
     })
     const n = groupCards(cards).length
-    y += Math.ceil(n / cols) * (CARD_H + 10)
+    y += Math.ceil(n / cols) * (CARD_H + CARD_ROW_GAP)
   }
   return y + 10
 }

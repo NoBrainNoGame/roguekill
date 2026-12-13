@@ -39,7 +39,7 @@ import { finishEngraving } from "../game/run"
 import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
-import { BIG_H, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, type InspectLine, rarityColor, rarityFx, rarityThick, sprite, toast, txt } from "../ui/kit"
+import { BIG_H, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, closeInspector, glyph, inspect, inspectCard, type InspectLine, rarityColor, rarityFx, rarityThick, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
 import { grossWords, rainbowPulse, screenFlash, type WaveCtx, wavePulse } from "../ui/screenfx"
 
@@ -521,9 +521,9 @@ export function engraveOverlay(run: RunState, rarity: Card["rarity"], seed: numb
       press(cv, { tap: () => pickNext(next), long: () => inspectCard(c2) })
       layer.addChild(cv)
       const lt = txt(label, { size: 13, ax: 0.5, align: "center", wrap: CARD_W + gap - 4, color: palette.accent })
-      lt.position.set(x + CARD_W / 2, y + CARD_H + 3)
+      lt.position.set(x + CARD_W / 2, y + CARD_H + 12)
       layer.addChild(lt)
-      rowH = Math.max(rowH, CARD_H + 6 + lt.height)
+      rowH = Math.max(rowH, CARD_H + 15 + lt.height)
     })
     y += rowH ? rowH + 8 : 0
     if (done && card) {
@@ -1298,7 +1298,7 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       const lt = linkText(card, run, gap + i * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 14, scene.root, CARD_W + gap - 4)
       roll?.reveal(450 + (slot + i) * 380, lt)
     })
-    y += CARD_H + (roll || r.cards.some((cd) => linkLabel(cd, run)) ? 44 : 10)
+    y += CARD_H + (roll || r.cards.some((cd) => linkLabel(cd, run)) ? 44 : CARD_ROW_GAP)
   }
   if (freeRewardsLeft(run) > 0) {
     const all = button(t("takeAll"), 200, 42, () => {
