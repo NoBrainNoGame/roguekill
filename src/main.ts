@@ -31,7 +31,7 @@ async function boot(): Promise<void> {
   audio.setEnabled(G.settings.sound)
   audio.setScales(G.settings.scales ?? [])
   setHaptics(G.settings.haptics)
-  const run = loadRun()
+  const run = await loadRun()
   if (run && run.version === 1 && !run.ended) G.run = run
   else if (run) saveRun(null)
   await initApp()

@@ -25,13 +25,88 @@ function read<T>(k: string): T | null {
   }
 }
 
+const lastWritten = new Map<string, string | null>()
+
 function write(k: string, v: unknown): void {
   try {
-    if (v === null) localStorage.removeItem(k)
-    else localStorage.setItem(k, JSON.stringify(v))
+    const s = v === null ? null : JSON.stringify(v)
+    if (lastWritten.get(k) === s) return
+    lastWritten.set(k, s)
+    if (s === null) localStorage.removeItem(k)
+    else localStorage.setItem(k, s)
   } catch {
     /* storage unavailable */
   }
+}
+
+let dbp: Promise<IDBDatabase | null> | null = null
+function idb(): Promise<IDBDatabase | null> {
+  dbp ??= new Promise((res) => {
+    try {
+      const q = indexedDB.open("roguekill", 1)
+      q.onupgradeneeded = () => q.result.createObjectStore("kv")
+      q.onsuccess = () => res(q.result)
+      q.onerror = () => res(null)
+      q.onblocked = () => res(null)
+    } catch {
+      res(null)
+    }
+  })
+  return dbp
+}
+
+function idbGet(k: string): Promise<string | null | undefined> {
+  return idb().then((d) => new Promise((res) => {
+    if (!d) return res(undefined)
+    try {
+      const q = d.transaction("kv", "readonly").objectStore("kv").get(k)
+      q.onsuccess = () => res(typeof q.result === "string" ? q.result : null)
+      q.onerror = () => res(undefined)
+    } catch {
+      res(undefined)
+    }
+  }))
+}
+
+function idbPut(k: string, s: string | null): Promise<boolean> {
+  return idb().then((d) => new Promise((res) => {
+    if (!d) return res(false)
+    try {
+      const tx = d.transaction("kv", "readwrite")
+      const st = tx.objectStore("kv")
+      if (s === null) st.delete(k)
+      else st.put(s, k)
+      tx.oncomplete = () => res(true)
+      tx.onerror = tx.onabort = () => res(false)
+    } catch {
+      res(false)
+    }
+  }))
+}
+
+let runPending: string | null | undefined
+let runBusy = false
+let runLast: string | null | undefined
+function flushRun(): void {
+  if (runBusy || runPending === undefined) return
+  const s = runPending
+  runPending = undefined
+  runBusy = true
+  void idbPut(K_RUN, s).then((ok) => {
+    runBusy = false
+    if (ok) {
+      if (lastWritten.get(K_RUN) !== null) write(K_RUN, null)
+    } else {
+      lastWritten.delete(K_RUN)
+      try {
+        if (s === null) localStorage.removeItem(K_RUN)
+        else localStorage.setItem(K_RUN, s)
+      } catch {
+        /* storage unavailable */
+      }
+    }
+    flushRun()
+  })
 }
 
 const fixAspect = (a: string) => (a === "rift" ? "void" : a)
@@ -70,12 +145,31 @@ export function migrateHolder(h: { aspects: string[]; deck: object[]; relics: ob
   }
 }
 
-export const loadRun = () => {
-  const r = read<RunState>(K_RUN)
+export async function loadRun(): Promise<RunState | null> {
+  let r = read<RunState>(K_RUN)
+  if (!r) {
+    const s = await idbGet(K_RUN)
+    try {
+      if (typeof s === "string") r = JSON.parse(s) as RunState
+    } catch {
+      r = null
+    }
+  }
   if (r) migrateHolder(r as unknown as Parameters<typeof migrateHolder>[0])
   return r
 }
-export const saveRun = (r: RunState | null) => write(K_RUN, r)
+export function saveRun(r: RunState | null): void {
+  let s: string | null
+  try {
+    s = r === null ? null : JSON.stringify(r)
+  } catch {
+    return
+  }
+  if (s === runLast) return
+  runLast = s
+  runPending = s
+  flushRun()
+}
 export const loadMeta = (): MetaState => {
   const raw = read<MetaState>(K_META)
   const m = { ...newMeta(), ...(raw ?? {}) }
