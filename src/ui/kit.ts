@@ -8,8 +8,8 @@ import type { Mods } from "../game/mods"
 import { AUTO, autoDesc } from "../game/automata"
 import { gaugeSteps } from "../game/combat"
 import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace } from "../game/text"
-import type { Aspect, Card } from "../game/types"
-import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
+import type { Aspect, Card, Rarity } from "../game/types"
+import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
 import { aspectIconTexture, aspectTexture, cardIcon, glyphTexture } from "../gfx/sprites"
 
 export const FONT = "VT323"
@@ -133,6 +133,116 @@ export function rarityColor(r: Card["rarity"]): number {
 
 export const TALL_H = 146
 
+const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, cosmic: 4 }
+export const rarityThick = (r: Rarity) => (RARITY_RANK[r] >= 2 ? 3 : 2)
+
+interface Spark {
+  x: number
+  y: number
+  t0: number
+  dur: number
+  hue: number
+}
+
+export function rarityFx(c: Container, w: number, h: number, rarity: Rarity, clearTop: number, clearBottom: number, px = 1): void {
+  const rank = RARITY_RANK[rarity]
+  if (rank < 2) return
+  const t = rarityThick(rarity)
+  const cosmic = rarity === "cosmic"
+  if (cosmic) {
+    const bg = new Graphics()
+    const n = 14
+    const bh = (h - 2 * t) / n
+    for (let i = 0; i < n; i++) {
+      const y0 = t + i * bh
+      const inText = y0 + bh > clearTop && y0 < clearBottom
+      bg.rect(t, Math.floor(y0), w - 2 * t, Math.ceil(bh)).fill({ color: hsl(i / n, 0.9, 0.6), alpha: inText ? 0.11 : 0.2 })
+    }
+    c.addChildAt(bg, 1)
+  }
+  const ew = w - 2 * t
+  const eh = h - 2 * t
+  const P = 2 * ew + 2 * eh
+  const step = 3
+  const seg = (g: Graphics, d: number, color: number, alpha: number) => {
+    d = ((d % P) + P) % P
+    if (d < ew) g.rect(t + d, 0, step, t)
+    else if (d < ew + eh) g.rect(w - t, t + d - ew, t, step)
+    else if (d < 2 * ew + eh) g.rect(w - t - (d - ew - eh) - step, h - t, step, t)
+    else g.rect(0, h - t - (d - 2 * ew - eh) - step, t, step)
+    g.fill({ color, alpha })
+  }
+  const onRing = (d: number): [number, number] => {
+    if (d < ew) return [t + d, t / 2]
+    if (d < ew + eh) return [w - t / 2, t + d - ew]
+    if (d < 2 * ew + eh) return [w - t - (d - ew - eh), h - t / 2]
+    return [t / 2, h - t - (d - 2 * ew - eh)]
+  }
+  const count = (rank === 2 ? 4 : rank === 3 ? 5 : 7) * (px > 1 ? 2 : 1)
+  const sparks: Spark[] = []
+  const place = (s: Spark, now: number) => {
+    for (let k = 0; k < 8; k++) {
+      if (Math.random() < 0.55) {
+        ;[s.x, s.y] = onRing(Math.random() * P)
+        if (s.y > clearTop - 2 && s.y < clearBottom + 2 && (s.x < t + 1 || s.x > w - t - 1)) continue
+        if (s.y < 22 * px && (s.x < 20 * px || s.x > w - 20 * px)) continue
+      } else {
+        s.x = 6 * px + Math.random() * (w - 12 * px)
+        s.y = 6 * px + Math.random() * Math.max(1, clearTop - 10 * px)
+        if (s.y < 22 * px && (s.x < 20 * px || s.x > w - 20 * px)) continue
+      }
+      break
+    }
+    s.t0 = now + Math.random() * 0.9
+    s.dur = 0.5 + Math.random() * 0.6
+    s.hue = Math.random()
+  }
+  const start = performance.now() / 1000
+  for (let i = 0; i < count; i++) {
+    const s: Spark = { x: 0, y: 0, t0: 0, dur: 0, hue: 0 }
+    place(s, start - Math.random() * 1.2)
+    sparks.push(s)
+  }
+  const fx = new Graphics()
+  c.addChild(fx)
+  const draw = () => {
+    if (fx.destroyed) return G.app.ticker.remove(draw)
+    const now = performance.now() / 1000
+    fx.clear()
+    if (rank === 3) {
+      const L = P * 0.3
+      const head = (now - start) * P * 0.32
+      for (const h0 of [head, head + P / 2])
+        for (let o = 0; o < L; o += step) {
+          const k = 1 - o / L
+          seg(fx, h0 - o, hsl((o / L + now * 0.35) % 1, 1, 0.6 + 0.2 * k), 0.35 + 0.65 * k)
+        }
+    } else if (cosmic) {
+      for (let d = 0; d < P; d += step) seg(fx, d, hsl((d / P - now * 0.3 + 1) % 1, 1, 0.62), 1)
+    }
+    for (const s of sparks) {
+      const p = (now - s.t0) / s.dur
+      if (p >= 1) {
+        place(s, now)
+        continue
+      }
+      if (p < 0) continue
+      const env = Math.sin(Math.PI * p)
+      const arm = Math.round((1.5 + 3 * env) * px)
+      const color = cosmic ? hsl(s.hue, 1, 0.75) : rank === 3 ? (s.hue < 0.5 ? 0xffffff : 0xffe7a0) : 0xffffff
+      const a = Math.min(1, env * 1.4)
+      const x = Math.round(s.x)
+      const y = Math.round(s.y)
+      fx.rect(x - px, y - arm, px * 2, arm * 2).fill({ color, alpha: a })
+      fx.rect(x - arm, y - px, arm * 2, px * 2).fill({ color, alpha: a })
+      if (env > 0.6) fx.rect(x - px, y - px, px * 2, px * 2).fill({ color: 0xffffff, alpha: 1 })
+    }
+  }
+  draw()
+  G.app.ticker.add(draw)
+  c.on("destroyed", () => G.app.ticker.remove(draw))
+}
+
 const CLOCK = ["..###..", ".#...#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."]
 
 function clockBadge(x: number, y: number, size: number, playable: boolean, gs: number): Container {
@@ -157,17 +267,12 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const h = o.big ? BIG_H : o.tall ? TALL_H : CARD_H
   const playable = o.playable ?? true
   const border = playable ? rarityColor(card.rarity) : SHADOW
-  c.addChild(box(w, h, { border, thick: card.rarity === "epic" ? 3 : 2 }))
+  c.addChild(box(w, h, { border, thick: rarityThick(card.rarity) }))
   if (card.ghost) {
     const veil = new Graphics()
     for (let y = 4; y < h - 4; y += 4) veil.rect(3, y, w - 6, 1).fill({ color: palette.accent, alpha: 0.18 })
     c.addChild(veil)
     c.alpha = 0.92
-  }
-  if (card.rarity === "epic") {
-    const inner = new Graphics()
-    inner.rect(5, 5, w - 10, 1).fill({ color: palette.accent })
-    c.addChild(inner)
   }
   const cost = o.cost ?? card.cost
   const costBg = new Graphics()
@@ -217,6 +322,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
     area.position.set(Math.round(w / 2), Math.round(Math.max(from + areaH / 2, (from + footTop) / 2)))
     c.addChild(area)
   }
+  if (playable) rarityFx(c, w, h, card.rarity, top, footTop, o.big ? 2 : 1)
   if (o.hide?.text) {
     placeArea(top)
     return c

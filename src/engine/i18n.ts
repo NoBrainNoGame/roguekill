@@ -278,6 +278,8 @@ const UI = {
   freeMove: { fr: "Déplacement : touche une case adjacente", en: "Move: tap an adjacent cell" },
   rare: { fr: "Rare", en: "Rare" },
   epic: { fr: "Épique", en: "Epic" },
+  legendary: { fr: "Légendaire", en: "Legendary" },
+  cosmic: { fr: "Cosmique", en: "Cosmic" },
   common: { fr: "Commune", en: "Common" },
   cost: { fr: "Coût {n}", en: "Cost {n}" },
   upgraded: { fr: "Améliorée", en: "Upgraded" },

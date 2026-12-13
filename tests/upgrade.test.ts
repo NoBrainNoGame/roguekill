@@ -15,3 +15,10 @@ describe("multiplier upgrades", () => {
     expect(cardLines(upgradeCard(up), "en").join(" ")).toContain("Quadruple its Burn")
   })
 })
+
+describe("rarity tiers", () => {
+  it("raises a card by one rarity tier, capped at cosmic", () => {
+    const steps = ["common", "rare", "epic", "legendary", "cosmic"] as const
+    steps.forEach((r, i) => expect(upgradeCard({ ...base, rarity: r }).rarity).toBe(steps[Math.min(4, i + 1)]))
+  })
+})

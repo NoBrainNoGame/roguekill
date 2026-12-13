@@ -39,7 +39,7 @@ import { finishEngraving } from "../game/run"
 import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
-import { BIG_H, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, type InspectLine, rarityColor, sprite, toast, txt } from "../ui/kit"
+import { BIG_H, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, type InspectLine, rarityColor, rarityFx, rarityThick, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
 import { grossWords, rainbowPulse, screenFlash, type WaveCtx, wavePulse } from "../ui/screenfx"
 
@@ -189,7 +189,8 @@ function relicTile(rel: Relic, w: number, h: number, state: "open" | "chosen" | 
   const c = new Container()
   const chosen = state === "chosen"
   const lost = state === "lost" || chosen
-  c.addChild(box(w, h, { border: lost ? SHADOW : rarityColor(rel.rarity), thick: rel.rarity === "epic" && !lost ? 3 : 2 }))
+  c.addChild(box(w, h, { border: lost ? SHADOW : rarityColor(rel.rarity), thick: lost ? 2 : rarityThick(rel.rarity) }))
+  if (!lost) rarityFx(c, w, h, rel.rarity, 44, h - 4)
   const lang = getLang()
   const ic = sprite(relicTex(rel), 3, 0.5, 0.5)
   ic.position.set(w / 2, 26)

@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.26.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Deux nouvelles raretés : Légendaire et Cosmique, plus puissantes.",
+      "Améliorer une carte la fait monter d'un palier de rareté.",
+      "Épique scintille, Légendaire a un reflet arc-en-ciel, Cosmique est entièrement irisée.",
+      "Les gardiens et les jeux parfaits peuvent offrir des cartes légendaires ou cosmiques."
+    ],
+    "en": [
+      "Two new rarities: Legendary and Cosmic, stronger still.",
+      "Upgrading a card raises it one rarity tier.",
+      "Epic sparkles, Legendary has a rainbow gleam, Cosmic is fully iridescent.",
+      "Guardians and perfect games can offer legendary or cosmic cards."
+    ]
+  },
+  {
     "version": "0.25.0",
     "date": "2026-12-13",
     "fr": [

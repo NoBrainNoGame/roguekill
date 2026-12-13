@@ -243,7 +243,7 @@ function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: A
   const rarity: Rarity = opts.rarity ?? (rng.chance(0.3) ? "rare" : "common")
   const pays = (Object.keys(PAYLOADS) as RelicEffect["k"][]).filter((k) => {
     const pi = PAYLOADS[k]!
-    if (k === "moves" && rarity !== "epic") return false
+    if (k === "moves" && (rarity === "common" || rarity === "rare")) return false
     if (pi.triggers && !pi.triggers.includes(trigger)) return false
     if (pi.never?.includes(trigger)) return false
     return has(pi.aspect)
@@ -251,7 +251,7 @@ function composeRelic(rng: Rng, opts: { uid: string; rarity?: Rarity; aspects: A
   if (!pays.length) return null
   const k = rng.pick(pays)
   const pi = PAYLOADS[k]!
-  const budget = (rarity === "common" ? 3 : rarity === "rare" ? 5 : 7.5) * ti.mult
+  const budget = ({ common: 3, rare: 5, epic: 7.5, legendary: 10, cosmic: 13 }[rarity]) * ti.mult
   let every = ti.every ? rng.int(ti.every[0], ti.every[1]) : undefined
   let value = budget * (every ?? 1)
   let n = Math.round(value / pi.unit + rng.float(-0.3, 0.3))

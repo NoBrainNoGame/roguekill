@@ -141,7 +141,7 @@ export type Effect =
   | { k: "arsenal"; n: number }
   | { k: "hoard"; n: number }
 
-export type Rarity = "common" | "rare" | "epic"
+export type Rarity = "common" | "rare" | "epic" | "legendary" | "cosmic"
 export type CardKind = "attack" | "skill" | "move"
 
 export interface Card {

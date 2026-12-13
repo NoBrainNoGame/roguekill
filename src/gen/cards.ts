@@ -94,7 +94,7 @@ interface Tpl {
 }
 
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
-const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65 }
+const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65, legendary: 2.1, cosmic: 2.65 }
 
 const UNIT_EFFECTS = new Set(["chill", "icelance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach", "arsenal", "hoard"])
 
@@ -657,7 +657,7 @@ export function fxIdsOfCard(card: Card): string[] {
 }
 
 const TPL_BY_ID = Object.fromEntries(TEMPLATES.map((t) => [t.id, t]))
-const RARITY_ORDER: Rarity[] = ["common", "rare", "epic"]
+export const RARITY_ORDER: Rarity[] = ["common", "rare", "epic", "legendary", "cosmic"]
 
 function scalMin(s: Scal): number {
   return s.min ?? 1
@@ -741,7 +741,7 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   if (RARITY_ORDER.indexOf(rarity) < RARITY_ORDER.indexOf(tpl.minRarity ?? "common")) rarity = tpl.minRarity!
   const cost = opts.cost ?? rng.pick(tpl.costs)
   const target = tpl.target(rng)
-  const exhaust = tpl.exhaust !== undefined ? rng.chance(tpl.exhaust) : rarity === "epic" && rng.chance(0.3)
+  const exhaust = tpl.exhaust !== undefined ? rng.chance(tpl.exhaust) : RARITY_ORDER.indexOf(rarity) >= 2 && rng.chance(0.3)
   const budget = BASE[cost] * RARITY_MULT[rarity] * (exhaust ? 1.45 : 1) * rng.float(0.92, 1.08)
   const effects = buildEffects(rng, tpl.fx(rng), target, budget)
   for (const e of effects) if (e.k === "tutor") e.tag = pickTutorTag(rng, opts.deck, tpl.aspect)
@@ -765,6 +765,7 @@ const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "c
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))
   c.upgraded = true
+  c.rarity = RARITY_ORDER[Math.min(RARITY_ORDER.length - 1, RARITY_ORDER.indexOf(c.rarity) + 1)]
   delete c.name
   const mult = c.effects.findIndex((e) => e.k === "inferno" || e.k === "overload")
   if (mult >= 0) {
@@ -787,10 +788,12 @@ export function upgradeCard(card: Card): Card {
 }
 
 export function rollRarity(rng: Rng, act: number, elite = false): Rarity {
+  const legendary = (act - 1) * 0.008 + (elite ? 0.015 : 0)
   const epic = 0.02 + act * 0.02 + (elite ? 0.07 : 0)
   const rare = 0.17 + act * 0.05 + (elite ? 0.18 : 0)
   const r = rng.next()
-  if (r < epic) return "epic"
+  if (r < legendary) return "legendary"
+  if (r < legendary + epic) return "epic"
   if (r < epic + rare) return "rare"
   return "common"
 }

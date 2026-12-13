@@ -10,7 +10,7 @@ import { heroName } from "./lexicon"
 type Role = "atk" | "def" | "free"
 type Src = Aspect | "neutral"
 
-const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2 }
+const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, cosmic: 4 }
 const STARTER_RARITIES: Rarity[] = ["common", "rare", "rare", "rare", "epic"]
 const STARTER_ROLES: Role[] = ["atk", "atk", "def", "def", "free"]
 const ATK_KEYS = new Set(["dmg", "blockdmg"])

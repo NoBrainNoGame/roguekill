@@ -240,6 +240,7 @@ export function winCombat(run: RunState): void {
     if (mech) (run.stats.bossMechs ??= []).push(mech)
     reward.gold = rng.int(50, 60) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3, true, "rare")
+    if (reward.cards.length && rng.chance(0.15 + run.act * 0.1)) reward.cards[0] = rewardCards(run, rng.fork("leg"), 1, true, "legendary")[0] ?? reward.cards[0]
     reward.relics = [newRelic(run, rng.fork("b1"), "epic"), newRelic(run, rng.fork("b2"), "rare")]
     const healAmt = Math.round(run.maxHp * BALANCE.bossHeal)
     run.hp = Math.min(run.maxHp, run.hp + healAmt)
@@ -474,7 +475,7 @@ export const isGreedy = (run: { aspects: string[] }) => run.aspects.includes("hu
 export function generateShop(run: RunState, rng: Rng): ShopItem[] {
   const items: ShopItem[] = []
   const g = (n: number) => greedPrice(isGreedy(run), n)
-  const priceCard = (c: Card) => g((c.rarity === "common" ? 36 : c.rarity === "rare" ? 64 : 96) + rng.int(-4, 6))
+  const priceCard = (c: Card) => g(({ common: 36, rare: 64, epic: 96, legendary: 140, cosmic: 200 }[c.rarity]) + rng.int(-4, 6))
   for (const c of rewardCards(run, rng, 4)) items.push({ kind: "card", price: priceCard(c), card: c })
   const relicRarity = rng.chance(0.3) ? "rare" : "common"
   const relic = newRelic(run, rng, relicRarity)
@@ -1109,6 +1110,8 @@ export function finishArcade(run: RunState, score: number, max: number, livesLos
     run.relics.pop()
     reward.relics = [r1, r2]
     reward.relicsAll = true
+    reward.cards = rewardCards(run, rng.fork("cosmic"), 3, true, "legendary")
+    if (reward.cards.length && rng.chance(0.25)) reward.cards[0] = rewardCards(run, rng.fork("cos"), 1, true, "cosmic")[0] ?? reward.cards[0]
     reward.mutations = [generateMutation(rng, nextUid(run, "m"), false, true), generateMutation(rng, nextUid(run, "m"), false, true)]
   }
   run.reward = reward
