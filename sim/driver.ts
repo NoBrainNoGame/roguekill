@@ -217,6 +217,12 @@ export function playRun(a: Aspect, seed: number, tel: Telemetry, stopAtBoss = 0,
         }
         break
       }
+      case "arcade": {
+        const roll = (run.seed * 7919 + run.act * 31 + run.step * 7) % 100
+        const score = roll < 15 ? 2 : roll < 45 ? 4 : roll < 75 ? 6 : roll < 93 ? 8 : 10
+        R.finishArcade(run, score, 10, roll < 20 ? 1 : 0)
+        break
+      }
       default:
         throw new Error("unknown screen " + run.screen)
     }
