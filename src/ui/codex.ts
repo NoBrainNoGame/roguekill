@@ -1,3 +1,4 @@
+import { playGames } from "../engine/playgames"
 import { Container, Graphics, Rectangle } from "pixi.js"
 import { getLang, t } from "../engine/i18n"
 import { kinetic, press } from "../engine/pixi"
@@ -519,8 +520,14 @@ export function showCodex(tab: CodexTab = "progress", onLegacy?: (l: Legacy) => 
   })
   const render = tab === "progress" ? progressTab : tab === "content" ? contentTab : tab === "glossary" ? glossaryTab : tab === "pantheon" ? (c: Container) => pantheonTab(c, onLegacy && ((l: Legacy) => (close(), onLegacy(l)))) : featsTab
   scrollPanel(layer, 52, G.H - 58, render)
-  const closeB = button(t("close"), 180, 42, close)
-  closeB.position.set(W / 2 - 90, G.H - 50)
+  const gp = tab === "feats" && playGames.available
+  const closeB = button(t("close"), gp ? 150 : 180, 42, close)
+  closeB.position.set(gp ? W / 2 - 156 : W / 2 - 90, G.H - 50)
   layer.addChild(closeB)
+  if (gp) {
+    const gpB = button("Google Play", 150, 42, () => (playGames.signedIn ? playGames.showAchievements() : playGames.signIn()), { icon: "trophy" })
+    gpB.position.set(W / 2 + 6, G.H - 50)
+    layer.addChild(gpB)
+  }
   void inspect
 }

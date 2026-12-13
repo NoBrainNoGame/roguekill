@@ -1,3 +1,4 @@
+import { syncAchievements } from "../engine/playgames"
 import { showTutorials } from "../ui/tutorials"
 import { showCombatLog, showVessel } from "../ui/vessel"
 import { itemDesc, itemLabel, scrollPanel, showCodex } from "../ui/codex"
@@ -1623,6 +1624,7 @@ export class EndScene extends Scene {
     if (!won) setGhost()
     if (!run.ended) {
       run.newUnlocks = recordRun(G.meta, run, won)
+      syncAchievements()
       run.ended = true
       persist()
     }

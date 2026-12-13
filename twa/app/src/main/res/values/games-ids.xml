@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play Games Services ids. Replace the placeholders with the values from Play Console
+     (Play Games Services > Setup > Achievements > Get resources). Unlisted game ids are ignored. -->
+<resources>
+    <string name="game_services_project_id" translatable="false">000000000000</string>
+    <string name="ach_family_collision" translatable="false">TODO</string>
+    <string name="ach_family_discord" translatable="false">TODO</string>
+    <string name="ach_door_rift" translatable="false">TODO</string>
+    <string name="ach_event_more" translatable="false">TODO</string>
+    <string name="ach_feat_firstblood" translatable="false">TODO</string>
+    <string name="ach_feat_butcher" translatable="false">TODO</string>
+    <string name="ach_feat_massacre" translatable="false">TODO</string>
+    <string name="ach_feat_hunter" translatable="false">TODO</string>
+    <string name="ach_feat_guardian" translatable="false">TODO</string>
+    <string name="ach_feat_third" translatable="false">TODO</string>
+    <string name="ach_feat_victory" translatable="false">TODO</string>
+    <string name="ach_feat_untouched" translatable="false">TODO</string>
+    <string name="ach_feat_frenzy" translatable="false">TODO</string>
+    <string name="ach_feat_trance" translatable="false">TODO</string>
+    <string name="ach_feat_abyss" translatable="false">TODO</string>
+    <string name="ach_feat_ram" translatable="false">TODO</string>
+    <string name="ach_feat_puppeteer" translatable="false">TODO</string>
+    <string name="ach_feat_hoarder" translatable="false">TODO</string>
+    <string name="ach_feat_collector" translatable="false">TODO</string>
+    <string name="ach_feat_alchemist" translatable="false">TODO</string>
+    <string name="ach_feat_ascetic" translatable="false">TODO</string>
+    <string name="ach_feat_edge" translatable="false">TODO</string>
+    <string name="ach_feat_sober" translatable="false">TODO</string>
+    <string name="ach_feat_pure" translatable="false">TODO</string>
+    <string name="ach_feat_deep" translatable="false">TODO</string>
+    <string name="ach_feat_veteran" translatable="false">TODO</string>
+    <string name="ach_feat_exterminator" translatable="false">TODO</string>
+</resources>

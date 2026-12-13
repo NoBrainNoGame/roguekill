@@ -1,3 +1,4 @@
+import { initPlayGames } from "./engine/playgames"
 import { cardView, inspectCard } from "./ui/kit"
 import { generateCard } from "./gen/cards"
 import { Rng } from "./engine/rng"
@@ -26,6 +27,7 @@ import { showVersionTag, watchUpdates } from "./engine/version"
 async function boot(): Promise<void> {
   await Promise.all([document.fonts.load("16px VT323"), document.fonts.load("16px Silkscreen")]).catch(() => undefined)
   G.meta = loadMeta()
+  initPlayGames()
   G.settings = loadSettings()
   setLang(G.settings.lang ?? detectLang())
   audio.setEnabled(G.settings.sound)

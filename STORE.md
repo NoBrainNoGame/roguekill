@@ -68,3 +68,18 @@ Assumé : le jeu reste gratuit sur le web et le code est public sur GitHub. Le 1
 
 - Le contenu du jeu est servi par le site : un push sur `main` met à jour l'app Android sans passer par le Play Store. L'alerte en jeu propose alors d'actualiser.
 - `startUrl` vaut `/?twa=<appVersionCode>` : le jeu sait qu'il tourne dans l'app et connaît la version de sa coque. À chaque nouvel APK, augmenter `appVersionCode` et le nombre dans `startUrl`, puis ajouter `"store": <appVersionCode>` à l'entrée de `changelog.json` : l'alerte renverra alors les joueurs à l'ancienne coque vers le Play Store.
+
+## Services de jeux Play (succès)
+
+La coque Android contient du code natif (`twa/app/src/main/java/.../PlayGamesBridge.java`) : `twa/app/` est donc versionné. Ne pas relancer `bubblewrap update`, qui l'écraserait ; utiliser `bubblewrap build` ou `./gradlew bundleRelease`.
+
+Fonctionnement : au lancement, la coque se connecte à Play Jeux (connexion automatique v2) et ouvre un canal `postMessage` vers la page (Chrome 115+, relation `use_as_origin` dans `assetlinks.json`). Le jeu (`src/engine/playgames.ts`) envoie la liste de ses déblocages ; la coque débloque les succès Play correspondants (`ach_<id>` dans `games-ids.xml`). L'onglet Exploits du Codex affiche un bouton « Google Play » qui ouvre l'écran natif des succès.
+
+Configuration (Play Console) :
+
+1. Services de jeux Play > Configuration et gestion > Configuration : créer le projet de jeu et le lier à l'app.
+2. Ajouter des identifiants Android : package `fr.nobrainnogame.roguekill`, empreinte SHA-1 de la **clé de signature d'app** (Intégrité de l'application). Ajouter aussi celle de la clé d'importation pour tester un APK signé localement.
+3. Succès : créer les 27 succès de `twa/play-games/ACHIEVEMENTS.md` avec les icônes de `twa/play-games/icons/`.
+4. « Obtenir les ressources » et reporter `game_services_project_id` et les ID `ach_…` dans `twa/app/src/main/res/values/games-ids.xml`. Tant que l'ID de projet vaut `000000000000`, Play Jeux est désactivé.
+5. Ajouter les comptes testeurs (Services de jeux Play > Testeurs), puis publier le projet de jeu.
+6. Augmenter `appVersionCode` dans `twa/twa-manifest.json` et `twa/app/build.gradle`, construire, publier sur une piste de test.

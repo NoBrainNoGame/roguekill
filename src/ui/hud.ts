@@ -1,3 +1,4 @@
+import { syncAchievements } from "../engine/playgames"
 import { applyRunAccent } from "../scenes/menus"
 import { BUILD, updateInfo } from "../engine/version"
 import { showVersions } from "./versions"
@@ -413,6 +414,7 @@ export function abandonRun(): void {
   const run = G.run
   if (!run) return
   if (!run.ended) run.newUnlocks = recordRun(G.meta, run, false)
+  syncAchievements()
   run.ended = true
   run.screen = "gameover"
   persist()
