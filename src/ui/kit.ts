@@ -244,18 +244,24 @@ export function rarityFx(c: Container, w: number, h: number, rarity: Rarity, cle
   c.on("destroyed", () => G.app.ticker.remove(draw))
 }
 
-const CLOCK = ["..###..", ".#...#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."]
+const CLOCK = ["..ooooo..", ".o.....o.", "o...#...o", "o...#...o", "o...#...o", "o....##.o", "o.......o", ".o.....o.", "..ooooo.."]
 
-function clockBadge(x: number, y: number, size: number, playable: boolean, gs: number): Container {
+function clockBadge(x: number, y: number, border: number, playable: boolean, gs: number): Container {
   const b = new Container()
   b.label = "clockBadge"
   b.position.set(x, y)
-  b.addChild(new Graphics().rect(0, 0, size, size).fill({ color: playable ? palette.accent : SHADOW }))
-  const face = new Graphics()
   const px = 2
-  CLOCK.forEach((row, j) => [...row].forEach((ch, i) => ch === "#" && face.rect(i * px, j * px, px, px).fill({ color: INK })))
-  face.pivot.set(3.5 * px, 3.5 * px)
-  face.position.set(size / 2, size / 2)
+  const n = CLOCK.length
+  const face = new Graphics()
+  const each = (fn: (i: number, j: number, ch: string) => void) => CLOCK.forEach((row, j) => [...row].forEach((ch, i) => ch !== " " && fn(i, j, ch)))
+  const inside = (i: number, j: number) => CLOCK[j][i] === "o" || Math.hypot(i - 4, j - 4) < 4
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (inside(i, j)) face.rect((i - 1) * px, j * px, px * 3, px).rect(i * px, (j - 1) * px, px, px * 3).fill({ color: border })
+  const fill = !playable ? INK : border === PAPER ? palette.accent : PAPER
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (inside(i, j)) face.rect(i * px, j * px, px, px).fill({ color: fill })
+  each((i, j, ch) => ch !== "." && face.rect(i * px, j * px, px, px).fill({ color: INK }))
+  face.pivot.set((n / 2) * px, (n / 2) * px)
+  const sz = (n + 2) * px * (gs === 3 ? 1.5 : 1)
+  face.position.set(-sz / 2, sz / 2)
   if (gs === 3) face.scale.set(1.5)
   face.label = "clock"
   b.addChild(face)
@@ -305,17 +311,20 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const gs = o.big ? 3 : 2
   c.addChild(costView(o.hide?.cost ? -1 : cost, border, playable, gs, w - cr * 2))
   const clocked = gaugeSteps(card) > 0
-  if (clocked) c.addChild(clockBadge(w - cr * 2 + 3, -3, cr * 2, playable, gs))
+  if (clocked) c.addChild(clockBadge(w + 3, -3, border, playable, gs))
   const texs = cardAspects(card).map((a) => aspectTexture(a, !playable)).filter((t): t is Texture => !!t)
   let tagH = 0
   let tagX = cr - 3
   texs.forEach((tex) => {
     const s = sprite(tex, gs, 0.5, 0.5)
     s.position.set(Math.round(tagX), h - 1)
-    const bg = new Graphics()
-    bg.rect(-s.width / 2 - gs, -s.height / 2 - gs, s.width + gs * 2, s.height + gs * 2).fill({ color: INK })
-    bg.position.copyFrom(s.position)
-    c.addChild(bg, s)
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const sh = sprite(tex, gs, 0.5, 0.5)
+      sh.tint = INK
+      sh.position.set(s.x + dx * gs, s.y + dy * gs)
+      c.addChild(sh)
+    }
+    c.addChild(s)
     tagX += s.width + gs + 1
     tagH = s.height / 2 + gs
   })
@@ -325,7 +334,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   c.addChild(icon)
   if (card.upgraded) {
     const up = txt("+", { size: o.big ? 30 : 22, ax: 1, ay: 0, color: palette.accent })
-    up.position.set(clocked ? w - cr * 2 + 1 : w - 3, o.big ? -2 : -4)
+    up.position.set(clocked ? w - (o.big ? 31 : 19) : w - 3, o.big ? -2 : -4)
     c.addChild(up)
   }
   const top = o.big ? 106 : 50
