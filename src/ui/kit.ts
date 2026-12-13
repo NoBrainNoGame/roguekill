@@ -261,7 +261,7 @@ function clockBadge(x: number, y: number, size: number, playable: boolean, gs: n
   return b
 }
 
-const BOLT = ["...###", "..###.", ".###..", "######", "...##.", "..##..", ".##...", ".#...."]
+const BOLT = ["..#", ".#.", "###", ".#.", "#.."]
 
 function costView(cost: number, border: number, playable: boolean, px: number, maxW: number): Container {
   const c = new Container()
@@ -269,15 +269,15 @@ function costView(cost: number, border: number, playable: boolean, px: number, m
   c.position.set(-3, -3)
   const fill = !playable ? INK : border === PAPER ? palette.accent : PAPER
   if (cost <= 0) {
-    const label = txt(cost < 0 ? "?" : "FREE", { size: px === 3 ? 22 : 16, color: playable ? PAPER : SHADOW, ax: 0, ay: 0 })
+    const label = txt(cost < 0 ? "?" : "FREE", { size: px === 3 ? 16 : 12, color: playable ? PAPER : SHADOW, ax: 0, ay: 0 })
     const bg = new Graphics()
-    bg.rect(0, 0, label.width + px * 4, label.height + px * 2).fill({ color: INK }).stroke({ color: border, width: px, alignment: 1 })
-    label.position.set(px * 2, px)
+    bg.rect(0, 0, label.width + px * 2, label.height).fill({ color: INK }).stroke({ color: border, width: px, alignment: 1 })
+    label.position.set(px, 0)
     c.addChild(bg, label)
     return c
   }
   const bw = BOLT[0].length + 2
-  const step = Math.max(3, Math.min(bw - 1, Math.floor((maxW / px - bw) / Math.max(1, cost - 1))))
+  const step = Math.max(3, Math.min(4, Math.floor((maxW / px - bw) / Math.max(1, cost - 1))))
   const g = new Graphics()
   const pix = (ox: number, fn: (x: number, y: number) => void) => BOLT.forEach((row, y) => [...row].forEach((ch, x) => ch === "#" && fn(ox + x + 1, y + 1)))
   for (let i = 0; i < cost; i++) pix(i * step, (x, y) => g.rect((x - 1) * px, y * px, px * 3, px).rect(x * px, (y - 1) * px, px, px * 3).fill({ color: border }))
