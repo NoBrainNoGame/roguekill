@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.29.4",
+    "date": "2026-12-13",
+    "fr": [
+      "L'étape du gardien affiche un crâne en pixel art dans la barre du haut.",
+      "Les révélations de fin de partie défilent automatiquement jusqu'à chaque nouveauté."
+    ],
+    "en": [
+      "The guardian step shows a pixel-art skull in the top bar.",
+      "End-of-run revelations scroll automatically to each new item."
+    ]
+  },
+  {
     "version": "0.29.3",
     "date": "2026-12-13",
     "fr": [

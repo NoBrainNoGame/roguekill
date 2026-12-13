@@ -1696,7 +1696,7 @@ export class RevealScene extends Scene {
     const appear: Container[] = []
     const rolls: { at: number; head: ReturnType<typeof txt>; real: string; fake: () => string; hide: Container[] }[] = []
     const spinRng = new Rng(seedFrom("roll", run?.seed ?? 0, G.meta.runs))
-    scrollPanel(this.root, 80, G.H - 130, (c) => {
+    const scroll = scrollPanel(this.root, 80, G.H - 130, (c) => {
       let y = 0
       const ins = run?.insight
       if (ins) {
@@ -1819,6 +1819,9 @@ export class RevealScene extends Scene {
           safeLambda(() => {
             audio.play(i >= appear.length - items.length - feats.length ? "reward" : "ui")
             if (i >= appear.length - items.length) triggerGlitch(0.5, 200)
+            const want = scroll.view - (a.y + a.height + 10)
+            const from = scroll.y()
+            if (want < from) this.spawn(tween(380, (k) => !a.destroyed && scroll.set(from + (want - from) * k)))
           }),
           tween(260, (k) => {
             if (a.destroyed) return

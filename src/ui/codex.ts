@@ -91,7 +91,13 @@ export function itemDesc(id0: string, lang: Lang): string {
   }
 }
 
-export function scrollPanel(layer: Container, top: number, bottom: number, render: (c: Container) => number, startAtEnd = false): void {
+export interface ScrollCtl {
+  y: () => number
+  set: (y: number) => void
+  view: number
+}
+
+export function scrollPanel(layer: Container, top: number, bottom: number, render: (c: Container) => number, startAtEnd = false): ScrollCtl {
   const viewH = bottom - top
   const content = new Container()
   const kin = kinetic(content, (dy) => scrollBy(dy))
@@ -112,6 +118,7 @@ export function scrollPanel(layer: Container, top: number, bottom: number, rende
   }
   press(content, kin)
   if (startAtEnd) scrollBy(-1e6)
+  return { y: () => scrollY, set: (y) => scrollBy(y - scrollY), view: viewH }
 }
 
 function section(c: Container, y: number, title: string, count?: [number, number]): number {

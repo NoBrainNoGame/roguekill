@@ -101,10 +101,15 @@ export function topBar(run: RunState, onMenu: () => void, hp = run.hp, maxHp = r
     c.addChild(cT)
     press(cg, { tap: () => inspect(t("corruption") + " " + run.corruption, [{ text: getLang() === "fr" ? "Tous les 10 points, une mutation néfaste. Le monde se dérègle." : "Every 10 points, a harmful mutation. The world comes undone." }]) })
   }
-  const step = run.step >= STEPS_PER_ACT ? "☠" : `${run.step + 1}/${STEPS_PER_ACT}`
-  const actT = txt(`${["I", "II", "III"][run.act - 1] ?? run.act} · ${step}`, { size: 18, color: 0xa9a59b, ax: 1 })
-  actT.position.set(W - 46, 5)
+  const boss = run.step >= STEPS_PER_ACT
+  const actT = txt(`${["I", "II", "III"][run.act - 1] ?? run.act} · ${boss ? "" : `${run.step + 1}/${STEPS_PER_ACT}`}`, { size: 18, color: 0xa9a59b, ax: 1 })
+  actT.position.set(boss ? W - 60 : W - 46, 5)
   c.addChild(actT)
+  if (boss) {
+    const sk = glyph("skull", "accent", 2)
+    sk.position.set(W - 56, 16)
+    c.addChild(sk)
+  }
   const menu = new Container()
   const mb = box(32, 28, { border: PAPER })
   menu.addChild(mb)
