@@ -28,7 +28,7 @@ export interface Unlock {
   id: string
   name: Loc
   cond: Loc
-  check: (run: RunState) => boolean
+  check: (run: RunState, won: boolean, meta: MetaState) => boolean
 }
 
 export const UNLOCKS: Unlock[] = [
@@ -55,6 +55,144 @@ export const UNLOCKS: Unlock[] = [
     name: { fr: "Nouveaux événements", en: "New events" },
     cond: { fr: "Utiliser 3 consommables en une run.", en: "Use 3 consumables in one run." },
     check: (r) => r.stats.consumablesUsed >= 3,
+  },
+  {
+    id: "feat:firstblood",
+    name: { fr: "Premier sang", en: "First blood" },
+    cond: { fr: "Tuer un ennemi.", en: "Kill an enemy." },
+    check: (r) => r.stats.kills >= 1,
+  },
+  {
+    id: "feat:butcher",
+    name: { fr: "Boucher du vide", en: "Void butcher" },
+    cond: { fr: "Tuer 50 ennemis en une run.", en: "Kill 50 enemies in one run." },
+    check: (r) => r.stats.kills >= 50,
+  },
+  {
+    id: "feat:massacre",
+    name: { fr: "Hécatombe", en: "Hecatomb" },
+    cond: { fr: "Tuer 100 ennemis en une run.", en: "Kill 100 enemies in one run." },
+    check: (r) => r.stats.kills >= 100,
+  },
+  {
+    id: "feat:hunter",
+    name: { fr: "Chasseur d'élites", en: "Elite hunter" },
+    cond: { fr: "Vaincre 3 élites en une run.", en: "Defeat 3 elites in one run." },
+    check: (r) => (r.stats.elitesKilled ?? 0) >= 3,
+  },
+  {
+    id: "feat:guardian",
+    name: { fr: "Briseur de gardiens", en: "Guardian breaker" },
+    cond: { fr: "Vaincre un gardien.", en: "Defeat a guardian." },
+    check: (r) => r.stats.bossesKilled >= 1,
+  },
+  {
+    id: "feat:third",
+    name: { fr: "Troisième cercle", en: "Third circle" },
+    cond: { fr: "Atteindre l'acte 3.", en: "Reach act 3." },
+    check: (r) => r.act >= 3,
+  },
+  {
+    id: "feat:victory",
+    name: { fr: "Au-delà du voile", en: "Beyond the veil" },
+    cond: { fr: "Remporter une run.", en: "Win a run." },
+    check: (_r, w) => w,
+  },
+  {
+    id: "feat:untouched",
+    name: { fr: "Intouchable", en: "Untouchable" },
+    cond: { fr: "Gagner 5 combats sans perdre de PV en une run.", en: "Win 5 fights without losing HP in one run." },
+    check: (r) => r.stats.flawless >= 5,
+  },
+  {
+    id: "feat:frenzy",
+    name: { fr: "Frénésie", en: "Frenzy" },
+    cond: { fr: "Jouer 6 cartes en un seul tour.", en: "Play 6 cards in a single turn." },
+    check: (r) => r.stats.maxCardsInTurn >= 6,
+  },
+  {
+    id: "feat:trance",
+    name: { fr: "Transe", en: "Trance" },
+    cond: { fr: "Jouer 9 cartes en un seul tour.", en: "Play 9 cards in a single turn." },
+    check: (r) => r.stats.maxCardsInTurn >= 9,
+  },
+  {
+    id: "feat:abyss",
+    name: { fr: "Gouffre affamé", en: "Hungry chasm" },
+    cond: { fr: "Précipiter 10 ennemis dans le vide en une run.", en: "Hurl 10 enemies into the void in one run." },
+    check: (r) => r.stats.voidKills >= 10,
+  },
+  {
+    id: "feat:ram",
+    name: { fr: "Bélier", en: "Battering ram" },
+    cond: { fr: "Tuer 8 ennemis par collision en une run.", en: "Kill 8 enemies with collisions in one run." },
+    check: (r) => r.stats.bumpKills >= 8,
+  },
+  {
+    id: "feat:puppeteer",
+    name: { fr: "Marionnettiste", en: "Puppeteer" },
+    cond: { fr: "Faire tuer 5 ennemis par d'autres en une run.", en: "Make enemies kill 5 others in one run." },
+    check: (r) => r.stats.friendlyKills >= 5,
+  },
+  {
+    id: "feat:hoarder",
+    name: { fr: "Thésauriseur", en: "Hoarder" },
+    cond: { fr: "Posséder 300 or.", en: "Hold 300 gold." },
+    check: (r) => r.gold >= 300,
+  },
+  {
+    id: "feat:collector",
+    name: { fr: "Reliquaire", en: "Reliquary" },
+    cond: { fr: "Posséder 10 reliques.", en: "Hold 10 relics." },
+    check: (r) => r.relics.length >= 10,
+  },
+  {
+    id: "feat:alchemist",
+    name: { fr: "Alchimiste", en: "Alchemist" },
+    cond: { fr: "Utiliser 8 consommables en une run.", en: "Use 8 consumables in one run." },
+    check: (r) => r.stats.consumablesUsed >= 8,
+  },
+  {
+    id: "feat:ascetic",
+    name: { fr: "Ascète", en: "Ascetic" },
+    cond: { fr: "Gagner une run avec 12 cartes ou moins.", en: "Win a run with 12 cards or fewer." },
+    check: (r, w) => w && r.deck.length <= 12,
+  },
+  {
+    id: "feat:edge",
+    name: { fr: "Sur le fil", en: "On the edge" },
+    cond: { fr: "Gagner une run avec 5 PV ou moins.", en: "Win a run with 5 HP or less." },
+    check: (r, w) => w && r.hp <= 5,
+  },
+  {
+    id: "feat:sober",
+    name: { fr: "Sobriété", en: "Sobriety" },
+    cond: { fr: "Gagner une run sans utiliser de consommable.", en: "Win a run without using a consumable." },
+    check: (r, w) => w && r.stats.consumablesUsed === 0,
+  },
+  {
+    id: "feat:pure",
+    name: { fr: "Sang pur", en: "Pure blood" },
+    cond: { fr: "Gagner une run avec une seule lignée.", en: "Win a run with a single lineage." },
+    check: (r, w) => w && r.aspects.length === 1,
+  },
+  {
+    id: "feat:deep",
+    name: { fr: "Abysse", en: "Abyss" },
+    cond: { fr: "Gagner une run en profondeur 3 ou plus.", en: "Win a run at depth 3 or more." },
+    check: (r, w) => w && (r.depth ?? 0) >= 3,
+  },
+  {
+    id: "feat:veteran",
+    name: { fr: "Vétéran", en: "Veteran" },
+    cond: { fr: "Terminer 25 runs.", en: "Finish 25 runs." },
+    check: (_r, _w, m) => m.runs >= 25,
+  },
+  {
+    id: "feat:exterminator",
+    name: { fr: "Exterminateur", en: "Exterminator" },
+    cond: { fr: "Tuer 1000 ennemis au total.", en: "Kill 1000 enemies in total." },
+    check: (_r, _w, m) => m.kills >= 1000,
   },
 ]
 
@@ -87,11 +225,11 @@ export function unlockedFamilies(unlocked: string[]): string[] {
   return unlocked.filter((u) => u.startsWith("family:")).map((u) => u.slice(7))
 }
 
-export function checkUnlocks(meta: MetaState, run: RunState): string[] {
+export function checkUnlocks(meta: MetaState, run: RunState, won = false): string[] {
   const fresh: string[] = []
   for (const u of UNLOCKS) {
     if (meta.unlocked.includes(u.id)) continue
-    if (u.check(run)) {
+    if (u.check(run, won, meta)) {
       meta.unlocked.push(u.id)
       fresh.push(u.id)
     }
@@ -108,7 +246,7 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
   for (const k of run.unlocked) if (k.startsWith("react:") && !meta.unlocked.includes(k)) meta.unlocked.push(k)
   meta.history.unshift({ seed: run.seed, act: run.act, won, hero: run.heroName, date: Date.now() })
   meta.history = meta.history.slice(0, 20)
-  const fresh = [...checkUnlocks(meta, run), ...applyKills(meta).map((a) => `aspect:${a}`)]
+  const fresh = [...checkUnlocks(meta, run, won), ...applyKills(meta).map((a) => `aspect:${a}`)]
   if (won) {
     meta.pantheon ??= []
     meta.pantheon.unshift({ name: run.heroName, sprite: run.heroSprite, aspects: [...run.aspects], depth: run.depth ?? 0, date: Date.now(), seed: run.seed, maxHp: run.maxHp, deck: JSON.parse(JSON.stringify(run.deck)), relics: JSON.parse(JSON.stringify(run.relics)) })

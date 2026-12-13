@@ -990,7 +990,7 @@ export class HeroSelectScene extends Scene {
     const tallCards = G.H >= 720
     const cardH = tallCards ? TALL_H : CARD_H
     const extra = Math.max(0, G.H - 600 - (tallCards ? TALL_H - CARD_H : 0))
-    const gap = Math.min(26, Math.floor(extra / 6))
+    const gap = Math.min(10, Math.floor(extra / 8))
     let y = 10 + head.height + 6 + gap
 
     const slot = (x: number, yy: number, lockAt: number, spin: (c: Container) => void, land: (c: Container) => void): Container => {
@@ -1018,59 +1018,70 @@ export class HeroSelectScene extends Scene {
       return c
     }
 
-    const frame = box(110, 96, { border: SHADOW })
-    frame.position.set(W / 2 - 55, y)
+    const frameS = 96
+    const frame = box(frameS, frameS, { border: SHADOW })
+    frame.position.set(10, y)
     this.root.addChild(frame)
-    const spriteSlot = slot(W / 2, y + 48, 450, (c) => c.addChild(sprite(heroTexture(pick().sprite, pick().aspects), 5)), (c) => c.addChild(sprite(heroTexture(hero.sprite, hero.aspects), 5)))
+    const spriteSlot = slot(10 + frameS / 2, y + frameS / 2, 450, (c) => c.addChild(sprite(heroTexture(pick().sprite, pick().aspects), 5)), (c) => c.addChild(sprite(heroTexture(hero.sprite, hero.aspects), 5)))
     press(spriteSlot, { tap: () => this.spinning && this.skip(), long: () => showDeck(hero.deck, `${loc(hero.name)} — ${t("deck")}`) })
-    y += 96 + 6 + gap
 
-    slot(W / 2, y, 750, (c) => c.addChild(txt(pick().name[lang], { size: 20, ax: 0.5, align: "center", wrap: W - 20, color: SHADOW + 0x444444 })), (c) => c.addChild(txt(hero.name[lang], { size: 20, ax: 0.5, align: "center", wrap: W - 20, color: palette.accent })))
-    y += 26 + gap
-
+    const colX = 10 + frameS + 8
+    const colW = W - 10 - colX
+    const nameH = Math.max(
+      ...[hero, ...this.fakes].map((h) => {
+        const probe = txt(h.name[lang], { size: 18, wrap: colW })
+        const hh = probe.height
+        probe.destroy()
+        return hh
+      }),
+    )
+    slot(colX, y, 750, (c) => c.addChild(txt(pick().name[lang], { size: 18, wrap: colW, color: SHADOW + 0x444444 })), (c) => c.addChild(txt(hero.name[lang], { size: 18, wrap: colW, color: palette.accent })))
+    const statY = y + nameH + 2
     const statLine = (h: HeroDef) => `${t("hp")} ${h.maxHp} · ${h.aspects.map((a) => aspectName(a, lang)).join(" / ")}`
-    slot(W / 2, y, 1000, (c) => c.addChild(txt(statLine(pick()), { size: 18, ax: 0.5, color: 0x77746c })), (c) => {
+    slot(colX, statY, 1000, (c) => c.addChild(txt(statLine(pick()), { size: 16, color: 0x77746c })), (c) => {
       const row = new Container()
-      const hpT = txt(`${t("hp")} ${hero.maxHp}`, { size: 18, ay: 0 })
+      const hpT = txt(`${t("hp")} ${hero.maxHp}`, { size: 17, ay: 0 })
       row.addChild(hpT)
       let x = hpT.width + 8
       for (const a of hero.aspects) {
-        const chip = aspectChip(a, undefined, 17)
+        const chip = aspectChip(a, undefined, 15)
         chip.position.set(x, 0)
         row.addChild(chip)
-        x += chip.width + 6
+        x += chip.width + 4
       }
-      row.x = -x / 2
+      if (x - 4 > colW) row.scale.set(colW / (x - 4))
       c.addChild(row)
     })
-    y += 26 + gap
 
+    const pWrap = colW - 40
     const passiveH = Math.max(
+      44,
       ...[hero, ...this.fakes].map((h) => {
-        const probe = txt(relicText(h.passive, lang), { size: 16, wrap: W - 76, lineHeight: 14 })
-        const hh = Math.max(50, 19 + probe.height + 7)
+        const probe = txt(relicText(h.passive, lang), { size: 15, wrap: pWrap, lineHeight: 13 })
+        const hh = 17 + probe.height + 5
         probe.destroy()
         return hh
       }),
     )
     const passiveRow = (h: HeroDef, dim: boolean) => {
       const row = new Container()
-      row.addChild(box(W - 20, passiveH, { border: dim ? SHADOW : PAPER }))
-      const ic = sprite(relicTex(h.passive), 2.5, 0.5, 0.5)
-      ic.position.set(24, passiveH / 2)
+      row.addChild(box(colW, passiveH, { border: dim ? SHADOW : PAPER }))
+      const ic = sprite(relicTex(h.passive), 2, 0.5, 0.5)
+      ic.position.set(18, passiveH / 2)
       if (dim) ic.alpha = 0.4
       row.addChild(ic)
-      const head2 = txt(t("passive"), { size: 14, color: dim ? SHADOW : palette.accent })
-      head2.position.set(46, 4)
+      const head2 = txt(t("passive"), { size: 13, color: dim ? SHADOW : palette.accent })
+      head2.position.set(34, 3)
       row.addChild(head2)
-      const tt = txt(relicText(h.passive, lang), { size: 16, wrap: W - 76, lineHeight: 14, color: dim ? 0x77746c : PAPER })
-      tt.position.set(46, 19)
+      const tt = txt(relicText(h.passive, lang), { size: 15, wrap: pWrap, lineHeight: 13, color: dim ? 0x77746c : PAPER })
+      tt.position.set(34, 17)
       row.addChild(tt)
       return row
     }
-    const passiveSlot = slot(10, y, 1300, (c) => c.addChild(passiveRow(pick(), true)), (c) => c.addChild(passiveRow(hero, false)))
+    const passiveY = statY + 22
+    const passiveSlot = slot(colX, passiveY, 1300, (c) => c.addChild(passiveRow(pick(), true)), (c) => c.addChild(passiveRow(hero, false)))
     press(passiveSlot, { long: () => inspectRelic(hero.passive), tap: () => (this.spinning ? this.skip() : inspectRelic(hero.passive)) })
-    y += passiveH + 6 + gap
+    y = Math.max(y + frameS, passiveY + passiveH) + 6 + gap
 
     const consLabel = (h: HeroDef) => (h.consumable ? `${h.consumable.name[lang]} — ${cardText(h.consumable.card, lang)}` : "")
     const consH = Math.max(
@@ -1114,9 +1125,19 @@ export class HeroSelectScene extends Scene {
     y += 20
     const n = groups.length
     const nMax = Math.max(n, ...this.fakes.map((h) => groupDeck(h.deck).length))
-    const scale = Math.min(1, (W - 12) / (nMax * CARD_W + (nMax - 1) * 6))
+    const cols = Math.max(1, Math.ceil(nMax / 2))
+    const rows = nMax > cols ? 2 : 1
+    const deckBottom = G.H - ((G.meta.maxDepth ?? 0) > 0 || (!run.legacy && maxLineages(G.meta) > 1) ? 106 : 68)
+    const scale = Math.min(1.5, (W - 20 - (cols - 1) * 6) / (cols * CARD_W), (deckBottom - y - (rows - 1) * 6) / (rows * cardH))
     const cw = CARD_W * scale
-    const xAt = (i: number, k: number) => (W - (k * cw + (k - 1) * 6)) / 2 + i * (cw + 6)
+    const ch = cardH * scale
+    const posAt = (i: number, k: number) => {
+      const c = Math.max(1, Math.ceil(k / 2))
+      const row = Math.floor(i / c)
+      const inRow = row === 0 ? Math.min(c, k) : k - c
+      const col = i - row * c
+      return { x: (W - (inRow * cw + (inRow - 1) * 6)) / 2 + col * (cw + 6), y: y + row * (ch + 6) }
+    }
     const mods = computeMods(run)
     const fakeCard = () => {
       const fh = pick()
@@ -1124,8 +1145,8 @@ export class HeroSelectScene extends Scene {
     }
     for (let i = n; i < nMax; i++) {
       const cs = slot(
-        xAt(i, nMax),
-        y,
+        posAt(i, nMax).x,
+        posAt(i, nMax).y,
         1800 + i * 220,
         (c) => {
           const cv = cardView(fakeCard(), { mods, tall: tallCards, playable: false })
@@ -1153,8 +1174,8 @@ export class HeroSelectScene extends Scene {
         }
       }
       const cs = slot(
-        xAt(i, nMax),
-        y,
+        posAt(i, nMax).x,
+        posAt(i, nMax).y,
         1800 + i * 220,
         (c) => draw(c, fakeCard(), 1, true),
         (c) => draw(c, g.card, g.count, false),
@@ -1166,9 +1187,15 @@ export class HeroSelectScene extends Scene {
     if (nMax > n)
       slot(0, 0, 1800 + (nMax - 1) * 220 + 1, () => {}, () => {
         deckSlots.forEach((c, i) => {
-          const from = c.x
-          const to = xAt(i, n)
-          this.spawn(tween(220, (k) => !c.destroyed && (c.x = from + (to - from) * k)))
+          const from = { x: c.x, y: c.y }
+          const to = posAt(i, n)
+          this.spawn(
+            tween(220, (k) => {
+              if (c.destroyed) return
+              c.x = from.x + (to.x - from.x) * k
+              c.y = from.y + (to.y - from.y) * k
+            }),
+          )
         })
       })
 

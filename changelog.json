@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.25.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Écran du héros : portrait, nom et passif sur une ligne.",
+      "Le deck de départ s'affiche en deux rangées de grandes cartes.",
+      "23 nouveaux exploits à accomplir, visibles dans le Codex."
+    ],
+    "en": [
+      "Hero screen: portrait, name and passive on one row.",
+      "The starting deck shows as two rows of large cards.",
+      "23 new feats to achieve, listed in the Codex."
+    ]
+  },
+  {
     "version": "0.24.0",
     "date": "2026-12-13",
     "fr": [
