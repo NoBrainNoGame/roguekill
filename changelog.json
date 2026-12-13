@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.31.1",
+    "date": "2026-12-13",
+    "fr": [
+      "Correctif de la connexion Google Play pour la prochaine version Android."
+    ],
+    "en": [
+      "Google Play sign-in fix for the next Android version."
+    ]
+  },
+  {
     "version": "0.31.0",
     "date": "2026-12-13",
     "fr": [
