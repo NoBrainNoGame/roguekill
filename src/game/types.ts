@@ -291,6 +291,7 @@ export type Behavior =
   | "blinker"
   | "pyro"
   | "healer"
+  | "siege"
 export type Trait =
   | "shielded"
   | "veiled"
@@ -305,6 +306,8 @@ export type Trait =
   | "berserk"
   | "pyrophore"
   | "minelayer"
+  | "shrouded"
+  | "piercing"
 
 export type Tier = "minion" | "normal" | "elite" | "boss"
 export const REACTION_IDS = ["electrocute", "steam", "wildfire", "prism", "cauterize", "collapse", "mine", "moltenglass", "mangrove", "stalker"] as const
@@ -347,6 +350,7 @@ export type Intent =
   | { k: "cataclysm"; n: number; dmg: number }
   | { k: "devour"; cells: Hex[] }
   | { k: "rewind"; n: number }
+  | { k: "wind"; n: number; dmg: number }
   | { k: "idle" }
 
 export interface Unit {
@@ -388,6 +392,8 @@ export interface Unit {
   chill?: number
   charm?: number
   planTurn?: number
+  charge?: number
+  ghost?: Hex
 }
 
 export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum" | "water" | "seed" | "trap" | "bomb" | "star" | "pulsar"

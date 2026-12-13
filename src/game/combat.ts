@@ -169,7 +169,25 @@ const toneFor = (cs: CombatState, target: Unit, goodForHero: boolean): CombatLog
   return goodForHero ? "bad" : "good"
 }
 
+export const seenPos = (u: Unit): Hex => u.ghost ?? u.pos
+
+export function seenUnitAt(cs: CombatState, h: Hex): Unit | undefined {
+  const g = cs.enemies.find((e) => e.ghost && eq(e.ghost, h))
+  if (g) return g
+  const u = unitAt(cs, h)
+  return u && !u.ghost ? u : undefined
+}
+
+export function unshroud(c: Ctx, u: Unit): void {
+  if (!u.ghost) return
+  const from = u.ghost
+  u.ghost = undefined
+  if (!eq(from, u.pos)) c.ev.push({ t: "teleport", id: u.id, from, to: u.pos })
+  c.ev.push({ t: "text", at: u.pos, text: { fr: "Débusqué !", en: "Spotted!" } })
+}
+
 function done(c: Ctx): GameEvent[] {
+  for (const u of c.cs.enemies) if (u.ghost && (dist(u.pos, c.cs.hero.pos) <= 1 || hasPerk(c.cs, "eye"))) unshroud(c, u)
   c.cs.rng = c.rng.state
   return c.ev
 }
@@ -235,7 +253,7 @@ function rayTrace(cs: CombatState, from: Hex, d12: number, range: number, stopAt
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
 const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "fortune", "runeearth", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
-const isTargetAt = (cs: CombatState, card: Card, h: Hex) => isEnemyAt(cs, h) || (hurtsCrystals(card) && isCrystalAt(cs, h))
+const isTargetAt = (cs: CombatState, card: Card, h: Hex) => (isEnemyAt(cs, h) && !unitAt(cs, h)?.ghost) || cs.enemies.some((e) => e.ghost && eq(e.ghost, h)) || (hurtsCrystals(card) && isCrystalAt(cs, h))
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
 const hasUnitEffect = (card: Card) => card.effects.some((e) => ["chill", "icelance", "hoard", "arsenal", "breach", "magnet", "ricochet", "dice", "hunt", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
 
@@ -671,6 +689,8 @@ export function shieldApplies(cs: CombatState, target: Unit, from: Hex | undefin
 
 export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): number {
   if (target.hp <= 0 || amount <= 0) return 0
+  if (target.ghost) unshroud(c, target)
+  if (src.unit && src.unit.side === "enemy" && target.side !== "enemy" && hasTrait(c.cs, src.unit, "piercing") && !src.pierce) src = { ...src, pierce: true }
   if (src.unit && src.unit !== target && src.unit.side === "enemy" && target.side === "enemy" && !(src.unit.charm ?? 0) && speciesOf(c.cs, src.unit)?.tier === "boss") return 0
   if (c.breach && src.unit === c.cs.hero && src.kind === "normal") src = { ...src, pierce: true }
   let n = amount
@@ -2126,6 +2146,7 @@ export function freeMove(cs: CombatState, run: RunState, to: Hex): GameEvent[] {
 
 export function isVeiled(cs: CombatState, u: Unit): boolean {
   if (hasPerk(cs, "eye")) return false
+  if (u.ghost) return true
   return hasTrait(cs, u, "veiled") && !u.revealed && dist(u.pos, cs.hero.pos) > 1
 }
 
@@ -2238,6 +2259,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
     }
     case "lob": {
       const cells = spiral(it.cell, it.radius).filter((h) => cellAt(cs, h))
+      if (u.charge !== undefined) u.charge = 0
       c.ev.push({ t: "lob", from: u.pos, to: it.cell })
       c.ev.push({ t: "blast", cells })
       grouped(c, () => {
@@ -2388,6 +2410,12 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       if (v && !u.illusion) heal(c, v, it.n)
       break
     }
+    case "wind":
+      if ((u.charge ?? 0) < 2) {
+        u.charge = (u.charge ?? 0) + 1
+        c.ev.push({ t: "text", at: u.pos, text: { fr: `Charge ${u.charge}/2`, en: `Charging ${u.charge}/2` } })
+      }
+      break
     case "idle":
       break
   }
@@ -3185,6 +3213,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
       clog(c, "good", (l) => (l === "fr" ? `${unitName(cs, u, l)} est étourdi et passe son tour.` : `${unitName(cs, u, l)} is stunned and skips its turn.`))
       continue
     }
+    if (u.ghost && u.intents.some((it) => it.k !== "idle" && it.k !== "wind")) unshroud(c, u)
     for (const it of u.intents) {
       if (u.hp <= 0 || cs.hero.hp <= 0) break
       executeIntent(c, u, it)
@@ -3242,8 +3271,12 @@ function planAndMove(c: Ctx, u: Unit): void {
   }
   const plan = planEnemy(c.cs, u, c.rng)
   if (plan.path.length > 1) {
-    c.ev.push({ t: "move", id: u.id, path: plan.path })
-    u.pos = plan.path[plan.path.length - 1]
+    const end = plan.path[plan.path.length - 1]
+    const hide = hasTrait(c.cs, u, "shrouded") && !hasPerk(c.cs, "eye") && dist(end, c.cs.hero.pos) > 1
+    if (hide) u.ghost = u.ghost ?? plan.path[0]
+    else if (u.ghost) unshroud(c, u)
+    if (!hide) c.ev.push({ t: "move", id: u.id, path: plan.path })
+    u.pos = end
     if (hasTrait(c.cs, u, "minelayer") && c.cs.enemies.filter((m) => m.mine).length < 4 && canStand(c.cs, plan.path[0]) && !unitAt(c.cs, plan.path[0])) {
       const m = spawnMine(c.cs, plan.path[0], c.run)
       c.ev.push({ t: "spawn", id: m.id })

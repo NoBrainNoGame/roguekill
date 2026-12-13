@@ -21,10 +21,10 @@ export const ADV_FX = new Set([
 ])
 
 export const ADV_TRIGGERS = new Set<Trigger>(["bump", "reshuffle", "zeroCost", "consumable", "stunned", "crystalBreak", "terrainMade", "voidFall", "illusion", "contagion", "disintegrate", "riftUsed", "ghostPlayed", "charmed"])
-export const BASE_BEHAVIORS: Behavior[] = ["brute", "archer", "charger", "mortar", "guardian", "summoner"]
+export const BASE_BEHAVIORS: Behavior[] = ["brute", "archer", "charger", "mortar", "guardian", "summoner", "siege"]
 export const ADV_BEHAVIORS: Behavior[] = ["pyro", "blinker", "kamikaze", "leech", "shover", "harpooner", "hexer", "healer"]
-export const BASE_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying"]
-export const ADV_TRAITS: Trait[] = ["pyrophore", "minelayer", "mirage", "explosive", "regen", "thorns", "berserk", "veiled", "splitting"]
+export const BASE_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying", "veiled", "shrouded", "piercing"]
+export const ADV_TRAITS: Trait[] = ["pyrophore", "minelayer", "mirage", "explosive", "regen", "thorns", "berserk", "splitting"]
 export const BASE_TERRAINS: Terrain[] = ["floor", "rock", "void", "crystal", "star", "pulsar"]
 export const ADV_TERRAINS: Terrain[] = ["ember", "rift", "sanctum"]
 
@@ -107,7 +107,6 @@ export const REVEALS: Unlockable[] = [
   { id: "enemy:harpooner" },
   { id: "trait:berserk" },
   { id: "enemy:hexer" },
-  { id: "trait:veiled" },
   { id: "enemy:healer" },
   { id: "trait:splitting" },
   { id: "terrain:sanctum" },
@@ -168,7 +167,7 @@ const LEGACY_PACKS: Record<string, string[]> = {
   "p-leech": ["enemy:leech", "trait:regen"],
   "p-shover": ["enemy:shover", "trait:thorns"],
   "p-harpoon": ["enemy:harpooner", "trait:berserk"],
-  "p-hexer": ["enemy:hexer", "trait:veiled"],
+  "p-hexer": ["enemy:hexer"],
   "p-healer": ["enemy:healer", "trait:splitting"],
   "p-sanctum": ["terrain:sanctum"],
   "v-1": ["fx:replay", "relic:illusion"],

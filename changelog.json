@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.30.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Nouvel ennemi : le Canonnier se charge pendant 2 tours, puis tire un obus dévastateur sur une zone.",
+      "Nouveau trait Furtif : l'ennemi se déplace caché, tu ne vois que sa dernière position connue.",
+      "Nouveau trait Perforant : ses attaques ignorent ton Armure.",
+      "Les ennemis Voilés (intentions cachées) apparaissent dès le début."
+    ],
+    "en": [
+      "New enemy: the Gunner charges for 2 turns, then fires a devastating shell on an area.",
+      "New Stealthy trait: the enemy moves hidden, you only see its last known position.",
+      "New Piercing trait: its attacks ignore your Armor.",
+      "Veiled enemies (hidden intents) now appear from the start."
+    ]
+  },
+  {
     "version": "0.29.7",
     "date": "2026-12-13",
     "fr": [

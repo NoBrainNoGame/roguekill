@@ -79,6 +79,7 @@ function canAttackFrom(cs: CombatState, sp: Species, b: Behavior, c: Hex, hero: 
     case "charger":
       return d >= 2 && d <= sp.range + 1 && chargeClear(cs, c, hero, self)
     case "mortar":
+    case "siege":
       return d >= 2 && d <= sp.range
     case "hexer":
     case "summoner":
@@ -107,6 +108,7 @@ function preferredDist(b: Behavior, sp: Species): number {
     case "charger":
       return 3
     case "mortar":
+    case "siege":
       return 4
     case "hexer":
     case "summoner":
@@ -138,6 +140,11 @@ function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex,
     case "mortar": {
       if (!can) return { k: "idle" }
       return { k: "lob", cell: { ...hero }, dmg: Math.max(2, dmg - 2), radius: 1 }
+    }
+    case "siege": {
+      const big = dmg * 2 + 4
+      if ((u.charge ?? 0) < 2) return { k: "wind", n: 2 - (u.charge ?? 0), dmg: big }
+      return can ? { k: "lob", cell: { ...hero }, dmg: big, radius: 1 } : { k: "wind", n: 0, dmg: big }
     }
     case "hexer": {
       const status = sp.sprite % 2 === 0 ? "burn" : "fracture"
@@ -254,7 +261,7 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
     if (attacks === 0) score -= walk * 5
     else if (d < pref) score -= (pref - d) * 3
     if (canAttackNow && path.length === 1) score += 4
-    if (primary === "summoner" || primary === "hexer" || primary === "mortar") score -= d <= 1 ? 25 : 0
+    if (primary === "summoner" || primary === "hexer" || primary === "mortar" || primary === "siege") score -= d <= 1 ? 25 : 0
     const cell = cellAt(cs, c)
     if (cell?.t === "ember" && !flying) score -= 10
     if (!flying && !hasTrait(cs, u, "heavy")) {

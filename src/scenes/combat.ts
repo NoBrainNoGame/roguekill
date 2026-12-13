@@ -21,6 +21,8 @@ import {
   hasTrait,
   intentArea,
   isVeiled,
+  seenPos,
+  seenUnitAt,
   playCard,
   rangeCells,
   relicProgress,
@@ -564,10 +566,10 @@ export class CombatScene extends Scene {
     bottom.addChild(blockTxt)
     const extras = new Container()
     hud.addChild(extras)
-    const p = this.px(u.pos)
+    const p = this.px(seenPos(u))
     c.position.set(p.x, p.y)
     this.units.addChild(c)
-    const v: UnitView = { c, body, skin, hp, hpBox, blockBox, blockTxt, aura, extras, bottom, hud, shield, pos: { ...u.pos }, hpVal: u.hp, blockVal: u.block }
+    const v: UnitView = { c, body, skin, hp, hpBox, blockBox, blockTxt, aura, extras, bottom, hud, shield, pos: { ...seenPos(u) }, hpVal: u.hp, blockVal: u.block }
     this.views.set(u.id, v)
     this.updateView(u, v)
     return v
@@ -694,13 +696,13 @@ export class CombatScene extends Scene {
       alive.add(u.id)
       let v = this.views.get(u.id)
       if (!v) v = this.makeView(u)
-      const p = this.px(u.pos)
+      const p = this.px(seenPos(u))
       v.c.position.set(p.x, p.y)
       v.hud.position.set(p.x, p.y)
       v.c.alpha = 1
       v.c.scale.set(1)
       v.c.rotation = 0
-      v.pos = { ...u.pos }
+      v.pos = { ...seenPos(u) }
       this.updateView(u, v)
     }
     for (const [id, v] of this.views) {
@@ -1176,7 +1178,7 @@ export class CombatScene extends Scene {
       else if (veiled) addIcon("veiled")
       else
         for (const it of its) {
-          const ICON: Record<string, string> = { strike: "strike", shoot: "shoot", lob: "lob", charge: "charge", curse: "curse", summon: "summon", guard: "guard", explode: "boom", hook: "hook", shove: "pushg", drain: "fang", blink: "blink", firebomb: "fire", heal: "heart", idle: "idle", zone: "boom", cataclysm: "skull", devour: "skull", rewind: "reset" }
+          const ICON: Record<string, string> = { strike: "strike", shoot: "shoot", lob: "lob", charge: "charge", curse: "curse", summon: "summon", guard: "guard", explode: "boom", hook: "hook", shove: "pushg", drain: "fang", blink: "blink", firebomb: "fire", heal: "heart", idle: "idle", zone: "boom", cataclysm: "skull", devour: "skull", rewind: "reset", wind: "lob" }
           const name = ICON[it.k] ?? "idle"
           addIcon(name)
           if ("dmg" in it) addIcon("dmg", it.dmg, "paper")
@@ -1185,6 +1187,7 @@ export class CombatScene extends Scene {
           if (it.k === "firebomb") addIcon("burn", it.burn, "paper")
           if (it.k === "cataclysm") addIcon("reset", it.n, "paper")
           if (it.k === "rewind") addIcon("idle", it.n, "paper")
+          if (it.k === "wind") addIcon("reset", it.n, "paper")
           if (it.k === "curse" && it.status && it.n) addIcon(it.status, it.n, "paper")
         }
       const ord = txt(String(idx + 1), { size: 11, ay: 0.5, color: 0x8a877f })
@@ -1993,7 +1996,7 @@ export class CombatScene extends Scene {
       void this.animate(ev)
       return
     }
-    const u = unitAt(cs, h)
+    const u = seenUnitAt(cs, h)
     if (u) this.inspectHex(h)
   }
 
@@ -3148,7 +3151,7 @@ export class CombatScene extends Scene {
     if (!h) return
     const cs = this.cs
     const lang = getLang()
-    const u = unitAt(cs, h)
+    const u = seenUnitAt(cs, h)
     const cell = cellAt(cs, h)
     if (u && u.side === "ally" && u.auto) {
       const p = (u.power ?? 0) + computeMods(this.run).automatonPower + (u.lvl ?? 1) - 1

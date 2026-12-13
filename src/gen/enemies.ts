@@ -13,20 +13,21 @@ interface BehaviorBase {
 }
 
 const BASES: Record<Behavior, BehaviorBase> = {
-  brute: { hp: 18, dmg: 6, range: [1, 1], move: 2, traits: ["shielded", "heavy", "swift", "thorns", "explosive", "regen", "flying", "veiled", "berserk", "splitting", "pyrophore", "minelayer"] },
-  archer: { hp: 11, dmg: 5, range: [4, 5], move: 2, traits: ["mirage", "flying", "veiled", "regen", "swift", "minelayer"] },
+  brute: { hp: 18, dmg: 6, range: [1, 1], move: 2, traits: ["shielded", "heavy", "swift", "thorns", "explosive", "regen", "flying", "veiled", "berserk", "splitting", "pyrophore", "minelayer", "piercing", "shrouded"] },
+  archer: { hp: 11, dmg: 5, range: [4, 5], move: 2, traits: ["mirage", "flying", "veiled", "regen", "swift", "minelayer", "piercing", "shrouded"] },
   mortar: { hp: 12, dmg: 7, range: [4, 6], move: 1, traits: ["heavy", "shielded", "regen", "veiled", "explosive"] },
-  charger: { hp: 15, dmg: 5, range: [3, 4], move: 2, traits: ["shielded", "heavy", "thorns", "flying", "explosive", "minelayer"] },
+  charger: { hp: 15, dmg: 5, range: [3, 4], move: 2, traits: ["shielded", "heavy", "thorns", "flying", "explosive", "minelayer", "piercing"] },
   hexer: { hp: 10, dmg: 3, range: [9, 9], move: 1, traits: ["mirage", "veiled", "flying", "regen"] },
   summoner: { hp: 14, dmg: 2, range: [9, 9], move: 1, traits: ["heavy", "regen", "veiled", "shielded"] },
   guardian: { hp: 16, dmg: 4, range: [2, 2], move: 2, traits: ["shielded", "heavy", "thorns", "regen", "splitting"] },
-  kamikaze: { hp: 7, dmg: 7, range: [1, 1], move: 3, traits: ["flying", "swift", "splitting", "veiled"] },
-  harpooner: { hp: 12, dmg: 3, range: [4, 5], move: 2, traits: ["shielded", "heavy", "veiled", "berserk", "pyrophore"] },
-  shover: { hp: 16, dmg: 4, range: [1, 1], move: 2, traits: ["heavy", "thorns", "berserk", "shielded", "splitting"] },
-  leech: { hp: 15, dmg: 5, range: [1, 1], move: 2, traits: ["swift", "flying", "berserk", "regen", "veiled"] },
-  blinker: { hp: 10, dmg: 6, range: [1, 1], move: 1, traits: ["mirage", "berserk", "explosive", "veiled"] },
+  kamikaze: { hp: 7, dmg: 7, range: [1, 1], move: 3, traits: ["flying", "swift", "splitting", "veiled", "shrouded"] },
+  harpooner: { hp: 12, dmg: 3, range: [4, 5], move: 2, traits: ["shielded", "heavy", "veiled", "berserk", "pyrophore", "piercing"] },
+  shover: { hp: 16, dmg: 4, range: [1, 1], move: 2, traits: ["heavy", "thorns", "berserk", "shielded", "splitting", "piercing"] },
+  leech: { hp: 15, dmg: 5, range: [1, 1], move: 2, traits: ["swift", "flying", "berserk", "regen", "veiled", "shrouded"] },
+  blinker: { hp: 10, dmg: 6, range: [1, 1], move: 1, traits: ["mirage", "berserk", "explosive", "veiled", "shrouded"] },
   pyro: { hp: 11, dmg: 4, range: [4, 5], move: 2, traits: ["pyrophore", "explosive", "regen", "veiled"] },
   healer: { hp: 13, dmg: 3, range: [3, 3], move: 2, traits: ["shielded", "flying", "regen", "splitting"] },
+  siege: { hp: 14, dmg: 6, range: [5, 6], move: 1, traits: ["heavy", "shielded", "regen", "veiled", "piercing", "shrouded"] },
 }
 
 const BODY_OF: Partial<Record<Behavior, number[]>> = {
@@ -44,9 +45,10 @@ const BODY_OF: Partial<Record<Behavior, number[]>> = {
   blinker: [3, 5],
   pyro: [6, 4],
   healer: [5, 1],
+  siege: [4, 6],
 }
 
-const ALL_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying", "pyrophore", "mirage", "explosive", "regen", "thorns", "berserk", "veiled", "splitting", "minelayer"]
+const ALL_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying", "pyrophore", "mirage", "explosive", "regen", "thorns", "berserk", "veiled", "splitting", "minelayer", "shrouded", "piercing"]
 
 function pickTraits(rng: Rng, preferred: Trait[], count: number): Trait[] {
   const out: Trait[] = []
@@ -114,7 +116,7 @@ function generateBestiaryInner(rng: Rng, act: number, unlocked?: string[]): Best
   }
   const melee: Behavior[] = okB(["brute", "leech", "shover", "kamikaze", "blinker"])
   const ranged: Behavior[] = okB(["archer", "harpooner", "charger"])
-  const artillery: Behavior[] = okB(["mortar", "pyro", "hexer"])
+  const artillery: Behavior[] = okB(["mortar", "pyro", "hexer", "siege"])
   const support: Behavior[] = okB(["summoner", "guardian", "healer"])
   const behaviorsPool: Behavior[][] = [melee, ranged, artillery, support, [...melee, ...ranged], [...artillery, ...support, ...melee]]
   const used = new Set<Behavior>()
@@ -182,7 +184,7 @@ export function eliteOf(rng: Rng, s: Species, act: number, unlocked?: string[]):
 
 export function threatOf(s: Species): number {
   const b = s.behaviors[0]
-  const table: Record<Behavior, number> = { brute: 1, archer: 1.2, mortar: 1.1, charger: 1.1, hexer: 1, summoner: 1.3, guardian: 0.9, kamikaze: 0.7, harpooner: 1.1, shover: 1, leech: 1.1, blinker: 0.9, pyro: 1, healer: 0.7 }
+  const table: Record<Behavior, number> = { brute: 1, archer: 1.2, mortar: 1.1, charger: 1.1, hexer: 1, summoner: 1.3, guardian: 0.9, kamikaze: 0.7, harpooner: 1.1, shover: 1, leech: 1.1, blinker: 0.9, pyro: 1, healer: 0.7, siege: 1.1 }
   const base = table[b] ?? 1
   return base + s.traits.length * 0.25 + (s.tier === "normal" && s.behaviors.length > 1 ? 0.35 : 0)
 }

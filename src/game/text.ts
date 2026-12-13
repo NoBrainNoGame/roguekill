@@ -846,6 +846,8 @@ export const TRAIT: Record<Trait, { name: Loc; desc: Loc }> = {
   berserk: { name: L("Enragé", "Berserk"), desc: L("Sous la moitié de ses PV, ses attaques infligent +3.", "Below half HP, its attacks deal +3.") },
   minelayer: { name: L("Mineur", "Minelayer"), desc: L("Invoque une mine stellaire sur la case qu'il quitte : un mécanisme qui explose au prochain Timeout.", "Summons a stellar mine on the cell it leaves: a mechanism that explodes on the next Timeout.") },
   pyrophore: { name: L("Brûlant", "Smoldering"), desc: L("Laisse un brasier sur la case qu'il quitte.", "Leaves a pyre on the cell it leaves.") },
+  shrouded: { name: L("Furtif", "Stealthy"), desc: L("Quand il se déplace hors de ta portée, tu ne vois que l'endroit où il était : frapper cette case ne touche rien. Il est débusqué quand il attaque, est blessé ou se retrouve à côté de toi.", "When it moves away from you, you only see where it was: hitting that cell hits nothing. It is spotted when it attacks, gets hurt or ends up next to you.") },
+  piercing: { name: L("Perforant", "Piercing"), desc: L("Ses attaques ignorent ton Armure.", "Its attacks ignore your Block.") },
 }
 
 export const BEHAVIOR: Record<Behavior, Loc> = {
@@ -863,6 +865,7 @@ export const BEHAVIOR: Record<Behavior, Loc> = {
   blinker: L("Clignoteur : se téléporte à côté de toi, puis frappe au tour suivant.", "Blinker: teleports next to you, then strikes the next turn."),
   pyro: L("Incendiaire : embrase une zone, inflige Brûlure et transforme le sol en brasier.", "Firestarter: sets an area ablaze, inflicting Burn and turning the ground into pyres."),
   healer: L("Guérisseur : soigne l'allié le plus blessé à portée.", "Healer: heals the most wounded ally in range."),
+  siege: L("Canonnier : se charge pendant 2 tours (compte à rebours affiché), puis tire un obus dévastateur sur une zone. L'étourdir retarde le tir.", "Gunner: charges for 2 turns (countdown shown), then fires a devastating shell on an area. Stunning it delays the shot."),
 }
 
 const ZONE_TEXT: Record<string, Loc> = {
@@ -954,6 +957,10 @@ export function intentText(it: Intent, lang: Lang): string {
       return tr(L("Bombe incendiaire : {n} dégâts et Brûlure {b} sur la zone, le sol s'embrase.", "Firebomb: {n} damage and Burn {b} on the area, the ground ignites."), lang, { n: it.dmg, b: it.burn })
     case "heal":
       return tr(L("Soin : rend {n} PV à un allié.", "Heal: restores {n} HP to an ally."), lang, { n: it.n })
+    case "wind":
+      return it.n > 0
+        ? tr(L("Se charge : obus de {d} dégâts (zone) dans {n} tour(s). Étourdis-le pour retarder le tir.", "Charging: a {d} damage shell (area) in {n} turn(s). Stun it to delay the shot."), lang, { d: it.dmg, n: it.n })
+        : tr(L("Chargé : tire un obus de {d} dégâts (zone) dès que tu es à portée.", "Charged: fires a {d} damage shell (area) as soon as you are in range."), lang, { d: it.dmg })
     case "idle":
       return tr(L("Se repositionne.", "Repositions."), lang)
   }
