@@ -371,21 +371,21 @@ function filled(p: Pix): number {
 
 const CELL_COL: Record<IconCell["c"], Col> = { paper: C.PAPER, accent: C.ACC, shadow: C.SHADOW, dim: C.DIM, ink: C.INK }
 
-export function cardIconTexture(seed: number, aspect: string, effects: string[] = [], targetKind?: string): Texture {
-  return cached(`ci:${seed}:${aspect}:${effects.join(",")}:${targetKind ?? ""}`, () => {
+export function cardIconTexture(seed: number, aspect: string, effects: string[] = [], targetKind?: string, range?: number | [number, number], radius?: number): Texture {
+  return cached(`ci:${seed}:${aspect}:${effects.join(",")}:${targetKind ?? ""}:${range ?? ""}:${radius ?? ""}`, () => {
     if (!effects.length && !targetKind) {
       let p = iconPix(seed, 14, aspect, C.PAPER, 0.18)
       for (let k = 1; aspect === "neutral" && k < 6 && filled(p) < 30; k++) p = iconPix(seed + k * 7919, 14, aspect, C.PAPER, 0.18)
       return outline(p)
     }
     const p = new Pix(14, 14)
-    for (const c of effectIconCells(seed, aspect, effects, targetKind)) p.set(c.x, c.y, CELL_COL[c.c])
+    for (const c of effectIconCells(seed, aspect, effects, targetKind, 14, range, radius)) p.set(c.x, c.y, CELL_COL[c.c])
     return outline(p)
   })
 }
 
-export function cardIcon(card: { icon: number; aspect: string; effects: { k: string }[]; target: { kind: string } }): Texture {
-  return cardIconTexture(card.icon, card.aspect, card.effects.map((e) => e.k), card.target.kind)
+export function cardIcon(card: { icon: number; aspect: string; effects: { k: string }[]; target: { kind: string; range?: number | [number, number]; radius?: number } }): Texture {
+  return cardIconTexture(card.icon, card.aspect, card.effects.map((e) => e.k), card.target.kind, card.target.range, card.target.radius)
 }
 
 

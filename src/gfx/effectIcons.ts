@@ -6,9 +6,62 @@ const H = 7
 
 const between = (v: number, a: number, b: number) => v >= a && v <= b
 
+export interface MissileSpec {
+  top: number
+  body: number
+  nose: number
+  fin: number
+  warhead?: number
+  ox?: number
+}
+
+export function missile(m: MissileSpec): Shape {
+  const ox = m.ox ?? 0
+  return (x0, y) => {
+    const x = Math.abs(x0 - ox)
+    const noseEnd = m.top + m.nose
+    if (between(y, m.top, noseEnd - 1)) {
+      const t = (y - m.top + 1) / m.nose
+      const w = m.warhead ? m.body + m.warhead * Math.sin(t * Math.PI * 0.85) : m.body * t
+      return x < Math.max(0.6, w)
+    }
+    if (between(y, noseEnd, 11)) {
+      if (x < m.body) return true
+      const fy = y - (11 - m.fin)
+      return fy >= 0 && x < m.body + 0.4 + fy * 0.9 && x > m.body - 0.4 + fy * 0.55
+    }
+    if (y === 12) return x < Math.max(0.6, m.body - 0.6)
+    if (y === 13) return x < 0.6
+    return false
+  }
+}
+
+const rangeMax = (r?: number | [number, number]) => (Array.isArray(r) ? r[1] : r ?? 0)
+
+export function missileFor(kind?: string, range?: number | [number, number], radius = 0, twin = false): Shape {
+  const r = rangeMax(range)
+  if (twin) {
+    const top = r >= 4 ? 2 : 4
+    const a = missile({ top, body: 1, nose: 2, fin: 1, ox: 2 })
+    const b = missile({ top: top + 2, body: 1, nose: 2, fin: 1, ox: 5 })
+    return (x, y) => a(x, y) || b(x, y)
+  }
+  if (kind === "nova") {
+    const side = missile({ top: 5, body: 1, nose: 2, fin: 1, ox: 4 })
+    const mid = missile({ top: 1, body: 1, nose: 3, fin: 2, warhead: 0.8 + radius * 0.4 })
+    return (x, y) => mid(x, y) || side(x, y)
+  }
+  if (radius > 0 || kind === "cell") return missile({ top: Math.max(0, 3 - Math.round(r / 2)), body: 1.6, nose: 4, fin: 3, warhead: 1 + radius })
+  if (kind === "adjacent") return missile({ top: 5, body: 2.2, nose: 2, fin: 2 })
+  if (kind === "arc") return missile({ top: 4, body: 1.6, nose: 2, fin: 3, warhead: 2.4 })
+  if (kind === "line" || kind === "beam") return missile({ top: Math.max(0, 4 - r), body: 1, nose: 4, fin: 2 })
+  if (kind === "ranged") return missile({ top: Math.max(0, 6 - r), body: 1.6, nose: 3, fin: 3 })
+  return missile({ top: 3, body: 1.6, nose: 3, fin: 3 })
+}
+
 export const SHAPES: Record<string, Shape> = {
-  blade: (x, y) => (between(y, 0, 2) && x < 0.6 + y * 0.35) || (between(y, 3, 9) && x < 1.6) || (y === 10 && x < 4.6) || (between(y, 11, 12) && x < 0.6) || (y === 13 && x < 1.6),
-  multi: (x, y) => [2, 5].some((ox) => between(y, 1, 9) && Math.abs(x - ox) < 0.9) || (y === 10 && x < 6) || (between(y, 11, 12) && Math.abs(x - 3.5) < 0.7),
+  blade: missileFor(),
+  multi: missileFor(undefined, 3, 0, true),
   shield: (x, y) => between(y, 2, 12) && x < 5.5 - Math.max(0, y - 7) * 0.95 && !(between(y, 4, 9) && x < 0.6),
   heart: (x, y) => Math.hypot(x - 2.6, y - 4.6) < 2.7 || (y >= 4.6 && x < 5.4 - (y - 4.6) * 0.85),
   flame: (x, y) => (Math.hypot(x, y - 9) < 4.2 && !(Math.hypot(x, y - 10) < 1.6)) || (y < 9 && y > 1 && x < (y - 1) * 0.5),
@@ -164,7 +217,7 @@ const EFFECT_SHAPE: Record<string, string> = {
 }
 
 const MINI: Record<string, string[]> = {
-  blade: ["..#", ".#.", "#.."],
+  blade: [".#.", ".#.", "#.#"],
   shield: ["###", "###", ".#."],
   heart: ["#.#", "###", ".#."],
   flame: [".#.", "###", "###"],
@@ -241,10 +294,11 @@ const ASPECT_TEXTURE: Record<string, { accent: number; holes?: number; ghost?: b
   frost: { accent: 0.2, core: true },
 }
 
-export function effectIconCells(seed: number, aspect: string, effects: string[], targetKind?: string, size = 14): IconCell[] {
+export function effectIconCells(seed: number, aspect: string, effects: string[], targetKind?: string, size = 14, range?: number | [number, number], radius?: number): IconCell[] {
   const rng = new Rng(seed)
   const tex = ASPECT_TEXTURE[aspect] ?? ASPECT_TEXTURE.neutral
-  const shape = SHAPES[mainShape(effects, targetKind)] ?? SHAPES.burst
+  const main = mainShape(effects, targetKind)
+  const shape = main === "blade" || main === "multi" ? missileFor(targetKind, range, radius, main === "multi") : (SHAPES[main] ?? SHAPES.burst)
   const half = size / 2
   const grid = new Map<string, IconCell["c"]>()
   const put = (x: number, y: number, c: IconCell["c"]) => {

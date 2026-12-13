@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.33.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Les icônes d'attaque sont maintenant des missiles au lieu d'épées.",
+      "Leur forme change selon la portée et la zone : roquette courte au contact, missile long à distance, ogive large pour les zones, salve pour les frappes multiples."
+    ],
+    "en": [
+      "Attack icons are now missiles instead of swords.",
+      "Their shape depends on range and area: short rocket up close, long missile at range, wide warhead for areas, salvo for multi-hits."
+    ]
+  },
+  {
     "version": "0.32.0",
     "date": "2026-12-13",
     "fr": [
