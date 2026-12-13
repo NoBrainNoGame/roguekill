@@ -32,6 +32,7 @@ uniform highp vec4 uInputSize;
 uniform vec4 uA;
 uniform vec4 uB;
 uniform vec4 uC;
+uniform vec4 uD;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec4 tap(vec2 px){ return texture(uTexture, px * uInputSize.zw); }
 float A(vec2 px){ return tap(px).a; }
@@ -147,11 +148,29 @@ void main(){
     float heart = step(0.994, hash(art + vec2(0.0, floor(t * 4.0)))) * a;
     col = mix(col, vec3(1.0, 0.8, 0.95), heart * charm);
   }
+  float shock = uD.x;
+  if (shock > 0.0) {
+    float fl = step(0.5, hash(vec2(floor(t * 14.0), 1.0)));
+    col = mix(col, vec3(0.45, 0.75, 1.0) * (0.5 + 0.8 * L), 0.35 * shock);
+    float edge = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float ang = float(i) * 1.5708 + 0.785;
+      edge = max(edge, A(p + vec2(cos(ang), sin(ang)) * S));
+    }
+    edge = max(edge - a, 0.0);
+    float arc = step(0.55, hash(vec2(floor(art.x * 0.5) + floor(art.y * 0.5) * 7.0, floor(t * 12.0))));
+    float spark = edge * arc * shock * (0.6 + 0.4 * fl);
+    glowCol += vec3(0.6, 0.85, 1.0) * spark;
+    glowA = max(glowA, spark);
+    float crack = step(0.985 - 0.02 * shock, hash(art + floor(t * 9.0))) * a;
+    col = mix(col, vec3(0.85, 0.95, 1.0), crack * shock);
+    col += vec3(0.2, 0.4, 0.8) * fl * 0.15 * shock * a;
+  }
   float outA = max(a, glowA);
   finalColor = vec4(col * a + glowCol * (1.0 - a), outA);
 }`
 
-export type StatusWeights = { burn: number; chill: number; bleed: number; corrode: number; fracture: number; stun: number; root: number; mark: number; charm: number }
+export type StatusWeights = { shock: number; burn: number; chill: number; bleed: number; corrode: number; fracture: number; stun: number; root: number; mark: number; charm: number }
 
 export function statusFilter(scale: number): Filter | null {
   try {
@@ -162,6 +181,7 @@ export function statusFilter(scale: number): Filter | null {
           uA: { value: new Float32Array(4), type: "vec4<f32>" },
           uB: { value: new Float32Array(4), type: "vec4<f32>" },
           uC: { value: new Float32Array([0, scale, 0, 0]), type: "vec4<f32>" },
+          uD: { value: new Float32Array(4), type: "vec4<f32>" },
         },
       },
     })
@@ -201,4 +221,5 @@ export function setStatus(f: Filter, w: StatusWeights, scale: number, now: numbe
   c[0] = w.charm
   c[1] = scale
   c[2] = (now / 1000) % 1000
+  ;(u.uD as Float32Array)[0] = w.shock
 }

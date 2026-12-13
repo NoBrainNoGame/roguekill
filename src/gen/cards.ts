@@ -745,7 +745,7 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
   const budget = BASE[cost] * RARITY_MULT[rarity] * (exhaust ? 1.45 : 1) * rng.float(0.92, 1.08)
   const effects = buildEffects(rng, tpl.fx(rng), target, budget)
   for (const e of effects) if (e.k === "tutor") e.tag = pickTutorTag(rng, opts.deck, tpl.aspect)
-  return {
+  return foldEnergy({
     uid: opts.uid,
     tpl: tpl.id,
     aspect: tpl.aspect,
@@ -757,7 +757,19 @@ export function generateCard(rng: Rng, opts: CardGenOptions): Card {
     effects,
     exhaust: exhaust || undefined,
     icon: Math.floor(rng.next() * 2 ** 31),
+  })
+}
+
+export function foldEnergy<T extends { cost: number; effects: { k: string; n?: number }[] }>(card: T): T {
+  if (!(card.cost > 0)) return card
+  for (const e of card.effects) {
+    if (e.k !== "energy" || !e.n || card.cost <= 0) continue
+    const d = Math.min(card.cost, e.n)
+    card.cost -= d
+    e.n -= d
   }
+  if (card.effects.length > 1) card.effects = card.effects.filter((e) => e.k !== "energy" || (e.n ?? 0) > 0)
+  return card
 }
 
 const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter", "combust", "stoke", "impact", "execute", "charm"])
@@ -784,7 +796,7 @@ export function upgradeCard(card: Card): Card {
     if (c.cost > 0) c.cost -= 1
   }
   if (c.target.range && c.target.kind !== "adjacent") c.target = { ...c.target, range: c.target.range + (scaled ? 0 : 1) }
-  return c
+  return foldEnergy(c)
 }
 
 export function rollRarity(rng: Rng, act: number, elite = false): Rarity {

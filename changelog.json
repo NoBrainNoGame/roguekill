@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.29.3",
+    "date": "2026-12-13",
+    "fr": [
+      "Les cartes qui donnent de l'énergie coûtent d'autant moins, au lieu de coûter et rendre de l'énergie.",
+      "Le héros s'électrifie en bleu à l'approche de la Surcharge, plus fort à chaque charge."
+    ],
+    "en": [
+      "Cards that give energy now cost that much less, instead of costing and refunding energy.",
+      "The hero crackles with blue electricity as Overload builds, stronger with each charge."
+    ]
+  },
+  {
     "version": "0.29.2",
     "date": "2026-12-13",
     "fr": [

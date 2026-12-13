@@ -907,8 +907,8 @@ export class CombatScene extends Scene {
       if (v.c.destroyed || v.skin.destroyed) continue
       const u = id === "hero" ? cs.hero : cs.enemies.find((x) => x.id === id) ?? cs.allies?.find((x) => x.id === id)
       const on = (n?: number) => (u && u.hp > 0 && (n ?? 0) > 0 ? 1 : 0)
-      const target: StatusWeights = { burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), root: on(u?.root), mark: on(u?.mark), charm: on(u?.charm) }
-      const w = (v.fxW ??= { burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, root: 0, mark: 0, charm: 0 })
+      const target: StatusWeights = { shock: id === "hero" && u && u.hp > 0 ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), root: on(u?.root), mark: on(u?.mark), charm: on(u?.charm) }
+      const w = (v.fxW ??= { shock: 0, burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, root: 0, mark: 0, charm: 0 })
       let any = false
       for (const k of Object.keys(w) as (keyof StatusWeights)[]) {
         w[k] += (target[k] - w[k]) * 0.12

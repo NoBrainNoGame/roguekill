@@ -1,3 +1,4 @@
+import { foldEnergy } from "../gen/cards"
 import { type MetaState, migrateMeta, newMeta, newMetaSeed } from "../game/meta"
 import type { Lang, RunState } from "../game/types"
 
@@ -53,6 +54,8 @@ export function migrateHolder(h: { aspects: string[]; deck: object[]; relics: ob
   for (const c of h.deck) {
     fixAspects(c as { aspect?: string })
     fixBreach(c as { effects?: { k: string; n?: number }[] })
+    const cc = c as { cost?: number; effects?: { k: string; n?: number }[] }
+    if (typeof cc.cost === "number" && cc.effects) foldEnergy(cc as { cost: number; effects: { k: string; n?: number }[] })
   }
   for (const r of h.relics) {
     fixAspects(r as { aspect?: string })
