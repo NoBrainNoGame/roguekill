@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.26.1",
+    "date": "2026-12-13",
+    "fr": [
+      "Le coût et les badges restent au-dessus de la bordure animée des cartes."
+    ],
+    "en": [
+      "Cost and badges now stay above the animated card border."
+    ]
+  },
+  {
     "version": "0.26.0",
     "date": "2026-12-13",
     "fr": [

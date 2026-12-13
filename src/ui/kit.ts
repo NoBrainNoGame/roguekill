@@ -204,7 +204,7 @@ export function rarityFx(c: Container, w: number, h: number, rarity: Rarity, cle
     sparks.push(s)
   }
   const fx = new Graphics()
-  c.addChild(fx)
+  c.addChildAt(fx, cosmic ? 2 : 1)
   const draw = () => {
     if (fx.destroyed) return G.app.ticker.remove(draw)
     const now = performance.now() / 1000
