@@ -16,6 +16,16 @@
     ]
   },
   {
+    "version": "0.25.1",
+    "date": "2026-12-13",
+    "fr": [
+      "Correctif interne de l'outil de simulation d'équilibrage."
+    ],
+    "en": [
+      "Internal fix to the balance simulation tool."
+    ]
+  },
+  {
     "version": "0.25.0",
     "date": "2026-12-13",
     "fr": [

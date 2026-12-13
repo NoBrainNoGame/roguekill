@@ -3,7 +3,7 @@ import { Rng } from "../src/engine/rng"
 import { newMeta, UNLOCKS } from "../src/game/meta"
 import * as R from "../src/game/run"
 import { cardNeeds, cardSupported, relicSupported } from "../src/game/synergy"
-import { allPacks } from "../src/game/unlocks"
+import { REVEALS, TROPHIES } from "../src/game/unlocks"
 import { generateCard } from "../src/gen/cards"
 import { type Aspect, type Card, type RunState } from "../src/game/types"
 import { newTelemetry, playTurn, type Telemetry } from "./bot"
@@ -15,7 +15,7 @@ export const OUT = `sim/out${PURE ? "/pure" : ""}${ASSIST ? "/assist" : ""}`
 
 export function metaFor(a: Aspect) {
   const m = { ...newMeta(), seed: 12345 }
-  m.unlocked = [`aspect:${a}`, ...allPacks().flatMap((p) => [p.id, ...p.items]), ...UNLOCKS.map((u) => u.id)]
+  m.unlocked = [`aspect:${a}`, ...REVEALS.map((r) => r.id), ...TROPHIES.map((r) => r.id), ...UNLOCKS.map((u) => u.id)]
   return m
 }
 
@@ -83,8 +83,10 @@ export interface RunResult {
   relics: number
 }
 
-export function playRun(a: Aspect, seed: number, tel: Telemetry, stopAtBoss = 0, mech = MECH): RunResult & { run?: RunState } {
-  const run = R.newRun(seed, metaFor(a))
+export function playRun(a: Aspect, seed: number, tel: Telemetry, stopAtBoss = 0, mech = MECH, prep?: (m: ReturnType<typeof metaFor>) => void): RunResult & { run?: RunState } {
+  const meta = metaFor(a)
+  prep?.(meta)
+  const run = R.newRun(seed, meta)
   R.chooseHero(run, run.heroChoices![0])
   if (mech) for (const b of run.bestiary) b.boss.mech = mech as never
   let canon: Card[] = []
