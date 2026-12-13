@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.33.2",
+    "date": "2026-12-13",
+    "fr": [
+      "Le mot-clé « Grappin » des attaques devient « Ruée ».",
+      "Les cartes de Ruée ont maintenant la même icône que le saut, puisqu'elles te déplacent."
+    ],
+    "en": [
+      "The attack keyword “Grapple” is now “Rush”.",
+      "Rush cards now share the jump icon, since they move you."
+    ]
+  },
+  {
     "version": "0.33.1",
     "date": "2026-12-13",
     "fr": [

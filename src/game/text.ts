@@ -51,13 +51,13 @@ export function targetingText(t: Targeting, lang: Lang): string {
     case "blink":
       return fr ? `${po} : saut vers une case libre.` : `${po}: jump to a free cell.`
     case "dash":
-      return fr ? `${po} · Grappin : tu te projettes en ligne droite et frappes ce qui t'arrête.` : `${po} · Grapple: pull yourself in a straight line and hit whatever stops you.`
+      return fr ? `${po} · Ruée : tu fonces en ligne droite et frappes ce qui t'arrête.` : `${po} · Rush: dash in a straight line and hit whatever stops you.`
   }
   return ""
 }
 
 export function targetKeyword(card: Card, lang: Lang): string | null {
-  if (card.target.kind === "dash") return lang === "fr" ? "Grappin" : "Grapple"
+  if (card.target.kind === "dash") return lang === "fr" ? "Ruée" : "Rush"
   if (card.target.kind === "cell") return lang === "fr" ? "Indirect" : "Indirect"
   if (card.target.kind === "line") return lang === "fr" ? "Tir" : "Shot"
   return null
@@ -495,7 +495,7 @@ export const KEYWORDS: Record<string, Loc> = {
   nova: L("Nova : les 6 cases autour de toi.", "Nova: the 6 cells around you."),
   cell: L("Zone : une case à distance, sans ligne de vue. « r1 » : touche aussi les 6 cases autour.", "Area: a distant cell, no line of sight needed. \"r1\": also hits the 6 surrounding cells."),
   blink: L("Saut : téléportation vers une case libre.", "Blink: teleport to a free cell."),
-  dash: L("Grappin : tu te projettes en ligne droite et frappes ce qui t'arrête.", "Grapple: pull yourself in a straight line and hit whatever stops you."),
+  dash: L("Ruée : tu fonces en ligne droite et frappes ce qui t'arrête.", "Rush: dash in a straight line and hit whatever stops you."),
 }
 
 export function cardKeywords(card: Card): string[] {
@@ -528,7 +528,7 @@ export const FX_NAME: Record<string, Loc> = {
   shatter: L("Brise les Cristaux", "Shatter Crystals"),
   blink: L("Téléportation", "Teleport"),
   swap: L("Échange de place", "Swap places"),
-  dash: L("Grappin", "Grapple"),
+  dash: L("Ruée", "Rush"),
   portal: L("Ouvre un Trou de ver", "Open a Wormhole"),
   impact: L("Impact à l'arrivée", "Landing Impact"),
   fracture: L("Fracture", "Fracture"),

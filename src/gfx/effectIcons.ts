@@ -253,7 +253,7 @@ export function shapeOf(k: string): string {
 
 export function mainShape(effects: string[], targetKind?: string): string {
   if (targetKind === "blink" && !effects.some((k) => k === "impact")) return "wing"
-  if (targetKind === "dash") return "dash"
+  if (targetKind === "dash") return "wing"
   if (!effects.length) return "burst"
   if (effects[0] === "dmg" && effects.filter((k) => k === "dmg").length > 1) return "multi"
   return shapeOf(effects[0])
