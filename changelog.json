@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.28.3",
+    "date": "2026-12-13",
+    "fr": [
+      "Les simulations d'équilibrage jouent aussi les mini-jeux d'arcade."
+    ],
+    "en": [
+      "Balance simulations now also play the arcade mini-games."
+    ]
+  },
+  {
     "version": "0.28.2",
     "date": "2026-12-13",
     "fr": [
