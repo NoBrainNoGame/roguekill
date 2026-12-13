@@ -1646,7 +1646,7 @@ export class CombatScene extends Scene {
     const base = s.scale.x
     const parent = s.parent
     const p = this.root.toLocal(s.toGlobal({ x: s.texture.width / 2, y: s.texture.height / 2 }))
-    audio.play("relic")
+    audio.play(r.effect.k === "gold" ? "coin" : "relic")
     const ring = new Graphics()
     this.cardFx.addChild(ring)
     this.spawn(

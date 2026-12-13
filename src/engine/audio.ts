@@ -10,6 +10,7 @@ export type Sfx =
   | "heroHit"
   | "block"
   | "parry"
+  | "coin"
   | "push"
   | "bump"
   | "death"
@@ -422,6 +423,10 @@ class Synth {
         this.tone("triangle", this.n(0, 2), this.n(0, 2), 0.08, 0.2)
         this.tone("triangle", this.n(4, 2), this.n(4, 2), 0.12, 0.2, 0.07)
         this.tone("sine", this.n(4, 4), this.n(4, 4), 0.2, 0.06, 0.07)
+        break
+      case "coin":
+        this.tone("square", 988, 988, 0.07, 0.12)
+        this.tone("square", 1319, 1319, 0.38, 0.12, 0.07)
         break
       case "parry":
         this.tone("square", 900, 860, 0.05, 0.1)

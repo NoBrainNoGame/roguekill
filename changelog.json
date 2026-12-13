@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.28.5",
+    "date": "2026-12-13",
+    "fr": [
+      "Les reliques qui donnent des éclats font un petit bruit de pièce."
+    ],
+    "en": [
+      "Shard-granting relics now make a little coin sound."
+    ]
+  },
+  {
     "version": "0.28.4",
     "date": "2026-12-13",
     "fr": [
