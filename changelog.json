@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.26.6",
+    "date": "2026-12-13",
+    "fr": [
+      "Corrigé : l'écran du héros pouvait se figer quand une carte de téléportation apparaissait."
+    ],
+    "en": [
+      "Fixed: the hero screen could freeze when a teleport card appeared."
+    ]
+  },
+  {
     "version": "0.26.5",
     "date": "2026-12-13",
     "fr": [

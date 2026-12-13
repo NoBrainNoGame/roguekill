@@ -122,7 +122,7 @@ const EFFECT_SHAPE: Record<string, string> = {
   resonance: "note",
   chord: "note",
   crescendo: "note",
-  warp: "blink",
+  warp: "wing",
   silence: "star",
   silver: "moon",
   moontide: "moon",
@@ -244,7 +244,7 @@ const ASPECT_TEXTURE: Record<string, { accent: number; holes?: number; ghost?: b
 export function effectIconCells(seed: number, aspect: string, effects: string[], targetKind?: string, size = 14): IconCell[] {
   const rng = new Rng(seed)
   const tex = ASPECT_TEXTURE[aspect] ?? ASPECT_TEXTURE.neutral
-  const shape = SHAPES[mainShape(effects, targetKind)]
+  const shape = SHAPES[mainShape(effects, targetKind)] ?? SHAPES.burst
   const half = size / 2
   const grid = new Map<string, IconCell["c"]>()
   const put = (x: number, y: number, c: IconCell["c"]) => {
