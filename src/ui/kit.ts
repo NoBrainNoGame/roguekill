@@ -7,7 +7,9 @@ import { G, W } from "../engine/services"
 import type { Mods } from "../game/mods"
 import { AUTO, autoDesc } from "../game/automata"
 import { gaugeSteps } from "../game/combat"
-import { ASPECT_DESC, ASPECT_PERK, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace } from "../game/text"
+import { cardReactions } from "../game/reactions"
+import { hybridPerks, hybridText } from "../game/hybrid"
+import { ASPECT_DESC, ASPECT_PERK, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace } from "../game/text"
 import type { Aspect, Card, Rarity } from "../game/types"
 import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
 import { aspectIconTexture, aspectTexture, cardIcon, glyphTexture } from "../gfx/sprites"
@@ -547,10 +549,10 @@ export function aspectChip(aspect: Aspect | "neutral", label?: string, size = 16
   return c
 }
 
-export function inspectAspect(aspect: Aspect | "neutral"): void {
+export function inspectAspect(aspect: Aspect | "neutral", showPerk = !G.run || G.run.aspects.includes(aspect as Aspect)): void {
   const lang = getLang()
   const d = ASPECT_DESC[aspect][lang].replace(/^[^:]+:\s*/, "")
-  const perk = ASPECT_PERK[aspect]?.[lang]
+  const perk = showPerk ? ASPECT_PERK[aspect]?.[lang] : undefined
   inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : [])], { stack: true, icon: aspectIconTexture(aspect), iconScale: 2 })
 }
 
@@ -647,6 +649,16 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
   for (const e of card.effects) if (e.k === "summon") chips.push({ label: AUTO[e.auto].name[lang], act: () => inspect(AUTO[e.auto].name[lang], [autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang)], { stack: true }) })
   for (const k of cardKeywords(card)) if (KEYWORDS[k] && !TARGET_KEYS.has(k)) chips.push(tip(KEYWORDS[k][lang]))
   if (chips.length) lines.push({ text: lang === "fr" ? "Mots-clés :" : "Keywords:", color: 0xa9a59b, size: 15, chips })
+  const reacts: InspectChip[] = cardReactions(card).map((id) => ({ label: REACTION[id].name[lang], act: () => inspect(REACTION[id].name[lang], [REACTION[id].desc[lang]], { stack: true }) }))
+  const owned = G.run?.aspects ?? []
+  const as = cardAspects(card).filter((a): a is Aspect => a !== "neutral")
+  if (as.length >= 2 && as.every((a) => owned.includes(a)))
+    for (const h of hybridPerks(as)) {
+      const text = hybridText(h, (a) => aspectName(a, lang), lang)
+      const name = text.split(" — ")[1]?.split(" :")[0].split(":")[0] ?? text
+      reacts.push({ label: name, act: () => inspect(name, [text], { stack: true }) })
+    }
+  if (reacts.length) lines.push({ text: lang === "fr" ? "Réaction :" : "Reaction:", color: 0xa9a59b, size: 15, chips: reacts })
   lines.push(...extra)
   inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { view: cardView(card, { big: true, mods }) })
 }

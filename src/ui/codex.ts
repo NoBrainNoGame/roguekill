@@ -207,7 +207,7 @@ function progressTab(c: Container): number {
     sub.position.set(gw / 2, 22)
     cell.addChild(name, sub)
     cell.position.set(12 + (i % cols) * (gw + 6), y + Math.floor(i / cols) * 46)
-    press(cell, { tap: () => inspectAspect(a), long: () => inspectAspect(a) })
+    press(cell, { tap: () => inspectAspect(a, true), long: () => inspectAspect(a, true) })
     c.addChild(cell)
   })
   y += Math.ceil(ALL_ASPECTS.length / cols) * 46 + 4

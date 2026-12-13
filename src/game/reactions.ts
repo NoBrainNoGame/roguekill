@@ -44,6 +44,11 @@ export function cardElements(card: Card): Set<Element> {
   return out
 }
 
+export function cardReactions(card: Card): ReactionId[] {
+  const els = cardElements(card)
+  return REACTION_PAIRS.filter(([a, b]) => els.has(a) && els.has(b)).map(([, , id]) => id)
+}
+
 export function deckReactions(card: Card, deck: Card[]): ReactionId[] {
   const mine = cardElements(card)
   const theirs = new Set<Element>()

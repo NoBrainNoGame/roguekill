@@ -63,7 +63,7 @@ import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyp
 import { inspectConsumable, topBarWithMenu } from "./map"
 import { pixelLine, quip, type QuipKind } from "../game/quips"
 import { creatureSprite } from "../gfx/pixcore"
-import { setStatus, statusFilter, type StatusWeights } from "../gfx/statusfx"
+import { setStatus, statusFilter, terrainBurnFilter, tickTerrainBurn, type StatusWeights } from "../gfx/statusfx"
 import { burnFx, damageFlash, healFx, rainbowPulse, wavePulse } from "../ui/screenfx"
 import { applyRunAccent } from "./menus"
 import { enterQuickBattle, quickModeLabel, showQuickBattle } from "../ui/quick"
@@ -115,6 +115,7 @@ export class CombatScene extends Scene {
   private dragInHand: string | null = null
   private views = new Map<string, UnitView>()
   private tileSprites = new Map<string, Sprite>()
+  private tileShown = new Map<string, Terrain>()
   private relicSprites = new Map<string, Sprite>()
   private selected: Card | null = null
   private selectedCons: Consumable | null = null
@@ -143,6 +144,7 @@ export class CombatScene extends Scene {
     audio.setCombat(true)
     this.views.clear()
     this.tileSprites.clear()
+    this.tileShown.clear()
     this.relicSprites.clear()
     this.selected = null
     this.selectedCons = null
@@ -189,8 +191,10 @@ export class CombatScene extends Scene {
       s.position.set(p.x, p.y)
       this.tiles.addChild(s)
       this.tileSprites.set(key(c), s)
+      this.tileShown.set(key(c), c.t)
     }
     this.animateRifts()
+    this.animateEmbers()
     this.animateVeil()
     this.intentsReady = true
     this.syncUnits()
@@ -968,6 +972,28 @@ export class CombatScene extends Scene {
         if (c.t !== "rift") continue
         const s = this.tileSprites.get(key(c))
         if (s && !s.destroyed) s.texture = this.tileTex(c)
+      }
+    }
+    G.app.ticker.add(tick)
+  }
+
+  private animateEmbers(): void {
+    const tiles = this.tiles
+    const f = terrainBurnFilter(2 * G.scale)
+    if (!f) return
+    const tick = () => {
+      if (tiles.destroyed) {
+        G.app.ticker.remove(tick)
+        f.destroy()
+        return
+      }
+      tickTerrainBurn(f, performance.now())
+      for (const c of Object.values(this.cs.cells)) {
+        const s = this.tileSprites.get(key(c))
+        if (!s || s.destroyed) continue
+        const want = (this.tileShown.get(key(c)) ?? c.t) === "ember"
+        if (want && !s.filters) s.filters = [f]
+        else if (!want && s.filters) s.filters = null
       }
     }
     G.app.ticker.add(tick)
@@ -2936,6 +2962,7 @@ export class CombatScene extends Scene {
           const s = this.tileSprites.get(key(e.at))
           const c = cellAt(this.cs, e.at)
           if (s) s.texture = c && c.t === e.terrain ? this.tileTex(c) : tileTexture(e.terrain, c?.deco ?? 0)
+          this.tileShown.set(key(e.at), e.terrain)
           this.drawCellStats()
           audio.play(e.terrain === "floor" ? "bump" : "blast")
         })

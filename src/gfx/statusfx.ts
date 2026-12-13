@@ -38,13 +38,13 @@ float A(vec2 px){ return tap(px).a; }
 void main(){
   float burn = uA.x, chill = uA.y, bleed = uA.z, corrode = uA.w;
   float fracture = uB.x, stun = uB.y, root = uB.z, mark = uB.w;
-  float charm = uC.x, S = uC.y, t = uC.z;
+  float charm = uC.x, S = uC.y, t = uC.z, keep = uC.w;
   vec2 px = vTextureCoord * uInputSize.xy;
   vec2 art = floor(vPx / S);
   float ly = vLocal.y;
 
   vec2 off = vec2(0.0);
-  off.x += burn * sin(art.y * 0.9 + t * 9.0) * 0.6 * S * (1.0 - ly);
+  off.x += burn * sin(art.y * 0.9 + t * 9.0) * 0.6 * S * (1.0 - ly) * (1.0 - 0.5 * keep);
   off.x += stun * sin(t * 7.0) * 1.2 * S;
   vec2 p = px + off;
   if (fracture > 0.0) {
@@ -62,7 +62,8 @@ void main(){
   if (burn > 0.0) {
     vec3 hot = mix(vec3(1.0, 0.9, 0.3), vec3(1.0, 0.3, 0.05), ly);
     float fl = 0.75 + 0.25 * sin(t * 13.0 + art.x);
-    col = mix(col, hot * (0.5 + L), 0.5 * burn * fl);
+    col = mix(col, hot * (0.5 + L), 0.5 * burn * fl * (1.0 - keep));
+    col *= 1.0 + 0.15 * burn * keep * sin(t * 13.0 + art.x);
     float n = hash(vec2(art.x, floor(t * 10.0)));
     float rise = (2.0 + 4.0 * n) * S;
     float under = A(p + vec2(0.0, rise));
@@ -169,6 +170,19 @@ export function statusFilter(scale: number): Filter | null {
   } catch {
     return null
   }
+}
+
+export function terrainBurnFilter(scale: number): Filter | null {
+  const f = statusFilter(scale)
+  if (!f) return null
+  const u = f.resources.statusUniforms.uniforms
+  ;(u.uA as Float32Array)[0] = 1
+  ;(u.uC as Float32Array)[3] = 1
+  return f
+}
+
+export function tickTerrainBurn(f: Filter, now: number): void {
+  ;(f.resources.statusUniforms.uniforms.uC as Float32Array)[2] = (now / 1000) % 1000
 }
 
 export function setStatus(f: Filter, w: StatusWeights, scale: number, now: number): void {
