@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.28.4",
+    "date": "2026-12-13",
+    "fr": [
+      "Les reliques qui donnent des éclats ne projettent plus rien sur le héros."
+    ],
+    "en": [
+      "Shard-granting relics no longer fling anything at the hero."
+    ]
+  },
+  {
     "version": "0.28.3",
     "date": "2026-12-13",
     "fr": [
