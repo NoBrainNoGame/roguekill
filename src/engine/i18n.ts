@@ -228,6 +228,7 @@ const UI = {
   removeWarn: { fr: "Cette carte quittera ton deck pour toute la run.", en: "This card will leave your deck for the rest of the run." },
   duplicateWarn: { fr: "Une copie exacte rejoint ton deck.", en: "An exact copy joins your deck." },
   close: { fr: "Fermer", en: "Close" },
+  tutorials: { fr: "Tutoriels", en: "Tutorials" },
   gameOver: { fr: "Dissous", en: "Dissolved" },
   gameOverSub: { fr: "Le vide garde ce qu'il prend.", en: "The void keeps what it takes." },
   victory: { fr: "Tu as tué le vide", en: "You killed the void" },

@@ -1,6 +1,6 @@
 [
   {
-    "version": "0.28.8",
+    "version": "0.29.1",
     "date": "2026-12-13",
     "fr": [
       "La jauge de timing se remplit après les attaques ennemies, plus avant.",
@@ -11,6 +11,18 @@
       "The timing gauge now fills after enemy attacks, not before.",
       "The mutation you gain is shown at the end of every event.",
       "Spikes now persist and decrease by 1 each turn."
+    ]
+  },
+  {
+    "version": "0.29.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Nouveau bouton Tutoriels sur l'écran titre.",
+      "Six vidéos courtes expliquent le timing, les intentions, les terrains, les statuts, les lignées et la surcharge."
+    ],
+    "en": [
+      "New Tutorials button on the title screen.",
+      "Six short videos explain timing, intents, terrain, statuses, lineages and surge."
     ]
   },
   {
