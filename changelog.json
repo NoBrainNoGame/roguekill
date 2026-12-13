@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.28.0",
+    "date": "2026-12-13",
+    "fr": [
+      "Le receleur n'achète plus que 3 objets par visite.",
+      "Boutiques, combats et récompenses peuvent, très rarement, offrir des cartes légendaires ou cosmiques.",
+      "Chaque coffre contient au moins un objet de sa rareté : un coffre légendaire garantit une légendaire, un coffre cosmique une cosmique."
+    ],
+    "en": [
+      "The fence now buys at most 3 items per visit.",
+      "Shops, fights and rewards can very rarely offer legendary or cosmic cards.",
+      "Every chest holds at least one item of its rarity: a legendary chest guarantees a legendary, a cosmic chest a cosmic."
+    ]
+  },
+  {
     "version": "0.27.0",
     "date": "2026-12-13",
     "fr": [

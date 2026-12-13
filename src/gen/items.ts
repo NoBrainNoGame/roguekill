@@ -276,7 +276,7 @@ export function generateRelic(
   rng: Rng,
   opts: { uid: string; rarity?: Rarity; aspects: Aspect[]; families: string[]; exclude?: Relic[]; unlocked?: string[] },
 ): Relic {
-  if (!rng.chance(0.25)) {
+  if (opts.rarity === "legendary" || opts.rarity === "cosmic" || !rng.chance(0.25)) {
     const composed = composeRelic(rng, opts)
     if (composed) return composed
   }

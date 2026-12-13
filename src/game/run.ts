@@ -1,7 +1,7 @@
 import { engraveCard, engraveOptions, ENGRAVE_STEPS, type EngraveState, type FxDef } from "../gen/cards"
 import { addKey, addRes, CRAFTABLE, inventory, KEYS, RESOURCES, resText, takeKey, type KeyId, type ResourceId } from "./inventory"
 import { Rng, seedFrom } from "../engine/rng"
-import { composeTemplates, generateCard, lineageAspects, pickAspectForReward, rollLineage, rollRarity, type TplDesc, upgradeCard } from "../gen/cards"
+import { composeTemplates, generateCard, RARITY_ORDER, lineageAspects, pickAspectForReward, rollLineage, rollRarity, type TplDesc, upgradeCard } from "../gen/cards"
 import { generateBestiary } from "../gen/enemies"
 import { generateEvent, pickEventTpl } from "../gen/events"
 import { generateHero } from "../gen/heroes"
@@ -196,6 +196,22 @@ function newRelic(run: RunState, rng: Rng, rarity?: Relic["rarity"]): Relic {
   return generateRelicFor(rng, lineage, { uid: nextUid(run, "r"), rarity, families: unlockedFamilies(run.unlocked), unlocked: run.unlocked, ok: (r) => !run.relics.some((x) => x.name.en === r.name.en) && relicSupported(r, run.deck) })
 }
 
+export function ensureChestRarity(run: RunState, reward: RewardState, rng: Rng): void {
+  const tier = reward.chestTier ?? 0
+  if (tier < 1) return
+  const need = RARITY_ORDER[tier]
+  if ([...reward.cards, ...reward.relics].some((x) => RARITY_ORDER.indexOf(x.rarity) >= tier)) return
+  const card = reward.cards.length ? rewardCards(run, rng.fork("chest-card"), 1, true, need)[0] : undefined
+  if (card) {
+    reward.cards[0] = card
+    return
+  }
+  let relic = newRelic(run, rng.fork("chest-relic"), need)
+  for (let i = 0; i < 8 && relic.rarity !== need; i++) relic = newRelic(run, rng.fork(`chest-relic${i}`), need)
+  if (reward.relics.length) reward.relics[reward.relics.length - 1] = relic
+  else reward.relics = [relic]
+}
+
 export function rewardCards(run: RunState, rng: Rng, count: number, elite = false, forced?: Card["rarity"]): Card[] {
   const aspects = unlockedAspects(run.unlocked)
   const out: Card[] = []
@@ -243,7 +259,6 @@ export function winCombat(run: RunState): void {
     if (mech) (run.stats.bossMechs ??= []).push(mech)
     reward.gold = rng.int(50, 60) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3, true, "rare")
-    if (reward.cards.length && rng.chance(0.15 + run.act * 0.1)) reward.cards[0] = rewardCards(run, rng.fork("leg"), 1, true, "legendary")[0] ?? reward.cards[0]
     reward.relics = [newRelic(run, rng.fork("b1"), "epic"), newRelic(run, rng.fork("b2"), "rare")]
     const healAmt = Math.round(run.maxHp * BALANCE.bossHeal)
     run.hp = Math.min(run.maxHp, run.hp + healAmt)
@@ -270,6 +285,7 @@ export function winCombat(run: RunState): void {
   reward.slain = slain.sort((a, b) => (tierRank[a.sp.tier] ?? 4) - (tierRank[b.sp.tier] ?? 4) || b.n - a.n)
   reward.chest = true
   reward.chestTier = cs.kind === "boss" ? 3 : cs.kind === "elite" ? 2 : cs.damageTaken === 0 ? 1 : 0
+  ensureChestRarity(run, reward, rng)
   run.reward = reward
   delete run.combat
   run.screen = "reward"
@@ -543,7 +559,12 @@ export function sellPrice(run: RunState, kind: SellKind, id: string): number {
   return (inv.res[id as ResourceId] ?? 0) * 3
 }
 
+export const MAX_SALES = 3
+
+export const salesLeft = (run: RunState) => Math.max(0, MAX_SALES - (run.event?.sold ?? 0))
+
 export function canSell(run: RunState, kind: SellKind, id: string): boolean {
+  if (!salesLeft(run)) return false
   if (kind === "card" && run.deck.length <= MIN_DECK) return false
   return sellPrice(run, kind, id) > 0
 }
@@ -570,6 +591,7 @@ export function sellItem(run: RunState, kind: SellKind, id: string): number {
     name = { fr: `${n} ${RESOURCES[id as ResourceId].name.fr}`, en: `${n} ${RESOURCES[id as ResourceId].name.en}` }
   }
   run.gold += price
+  run.event.sold = (run.event.sold ?? 0) + 1
   journal(run, "gold", "good", (l) => (l === "fr" ? `Revend ${name.fr} pour ${price} éclats.` : `Sells ${name.en} for ${price} shards.`))
   return price
 }
@@ -1168,9 +1190,9 @@ export function finishArcade(run: RunState, score: number, max: number, livesLos
     reward.relics = [r1, r2]
     reward.relicsAll = true
     reward.cards = rewardCards(run, rng.fork("cosmic"), 3, true, "legendary")
-    if (reward.cards.length && rng.chance(0.25)) reward.cards[0] = rewardCards(run, rng.fork("cos"), 1, true, "cosmic")[0] ?? reward.cards[0]
     reward.mutations = [generateMutation(rng, nextUid(run, "m"), false, true), generateMutation(rng, nextUid(run, "m"), false, true)]
   }
+  ensureChestRarity(run, reward, rng)
   run.reward = reward
   run.screen = "treasure"
   delete run.arcade

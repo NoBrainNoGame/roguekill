@@ -788,13 +788,17 @@ export function upgradeCard(card: Card): Card {
 }
 
 export function rollRarity(rng: Rng, act: number, elite = false): Rarity {
-  const legendary = (act - 1) * 0.008 + (elite ? 0.015 : 0)
-  const epic = 0.02 + act * 0.02 + (elite ? 0.07 : 0)
-  const rare = 0.17 + act * 0.05 + (elite ? 0.18 : 0)
-  const r = rng.next()
-  if (r < legendary) return "legendary"
-  if (r < legendary + epic) return "epic"
-  if (r < epic + rare) return "rare"
+  const odds: [Rarity, number][] = [
+    ["cosmic", 0.001 + act * 0.001 + (elite ? 0.002 : 0)],
+    ["legendary", 0.004 + act * 0.004 + (elite ? 0.01 : 0)],
+    ["epic", 0.02 + act * 0.02 + (elite ? 0.07 : 0)],
+    ["rare", 0.17 + act * 0.05 + (elite ? 0.18 : 0)],
+  ]
+  let r = rng.next()
+  for (const [rarity, p] of odds) {
+    if (r < p) return rarity
+    r -= p
+  }
   return "common"
 }
 

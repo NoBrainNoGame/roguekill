@@ -20,7 +20,7 @@ export function metaFor(a: Aspect) {
 }
 
 const ownCard = (c: Card, a: Aspect) => c.aspect === a || !!c.aspects?.includes(a)
-const RAR = { common: 0, rare: 1, epic: 2 } as Record<string, number>
+const RAR = { common: 0, rare: 1, epic: 2, legendary: 3, cosmic: 4 } as Record<string, number>
 
 function cardScore(c: Card, a: Aspect): number {
   return (ownCard(c, a) ? 3 : c.aspect === "neutral" ? 1.5 : 0.5) + RAR[c.rarity] * 0.8 + (c.tpl === "strike" || c.tpl === "guard" || c.tpl === "step" ? -3 : 0)
@@ -81,6 +81,10 @@ export interface RunResult {
   unsupportedCards: number
   unsupportedRelics: number
   relics: number
+  gold?: number
+  sold?: number
+  fences?: number
+  topRarity?: Record<string, number>
 }
 
 export function playRun(a: Aspect, seed: number, tel: Telemetry, stopAtBoss = 0, mech = MECH, prep?: (m: ReturnType<typeof metaFor>) => void): RunResult & { run?: RunState } {
@@ -109,6 +113,8 @@ export function playRun(a: Aspect, seed: number, tel: Telemetry, stopAtBoss = 0,
     res.unsupportedCards = run.deck.filter((c) => cardNeeds(c).length && !cardSupported(c, run.deck)).length
     res.unsupportedRelics = run.relics.filter((r) => !relicSupported(r, run.deck)).length
     res.relics = run.relics.length
+    res.gold = run.gold
+    res.topRarity = Object.fromEntries(["legendary", "cosmic"].map((k) => [k, run.deck.filter((c) => c.rarity === k).length]))
     return res
   }
   while (safety++ < 2000) {
@@ -189,7 +195,18 @@ export function playRun(a: Aspect, seed: number, tel: Telemetry, stopAtBoss = 0,
       }
       case "event": {
         const e = run.event!
+        if (e.sell) {
+          for (let k = 0; k < 3 && run.deck.length > 14; k++) {
+            const c = worstCard(run.deck, a)
+            const g = c && R.canSell(run, "card", c.uid) ? R.sellItem(run, "card", c.uid) : 0
+            if (!g) break
+            res.sold = (res.sold ?? 0) + g
+          }
+          for (const k of [...run.consumables].slice(2)) res.sold = (res.sold ?? 0) + R.sellItem(run, "consumable", k.uid)
+          e.sell = false
+        }
         if (e.choices.length) {
+          if (e.tpl === "fence") res.fences = (res.fences ?? 0) + 1
           const c = e.choices.find((x) => !x.disabled && x.id !== "leave") ?? e.choices[e.choices.length - 1]
           R.resolveEvent(run, c.id)
         } else {

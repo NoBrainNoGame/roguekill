@@ -36,7 +36,7 @@ import { autoName } from "../game/automata"
 import { fxUnlocked } from "../game/unlocks"
 import { unlockedAspects } from "../game/meta"
 import { Rng, seedFrom } from "../engine/rng"
-import { canSell, finishEngraving, sellItem, sellPrice, type SellKind } from "../game/run"
+import { canSell, finishEngraving, MAX_SALES, salesLeft, sellItem, sellPrice, type SellKind } from "../game/run"
 import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
@@ -1584,8 +1584,15 @@ export class EventScene extends MapScene {
       const p = sellPrice(run, kind, id)
       return ok
         ? { text: "", chips: [{ label: lang === "fr" ? `Vendre (+${p} éclats)` : `Sell (+${p} shards)`, act: () => sell(kind, id) }] }
-        : { text: lang === "fr" ? `Ton deck ne peut pas descendre sous ${MIN_DECK} cartes.` : `Your deck cannot drop below ${MIN_DECK} cards.`, color: 0x8a5555, size: 15 }
+        : !salesLeft(run)
+          ? { text: lang === "fr" ? "Le receleur n'achète plus rien." : "The fence won't buy anything more.", color: 0x8a5555, size: 15 }
+          : { text: lang === "fr" ? `Ton deck ne peut pas descendre sous ${MIN_DECK} cartes.` : `Your deck cannot drop below ${MIN_DECK} cards.`, color: 0x8a5555, size: 15 }
     }
+    const left = salesLeft(run)
+    const lt = txt(lang === "fr" ? `Ventes restantes : ${left}/${MAX_SALES}` : `Sales left: ${left}/${MAX_SALES}`, { size: 17, ax: 0.5, color: left ? PAPER : 0x8a5555 })
+    lt.position.set(W / 2, y)
+    this.root.addChild(lt)
+    y += lt.height + 10
     const section = (fr: string, en: string) => {
       const h = txt(lang === "fr" ? fr : en, { size: 18, color: palette.accent })
       h.position.set(24, y)

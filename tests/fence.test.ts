@@ -31,6 +31,7 @@ describe("fence event", () => {
     const g1 = sellItem(run, "card", run.deck[0].uid)
     const g2 = sellItem(run, "consumable", "k99")
     const g3 = sellItem(run, "key", "lantern")
+    run.event!.sold = 0
     const g4 = sellItem(run, "res", "scrap")
     expect([g1, g2, g3, g4].every((g) => g > 0)).toBe(true)
     expect(g4).toBe(15)
@@ -39,6 +40,20 @@ describe("fence event", () => {
     expect(run.consumables.some((k) => k.uid === "k99")).toBe(false)
     expect(inventory(run).keys).not.toContain("lantern")
     expect(inventory(run).res.scrap ?? 0).toBe(0)
+  })
+
+  it("buys at most three items per stall", () => {
+    const run = setup()
+    resolveEvent(run, "open")
+    addRes(run, "scrap", 2)
+    addRes(run, "bone", 2)
+    addRes(run, "ash", 2)
+    addRes(run, "dust", 2)
+    expect(sellItem(run, "res", "scrap")).toBeGreaterThan(0)
+    expect(sellItem(run, "res", "bone")).toBeGreaterThan(0)
+    expect(sellItem(run, "res", "ash")).toBeGreaterThan(0)
+    expect(canSell(run, "res", "dust")).toBe(false)
+    expect(sellItem(run, "res", "dust")).toBe(0)
   })
 
   it("never lets the deck drop below the minimum", () => {
