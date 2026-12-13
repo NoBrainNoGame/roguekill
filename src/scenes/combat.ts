@@ -2759,7 +2759,7 @@ export class CombatScene extends Scene {
         return new Sequence([
           safeLambda(() => {
             const nowMs = performance.now()
-            if (hero || nowMs - this.lastHitSfx > 45) audio.play(e.kind === "burn" ? "burn" : hero ? "heroHit" : "hit")
+            if (hero || nowMs - this.lastHitSfx > 45) audio.play(e.amount <= 0 && e.blocked > 0 ? "parry" : e.kind === "burn" ? "burn" : hero ? "heroHit" : "hit")
             if (!hero) this.lastHitSfx = nowMs
             if (hero && e.amount > 0) {
               if (e.kind === "burn") burnFx(e.amount)

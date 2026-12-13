@@ -9,6 +9,7 @@ export type Sfx =
   | "hit"
   | "heroHit"
   | "block"
+  | "parry"
   | "push"
   | "bump"
   | "death"
@@ -418,8 +419,14 @@ class Synth {
         this.tone("sawtooth", 140, 40, 0.22, 0.25)
         break
       case "block":
-        this.tone("sine", 1250, 1180, 0.09, 0.15)
-        this.tone("sine", 1870, 1800, 0.09, 0.1)
+        this.tone("triangle", this.n(0, 2), this.n(0, 2), 0.08, 0.2)
+        this.tone("triangle", this.n(4, 2), this.n(4, 2), 0.12, 0.2, 0.07)
+        this.tone("sine", this.n(4, 4), this.n(4, 4), 0.2, 0.06, 0.07)
+        break
+      case "parry":
+        this.tone("square", 900, 860, 0.05, 0.1)
+        this.tone("sine", 2400, 2350, 0.14, 0.08)
+        this.burst(0.04, 3500, 4, 0.12, "bandpass")
         break
       case "push":
         this.burst(0.16, 400, 2, 0.3, "bandpass", 0, 2400)
@@ -489,8 +496,9 @@ class Synth {
         this.tone("sawtooth", 420, 70, 0.3, 0.12)
         break
       case "heal":
-        this.tone("sine", this.n(0), this.n(7), 0.2, 0.15)
-        this.tone("sine", this.n(4), this.n(11), 0.2, 0.1, 0.05)
+        this.tone("sine", this.n(0), this.n(2), 0.35, 0.13)
+        this.tone("sine", this.n(2), this.n(4), 0.35, 0.1, 0.09)
+        this.tone("sine", this.n(4, 4), this.n(4, 4), 0.45, 0.05, 0.18)
         break
     }
   }

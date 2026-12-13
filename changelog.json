@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.28.1",
+    "date": "2026-12-13",
+    "fr": [
+      "Gagner de l'Armure a son propre son, distinct des dégâts.",
+      "Le soin a un son plus doux et plus long.",
+      "Un coup entièrement absorbé par l'Armure fait un bruit de parade."
+    ],
+    "en": [
+      "Gaining Block has its own sound, distinct from damage.",
+      "Healing has a softer, longer sound.",
+      "A hit fully absorbed by Block makes a parry sound."
+    ]
+  },
+  {
     "version": "0.28.0",
     "date": "2026-12-13",
     "fr": [
