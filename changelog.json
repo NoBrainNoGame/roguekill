@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.41.1",
+    "date": "2026-12-14",
+    "fr": [
+      "Six nouveaux tutoriels vidéo ajoutés au menu Tutoriels (désormais défilable) : lire une carte, atouts de lignée, trous de ver, traits d'ennemi, Corruption et méta-progression."
+    ],
+    "en": [
+      "Six new video tutorials added to the Tutorials menu (now scrollable): reading a card, lineage perks, wormholes, enemy traits, Corruption, and meta-progression."
+    ]
+  },
+  {
     "version": "0.41.0",
     "date": "2026-12-14",
     "fr": [

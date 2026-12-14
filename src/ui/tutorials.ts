@@ -4,15 +4,22 @@ import { G, W } from "../engine/services"
 import type { Loc } from "../game/types"
 import { palette } from "../gfx/palette"
 import { overlayBase } from "./hud"
+import { scrollPanel } from "./codex"
 import { button, txt } from "./kit"
 
 export const TUTORIALS: { id: string; title: Loc }[] = [
+  { id: "ReatnTXUZ3k", title: { fr: "Lire une carte du deck", en: "Reading a deck card" } },
   { id: "RrH0Mut18ug", title: { fr: "La jauge de timing", en: "The timing gauge" } },
   { id: "glqdvxS5qdo", title: { fr: "Les intentions ennemies", en: "Enemy intents" } },
   { id: "sKzDHbPUvZU", title: { fr: "Déplacements et terrains", en: "Movement & terrain" } },
+  { id: "Jp6nW-JWRrM", title: { fr: "Les trous de ver", en: "Wormholes" } },
   { id: "y4kXn9zB9ro", title: { fr: "Les statuts", en: "Statuses" } },
+  { id: "ma7yl5XtuoA", title: { fr: "Les traits d'ennemi", en: "Enemy traits" } },
   { id: "FYXBkc-YT7o", title: { fr: "Lignées et réactions", en: "Lineages & reactions" } },
+  { id: "d73tTlKsfxA", title: { fr: "Les atouts de lignée", en: "Lineage perks" } },
   { id: "_if4kx7JmIE", title: { fr: "Surcharge et invocations", en: "Surge & summons" } },
+  { id: "HFyri4Cq4dk", title: { fr: "La Corruption", en: "Corruption" } },
+  { id: "zI_qj1DrWk4", title: { fr: "La méta-progression", en: "Meta-progression" } },
 ]
 
 export function showTutorials(back?: () => void): void {
@@ -25,11 +32,14 @@ export function showTutorials(back?: () => void): void {
   sub.position.set(W / 2, 46)
   layer.addChild(sub)
   const bw = Math.min(320, W - 40)
-  const step = Math.min(60, (G.H - 150) / TUTORIALS.length)
-  TUTORIALS.forEach((v, i) => {
-    const b = button(v.title[fr ? "fr" : "en"], bw, step - 10, () => playTutorial(v.id), { icon: "play" })
-    b.position.set(W / 2 - bw / 2, 82 + i * step)
-    layer.addChild(b)
+  const step = 52
+  scrollPanel(layer, 76, G.H - 60, (c) => {
+    TUTORIALS.forEach((v, i) => {
+      const b = button(v.title[fr ? "fr" : "en"], bw, step - 8, () => playTutorial(v.id), { icon: "play" })
+      b.position.set(W / 2 - bw / 2, 4 + i * step)
+      c.addChild(b)
+    })
+    return 8 + TUTORIALS.length * step
   })
   const closeB = button(fr ? "Fermer" : "Close", 180, 42, () => {
     close()
