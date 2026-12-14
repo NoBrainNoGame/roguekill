@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, newRun, rewardCards } from "../src/game/run"
-import { cardSupported, relicSupported } from "../src/game/synergy"
+import { cardSupported, passiveSupported } from "../src/game/synergy"
 import { Rng } from "../src/engine/rng"
 
 const allUnlocked = () => {
   const m = newMeta()
-  m.unlocked = ["aspect:void", "aspect:ember", "aspect:crystal", "aspect:entropy", "aspect:forge", "aspect:echo", "aspect:eye", "aspect:hunger", "family:collision", "family:discord", "hero:triple"]
+  m.unlocked = ["aspect:gravitics", "aspect:plasma", "aspect:refraction", "aspect:fission", "aspect:robotics", "aspect:chrono", "aspect:psionics", "aspect:predation", "family:collision", "family:discord", "hero:triple"]
   return m
 }
 
@@ -18,7 +18,7 @@ describe("synergy dependencies", () => {
       for (const c of hero.deck) {
         expect(cardSupported(c, hero.deck)).toBe(true)
       }
-      expect(relicSupported(hero.passive, hero.deck)).toBe(true)
+      expect(passiveSupported(hero.passive, hero.deck)).toBe(true)
     }
   })
 

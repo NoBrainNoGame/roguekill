@@ -11,7 +11,7 @@ import { generateCard } from "../src/gen/cards"
 function setup(): RunState {
   const run = newRun(99, newMeta())
   chooseHero(run, run.heroChoices![0])
-  run.relics = []
+  run.passives = []
   run.aspects = []
   enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!
@@ -31,9 +31,9 @@ function setup(): RunState {
 }
 
 const enemy = (id: string, q: number, r: number): Unit => ({ id, side: "enemy", species: "t", pos: { q, r }, hp: 30, maxHp: 30, block: 0, burn: 0, fracture: 0, stun: 0, facing: 3, intents: [{ k: "idle" }] })
-const summon = (auto: AutoKind, n: number): Card => ({ uid: "s" + Math.random(), tpl: "t", aspect: "forge", cost: 0, rarity: "common", kind: "skill", target: { kind: "cell", range: 2, needsEmpty: true }, effects: [{ k: "summon", auto, n }], icon: 1 })
+const summon = (auto: AutoKind, n: number): Card => ({ uid: "s" + Math.random(), tpl: "t", aspect: "robotics", cost: 0, rarity: "common", kind: "skill", target: { kind: "cell", range: 2, needsEmpty: true }, effects: [{ k: "summon", auto, n }], icon: 1 })
 
-const TICK: Card = { uid: "tick", tpl: "t", aspect: "choir", cost: 0, rarity: "common", kind: "skill", target: { kind: "self" }, effects: [{ k: "crescendo" }], icon: 1 }
+const TICK: Card = { uid: "tick", tpl: "t", aspect: "frequency", cost: 0, rarity: "common", kind: "skill", target: { kind: "self" }, effects: [{ k: "crescendo" }], icon: 1 }
 function timeout(cs: NonNullable<RunState["combat"]>, run: RunState): void {
   for (let i = 0; i < 20; i++) if (playCard(cs, run, { ...TICK, uid: "tick" + i }, null).some((e) => e.t === "timeout")) return
   throw new Error("no timeout")
@@ -144,7 +144,7 @@ describe("automatons", () => {
   it("a warp card teleports the closest automaton and advances the timing", () => {
     const run = setup()
     const cs = run.combat!
-    const warp: Card = { uid: "w", tpl: "t", aspect: "forge", cost: 0, rarity: "common", kind: "skill", target: { kind: "cell", range: 9, needsEmpty: true }, effects: [{ k: "warp" }, { k: "crescendo" }], icon: 1 }
+    const warp: Card = { uid: "w", tpl: "t", aspect: "robotics", cost: 0, rarity: "common", kind: "skill", target: { kind: "cell", range: 9, needsEmpty: true }, effects: [{ k: "warp" }, { k: "crescendo" }], icon: 1 }
     cs.enemies = [enemy("e1", 6, 4)]
     cs.enemies[0].intents = [{ k: "idle" }]
     expect(validTargets(cs, warp).length).toBe(0)
@@ -158,7 +158,7 @@ describe("automatons", () => {
 
   it("forge cards generate with sane summons", () => {
     for (let i = 0; i < 300; i++) {
-      const c = generateCard(new Rng(i), { uid: "x", aspect: "forge", rarity: (["common", "rare", "epic"] as const)[i % 3] })
+      const c = generateCard(new Rng(i), { uid: "x", aspect: "robotics", rarity: (["common", "rare", "epic"] as const)[i % 3] })
       for (const e of c.effects) if (e.k === "summon") expect(e.n).toBeGreaterThan(0)
       expect(c.effects.length).toBeGreaterThan(0)
     }

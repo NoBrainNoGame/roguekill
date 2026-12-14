@@ -32,9 +32,9 @@ describe("chest rarity", () => {
       for (let seed = 1; seed <= 5; seed++) {
         const run = newRun(seed, newMeta())
         chooseHero(run, rollHero(run))
-        const reward: RewardState = { cards: [], relics: [], gold: 0, chest: true, chestTier: tier }
+        const reward: RewardState = { cards: [], passives: [], gold: 0, chest: true, chestTier: tier }
         ensureChestRarity(run, reward, new Rng(seed))
-        expect([...reward.cards, ...reward.relics].some((x) => x.rarity === RARITY_ORDER[tier])).toBe(true)
+        expect([...reward.cards, ...reward.passives].some((x) => x.rarity === RARITY_ORDER[tier])).toBe(true)
       }
     }
   })

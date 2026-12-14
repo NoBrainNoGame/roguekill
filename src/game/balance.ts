@@ -10,14 +10,14 @@ export const BALANCE = {
   bossHp: [0, 118, 158, 225],
   bossDmgBonus: 3,
   bossStunGuard: 3,
-  seedBloom: 4,
-  seedGrowth: 3,
+  sporeBloom: 4,
+  sporeGrowth: 3,
   surge: 4,
   bribe: 20,
-  pyreDmg: 2,
-  pyreBurn: 2,
+  plasmaDmg: 2,
+  plasmaBurn: 2,
   retargetEvery: 3,
-  quintessence: 5,
+  convergence: 5,
   trap: 6,
   bombDmg: 6,
   mineDmg: 5,
@@ -36,9 +36,9 @@ export const BALANCE = {
   heroHp: [38, 48] as [number, number],
   restHeal: 0.25,
   bossHeal: 0.2,
-  hpPerRelic: 0.06,
-  relicsPerTrait: 3,
-  maxRelicTraits: 2,
+  hpPerPassive: 0.06,
+  passivesPerTrait: 3,
+  maxPassiveTraits: 2,
   crystalShard: 4,
   crystalHp: 6,
 }
@@ -47,18 +47,18 @@ export function rageBonus(turn: number, depth = 0, boss = false): number {
   return Math.max(0, turn - ((depth >= 7 ? 4 : BALANCE.rageStartTurn) + (boss ? BALANCE.bossRageDelay : 0) - 2))
 }
 
-export function relicCount(relics: unknown[]): number {
-  return Math.max(0, relics.length - 1)
+export function passiveCount(passives: unknown[]): number {
+  return Math.max(0, passives.length - 1)
 }
 
-export function threatHpMult(relics: unknown[]): number {
-  return 1 + BALANCE.hpPerRelic * relicCount(relics)
+export function threatHpMult(passives: unknown[]): number {
+  return 1 + BALANCE.hpPerPassive * passiveCount(passives)
 }
 
-export function threatTraits(relics: unknown[]): number {
-  return Math.min(BALANCE.maxRelicTraits, Math.floor(relicCount(relics) / BALANCE.relicsPerTrait))
+export function threatTraits(passives: unknown[]): number {
+  return Math.min(BALANCE.maxPassiveTraits, Math.floor(passiveCount(passives) / BALANCE.passivesPerTrait))
 }
 
 export function retargetEvery(cs: { perks?: string[] }): number {
-  return BALANCE.retargetEvery + (cs.perks?.includes("choir") ? 1 : 0)
+  return BALANCE.retargetEvery + (cs.perks?.includes("frequency") ? 1 : 0)
 }

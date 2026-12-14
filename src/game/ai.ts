@@ -62,7 +62,7 @@ function chargeClear(cs: CombatState, from: Hex, to: Hex, self: Unit): boolean {
     if (v && v !== self) return false
     const c = cellAt(cs, h)
     if (!c) return false
-    if (!(c.t === "floor" || c.t === "ember" || c.t === "sanctum" || c.t === "rift" || (flying && c.t === "void"))) return false
+    if (!(c.t === "floor" || c.t === "plasma" || c.t === "sanctum" || c.t === "rift" || (flying && c.t === "void"))) return false
   }
   return true
 }
@@ -190,7 +190,7 @@ function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex,
  * attacks the hero. With nothing in reach, the decoy still lures the enemy's movement.
  */
 export function pickTarget(cs: CombatState, u: Unit, from?: Hex[]): Unit {
-  if ((u.charm ?? 0) > 0) {
+  if ((u.hijack ?? 0) > 0) {
     const other = cs.enemies.filter((v) => v !== u && v.hp > 0).sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]
     if (other) return other
   }
@@ -207,10 +207,10 @@ export function pickTarget(cs: CombatState, u: Unit, from?: Hex[]): Unit {
 }
 
 function heroTarget(cs: CombatState, u: Unit): Unit {
-  const heroAt = (cs.veil ?? 0) > 0 && cs.lastSeen ? cs.lastSeen : cs.hero.pos
+  const heroAt = (cs.cloak ?? 0) > 0 && cs.lastSeen ? cs.lastSeen : cs.hero.pos
   const clone = (cs.allies ?? []).filter((a) => a.auto === "clone" && a.hp > 0 && dist(a.pos, u.pos) < dist(heroAt, u.pos)).sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]
   if (clone) return clone
-  if ((cs.veil ?? 0) > 0 && cs.lastSeen) return { ...cs.hero, pos: cs.lastSeen }
+  if ((cs.cloak ?? 0) > 0 && cs.lastSeen) return { ...cs.hero, pos: cs.lastSeen }
   return cs.hero
 }
 
@@ -263,7 +263,7 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
     if (canAttackNow && path.length === 1) score += 4
     if (primary === "summoner" || primary === "hexer" || primary === "mortar" || primary === "siege") score -= d <= 1 ? 25 : 0
     const cell = cellAt(cs, c)
-    if (cell?.t === "ember" && !flying) score -= 10
+    if (cell?.t === "plasma" && !flying) score -= 10
     if (!flying && !hasTrait(cs, u, "heavy")) {
       for (const n of neighbors(c)) if (cellAt(cs, n)?.t === "void") score -= 1.5
     }
@@ -296,14 +296,14 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
 }
 
 function intentsFrom(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit): Intent[] {
-  const charmed = (u.charm ?? 0) > 0 && target.side === "enemy"
+  const hijacked = (u.hijack ?? 0) > 0 && target.side === "enemy"
   const intents: Intent[] = sp.behaviors.map((b) => {
     const it = buildIntent(cs, u, sp, b, at, target.pos, !!u.phase2)
     if (it.k === "curse") it.target = target.id
-    if (charmed && (it.k === "heal" || it.k === "guard" || it.k === "summon")) return { k: "idle" }
+    if (hijacked && (it.k === "heal" || it.k === "guard" || it.k === "summon")) return { k: "idle" }
     return it
   })
-  if (sp.tier === "boss" && !charmed) {
+  if (sp.tier === "boss" && !hijacked) {
     const boss = bossIntent(cs, u, sp, at, target)
     if (boss) intents.push(boss)
     intents.push(...bossExtras(cs, u, sp, at, target))

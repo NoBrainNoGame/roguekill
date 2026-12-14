@@ -6,7 +6,7 @@ import { chooseHero, enterDoor, newRun } from "../src/game/run"
 it("a portal opened under the hero is used at once and is not a move", () => {
   const run = newRun(777, newMeta())
   chooseHero(run, run.heroChoices![0])
-  run.relics = []
+  run.passives = []
   run.aspects = []
   enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!
@@ -18,7 +18,7 @@ it("a portal opened under the hero is used at once and is not a move", () => {
   cs.enemies = cs.enemies.slice(0, 1)
   cs.enemies[0].pos = { q: 6, r: 3 }
   cs.energy = 9
-  const card: any = { uid: "p", tpl: "t", aspect: "void", cost: 0, rarity: "common", kind: "skill", target: { kind: "cell", range: 4, needsEmpty: true }, effects: [{ k: "portal" }], icon: 1 }
+  const card: any = { uid: "p", tpl: "t", aspect: "gravitics", cost: 0, rarity: "common", kind: "skill", target: { kind: "cell", range: 4, needsEmpty: true }, effects: [{ k: "portal" }], icon: 1 }
   playCard(cs, run, card, { q: 4, r: 1 })
   expect(cs.cells[key({ q: 0, r: 1 })].t).toBe("rift")
   expect(cs.hero.pos).toEqual({ q: 4, r: 1 })

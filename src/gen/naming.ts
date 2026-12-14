@@ -1,5 +1,5 @@
 import type { Rng } from "../engine/rng"
-import type { Card, Loc, Relic, RelicEffect, Trigger } from "../game/types"
+import type { Card, Loc, Passive, PassiveEffect, Trigger } from "../game/types"
 import { ASPECT_GEN } from "./lexicon"
 
 const L = (fr: string, en: string): Loc => ({ fr, en })
@@ -16,7 +16,7 @@ const EFFECT_NOUNS: Record<string, Loc[]> = {
   fractureAll: [L("Bélier de brèche", "Breaching Ram"), L("Onde de choc", "Shockwave Emitter")],
   heal: [L("Médikit", "Medkit"), L("Gel de nanites", "Nanite Gel"), L("Injecteur", "Injector")],
   thorns: [L("Coque hérissée", "Spiked Hull"), L("Mine à pointes", "Spike Mine"), L("Grille électrifiée", "Shock Grid")],
-  feast: [L("Mâchoire xéno", "Xeno Jaw"), L("Croc de ruche", "Hive Fang")],
+  absorb: [L("Mâchoire xéno", "Xeno Jaw"), L("Croc de ruche", "Hive Fang")],
   empower: [L("Gantelet assisté", "Power Gauntlet"), L("Servo-poing", "Servo Fist"), L("Module de visée", "Targeting Module")],
   storeEnergy: [L("Batterie de secours", "Backup Battery"), L("Accumulateur", "Accumulator")],
   moves: [L("Botte à réaction", "Jet Boot"), L("Propulseur dorsal", "Jump Pack"), L("Stabilisateur", "Stabilizer")],
@@ -69,22 +69,22 @@ const TRIGGER_GEN: Partial<Record<Trigger, Loc[]>> = {
   disintegrate: [L("du Désintégrateur", "of the Disintegrator")],
   riftUsed: [L("des Portails", "of Portals")],
   pulse: [L("du Pulsar", "of the Pulsar"), L("du Sonar", "of Sonar")],
-  ghostPlayed: [L("des Signaux fantômes", "of Ghost Signals")],
-  charmed: [L("du Piratage", "of Hacking")],
+  temporalPlayed: [L("des Signaux fantômes", "of Ghost Signals")],
+  hijacked: [L("du Piratage", "of Hacking")],
 }
 
 const PASSIVE_GEN: Loc[] = [L("de la Flotte", "of the Fleet"), L("du Vétéran", "of the Veteran"), L("de la Dernière Guerre", "of the Last War")]
 
-function effectNouns(e: RelicEffect): Loc[] {
+function effectNouns(e: PassiveEffect): Loc[] {
   if (e.k === "stat") return STAT_NOUNS[e.stat] ?? [L("Insigne", "Insignia"), L("Plaque d'identité", "Dog Tag")]
   return EFFECT_NOUNS[e.k] ?? [L("Module", "Module"), L("Prototype", "Prototype")]
 }
 
-export function relicName(rng: Rng, r: Pick<Relic, "trigger" | "effect" | "aspect">): Loc {
+export function passiveName(rng: Rng, r: Pick<Passive, "trigger" | "effect" | "aspect">): Loc {
   const noun = rng.pick(effectNouns(r.effect))
   let gen: Loc
   if (r.trigger === "aspectPlayed" && r.aspect) gen = rng.pick(ASPECT_GEN[r.aspect])
-  else if (r.trigger === "passive") gen = r.aspect ? rng.pick(ASPECT_GEN[r.aspect]) : rng.pick(PASSIVE_GEN)
+  else if (r.trigger === "always") gen = r.aspect ? rng.pick(ASPECT_GEN[r.aspect]) : rng.pick(PASSIVE_GEN)
   else gen = rng.pick(TRIGGER_GEN[r.trigger as Trigger] ?? PASSIVE_GEN)
   return { fr: `${noun.fr} ${gen.fr}`, en: `${noun.en} ${gen.en}` }
 }

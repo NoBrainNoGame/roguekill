@@ -6,7 +6,7 @@ export interface Loc {
   en: string
 }
 
-export const ALL_ASPECTS = ["void", "ember", "crystal", "entropy", "echo", "eye", "hunger", "forge", "tide", "sap", "blood", "thunder", "rust", "shadow", "choir", "moon", "chance", "aim", "rune", "quake", "frost"] as const
+export const ALL_ASPECTS = ["gravitics", "plasma", "refraction", "fission", "chrono", "psionics", "predation", "robotics", "hydraulics", "biotech", "hemotech", "ionics", "nanites", "stealth", "frequency", "reactor", "quantum", "ballistics", "matrix", "tectonics", "cryogenics"] as const
 
 export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy", "clone", "salamander", "golem", "bramble", "spring", "coil", "shade", "singularity", "totem", "seismic"] as const
 export type AutoKind = (typeof AUTO_KINDS)[number]
@@ -36,7 +36,7 @@ export interface Targeting {
   needsEmpty?: boolean
 }
 
-export type FlipFx = { k: "block" | "draw" | "energy" | "heal" | "move" | "empower"; n: number }
+export type SuperposeFx = { k: "block" | "draw" | "energy" | "heal" | "move" | "empower"; n: number }
 
 export type Effect =
   | { k: "dmg"; n: number; hits?: number }
@@ -51,24 +51,24 @@ export type Effect =
   | { k: "crystal"; v?: "heal" | "block" }
   | { k: "shatter"; n: number }
   | { k: "combust"; n: number }
-  | { k: "stoke"; n: number }
+  | { k: "overheat"; n: number }
   | { k: "portal" }
   | { k: "impact"; n: number }
   | { k: "echo" }
   | { k: "replay" }
-  | { k: "charm"; n: number }
-  | { k: "feast" }
+  | { k: "hijack"; n: number }
+  | { k: "absorb" }
   | { k: "execute"; n: number }
   | { k: "move"; n: number }
   | { k: "voidify" }
-  | { k: "ember" }
+  | { k: "plasma" }
   | { k: "heal"; n: number }
   | { k: "selfdmg"; n: number }
   | { k: "corrupt"; n: number }
   | { k: "lifesteal" }
   | { k: "blockdmg" }
   | { k: "chain"; n: number }
-  | { k: "reveal" }
+  | { k: "decrypt" }
   | { k: "swap" }
   | { k: "fracturedmg"; n: number }
   | { k: "empower"; n: number }
@@ -79,18 +79,18 @@ export type Effect =
   | { k: "weaken"; n: number }
   | { k: "spikes"; n: number }
   | { k: "plunder"; n: number }
-  | { k: "decay"; n: number }
+  | { k: "irradiate"; n: number }
   | { k: "overclock"; n: number }
-  | { k: "inferno"; x?: number }
+  | { k: "meltdown"; x?: number }
   | { k: "flood" }
   | { k: "drown"; n: number }
-  | { k: "undertow"; n: number }
-  | { k: "sow" }
-  | { k: "nurture"; n: number }
-  | { k: "harvest"; n: number }
-  | { k: "root" }
+  | { k: "siphon"; n: number }
+  | { k: "spore" }
+  | { k: "catalyze"; n: number }
+  | { k: "hatch"; n: number }
+  | { k: "snare" }
   | { k: "bleed"; n: number }
-  | { k: "frenzy"; n: number }
+  | { k: "redline"; n: number }
   | { k: "transfuse" }
   | { k: "zap"; n: number }
   | { k: "static" }
@@ -98,46 +98,46 @@ export type Effect =
   | { k: "discharge"; n: number }
   | { k: "acid"; n: number }
   | { k: "dissolve" }
-  | { k: "vanish"; n: number }
+  | { k: "cloak"; n: number }
   | { k: "ambush"; n: number }
   | { k: "resonance"; n: number }
-  | { k: "chord"; n: number }
+  | { k: "phaseshield"; n: number }
   | { k: "crescendo" }
   | { k: "warp" }
   | { k: "silence" }
-  | { k: "silver"; n: number }
-  | { k: "moontide"; n: number }
+  | { k: "salvo"; n: number }
+  | { k: "pulsewave"; n: number }
   | { k: "chill"; n: number }
-  | { k: "icelance"; n: number }
-  | { k: "eclipse" }
-  | { k: "moonward"; n: number }
-  | { k: "coin" }
-  | { k: "flip"; heads: FlipFx; tails: FlipFx }
-  | { k: "wheel" }
-  | { k: "loaded" }
+  | { k: "cryolance"; n: number }
+  | { k: "blackout" }
+  | { k: "coldshield"; n: number }
+  | { k: "bifurcate" }
+  | { k: "superpose"; up: SuperposeFx; down: SuperposeFx }
+  | { k: "fluctuate" }
+  | { k: "observe" }
   | { k: "snipe"; n: number }
   | { k: "recoil"; n: number }
-  | { k: "runefire"; n: number }
-  | { k: "runewater"; n: number }
-  | { k: "runeearth"; n: number }
-  | { k: "runeair"; n: number }
+  | { k: "vectorfire"; n: number }
+  | { k: "vectorwater"; n: number }
+  | { k: "vectorearth"; n: number }
+  | { k: "vectorair"; n: number }
   | { k: "bribe" }
-  | { k: "wrath"; n: number }
-  | { k: "mend"; n: number }
-  | { k: "mark"; n: number }
+  | { k: "escalate"; n: number }
+  | { k: "nanoheal"; n: number }
+  | { k: "lockon"; n: number }
   | { k: "trap" }
   | { k: "bomb" }
-  | { k: "bulwark" }
+  | { k: "persist" }
   | { k: "tremor"; n: number }
   | { k: "aftershock"; n: number }
-  | { k: "waltz"; n: number }
+  | { k: "centrifuge"; n: number }
   | { k: "magnet"; n: number }
   | { k: "ricochet"; n: number }
-  | { k: "dice"; n: number }
+  | { k: "impulse"; n: number }
   | { k: "hunt"; n: number }
-  | { k: "rewind" }
+  | { k: "recall" }
   | { k: "breach" }
-  | { k: "syncopate" }
+  | { k: "dephase" }
   | { k: "loot"; n: number }
   | { k: "salvage"; n: number }
   | { k: "arsenal"; n: number }
@@ -159,7 +159,7 @@ export interface Card {
   effects: Effect[]
   exhaust?: boolean
   upgraded?: boolean
-  ghost?: boolean
+  temporal?: boolean
   icon: number
 }
 
@@ -215,14 +215,14 @@ export type Trigger =
   | "contagion"
   | "disintegrate"
   | "riftUsed"
-  | "ghostPlayed"
-  | "charmed"
+  | "temporalPlayed"
+  | "hijacked"
   | "pulse"
 
 export type Scale = "energyLeft" | "movesLeft" | "handLeft" | "blockLeft" | "corruption10" | "missingHp10" | "gold25" | "enemies" | "allies"
-export type RelicCond = "fullHp" | "lowHp"
+export type PassiveCond = "fullHp" | "lowHp"
 
-export type RelicEffect =
+export type PassiveEffect =
   | { k: "block"; n: number }
   | { k: "draw"; n: number }
   | { k: "energy"; n: number }
@@ -233,26 +233,26 @@ export type RelicEffect =
   | { k: "fractureAll"; n: number }
   | { k: "heal"; n: number }
   | { k: "thorns"; n: number }
-  | { k: "feast"; n: number }
+  | { k: "absorb"; n: number }
   | { k: "empower"; n: number }
   | { k: "storeEnergy"; n: number }
   | { k: "moves"; n: number }
   | { k: "nextDraw"; n: number }
   | { k: "gold"; n: number }
   | { k: "fractureRandom"; n: number }
-  | { k: "afflict"; status: "burn" | "fracture" | "bleed" | "corrode" | "mark"; n: number }
+  | { k: "afflict"; status: "burn" | "fracture" | "bleed" | "corrode" | "lockon"; n: number }
   | { k: "stat"; stat: StatKey; n: number }
 
-export interface Relic {
+export interface Passive {
   uid: string
   name: Loc
-  trigger: Trigger | "passive"
+  trigger: Trigger | "always"
   aspect?: Aspect
   aspects?: Aspect[]
   every?: number
   scale?: Scale
-  cond?: RelicCond
-  effect: RelicEffect
+  cond?: PassiveCond
+  effect: PassiveEffect
   rarity: Rarity
   icon: number
   family: string
@@ -296,7 +296,7 @@ export type Behavior =
   | "siege"
 export type Trait =
   | "shielded"
-  | "veiled"
+  | "jammed"
   | "flying"
   | "mirage"
   | "thorns"
@@ -312,7 +312,7 @@ export type Trait =
   | "piercing"
 
 export type Tier = "minion" | "normal" | "elite" | "boss"
-export const REACTION_IDS = ["electrocute", "steam", "wildfire", "prism", "cauterize", "collapse", "mine", "moltenglass", "mangrove", "stalker"] as const
+export const REACTION_IDS = ["electrocute", "steam", "sporeflare", "prism", "cauterize", "collapse", "mine", "moltenglass", "quagmire", "stalker"] as const
 export type ReactionId = (typeof REACTION_IDS)[number]
 export type BossMech = "cores" | "mirror" | "back" | "cataclysm" | "devourer" | "clockmaker" | "swarm" | "runekeeper" | "tyrant" | "collector" | "lighthouse" | "twins"
 export const BOSS_MECHS: BossMech[] = ["cores", "mirror", "back", "cataclysm", "devourer", "clockmaker", "swarm", "runekeeper", "tyrant", "collector", "lighthouse", "twins"]
@@ -380,7 +380,7 @@ export interface Unit {
   facing: number
   intents: Intent[]
   illusion?: boolean
-  revealed?: boolean
+  decrypted?: boolean
   summonCd?: number
   phase2?: boolean
   stunGuard?: number
@@ -389,16 +389,16 @@ export interface Unit {
   mine?: boolean
   bleed?: number
   corrode?: number
-  root?: number
-  mark?: number
+  snare?: number
+  lockon?: number
   chill?: number
-  charm?: number
+  hijack?: number
   planTurn?: number
   charge?: number
   ghost?: Hex
 }
 
-export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "ember" | "sanctum" | "water" | "seed" | "trap" | "bomb" | "star" | "pulsar"
+export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "plasma" | "sanctum" | "water" | "spore" | "trap" | "bomb" | "star" | "pulsar"
 
 export interface Cell {
   q: number
@@ -414,7 +414,7 @@ export interface Cell {
 export interface Legacy {
   name: Loc
   aspects: Aspect[]
-  passive: Relic
+  passive: Passive
 }
 
 export interface PantheonEntry {
@@ -426,7 +426,7 @@ export interface PantheonEntry {
   seed: number
   maxHp: number
   deck: Card[]
-  relics: Relic[]
+  passives: Passive[]
 }
 
 export interface CombatLogEntry {
@@ -456,7 +456,7 @@ export interface CombatState {
   bossIntro?: boolean
   snapshot: string | null
   phase: "player" | "won" | "lost"
-  relicCounters: Record<string, number>
+  passiveCounters: Record<string, number>
   uid: number
   damageTaken: number
   empower?: number
@@ -464,25 +464,25 @@ export interface CombatState {
   charge?: number
   tempo?: number
   lastCost?: number
-  moonOff?: number
-  veil?: number
+  reactorOff?: number
+  cloak?: number
   lastSeen?: Hex
   bloodGuard?: number
-  loaded?: boolean
+  observed?: boolean
   rerolled?: boolean
-  runes?: string[]
-  wrath?: number
+  vectors?: string[]
+  escalation?: number
   keepBlock?: boolean
   moveCount?: number
   storedEnergy?: number
   bonusDraw?: number
-  feast?: number
+  absorb?: number
   depth?: number
   perks?: Aspect[]
   storedMoves?: number
   turnPos?: Hex
   bossBurst?: number
-  stolen?: { relic?: Relic; key?: import("./inventory").KeyId }
+  stolen?: { passive?: Passive; key?: import("./inventory").KeyId }
   tyrant?: string
   aspectCounts?: Record<string, number>
   swarmKill?: number
@@ -493,7 +493,7 @@ export interface CombatState {
   turnAspects?: Record<string, number>
   harmony?: boolean
   devotion?: boolean
-  accords?: string[]
+  synergies?: string[]
   log?: CombatLogEntry[]
   lastHit?: string
   portals?: string[]
@@ -514,16 +514,16 @@ export interface HeroDef {
   sprite: number
   aspects: Aspect[]
   maxHp: number
-  passive: Relic
+  passive: Passive
   deck: Card[]
   consumable: Consumable | null
 }
 
 export interface ShopItem {
-  kind: "card" | "relic" | "consumable" | "remove"
+  kind: "card" | "passive" | "consumable" | "remove"
   price: number
   card?: Card
-  relic?: Relic
+  passive?: Passive
   consumable?: Consumable
   sold?: boolean
 }
@@ -554,17 +554,17 @@ export type PickPurpose = "upgrade" | "remove" | "duplicate" | "replace"
 export interface RewardState {
   loot?: { res: Partial<Record<import("./inventory").ResourceId, number>>; keys: import("./inventory").KeyId[] }
   cards: Card[]
-  relics: Relic[]
+  passives: Passive[]
   gold: number
   goldTaken?: boolean
-  relicTaken?: boolean
+  passiveTaken?: boolean
   cardTaken?: boolean
   consumable?: Consumable | null
   consumableTaken?: boolean
   slain?: { sp: Species; n: number }[]
   chest?: boolean
   chestTier?: 0 | 1 | 2 | 3 | 4
-  relicsAll?: boolean
+  passivesAll?: boolean
   mutations?: Mutation[]
 }
 
@@ -634,7 +634,7 @@ export interface RunState {
   maxHp: number
   hp: number
   deck: Card[]
-  relics: Relic[]
+  passives: Passive[]
   consumables: Consumable[]
   mutations: Mutation[]
   gold: number

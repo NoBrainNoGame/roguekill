@@ -14,7 +14,7 @@ describe("aspects by kills", () => {
     expect(gaps[gaps.length - 1] / gaps[1]).toBeLessThan(2.5)
     const meta = { ...newMeta(), seed: undefined }
     meta.kills = steps[1]
-    expect(applyKills(meta)).toEqual(["void", "ember"])
+    expect(applyKills(meta)).toEqual(["gravitics", "plasma"])
   })
 
   it("each player unlocks lineages and revelations in their own order", () => {
@@ -52,7 +52,7 @@ describe("progressive unlocks", () => {
     expect(got).toEqual(["fx:move"])
     expect(meta.unlocked).not.toContain("fx:tutor")
     const announced = meta.nextReveal
-    meta.unlocked.push("aspect:ember", "aspect:void")
+    meta.unlocked.push("aspect:plasma", "aspect:gravitics")
     expect(nextReveal(meta)!.id).toBe(announced)
     expect(applyInsight(meta, revealCost(meta.unlocked))).toEqual([announced])
     for (const a of ALL_ASPECTS) meta.unlocked.push(`aspect:${a}`)
@@ -73,7 +73,7 @@ describe("progressive unlocks", () => {
     const m = { ...newMeta(), version: 1, runs: 5, seed: undefined }
     migrateMeta(m)
     expect(m.version).toBe(4)
-    expect(m.unlocked).toContain("aspect:forge")
+    expect(m.unlocked).toContain("aspect:robotics")
     expect(m.unlocked).toContain("fx:combust")
   })
 })
@@ -126,17 +126,17 @@ describe("pantheon", () => {
     recordRun(meta, run, true)
     const e = meta.pantheon![0]
     expect(e.deck.length).toBe(run.deck.length)
-    const legacy = { name: e.name, aspects: e.aspects, passive: e.relics[0] }
+    const legacy = { name: e.name, aspects: e.aspects, passive: e.passives[0] }
     const next = newRun(99, meta, legacy)
     const h = next.heroChoices![0]
     expect(h.aspects).toEqual(e.aspects)
-    expect(h.passive.name).toEqual(e.relics[0].name)
+    expect(h.passive.name).toEqual(e.passives[0].name)
   })
 })
 
 describe("aspect-gated revelations", () => {
   it("gates each effect only by its own lineage, in a shuffled order", () => {
-    const meta = { ...newMeta(), unlocked: ["aspect:forge"] }
+    const meta = { ...newMeta(), unlocked: ["aspect:robotics"] }
     applyInsight(meta, 100_000)
     for (const id of ["fx:summon:seismic", "fx:warp", "fx:forgetick", "fx:summon:mender"]) expect(meta.unlocked).toContain(id)
     expect(meta.unlocked).not.toContain("fx:echo")
@@ -149,10 +149,10 @@ describe("aspect-gated revelations", () => {
     expect(items.length).toBeGreaterThan(0)
     for (const id of items) {
       const a = revealOf(id)!.aspect
-      if (a) expect(["void", "ember", "crystal"]).toContain(a)
+      if (a) expect(["gravitics", "plasma", "refraction"]).toContain(a)
     }
     expect(meta.unlocked).not.toContain("fx:echo")
-    meta.unlocked.push("aspect:echo")
+    meta.unlocked.push("aspect:chrono")
     applyInsight(meta, 10_000)
     expect(meta.unlocked).toContain("fx:echo")
   })
@@ -161,16 +161,16 @@ describe("aspect-gated revelations", () => {
 describe("per-run card assembly", () => {
   it("each run composes its own templates from unlocked effects only", () => {
     const meta = newMeta()
-    meta.unlocked.push("aspect:void", "aspect:ember", "aspect:crystal")
+    meta.unlocked.push("aspect:gravitics", "aspect:plasma", "aspect:refraction")
     const a = newRun(1, meta)
     const b = newRun(2, meta)
     const sig = (r: typeof a) => JSON.stringify(r.cardTpls!.map((d) => [d.aspect, d.target.kind, d.fx]))
     expect(sig(a)).not.toBe(sig(b))
     for (const d of a.cardTpls!) {
-      expect(["neutral", "void", "ember", "crystal"]).toContain(d.aspect)
+      expect(["neutral", "gravitics", "plasma", "refraction"]).toContain(d.aspect)
       for (const x of d.fx) {
         const k = "fixed" in x ? x.fixed.k : x.s
-        expect(["combust", "stoke", "ember", "shatter", "voidify"]).not.toContain(k)
+        expect(["combust", "overheat", "plasma", "shatter", "voidify"]).not.toContain(k)
       }
     }
     chooseHero(a, a.heroChoices![0])
@@ -182,7 +182,7 @@ describe("assembled cards", () => {
   it("never repeat the same effect twice on a card", async () => {
     const { composeTemplates } = await import("../src/gen/cards")
     for (let s = 1; s <= 50; s++) {
-      const tpls = composeTemplates(new Rng(s), ["neutral", "void", "ember", "crystal", "entropy", "echo", "eye", "hunger", "forge"], () => true)
+      const tpls = composeTemplates(new Rng(s), ["neutral", "gravitics", "plasma", "refraction", "fission", "chrono", "psionics", "predation", "robotics"], () => true)
       for (const d of tpls) {
         const keys = d.fx.map((x) => ("fixed" in x ? x.fixed.k : x.s))
         expect(new Set(keys).size).toBe(keys.length)
@@ -194,9 +194,9 @@ describe("assembled cards", () => {
     const { composeTemplates, composeMulti } = await import("../src/gen/cards")
     let seen = 0
     for (let s = 1; s <= 80; s++) {
-      const tpls = composeTemplates(new Rng(s), ["neutral", "echo", "void", "crystal"], () => true)
+      const tpls = composeTemplates(new Rng(s), ["neutral", "chrono", "gravitics", "refraction"], () => true)
       for (let i = 0; i < 6; i++) {
-        const m = composeMulti(new Rng(s * 7 + i), ["echo", "void"], () => true, `m${i}`)
+        const m = composeMulti(new Rng(s * 7 + i), ["chrono", "gravitics"], () => true, `m${i}`)
         if (m) tpls.push(m)
       }
       for (const d of tpls) {
@@ -259,7 +259,7 @@ describe("enablers", () => {
 })
 
 describe("revelation descriptions", () => {
-  it("every fx revelation and non-obvious relic trigger has a bilingual description", async () => {
+  it("every fx revelation and non-obvious passive trigger has a bilingual description", async () => {
     const { KEYWORDS, triggerHelp } = await import("../src/game/text")
     const { AUTO } = await import("../src/game/automata")
     for (const r of [...REVEALS, ...TROPHIES]) {
@@ -275,7 +275,7 @@ describe("revelation descriptions", () => {
         }
       }
     }
-    for (const trig of ["contagion", "disintegrate", "ghostPlayed", "charmed", "illusion", "crystalBreak", "riftUsed", "terrainMade", "reshuffle"]) {
+    for (const trig of ["contagion", "disintegrate", "temporalPlayed", "hijacked", "illusion", "crystalBreak", "riftUsed", "terrainMade", "reshuffle"]) {
       expect(triggerHelp(trig, "fr"), trig).toBeTruthy()
       expect(triggerHelp(trig, "en"), trig).toBeTruthy()
     }

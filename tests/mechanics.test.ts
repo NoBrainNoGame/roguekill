@@ -11,7 +11,7 @@ import { devourPlan, edgeCells, pickTarget, planEnemy, retarget } from "../src/g
 function setup(): RunState {
   const run = newRun(777, newMeta())
   chooseHero(run, run.heroChoices![0])
-  run.relics = []
+  run.passives = []
   run.aspects = []
   enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!
@@ -139,8 +139,8 @@ describe("mechanics", () => {
   })
 
   it("generation is deterministic per seed", () => {
-    const a = generateCard(new Rng(42), { uid: "a", aspect: "ember", rarity: "rare" })
-    const b = generateCard(new Rng(42), { uid: "a", aspect: "ember", rarity: "rare" })
+    const a = generateCard(new Rng(42), { uid: "a", aspect: "plasma", rarity: "rare" })
+    const b = generateCard(new Rng(42), { uid: "a", aspect: "plasma", rarity: "rare" })
     expect(a).toEqual(b)
     const r1 = newRun(99, newMeta())
     const r2 = newRun(99, newMeta())
@@ -172,10 +172,10 @@ describe("new effects", () => {
     expect(cs.enemies[0].hp).toBe(15)
     expect(cs.hero.hp).toBe(36)
     cs.enemies.push(enemy("e2", 4, 1))
-    playCard(cs, run, card([{ k: "decay", n: 2 }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "irradiate", n: 2 }], { kind: "self" }), null)
     expect(cs.enemies.map((e) => e.fracture)).toEqual([2, 2])
     cs.enemies[0].burn = 3
-    playCard(cs, run, card([{ k: "inferno" }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "meltdown" }]), { q: 1, r: 1 })
     expect(cs.enemies[0].burn).toBe(6)
   })
 })
@@ -209,9 +209,9 @@ describe("new lineages", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies[0].pos = { q: 3, r: 1 }
-    playCard(cs, run, card([{ k: "sow" }], { kind: "cell", range: 3, needsEmpty: true }), { q: 2, r: 1 })
-    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("seed")
-    playCard(cs, run, card([{ k: "harvest", n: 2 }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "spore" }], { kind: "cell", range: 3, needsEmpty: true }), { q: 2, r: 1 })
+    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("spore")
+    playCard(cs, run, card([{ k: "hatch", n: 2 }], { kind: "self" }), null)
     expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
     expect(cs.enemies[0].hp).toBe(14)
   })
@@ -230,22 +230,22 @@ describe("new lineages", () => {
   it("thunder, choir and moon resources", () => {
     const run = setup()
     const cs = run.combat!
-    const zap: Card = { ...card([{ k: "zap", n: 3 }], { kind: "ranged", range: 4, needsEnemy: true }), aspect: "thunder" }
+    const zap: Card = { ...card([{ k: "zap", n: 3 }], { kind: "ranged", range: 4, needsEnemy: true }), aspect: "ionics" }
     playCard(cs, run, zap, { q: 1, r: 1 })
     expect(cs.charge).toBe(1)
     playCard(cs, run, card([{ k: "discharge", n: 2 }], { kind: "ranged", range: 4, needsEnemy: true }), { q: 1, r: 1 })
     expect(cs.charge).toBe(0)
-    cs.moonOff = (((2 - cs.turn) % 4) + 4) % 4
+    cs.reactorOff = (((2 - cs.turn) % 4) + 4) % 4
     const before = cs.enemies[0].hp
-    playCard(cs, run, card([{ k: "silver", n: 3 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "salvo", n: 3 }]), { q: 1, r: 1 })
     expect(before - cs.enemies[0].hp).toBe(6)
   })
 
   it("shadow: veiled hero is targeted at the last known position", () => {
     const run = setup()
     const cs = run.combat!
-    playCard(cs, run, card([{ k: "vanish", n: 2 }], { kind: "self" }), null)
-    expect(cs.veil).toBe(1)
+    playCard(cs, run, card([{ k: "cloak", n: 2 }], { kind: "self" }), null)
+    expect(cs.cloak).toBe(1)
     expect(cs.lastSeen).toEqual({ q: 0, r: 1 })
   })
 })
@@ -254,16 +254,16 @@ describe("merged lineage effects", () => {
   it("loaded coin wins, wrath grows, prey adds damage, bulwark keeps block", () => {
     const run = setup()
     const cs = run.combat!
-    playCard(cs, run, card([{ k: "loaded" }], { kind: "self" }), null)
-    playCard(cs, run, card([{ k: "dmg", n: 3 }, { k: "coin" }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "observe" }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "dmg", n: 3 }, { k: "bifurcate" }]), { q: 1, r: 1 })
     expect(cs.enemies[0].hp).toBe(14)
-    playCard(cs, run, card([{ k: "wrath", n: 1 }]), { q: 1, r: 1 })
-    playCard(cs, run, card([{ k: "wrath", n: 1 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "escalate", n: 1 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "escalate", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].hp).toBe(14 - 1 - 4)
-    playCard(cs, run, card([{ k: "mark", n: 2 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "lockon", n: 2 }]), { q: 1, r: 1 })
     playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].hp).toBe(9 - 3)
-    playCard(cs, run, card([{ k: "bulwark" }, { k: "block", n: 5 }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "persist" }, { k: "block", n: 5 }], { kind: "self" }), null)
     cs.enemies[0].intents = [{ k: "idle" }]
     cs.hand = []
     endTurn(cs, run)
@@ -276,14 +276,14 @@ describe("merged lineage effects", () => {
     playCard(cs, run, card([{ k: "trap" }], { kind: "cell", range: 3, needsEmpty: true }), { q: 2, r: 1 })
     playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].hp).toBe(14)
-    expect(cs.enemies[0].root).toBe(1)
+    expect(cs.enemies[0].snare).toBe(1)
     const hp = cs.enemies[0].hp
     cs.enemies[0].pos = { q: 1, r: 1 }
-    playCard(cs, run, card([{ k: "runeearth", n: 1 }], { kind: "self" }), null)
-    playCard(cs, run, card([{ k: "runefire", n: 1 }]), { q: 1, r: 1 })
-    playCard(cs, run, card([{ k: "runewater", n: 1 }]), { q: 1, r: 1 })
-    playCard(cs, run, card([{ k: "runeair", n: 1 }]), { q: 1, r: 1 })
-    expect(cs.runes).toEqual([])
+    playCard(cs, run, card([{ k: "vectorearth", n: 1 }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "vectorfire", n: 1 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "vectorwater", n: 1 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "vectorair", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.vectors).toEqual([])
     expect(cs.enemies[0].hp).toBeLessThanOrEqual(hp - 3 - 5)
   })
 })
@@ -325,7 +325,7 @@ describe("zone and tank perks", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies.push(enemy("e2", 0, 2))
-    cs.perks = ["quake"]
+    cs.perks = ["tectonics"]
     playCard(cs, run, card([{ k: "dmg", n: 3 }], { kind: "nova" }), null)
     expect(cs.enemies.map((e) => e.hp)).toEqual([14, 14])
     playCard(cs, run, card([{ k: "burn", n: 1 }], { kind: "nova" }), null)
@@ -335,7 +335,7 @@ describe("zone and tank perks", () => {
   it("bastion: only half the block is lost between turns", () => {
     const run = setup()
     const cs = run.combat!
-    cs.perks = ["crystal"]
+    cs.perks = ["refraction"]
     cs.enemies[0].intents = [{ k: "idle" }]
     playCard(cs, run, card([{ k: "block", n: 9 }], { kind: "self" }), null)
     cs.hand = []
@@ -348,11 +348,11 @@ describe("pyres", () => {
   it("crossing or being pushed onto a pyre deals damage and burn", () => {
     const run = setup()
     const cs = run.combat!
-    cs.cells[key({ q: 2, r: 1 })].t = "ember"
+    cs.cells[key({ q: 2, r: 1 })].t = "plasma"
     playCard(cs, run, card([{ k: "push", n: 2 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].hp).toBe(18)
     expect(cs.enemies[0].burn).toBe(2)
-    cs.cells[key({ q: 0, r: 2 })].t = "ember"
+    cs.cells[key({ q: 0, r: 2 })].t = "plasma"
     cs.hero.pos = { q: 0, r: 1 }
     cs.freeMoves = 1
     freeMove(cs, run, { q: 0, r: 2 })
@@ -454,11 +454,11 @@ describe("cross-lineage hooks", () => {
   it("waltz spins adjacent enemies around the hero, into chasms", () => {
     const run = setup()
     const cs = run.combat!
-    playCard(cs, run, card([{ k: "waltz", n: 1 }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "centrifuge", n: 1 }], { kind: "self" }), null)
     expect(cs.enemies[0].pos).toEqual({ q: 1, r: 0 })
     expect(cs.enemies[0].hp).toBe(19)
     cs.cells[key({ q: 0, r: 0 })].t = "void"
-    playCard(cs, run, card([{ k: "waltz", n: 1 }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "centrifuge", n: 1 }], { kind: "self" }), null)
     expect(cs.enemies.length).toBe(0)
   })
 
@@ -476,12 +476,12 @@ describe("cross-lineage hooks", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies.push(enemy("e2", 2, 1))
-    cs.loaded = true
+    cs.observed = true
     playCard(cs, run, card([{ k: "ricochet", n: 3 }]), { q: 1, r: 1 })
     expect(cs.enemies.map((e) => e.hp)).toEqual([17, 17])
     cs.enemies.pop()
-    cs.loaded = true
-    playCard(cs, run, card([{ k: "dice", n: 1 }]), { q: 1, r: 1 })
+    cs.observed = true
+    playCard(cs, run, card([{ k: "impulse", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].pos).toEqual({ q: 4, r: 1 })
   })
 
@@ -500,20 +500,20 @@ describe("cross-lineage hooks", () => {
     const cs = run.combat!
     cs.turnPos = { q: 0, r: 1 }
     cs.hero.pos = { q: 3, r: 2 }
-    playCard(cs, run, card([{ k: "rewind" }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "recall" }], { kind: "self" }), null)
     expect(cs.hero.pos).toEqual({ q: 0, r: 1 })
   })
 
   it("runes mark the battlefield", () => {
     const run = setup()
     const cs = run.combat!
-    playCard(cs, run, card([{ k: "runewater", n: 1 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "vectorwater", n: 1 }]), { q: 1, r: 1 })
     expect(cs.cells[key({ q: 1, r: 1 })].t).toBe("water")
     cs.enemies = [enemy("e1", 1, 0)]
-    playCard(cs, run, card([{ k: "runefire", n: 1 }]), { q: 1, r: 0 })
-    expect(cs.cells[key({ q: 1, r: 0 })].t).toBe("ember")
-    playCard(cs, run, card([{ k: "runeearth", n: 1 }], { kind: "self" }), null)
-    expect(cs.enemies[0].root).toBe(1)
+    playCard(cs, run, card([{ k: "vectorfire", n: 1 }]), { q: 1, r: 0 })
+    expect(cs.cells[key({ q: 1, r: 0 })].t).toBe("plasma")
+    playCard(cs, run, card([{ k: "vectorearth", n: 1 }], { kind: "self" }), null)
+    expect(cs.enemies[0].snare).toBe(1)
   })
 
   it("arc extends the overcharge reach", () => {
@@ -573,14 +573,14 @@ describe("summons, breach and multi-lineage cards", () => {
 })
 
 describe("reward odds", () => {
-  it("40% own, 30% neutral, 20% other, 10% dual lineage, for cards and relics", async () => {
+  it("40% own, 30% neutral, 20% other, 10% dual lineage, for cards and passives", async () => {
     const rng = new Rng(9)
     const counts = { neutral: 0, own: 0, other: 0, multi: 0 }
     for (let i = 0; i < 4000; i++) {
-      const p = pickAspectForReward(rng, ["ember"], [], ["ember", "void", "tide", "sap"])
+      const p = pickAspectForReward(rng, ["plasma"], [], ["plasma", "gravitics", "hydraulics", "biotech"])
       if (p.aspects) counts.multi++
       else if (p.aspect === "neutral") counts.neutral++
-      else if (p.aspect === "ember") counts.own++
+      else if (p.aspect === "plasma") counts.own++
       else counts.other++
     }
     const near = (n: number, p: number) => expect(Math.abs(n / 4000 - p)).toBeLessThan(0.03)
@@ -588,12 +588,12 @@ describe("reward odds", () => {
     near(counts.neutral, 0.3)
     near(counts.other, 0.2)
     near(counts.multi, 0.1)
-    const { generateRelicFor, relicLineages } = await import("../src/gen/items")
-    for (const want of [[], ["ember"], ["void"], ["ember", "void"]] as const) {
+    const { generatePassiveFor: generatePassiveFor, passiveLineages: passiveLineages } = await import("../src/gen/items")
+    for (const want of [[], ["plasma"], ["gravitics"], ["plasma", "gravitics"]] as const) {
       let hit = 0
       for (let i = 0; i < 40; i++) {
-        const r = generateRelicFor(new Rng(i), [...want], { uid: "r", families: [] })
-        const got = relicLineages(r)
+        const r = generatePassiveFor(new Rng(i), [...want], { uid: "r", families: [] })
+        const got = passiveLineages(r)
         if (got.length === want.length && want.every((a) => got.includes(a))) hit++
       }
       expect(hit).toBeGreaterThan(30)
@@ -603,10 +603,10 @@ describe("reward odds", () => {
   it("multi-lineage cards carry the effects of every lineage", () => {
     let made = 0
     for (let s = 0; s < 30; s++) {
-      const c = generateCard(new Rng(s), { aspect: "ember", aspects: ["ember", "void"], rarity: "rare", uid: "m" + s })
+      const c = generateCard(new Rng(s), { aspect: "plasma", aspects: ["plasma", "gravitics"], rarity: "rare", uid: "m" + s })
       if (!c.aspects) continue
       made++
-      expect(c.aspects).toEqual(["ember", "void"])
+      expect(c.aspects).toEqual(["plasma", "gravitics"])
       expect(c.effects.length).toBeGreaterThanOrEqual(2)
     }
     expect(made).toBeGreaterThan(20)
@@ -713,10 +713,10 @@ describe("synergy dimension", () => {
   it("steam douses pyres and veils the hero; cauterize bursts burn + bleed", () => {
     const run = setup()
     const cs = run.combat!
-    cs.cells[key({ q: 2, r: 1 })].t = "ember"
+    cs.cells[key({ q: 2, r: 1 })].t = "plasma"
     playCard(cs, run, card([{ k: "flood" }], { kind: "cell", range: 3, radius: 1 }), { q: 2, r: 1 })
     expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
-    expect(cs.veil).toBe(1)
+    expect(cs.cloak).toBe(1)
     cs.enemies[0].hp = 20
     cs.enemies[0].bleed = 2
     playCard(cs, run, card([{ k: "burn", n: 3 }]), { q: 1, r: 1 })
@@ -732,13 +732,13 @@ describe("synergy dimension", () => {
     expect(cs.enemies[0].corrode).toBe(99)
     expect(cs.enemies[0].fracture).toBe(3)
     cs.cells[key({ q: 1, r: 1 })].t = "water"
-    playCard(cs, run, card([{ k: "root" }]), { q: 1, r: 1 })
-    expect(cs.enemies[0].root).toBe(2)
+    playCard(cs, run, card([{ k: "snare" }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].snare).toBe(2)
     cs.cells[key({ q: 3, r: 1 })].t = "trap"
     cs.cells[key({ q: 4, r: 1 })].t = "bomb"
     cs.cells[key({ q: 1, r: 1 })].t = "floor"
     cs.enemies[0].pos = { q: 2, r: 1 }
-    cs.enemies[0].root = 0
+    cs.enemies[0].snare = 0
     playCard(cs, run, card([{ k: "push", n: 1 }], { kind: "line", range: 3, needsEnemy: true }), { q: 2, r: 1 })
     expect(cs.cells[key({ q: 4, r: 1 })].t).toBe("floor")
   })
@@ -759,14 +759,14 @@ describe("synergy dimension", () => {
     const run = setup()
     const cs = run.combat!
     const of = (a: Card["aspect"]) => ({ ...card([{ k: "block", n: 1 }], { kind: "self" }), aspect: a })
-    playCard(cs, run, of("ember"), null)
-    playCard(cs, run, of("tide"), null)
-    playCard(cs, run, of("sap"), null)
+    playCard(cs, run, of("plasma"), null)
+    playCard(cs, run, of("hydraulics"), null)
+    playCard(cs, run, of("biotech"), null)
     expect(cs.harmony).toBe(true)
-    playCard(cs, run, of("sap"), null)
-    playCard(cs, run, of("sap"), null)
+    playCard(cs, run, of("biotech"), null)
+    playCard(cs, run, of("biotech"), null)
     expect(cs.devotion).toBe(true)
-    cs.perks = ["void", "blood"]
+    cs.perks = ["gravitics", "hemotech"]
     playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].bleed).toBe(1)
     expect(cs.enemies[0].pos).toEqual({ q: 3, r: 1 })
@@ -784,7 +784,7 @@ describe("tempo lineage", () => {
     playCard(cs, run, card([{ k: "crescendo" }], { kind: "self" }), null)
     expect(cs.moveCount).toBe(2)
     const moves = cs.freeMoves
-    playCard(cs, run, card([{ k: "syncopate" }], { kind: "self" }), null)
+    playCard(cs, run, card([{ k: "dephase" }], { kind: "self" }), null)
     expect(cs.moveCount).toBe(0)
     expect(cs.hero.block).toBe(6)
     expect(cs.freeMoves).toBe(moves + 1)
@@ -793,7 +793,7 @@ describe("tempo lineage", () => {
   it("cadence perk: bigger gauge and energy when it fills", () => {
     const run = setup()
     const cs = run.combat!
-    cs.perks = ["choir"]
+    cs.perks = ["frequency"]
     cs.moveCount = 3
     const energy = cs.energy
     playCard(cs, run, card([{ k: "crescendo" }], { kind: "self" }), null)
@@ -971,17 +971,17 @@ describe("new puzzle bosses", () => {
 
   it("tyrant taxes the most played lineage; collector steals and returns", () => {
     const { run, cs } = boss("tyrant")
-    cs.tyrant = "ember"
-    const c = { ...card([{ k: "dmg", n: 1 }]), aspect: "ember" as const, cost: 1 }
+    cs.tyrant = "plasma"
+    const c = { ...card([{ k: "dmg", n: 1 }]), aspect: "plasma" as const, cost: 1 }
     expect(cardCost(cs, run, c)).toBe(2)
     const run2 = newRun(11, newMeta())
     chooseHero(run2, run2.heroChoices![0])
     for (const b of run2.bestiary) b.boss.mech = "collector"
-    run2.relics.push({ ...run2.relics[0], uid: "stolen-me" })
-    const before = run2.relics.length
+    run2.passives.push({ ...run2.passives[0], uid: "stolen-me" })
+    const before = run2.passives.length
     run2.combat = createCombat(run2, "boss", 5)
-    expect(run2.relics.length).toBe(before - 1)
-    expect(run2.combat.stolen?.relic).toBeDefined()
+    expect(run2.passives.length).toBe(before - 1)
+    expect(run2.combat.stolen?.passive).toBeDefined()
   })
 
   it("lighthouse beams bounce on crystals; runekeeper glyphs absorb a hit", () => {

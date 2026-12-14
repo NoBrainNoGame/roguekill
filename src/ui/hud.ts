@@ -11,34 +11,34 @@ import { G, W, persist } from "../engine/services"
 import { newMeta, recordRun } from "../game/meta"
 import { computeMods } from "../game/mods"
 import { STEPS_PER_ACT } from "../game/run"
-import { aspectName, mutationText, relicHelp, relicText } from "../game/text"
+import { aspectName, mutationText, passiveHelp, passiveText } from "../game/text"
 import type { Card, RunState } from "../game/types"
 import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
-import { mutationTexture, potionTexture, relicTex } from "../gfx/sprites"
+import { mutationTexture, potionTexture, passiveTex } from "../gfx/sprites"
 import { showVessel } from "./vessel"
 import { showCodex } from "./codex"
 import { showScales } from "./scales"
 import { box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, closeInspector, glyph, hpBar, inspect, inspectAspect, inspectCard, type InspectLine, sprite, tip, txt } from "./kit"
 
-export function inspectRelic(r: RunState["relics"][number]): void {
+export function inspectPassive(r: RunState["passives"][number]): void {
   const lang = getLang()
-  const lines: InspectLine[] = [{ text: relicText(r, lang) }]
-  const help = relicHelp(r)
+  const lines: InspectLine[] = [{ text: passiveText(r, lang) }]
+  const help = passiveHelp(r)
   if (help.length) lines.push({ text: "", chips: help.map((h) => tip(h[lang])) })
   lines.push({ text: t(r.rarity), color: 0xa9a59b, size: 15 })
   const as = r.aspects?.length ? r.aspects : r.aspect ? [r.aspect] : []
   if (as.length) lines.push({ text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: as.map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) })
-  inspect(r.name[lang], lines, { icon: relicTex(r), iconScale: 3 })
+  inspect(r.name[lang], lines, { icon: passiveTex(r), iconScale: 3 })
 }
 
-export function relicStrip(run: RunState, maxW: number, onRelic?: () => void): Container {
+export function passiveStrip(run: RunState, maxW: number, onPassive?: () => void): Container {
   const c = new Container()
   let x = 0
   let y = 0
-  for (const r of run.relics) {
-    const s = sprite(relicTex(r), 2, 0, 0)
+  for (const r of run.passives) {
+    const s = sprite(passiveTex(r), 2, 0, 0)
     s.position.set(x, y)
-    press(s, { tap: () => inspectRelic(r), long: () => inspectRelic(r) })
+    press(s, { tap: () => inspectPassive(r), long: () => inspectPassive(r) })
     c.addChild(s)
     x += 26
     if (x > maxW - 24) {
@@ -58,7 +58,7 @@ export function relicStrip(run: RunState, maxW: number, onRelic?: () => void): C
       y += 26
     }
   }
-  void onRelic
+  void onPassive
   return c
 }
 

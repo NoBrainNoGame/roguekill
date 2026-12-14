@@ -1,5 +1,6 @@
 import { foldEnergy } from "../gen/cards"
 import { type MetaState, migrateMeta, newMeta, newMetaSeed } from "../game/meta"
+import { renameIds } from "./migrate"
 import type { Lang, RunState } from "../game/types"
 
 export interface Settings {
@@ -140,7 +141,7 @@ function fixCoin(c: { effects?: { k: string; n?: number }[] }): void {
   if (!fx.some((e) => e.k === "dmg")) fx.splice(i, 0, { k: "dmg", n })
 }
 
-export function migrateHolder(h: { aspects: string[]; deck: object[]; relics: object[] }): void {
+function legacyHolder(h: { aspects: string[]; deck: object[]; relics?: object[]; passives?: object[] }): void {
   h.aspects = [...new Set(h.aspects.map(fixAspect))]
   for (const c of h.deck) {
     fixAspects(c as { aspect?: string })
@@ -150,7 +151,7 @@ export function migrateHolder(h: { aspects: string[]; deck: object[]; relics: ob
     const cc = c as { cost?: number; effects?: { k: string; n?: number }[] }
     if (typeof cc.cost === "number" && cc.effects) foldEnergy(cc as { cost: number; effects: { k: string; n?: number }[] })
   }
-  for (const r of h.relics) {
+  for (const r of h.passives ?? h.relics ?? []) {
     fixAspects(r as { aspect?: string })
     const x = r as { trigger?: string; every?: number; effect?: { k: string; n?: number; auto?: string } }
     if (x.effect?.k === "summonAuto") {
@@ -175,11 +176,11 @@ function fixTplSpecs(fx: Record<string, unknown>[]): void {
   }
 }
 
-export function migrateDeep(o: unknown, seen = new Set<object>()): void {
+function legacyDeep(o: unknown, seen = new Set<object>()): void {
   if (!o || typeof o !== "object" || seen.has(o)) return
   seen.add(o)
   if (Array.isArray(o)) {
-    for (const x of o) migrateDeep(x, seen)
+    for (const x of o) legacyDeep(x, seen)
     return
   }
   const rec = o as Record<string, unknown>
@@ -193,7 +194,17 @@ export function migrateDeep(o: unknown, seen = new Set<object>()): void {
     fixTplSpecs(rec.fx as Record<string, unknown>[])
     if (rec.id === "fortune") rec.id = "flip"
   }
-  for (const v of Object.values(rec)) migrateDeep(v, seen)
+  for (const v of Object.values(rec)) legacyDeep(v, seen)
+}
+
+export function migrateHolder(h: { aspects: string[]; deck: object[]; passives?: object[] }): void {
+  legacyHolder(h)
+  renameIds(h)
+}
+
+export function migrateDeep(o: unknown): void {
+  legacyDeep(o)
+  renameIds(o)
 }
 
 export async function loadRun(): Promise<RunState | null> {
@@ -207,7 +218,7 @@ export async function loadRun(): Promise<RunState | null> {
     }
   }
   if (r) {
-    migrateHolder(r as unknown as Parameters<typeof migrateHolder>[0])
+    legacyHolder(r as unknown as Parameters<typeof legacyHolder>[0])
     migrateDeep(r)
   }
   return r
@@ -228,10 +239,10 @@ export const loadMeta = (): MetaState => {
   const raw = read<MetaState>(K_META)
   const m = { ...newMeta(), ...(raw ?? {}) }
   if (!m.seed) m.seed = newMetaSeed()
-  m.unlocked = m.unlocked.map((u) => (u === "hero:fourth" ? "hero:triple" : u === "fx:fortune" ? "fx:flip" : u))
+  m.unlocked = m.unlocked.map((u) => (u === "hero:fourth" ? "hero:triple" : u === "fx:fortune" ? "fx:flip" : u)).filter((u) => u !== "aspect:rift")
+  for (const p of m.pantheon ?? []) legacyHolder(p as unknown as Parameters<typeof legacyHolder>[0])
+  migrateDeep(m)
   migrateMeta(m)
-  for (const p of m.pantheon ?? []) migrateHolder(p as unknown as Parameters<typeof migrateHolder>[0])
-  m.unlocked = m.unlocked.filter((u) => u !== "aspect:rift")
   if (raw && !raw.seed) write(K_META, m)
   return m
 }

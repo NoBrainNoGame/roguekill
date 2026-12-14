@@ -38,8 +38,8 @@ vec4 tap(vec2 px){ return texture(uTexture, px * uInputSize.zw); }
 float A(vec2 px){ return tap(px).a; }
 void main(){
   float burn = uA.x, chill = uA.y, bleed = uA.z, corrode = uA.w;
-  float fracture = uB.x, stun = uB.y, root = uB.z, mark = uB.w;
-  float charm = uC.x, S = uC.y, t = uC.z, keep = uC.w;
+  float fracture = uB.x, stun = uB.y, snare = uB.z, lockon = uB.w;
+  float hijack = uC.x, S = uC.y, t = uC.z, keep = uC.w;
   vec2 px = vTextureCoord * uInputSize.xy;
   vec2 art = floor(vPx / S);
   float ly = vLocal.y;
@@ -117,36 +117,36 @@ void main(){
       glowA = max(glowA, star);
     }
   }
-  if (root > 0.0) {
+  if (snare > 0.0) {
     float low = 0.35 + 0.65 * smoothstep(0.3, 0.7, ly);
     float vine = step(0.5, fract((art.x + art.y * 0.7) * 0.25 + sin(art.y * 0.6) * 0.2));
-    col = mix(col, mix(vec3(0.3, 0.18, 0.08), vec3(0.2, 0.6, 0.15), vine) * (0.45 + 0.5 * L), low * 0.9 * root);
+    col = mix(col, mix(vec3(0.3, 0.18, 0.08), vec3(0.2, 0.6, 0.15), vine) * (0.45 + 0.5 * L), low * 0.9 * snare);
     float under = A(p + vec2(0.0, 2.0 * S)) + A(p + vec2(S, 3.0 * S));
-    float creep = min(max(under - a, 0.0), 1.0) * step(0.55, ly) * step(0.4, hash(vec2(art.x, 9.0))) * root;
+    float creep = min(max(under - a, 0.0), 1.0) * step(0.55, ly) * step(0.4, hash(vec2(art.x, 9.0))) * snare;
     glowCol += vec3(0.25, 0.65, 0.2) * creep;
     glowA = max(glowA, creep);
   }
   float ring = 0.0;
-  if (mark + charm > 0.0) {
+  if (lockon + hijack > 0.0) {
     for (int i = 0; i < 8; i++) {
       float ang = float(i) * 0.7854;
       ring = max(ring, A(p + vec2(cos(ang), sin(ang)) * 1.5 * S));
     }
     ring = max(ring - a, 0.0);
   }
-  if (mark > 0.0) {
+  if (lockon > 0.0) {
     float pulse = 0.6 + 0.4 * sin(t * 6.0);
-    glowCol += vec3(1.0, 0.15, 0.15) * ring * pulse * mark;
-    glowA = max(glowA, ring * pulse * mark);
+    glowCol += vec3(1.0, 0.15, 0.15) * ring * pulse * lockon;
+    glowA = max(glowA, ring * pulse * lockon);
   }
-  if (charm > 0.0) {
+  if (hijack > 0.0) {
     vec3 pink = vec3(1.0, 0.45, 0.8);
-    col = mix(col, pink * (0.45 + 0.8 * L), 0.45 * charm);
+    col = mix(col, pink * (0.45 + 0.8 * L), 0.45 * hijack);
     float pulse = 0.5 + 0.5 * sin(t * 3.0);
-    glowCol += pink * ring * pulse * 0.8 * charm;
-    glowA = max(glowA, ring * pulse * 0.6 * charm);
+    glowCol += pink * ring * pulse * 0.8 * hijack;
+    glowA = max(glowA, ring * pulse * 0.6 * hijack);
     float heart = step(0.994, hash(art + vec2(0.0, floor(t * 4.0)))) * a;
-    col = mix(col, vec3(1.0, 0.8, 0.95), heart * charm);
+    col = mix(col, vec3(1.0, 0.8, 0.95), heart * hijack);
   }
   float shock = uD.x;
   if (shock > 0.0) {
@@ -170,7 +170,7 @@ void main(){
   finalColor = vec4(col * a + glowCol * (1.0 - a), outA);
 }`
 
-export type StatusWeights = { shock: number; burn: number; chill: number; bleed: number; corrode: number; fracture: number; stun: number; root: number; mark: number; charm: number }
+export type StatusWeights = { shock: number; burn: number; chill: number; bleed: number; corrode: number; fracture: number; stun: number; snare: number; lockon: number; hijack: number }
 
 export function statusFilter(scale: number): Filter | null {
   try {
@@ -203,9 +203,9 @@ export function setStatus(f: Filter, w: StatusWeights, scale: number, now: numbe
   a[3] = w.corrode
   b[0] = w.fracture
   b[1] = w.stun
-  b[2] = w.root
-  b[3] = w.mark
-  c[0] = w.charm
+  b[2] = w.snare
+  b[3] = w.lockon
+  c[0] = w.hijack
   c[1] = scale
   c[2] = (now / 1000) % 1000
   ;(u.uD as Float32Array)[0] = w.shock

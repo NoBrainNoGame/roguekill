@@ -30,7 +30,7 @@ export interface Parent {
 }
 
 export function pantheonParent(e: PantheonEntry): Parent {
-  return { name: e.name, sprite: e.sprite, aspects: [...e.aspects], maxHp: e.maxHp, passive: e.relics[0] ?? null, deck: e.deck, consumable: null }
+  return { name: e.name, sprite: e.sprite, aspects: [...e.aspects], maxHp: e.maxHp, passive: e.passives[0] ?? null, deck: e.deck, consumable: null }
 }
 
 export interface BreedOpts {

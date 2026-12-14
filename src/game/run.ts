@@ -5,16 +5,16 @@ import { composeTemplates, generateCard, RARITY_ORDER, lineageAspects, pickAspec
 import { generateBestiary } from "../gen/enemies"
 import { generateEvent, pickEventTpl } from "../gen/events"
 import { generateHero } from "../gen/heroes"
-import { generateConsumable, generateMutation, generateRelicFor } from "../gen/items"
+import { generateConsumable, generateMutation, generatePassiveFor } from "../gen/items"
 import { BALANCE } from "./balance"
-import { cardSupported, relicSupported } from "./synergy"
+import { cardSupported, passiveSupported } from "./synergy"
 import { fxUnlocked } from "./unlocks"
 import { createCombat } from "./combat"
 import { aspectName, cardArchetype, cardText } from "./text"
-import { cardLabel, enemyNames, journal, killerName, logCard, logRelic, logRemove, logReplace, logUpgrade } from "./journal"
+import { cardLabel, enemyNames, journal, killerName, logCard, logPassive, logRemove, logReplace, logUpgrade } from "./journal"
 import { chosenLineages, type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, countBanes, nextUid, purgeAllBanes, purgeBane } from "./mods"
-import type { ArcadeKind, Aspect, Card, Mutation, Door, Legacy, DoorType, HeroDef, Loc, QuickConfig, Relic, RewardState, RunState, ShopItem } from "./types"
+import type { ArcadeKind, Aspect, Card, Mutation, Door, Legacy, DoorType, HeroDef, Loc, QuickConfig, Passive, RewardState, RunState, ShopItem } from "./types"
 
 export const STEPS_PER_ACT = 6
 import { greedPrice, MAX_DECK } from "./balance"
@@ -38,7 +38,7 @@ export function newRun(seed: number, meta: MetaState, legacy?: Legacy): RunState
     maxHp: 1,
     hp: 1,
     deck: [],
-    relics: [],
+    passives: [],
     consumables: [],
     mutations: [],
     gold: 0,
@@ -93,7 +93,7 @@ export function chooseHero(run: RunState, hero: HeroDef): void {
   run.maxHp = hero.maxHp
   run.hp = hero.maxHp
   run.deck = hero.deck
-  run.relics = [hero.passive]
+  run.passives = [hero.passive]
   run.consumables = hero.consumable ? [hero.consumable] : []
   delete run.heroChoices
   run.screen = "doors"
@@ -171,7 +171,7 @@ export function enterDoor(run: RunState, index: number): void {
       break
     case "event":
     case "rift":
-      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys, lucky: run.aspects.includes("chance"), greedy: isGreedy(run), banes: countBanes(run) }, d.type === "rift", d.event)
+      run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys, lucky: run.aspects.includes("quantum"), greedy: isGreedy(run), banes: countBanes(run) }, d.type === "rift", d.event)
       run.screen = "event"
       if (d.type === "event" && d.event && !(run.knownEvents ??= []).includes(d.event)) run.knownEvents.push(d.event)
       {
@@ -181,8 +181,8 @@ export function enterDoor(run: RunState, index: number): void {
       break
     case "treasure":
       {
-        const relic = newRelic(run, rng, rng.chance(0.3) ? "rare" : "common")
-        run.reward = { cards: [], relics: [relic], gold: rng.int(15, 30) + computeMods(run).goldBonus, chest: true, chestTier: relic.rarity === "common" ? 0 : 1 }
+        const passive = newPassive(run, rng, rng.chance(0.3) ? "rare" : "common")
+        run.reward = { cards: [], passives: [passive], gold: rng.int(15, 30) + computeMods(run).goldBonus, chest: true, chestTier: passive.rarity === "common" ? 0 : 1 }
       }
       run.screen = "treasure"
       journal(run, "gold", "info", (l) => (l === "fr" ? "Découvre un trésor." : "Discovers a treasure."))
@@ -190,26 +190,26 @@ export function enterDoor(run: RunState, index: number): void {
   }
 }
 
-function newRelic(run: RunState, rng: Rng, rarity?: Relic["rarity"]): Relic {
+function newPassive(run: RunState, rng: Rng, rarity?: Passive["rarity"]): Passive {
   const unlockedAs = unlockedAspects(run.unlocked)
   const lineage = lineageAspects(rng, rollLineage(rng, run.aspects, unlockedAs), run.aspects, run.archetypes, unlockedAs)
-  return generateRelicFor(rng, lineage, { uid: nextUid(run, "r"), rarity, families: unlockedFamilies(run.unlocked), unlocked: run.unlocked, ok: (r) => !run.relics.some((x) => x.name.en === r.name.en) && relicSupported(r, run.deck) })
+  return generatePassiveFor(rng, lineage, { uid: nextUid(run, "r"), rarity, families: unlockedFamilies(run.unlocked), unlocked: run.unlocked, ok: (r) => !run.passives.some((x) => x.name.en === r.name.en) && passiveSupported(r, run.deck) })
 }
 
 export function ensureChestRarity(run: RunState, reward: RewardState, rng: Rng): void {
   const tier = reward.chestTier ?? 0
   if (tier < 1) return
   const need = RARITY_ORDER[tier]
-  if ([...reward.cards, ...reward.relics].some((x) => RARITY_ORDER.indexOf(x.rarity) >= tier)) return
+  if ([...reward.cards, ...reward.passives].some((x) => RARITY_ORDER.indexOf(x.rarity) >= tier)) return
   const card = reward.cards.length ? rewardCards(run, rng.fork("chest-card"), 1, true, need)[0] : undefined
   if (card) {
     reward.cards[0] = card
     return
   }
-  let relic = newRelic(run, rng.fork("chest-relic"), need)
-  for (let i = 0; i < 8 && relic.rarity !== need; i++) relic = newRelic(run, rng.fork(`chest-relic${i}`), need)
-  if (reward.relics.length) reward.relics[reward.relics.length - 1] = relic
-  else reward.relics = [relic]
+  let passive = newPassive(run, rng.fork("chest-passive"), need)
+  for (let i = 0; i < 8 && passive.rarity !== need; i++) passive = newPassive(run, rng.fork(`chest-passive${i}`), need)
+  if (reward.passives.length) reward.passives[reward.passives.length - 1] = passive
+  else reward.passives = [passive]
 }
 
 export function rewardCards(run: RunState, rng: Rng, count: number, elite = false, forced?: Card["rarity"]): Card[] {
@@ -244,7 +244,7 @@ export function winCombat(run: RunState): void {
   }
   const rng = new Rng(seedFrom(run.seed, "reward", run.act, run.step))
   const mods = computeMods(run)
-  const reward: RewardState = { cards: [], relics: [], gold: 0 }
+  const reward: RewardState = { cards: [], passives: [], gold: 0 }
   if (cs.kind === "normal") {
     reward.gold = rng.int(9, 14) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3)
@@ -252,14 +252,14 @@ export function winCombat(run: RunState): void {
     run.stats.elitesKilled = (run.stats.elitesKilled ?? 0) + 1
     reward.gold = rng.int(24, 32) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3, true)
-    reward.relics = [newRelic(run, rng, rng.chance(0.4) ? "rare" : "common")]
+    reward.passives = [newPassive(run, rng, rng.chance(0.4) ? "rare" : "common")]
   } else {
     run.stats.bossesKilled += 1
     const mech = Object.values(cs.species).find((s) => s.tier === "boss" && s.mech)?.mech
     if (mech) (run.stats.bossMechs ??= []).push(mech)
     reward.gold = rng.int(50, 60) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3, true, "rare")
-    reward.relics = [newRelic(run, rng.fork("b1"), "epic"), newRelic(run, rng.fork("b2"), "rare")]
+    reward.passives = [newPassive(run, rng.fork("b1"), "epic"), newPassive(run, rng.fork("b2"), "rare")]
     const healAmt = Math.round(run.maxHp * BALANCE.bossHeal)
     run.hp = Math.min(run.maxHp, run.hp + healAmt)
   }
@@ -267,7 +267,7 @@ export function winCombat(run: RunState): void {
   const loot = { res: { ...(cs.loot ?? {}) }, keys: [] as KeyId[] }
   if (cs.stolen) {
     if (cs.turn <= 6) {
-      if (cs.stolen.relic) run.relics.push(cs.stolen.relic)
+      if (cs.stolen.passive) run.passives.push(cs.stolen.passive)
       if (cs.stolen.key) loot.keys.push(cs.stolen.key)
       journal(run, "trophy", "good", (l) => (l === "fr" ? "Le Collectionneur rend ce qu'il avait volé." : "The Collector returns what it stole."))
     } else journal(run, "skull", "bad", (l) => (l === "fr" ? "Le Collectionneur emporte son butin dans la mort." : "The Collector takes its loot to the grave."))
@@ -327,28 +327,28 @@ export function addCardOrReplace(run: RunState, card: Card, then: RunState["scre
   run.pick = { purpose: "replace", then, payload: card, shopIndex }
 }
 
-export function takeRewardRelic(run: RunState, uid: string): void {
+export function takeRewardPassive(run: RunState, uid: string): void {
   const r = run.reward
   if (!r) return
-  const relic = r.relics.find((x) => x.uid === uid)
-  if (!relic) return
-  if (r.relicsAll) {
-    if (run.relics.some((x) => x.uid === uid)) return
-    gainRelic(run, relic)
-    logRelic(run, relic)
-    if (r.relics.every((x) => run.relics.some((y) => y.uid === x.uid))) r.relicTaken = true
+  const passive = r.passives.find((x) => x.uid === uid)
+  if (!passive) return
+  if (r.passivesAll) {
+    if (run.passives.some((x) => x.uid === uid)) return
+    gainPassive(run, passive)
+    logPassive(run, passive)
+    if (r.passives.every((x) => run.passives.some((y) => y.uid === x.uid))) r.passiveTaken = true
     return
   }
-  if (r.relicTaken) return
-  r.relicTaken = true
-  gainRelic(run, relic)
-  logRelic(run, relic)
+  if (r.passiveTaken) return
+  r.passiveTaken = true
+  gainPassive(run, passive)
+  logPassive(run, passive)
 }
 
-export function rewardRelicTaken(run: RunState, uid: string): boolean {
+export function rewardPassiveTaken(run: RunState, uid: string): boolean {
   const r = run.reward
   if (!r) return false
-  return r.relicsAll ? run.relics.some((x) => x.uid === uid) : !!r.relicTaken
+  return r.passivesAll ? run.passives.some((x) => x.uid === uid) : !!r.passiveTaken
 }
 
 export function takeRewardMutation(run: RunState, uid: string): boolean {
@@ -358,8 +358,8 @@ export function takeRewardMutation(run: RunState, uid: string): boolean {
   return true
 }
 
-export function gainRelic(run: RunState, relic: Relic): void {
-  run.relics.push(relic)
+export function gainPassive(run: RunState, passive: Passive): void {
+  run.passives.push(passive)
 }
 
 export function takeRewardConsumable(run: RunState): boolean {
@@ -386,8 +386,8 @@ export function freeRewardsLeft(run: RunState): number {
   if (!r) return 0
   let n = 0
   if (r.gold > 0 && !r.goldTaken) n++
-  if (r.relics.length === 1 && !r.relicTaken) n++
-  if (r.relicsAll) n += r.relics.filter((x) => !rewardRelicTaken(run, x.uid)).length
+  if (r.passives.length === 1 && !r.passiveTaken) n++
+  if (r.passivesAll) n += r.passives.filter((x) => !rewardPassiveTaken(run, x.uid)).length
   n += (r.mutations ?? []).filter((m) => !run.mutations.some((x) => x.uid === m.uid)).length
   if (r.consumable && !r.consumableTaken && run.consumables.length < MAX_CONSUMABLES) n++
   return n
@@ -398,12 +398,12 @@ export function takeAllFree(run: RunState): number {
   if (!r) return 0
   let n = 0
   if (takeGold(run)) n++
-  if (r.relics.length === 1 && !r.relicTaken) {
-    takeRewardRelic(run, r.relics[0].uid)
+  if (r.passives.length === 1 && !r.passiveTaken) {
+    takeRewardPassive(run, r.passives[0].uid)
     n++
   }
-  if (r.relicsAll) for (const x of r.relics) if (!rewardRelicTaken(run, x.uid)) {
-    takeRewardRelic(run, x.uid)
+  if (r.passivesAll) for (const x of r.passives) if (!rewardPassiveTaken(run, x.uid)) {
+    takeRewardPassive(run, x.uid)
     n++
   }
   for (const m of r.mutations ?? []) if (takeRewardMutation(run, m.uid)) n++
@@ -489,16 +489,16 @@ export function applyPick(run: RunState, uid: string | null): void {
   if (then === "rest") advance(run)
 }
 
-export const isGreedy = (run: { aspects: string[] }) => run.aspects.includes("hunger")
+export const isGreedy = (run: { aspects: string[] }) => run.aspects.includes("predation")
 
 export function generateShop(run: RunState, rng: Rng): ShopItem[] {
   const items: ShopItem[] = []
   const g = (n: number) => greedPrice(isGreedy(run), n)
   const priceCard = (c: Card) => g(({ common: 36, rare: 64, epic: 96, legendary: 140, cosmic: 200 }[c.rarity]) + rng.int(-4, 6))
   for (const c of rewardCards(run, rng, 4)) items.push({ kind: "card", price: priceCard(c), card: c })
-  const relicRarity = rng.chance(0.3) ? "rare" : "common"
-  const relic = newRelic(run, rng, relicRarity)
-  items.push({ kind: "relic", price: g((relicRarity === "rare" ? 165 : 125) + rng.int(-10, 10)), relic })
+  const passiveRarity = rng.chance(0.3) ? "rare" : "common"
+  const passive = newPassive(run, rng, passiveRarity)
+  items.push({ kind: "passive", price: g((passiveRarity === "rare" ? 165 : 125) + rng.int(-10, 10)), passive: passive })
   for (let i = 0; i < 2; i++) items.push({ kind: "consumable", price: g(28 + rng.int(0, 10)), consumable: generateConsumable(rng, nextUid(run, "k")) })
   items.push({ kind: "remove", price: g(65 + run.act * 5) })
   return items
@@ -515,9 +515,9 @@ export function buyShopItem(run: RunState, index: number): boolean {
     if (run.deck.length < MAX_DECK) logCard(run, it.card, "shop", it.price)
     addCardOrReplace(run, it.card, "shop", index)
   }
-  if (it.kind === "relic" && it.relic) {
-    gainRelic(run, it.relic)
-    logRelic(run, it.relic, it.price)
+  if (it.kind === "passive" && it.passive) {
+    gainPassive(run, it.passive)
+    logPassive(run, it.passive, it.price)
   }
   if (it.kind === "consumable" && it.consumable) {
     run.consumables.push(it.consumable)
@@ -597,7 +597,7 @@ export function sellItem(run: RunState, kind: SellKind, id: string): number {
 }
 
 export function luckOdds(run: { aspects: string[] }, p: number, favorable: boolean): number {
-  if (!run.aspects.includes("chance")) return p
+  if (!run.aspects.includes("quantum")) return p
   return favorable ? Math.min(0.95, p + 0.2) : Math.max(0, p - 0.2)
 }
 
@@ -614,13 +614,13 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "altar:card": {
       run.hp -= 7
       const c = rewardCards(run, rng, 3, true, "rare")
-      run.reward = { cards: c, relics: [], gold: 0 }
+      run.reward = { cards: c, passives: [], gold: 0 }
       out = res("Le monolithe boit ton sang.", "The monolith drinks your blood.")
       break
     }
-    case "altar:relic":
+    case "altar:passive":
       run.hp -= 14
-      run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+      run.reward = { cards: [], passives: [newPassive(run, rng, "rare")], gold: 0 }
       out = res("Tu te sens plus léger. Bien trop léger.", "You feel lighter. Far too light.")
       break
     case "pool:drink":
@@ -664,7 +664,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       run.gold -= greedPrice(isGreedy(run), 40)
       const k = generateConsumable(rng, nextUid(run, "k"))
       const c = rewardCards(run, rng, 1)
-      run.reward = { cards: c, relics: [], gold: 0, consumable: k }
+      run.reward = { cards: c, passives: [], gold: 0, consumable: k }
       out = res("Le contrebandier sourit avec trop de dents.", "The smuggler smiles with too many teeth.")
       break
     }
@@ -706,13 +706,13 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "dice:blood":
       run.hp -= 8
       if (good(0.4)) {
-        run.reward = { cards: [], relics: [newRelic(run, rng)], gold: 0 }
+        run.reward = { cards: [], passives: [newPassive(run, rng)], gold: 0 }
         out = res("Gagné. Il te paie avec quelque chose de vivant.", "You win. He pays with something alive.")
       } else out = res("Perdu. Il lèche le dé. (-8 PV)", "Lost. He licks the die. (-8 HP)")
       break
     case "chest:force":
       if (good(0.6)) {
-        run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+        run.reward = { cards: [], passives: [newPassive(run, rng, "rare")], gold: 0 }
         out = res("Le couvercle cède.", "The lid gives way.")
       } else {
         run.hp -= 10
@@ -721,7 +721,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "chest:listen":
       if (good(0.7)) {
-        run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
+        run.reward = { cards: [], passives: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
         out = res("Une voix te dit où chercher.", "A voice tells you where to look.")
       } else {
         addCorruption(run, 3)
@@ -771,7 +771,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "nest:crack":
       if (good(0.65)) {
-        run.reward = { cards: [], relics: [], gold: 20, consumable: generateConsumable(rng, nextUid(run, "k")) }
+        run.reward = { cards: [], passives: [], gold: 20, consumable: generateConsumable(rng, nextUid(run, "k")) }
         out = res("L'œuf contenait des trésors.", "The egg held treasures.")
       } else {
         run.hp -= 9
@@ -790,7 +790,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "pilgrim:help":
       run.hp -= 6
       if (good(0.7)) {
-        run.reward = { cards: rewardCards(run, rng, 3, true, "rare"), relics: [], gold: 0 }
+        run.reward = { cards: rewardCards(run, rng, 3, true, "rare"), passives: [], gold: 0 }
         out = res("Il te salue et ouvre son paquetage.", "He salutes you and opens his pack.")
       } else out = res("Il succombe quand même. (-6 PV)", "He dies anyway. (-6 HP)")
       break
@@ -804,7 +804,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "rift:enter":
       if (good(0.5)) {
-        run.reward = { cards: [], relics: [newRelic(run, rng, "epic")], gold: 0 }
+        run.reward = { cards: [], passives: [newPassive(run, rng, "epic")], gold: 0 }
         out = res("Tu reviens avec quelque chose.", "You come back with something.")
       } else {
         run.hp -= 12
@@ -813,7 +813,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "rift:reach": {
       addCorruption(run, 6)
-      run.reward = { cards: rewardCards(run, rng, 2, true, "epic"), relics: [], gold: 0 }
+      run.reward = { cards: rewardCards(run, rng, 2, true, "epic"), passives: [], gold: 0 }
       out = res("Ton bras revient. Pas tout à fait le même.", "Your arm comes back. Not quite the same.")
       break
     }
@@ -838,13 +838,13 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     }
     case "altar:seal":
       takeKey(run, "seal")
-      run.reward = { cards: [], relics: [newRelic(run, rng, "epic")], gold: 0 }
+      run.reward = { cards: [], passives: [newPassive(run, rng, "epic")], gold: 0 }
       out = res("L'entité reconnaît l'insigne et s'incline.", "The entity recognizes the insignia and bows.")
       break
     case "pool:fill":
       takeKey(run, "vial")
       run.hp = Math.min(run.maxHp, run.hp + 10)
-      run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng.fork("a"), nextUid(run, "k")) }
+      run.reward = { cards: [], passives: [], gold: 0, consumable: generateConsumable(rng.fork("a"), nextUid(run, "k")) }
       if (run.consumables.length < MAX_CONSUMABLES) run.consumables.push(generateConsumable(rng.fork("b"), nextUid(run, "k")))
       out = res("La capsule se remplit d'étoiles. (+10 PV)", "The capsule fills with stars. (+10 HP)")
       break
@@ -867,27 +867,27 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "merchant:trade":
       takeKey(run, "heart")
       run.gold += 90
-      run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
+      run.reward = { cards: [], passives: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
       out = res("Ses yeux brillent. Marché conclu. (+90 éclats)", "Its eyes gleam. Deal. (+90 shards)")
       break
     case "mirror:light":
     case "pilgrim:kin":
-      run.reward = { cards: rewardCards(run, rng, 3, true, "epic"), relics: [], gold: 0 }
+      run.reward = { cards: rewardCards(run, rng, 3, true, "epic"), passives: [], gold: 0 }
       out = choiceId === "light" ? res("La lumière révèle ce que le reflet cachait.", "The light reveals what the reflection hid.") : res("Il te prend pour l'un des siens et ouvre son paquetage.", "He takes you for one of his own and opens his pack.")
       break
     case "statue:mask":
       run.hp = Math.min(run.maxHp, run.hp + 6)
-      run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+      run.reward = { cards: [], passives: [newPassive(run, rng, "rare")], gold: 0 }
       out = res("Le clone te reconnaît et te tend une offrande. (+6 PV)", "The clone recognizes you and holds out an offering. (+6 HP)")
       break
     case "dice:loaded":
       run.gold += 80
-      run.reward = { cards: [], relics: [newRelic(run, rng)], gold: 0 }
+      run.reward = { cards: [], passives: [newPassive(run, rng)], gold: 0 }
       out = res("Six. Évidemment. (+80 éclats)", "Six. Obviously. (+80 shards)")
       break
     case "chest:unlock":
       takeKey(run, "key")
-      run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
+      run.reward = { cards: [], passives: [newPassive(run, rng, "rare")], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
       out = res("La carte bipe. Le conteneur se déverrouille.", "The card beeps. The container unlocks.")
       break
     case "forge:seal": {
@@ -911,12 +911,12 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "nest:yolk":
       takeKey(run, "vial")
-      run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng.fork("a"), nextUid(run, "k")) }
+      run.reward = { cards: [], passives: [], gold: 0, consumable: generateConsumable(rng.fork("a"), nextUid(run, "k")) }
       if (run.consumables.length < MAX_CONSUMABLES) run.consumables.push(generateConsumable(rng.fork("b"), nextUid(run, "k")))
       out = res("Le vitellus luit dans la capsule.", "The yolk glows in the capsule.")
       break
     case "rift:compass":
-      run.reward = { cards: [], relics: [newRelic(run, rng, "epic")], gold: 0 }
+      run.reward = { cards: [], passives: [newPassive(run, rng, "epic")], gold: 0 }
       out = res("Les coordonnées ne tremblent pas. Tu ressors indemne, les mains pleines.", "The coordinates never waver. You come out unharmed, hands full.")
       break
     case "wreck:strip":
@@ -934,7 +934,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "wreck:core":
       addRes(run, "scrap", 6)
-      run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+      run.reward = { cards: [], passives: [newPassive(run, rng, "rare")], gold: 0 }
       out = res("Le laser trouve la jointure. Le noyau bat encore. (+6 Ferraille)", "The laser finds the seam. The core still beats. (+6 Scrap)")
       break
     case "ossuary:dig":
@@ -960,7 +960,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "comet:ride":
       if (good(0.5)) {
-        run.reward = { cards: rewardCards(run, rng, 3, true, "epic"), relics: [], gold: 0 }
+        run.reward = { cards: rewardCards(run, rng, 3, true, "epic"), passives: [], gold: 0 }
         out = res("Tu vois l'autre bout de l'univers, puis tu retombes.", "You see the far end of the universe, then you fall back.")
       } else {
         run.hp -= 10
@@ -978,7 +978,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       out = res("Les cristaux hurlent un peu, puis te réchauffent. (+12 PV, +3 Scorie)", "The crystals scream a little, then warm you. (+12 HP, +3 Slag)")
       break
     case "library:lamp":
-      run.reward = { cards: rewardCards(run, rng, 3, true, "rare"), relics: [], gold: 0 }
+      run.reward = { cards: rewardCards(run, rng, 3, true, "rare"), passives: [], gold: 0 }
       run.pick = { purpose: "upgrade", then: "event" }
       out = res("Sous la lumière, les données cessent de mentir.", "Under the light, the data stops lying.")
       break
@@ -1033,7 +1033,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       break
     case "clock:gear":
       if (good(0.45)) {
-        run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+        run.reward = { cards: [], passives: [newPassive(run, rng, "rare")], gold: 0 }
         out = res("Le rouage à tachyons vient. Le balancier ne bouge pas.", "The tachyon gear comes loose. The pendulum does not move.")
       } else {
         run.hp -= 8
@@ -1041,11 +1041,11 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       }
       break
     case "clock:die":
-      run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
+      run.reward = { cards: [], passives: [newPassive(run, rng, "rare")], gold: 0 }
       out = res("Le dé annonce l'heure exacte. L'horloge, beau joueur, te paie.", "The die calls the exact hour. The clock, a good sport, pays you.")
       break
     case "garden:pick":
-      run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
+      run.reward = { cards: [], passives: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
       if (bad(0.35)) {
         run.hp -= 5
         out = res("La tige est un éclat de cristal. (-5 PV)", "The stem is a shard of crystal. (-5 HP)")
@@ -1173,27 +1173,27 @@ export function finishArcade(run: RunState, score: number, max: number, livesLos
     banes.push(mu)
   }
   const gb = computeMods(run).goldBonus
-  const reward: RewardState = { cards: [], relics: [], gold: 0, chest: true, chestTier: tier }
+  const reward: RewardState = { cards: [], passives: [], gold: 0, chest: true, chestTier: tier }
   if (tier === 0) reward.gold = rng.int(10, 20) + gb
   else if (tier === 1) {
     reward.gold = rng.int(15, 25) + gb
-    reward.relics = [newRelic(run, rng, "common")]
+    reward.passives = [newPassive(run, rng, "common")]
   } else if (tier === 2) {
     reward.gold = rng.int(20, 30) + gb
-    reward.relics = [newRelic(run, rng, "rare")]
+    reward.passives = [newPassive(run, rng, "rare")]
     reward.consumable = generateConsumable(rng, nextUid(run, "k"))
   } else if (tier === 3) {
     reward.gold = rng.int(25, 35) + gb
-    reward.relics = [newRelic(run, rng, "epic")]
+    reward.passives = [newPassive(run, rng, "epic")]
     reward.cards = rewardCards(run, rng, 3, true)
   } else {
     reward.gold = rng.int(35, 50) + gb
-    const r1 = newRelic(run, rng, "rare")
-    run.relics.push(r1)
-    const r2 = newRelic(run, rng, "epic")
-    run.relics.pop()
-    reward.relics = [r1, r2]
-    reward.relicsAll = true
+    const r1 = newPassive(run, rng, "rare")
+    run.passives.push(r1)
+    const r2 = newPassive(run, rng, "epic")
+    run.passives.pop()
+    reward.passives = [r1, r2]
+    reward.passivesAll = true
     reward.cards = rewardCards(run, rng.fork("cosmic"), 3, true, "legendary")
     reward.mutations = [generateMutation(rng, nextUid(run, "m"), false, true), generateMutation(rng, nextUid(run, "m"), false, true)]
   }
@@ -1271,8 +1271,8 @@ export function createQuickRun(meta: MetaState, cfg: QuickConfig): RunState {
     }
   }
 
-  // Add act-appropriate relics (filtered for deck synergy)
-  const relicRarities: Relic["rarity"][] =
+  // Add act-appropriate passives (filtered for deck synergy)
+  const passiveRarities: Passive["rarity"][] =
     act === 1
       ? isBoss || rng.chance(0.5)
         ? ["common"]
@@ -1282,9 +1282,9 @@ export function createQuickRun(meta: MetaState, cfg: QuickConfig): RunState {
         : isBoss
           ? ["common", "rare", "rare", "epic"]
           : ["common", "rare", "epic"]
-  for (const rar of relicRarities) {
-    const r = newRelic(run, rng.fork(`qr${run.relics.length}`), rar)
-    run.relics.push(r)
+  for (const rar of passiveRarities) {
+    const r = newPassive(run, rng.fork(`qr${run.passives.length}`), rar)
+    run.passives.push(r)
   }
 
   // Add act-appropriate consumables

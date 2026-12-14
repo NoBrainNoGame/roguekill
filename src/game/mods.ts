@@ -33,8 +33,8 @@ const ZERO: Mods = {
 
 export function computeMods(run: RunState): Mods {
   const m: Mods = { ...ZERO }
-  if (run.aspects.includes("forge")) m.automatonPower += 1
-  for (const r of run.relics) if (r.trigger === "passive" && r.effect.k === "stat") m[r.effect.stat] += r.effect.n
+  if (run.aspects.includes("robotics")) m.automatonPower += 1
+  for (const r of run.passives) if (r.trigger === "always" && r.effect.k === "stat") m[r.effect.stat] += r.effect.n
   for (const mu of run.mutations) {
     for (const s of [mu.boon, mu.bane]) {
       if (s && s.stat !== "maxHp" && s.stat !== "corruption") m[s.stat] += s.n

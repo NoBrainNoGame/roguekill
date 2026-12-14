@@ -10,7 +10,7 @@ import { generateBestiary } from "../src/gen/enemies"
 function setup(): RunState {
   const run = newRun(55, newMeta())
   chooseHero(run, run.heroChoices![0])
-  run.relics = []
+  run.passives = []
   run.aspects = []
   enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!
@@ -68,7 +68,7 @@ describe("new enemy archetypes", () => {
     const cs = run.combat!
     cs.enemies = [enemy("p", 5, 2, [{ k: "firebomb", cell: { q: 0, r: 2 }, dmg: 1, burn: 3 }])]
     endTurn(cs, run)
-    expect(cs.cells[key({ q: 1, r: 2 })].t).toBe("ember")
+    expect(cs.cells[key({ q: 1, r: 2 })].t).toBe("plasma")
     expect(cs.hero.burn).toBeGreaterThan(0)
   })
 
@@ -99,16 +99,16 @@ describe("new enemy archetypes", () => {
 })
 
 import { buildEncounter, createCombat } from "../src/game/combat"
-import type { Relic } from "../src/game/types"
+import type { Passive } from "../src/game/types"
 
-describe("relic threat", () => {
-  it("more relics means tougher enemies and extra elite traits", () => {
+describe("passive threat", () => {
+  it("more passives means tougher enemies and extra elite traits", () => {
     const base = newRun(77, newMeta())
     chooseHero(base, base.heroChoices![0])
-    const rel = (i: number) => ({ uid: "r" + i, name: { fr: "", en: "" }, trigger: "kill", effect: { k: "heal", n: 1 }, rarity: "common", icon: 1, family: "core" }) as Relic
+    const rel = (i: number) => ({ uid: "r" + i, name: { fr: "", en: "" }, trigger: "kill", effect: { k: "heal", n: 1 }, rarity: "common", icon: 1, family: "core" }) as Passive
     const a = createCombat(base, "normal", 123)
     const rich = JSON.parse(JSON.stringify(base)) as RunState
-    for (let i = 0; i < 6; i++) rich.relics.push(rel(i))
+    for (let i = 0; i < 6; i++) rich.passives.push(rel(i))
     const b = createCombat(rich, "normal", 123)
     expect(b.enemies[0].maxHp).toBe(Math.round(a.enemies[0].maxHp * 1.36))
     const eliteA = buildEncounter(base, "elite", new Rng(5))[0]

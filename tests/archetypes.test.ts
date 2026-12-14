@@ -8,7 +8,7 @@ import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
 function setup(): RunState {
   const run = newRun(777, newMeta())
   chooseHero(run, run.heroChoices![0])
-  run.relics = []
+  run.passives = []
   run.aspects = []
   enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!
@@ -42,7 +42,7 @@ const card = (effects: Card["effects"], target: Card["target"] = { kind: "adjace
   icon: 1,
 })
 
-describe("ember", () => {
+describe("plasma", () => {
   it("contagion passes half the burn to adjacent enemies at end of turn, without stacking", () => {
     const run = setup()
     const cs = run.combat!
@@ -62,7 +62,7 @@ describe("ember", () => {
   it("pushing an enemy onto a pyre ignites it", () => {
     const run = setup()
     const cs = run.combat!
-    cs.cells[key({ q: 2, r: 1 })].t = "ember"
+    cs.cells[key({ q: 2, r: 1 })].t = "plasma"
     playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].burn).toBe(2)
   })
@@ -72,7 +72,7 @@ describe("ember", () => {
     const cs = run.combat!
     cs.enemies.push(enemy("e2", 3, 1))
     cs.enemies[0].burn = 3
-    playCard(cs, run, card([{ k: "stoke", n: 2 }], { kind: "self" }, "skill"), null)
+    playCard(cs, run, card([{ k: "overheat", n: 2 }], { kind: "self" }, "skill"), null)
     expect(cs.enemies.map((e) => e.burn)).toEqual([5, 0])
     playCard(cs, run, card([{ k: "combust", n: 2 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].burn).toBe(0)
@@ -80,7 +80,7 @@ describe("ember", () => {
   })
 })
 
-describe("entropy", () => {
+describe("fission", () => {
   it("a fractured enemy disintegrates and can chain", () => {
     const run = setup()
     const cs = run.combat!
@@ -122,7 +122,7 @@ describe("rift", () => {
   })
 })
 
-describe("echo", () => {
+describe("chrono", () => {
   it("replica adds a free spectral copy that vanishes after use or at end of turn", () => {
     const run = setup()
     const cs = run.combat!
@@ -130,47 +130,47 @@ describe("echo", () => {
     playCard(cs, run, c, { q: 1, r: 1 })
     expect(cs.hand).toHaveLength(1)
     const g = cs.hand[0]
-    expect(g.ghost && g.cost === 0 && !g.effects.some((e) => e.k === "echo")).toBe(true)
+    expect(g.temporal && g.cost === 0 && !g.effects.some((e) => e.k === "echo")).toBe(true)
     playCard(cs, run, g, { q: 1, r: 1 })
     expect(cs.enemies[0].hp).toBe(12)
-    expect(cs.discard.filter((x) => x.ghost)).toHaveLength(0)
+    expect(cs.discard.filter((x) => x.temporal)).toHaveLength(0)
     expect(cs.hand).toHaveLength(0)
     playCard(cs, run, { ...card([{ k: "block", n: 3 }], { kind: "self" }, "skill") }, null)
     playCard(cs, run, card([{ k: "replay" }], { kind: "self" }, "skill"), null)
     expect(cs.hand.map((h) => h.effects[0].k)).toEqual(["block"])
     endTurn(cs, run)
-    expect([...cs.discard, ...cs.draw, ...cs.hand].some((x) => x.ghost)).toBe(false)
+    expect([...cs.discard, ...cs.draw, ...cs.hand].some((x) => x.temporal)).toBe(false)
   })
 })
 
-describe("eye", () => {
+describe("psionics", () => {
   it("thrall turns an enemy against the nearest enemy, immediately", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies.push(enemy("e2", 2, 1))
     cs.enemies[0].intents = [{ k: "strike", dir: 3, dmg: 5 }]
-    playCard(cs, run, card([{ k: "charm", n: 1 }], { kind: "ranged", range: 3, needsEnemy: true }, "skill"), { q: 1, r: 1 })
-    expect(cs.enemies[0].charm).toBe(1)
+    playCard(cs, run, card([{ k: "hijack", n: 1 }], { kind: "ranged", range: 3, needsEnemy: true }, "skill"), { q: 1, r: 1 })
+    expect(cs.enemies[0].hijack).toBe(1)
     expect(cs.enemies[0].intents[0]).toMatchObject({ k: "strike", dir: 0 })
     const heroHp = cs.hero.hp
     cs.enemies[1].intents = [{ k: "idle" }]
     endTurn(cs, run)
     expect(cs.hero.hp).toBe(heroHp)
     expect(cs.enemies.find((e) => e.id === "e2")!.hp).toBeLessThan(20)
-    expect(cs.enemies.find((e) => e.id === "e1")!.charm).toBe(0)
+    expect(cs.enemies.find((e) => e.id === "e1")!.hijack).toBe(0)
   })
 })
 
-describe("hunger", () => {
+describe("predation", () => {
   it("execute kills through block and feast grows every attack", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies[0].hp = 6
     cs.enemies[0].block = 10
     cs.enemies.push(enemy("e2", 0, 2))
-    playCard(cs, run, card([{ k: "execute", n: 6 }, { k: "feast" }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "execute", n: 6 }, { k: "absorb" }]), { q: 1, r: 1 })
     expect(cs.enemies.map((e) => e.id)).toEqual(["e2"])
-    expect(cs.feast).toBe(1)
+    expect(cs.absorb).toBe(1)
     playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 0, r: 2 })
     expect(cs.enemies[0].hp).toBe(14)
   })
@@ -180,15 +180,15 @@ describe("spectral exhaust", () => {
   it("spectral cards count as exhausted when played and when they fade", () => {
     const run = setup()
     const cs = run.combat!
-    run.relics = [{ uid: "rx", name: { fr: "", en: "" }, trigger: "exhaust", effect: { k: "block", n: 1 }, rarity: "common", icon: 1, family: "core" } as never]
+    run.passives = [{ uid: "rx", name: { fr: "", en: "" }, trigger: "exhaust", effect: { k: "block", n: 1 }, rarity: "common", icon: 1, family: "core" } as never]
     playCard(cs, run, card([{ k: "block", n: 2 }, { k: "echo" }], { kind: "self" }, "skill"), null)
     playCard(cs, run, card([{ k: "block", n: 2 }, { k: "echo" }], { kind: "self" }, "skill"), null)
     const before = cs.hero.block
     playCard(cs, run, cs.hand[0], null)
     expect(cs.hero.block).toBe(before + 2 + 1)
-    expect(cs.hand.filter((h) => h.ghost)).toHaveLength(1)
+    expect(cs.hand.filter((h) => h.temporal)).toHaveLength(1)
     const ev = endTurn(cs, run)
-    expect(ev.filter((e) => e.t === "relic")).toHaveLength(1)
+    expect(ev.filter((e) => e.t === "passive")).toHaveLength(1)
   })
 })
 
@@ -205,7 +205,7 @@ describe("area cards need an enemy", () => {
     const ok = validTargets(cs, zone)
     expect(ok.length).toBeGreaterThan(0)
     expect(ok.every((h) => Math.max(Math.abs(h.q - 4), Math.abs(h.r - 1), Math.abs(h.q + h.r - 5)) <= 1)).toBe(true)
-    const firewall = card([{ k: "ember" }, { k: "burn", n: 2 }], { kind: "arc" })
+    const firewall = card([{ k: "plasma" }, { k: "burn", n: 2 }], { kind: "arc" })
     expect(validTargets(cs, firewall).length).toBeGreaterThan(0)
   })
 
@@ -257,13 +257,13 @@ describe("crystal hp", () => {
 })
 
 describe("move effect", () => {
-  it("cards and relics grant extra free moves", () => {
+  it("cards and passives grant extra free moves", () => {
     const run = setup()
     const cs = run.combat!
     const before = cs.freeMoves
     playCard(cs, run, card([{ k: "move", n: 2 }], { kind: "self" }, "move"), null)
     expect(cs.freeMoves).toBe(before + 2)
-    run.relics = [{ uid: "rm", name: { fr: "", en: "" }, trigger: "kill", effect: { k: "moves", n: 1 }, rarity: "common", icon: 1, family: "core" } as never]
+    run.passives = [{ uid: "rm", name: { fr: "", en: "" }, trigger: "kill", effect: { k: "moves", n: 1 }, rarity: "common", icon: 1, family: "core" } as never]
     cs.enemies[0].hp = 1
     playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
     expect(cs.freeMoves).toBe(before + 3)
@@ -274,7 +274,7 @@ describe("aspect perks", () => {
   it("each lineage perk pushes its own synergy", () => {
     const run = setup()
     const cs = run.combat!
-    cs.perks = ["ember", "hunger", "entropy", "void"]
+    cs.perks = ["plasma", "predation", "fission", "gravitics"]
     cs.enemies[0].hp = 30
     cs.enemies[0].maxHp = 30
     playCard(cs, run, card([{ k: "fracture", n: 2 }]), { q: 1, r: 1 })
@@ -291,13 +291,13 @@ describe("aspect perks", () => {
     cs.enemies[0].pos = { q: 1, r: 1 }
     cs.hero.pos = { q: 0, r: 1 }
     playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
-    expect(cs.feast).toBe(1)
+    expect(cs.absorb).toBe(1)
   })
 
   it("crystal heroes grow their crystals and ember heroes ignore burn", () => {
     const run = setup()
     const cs = run.combat!
-    cs.perks = ["crystal", "ember"]
+    cs.perks = ["refraction", "plasma"]
     Object.assign(cs.cells[key({ q: 3, r: 2 })], { t: "crystal", hp: 6 })
     cs.enemies[0].intents = [{ k: "curse", dmg: 0, status: "burn", n: 3 }]
     endTurn(cs, run)

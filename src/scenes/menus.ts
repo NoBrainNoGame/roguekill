@@ -16,13 +16,13 @@ import { chosenLineages, maxLineages, recordRun, UNLOCKS, unlockedAspects, unloc
 import { breedHero, DEFAULT_GENES, defaultGenes, type Gene, GENE_SOURCES, GENES, type GeneSrc, type Parent, pantheonParent } from "../game/genesis"
 import { nextUid } from "../game/mods"
 import { accentHue, chooseHero, newRun, rerollHero, rollHero } from "../game/run"
-import { ASPECT_PERK, aspectName, cardText, relicText } from "../game/text"
+import { ASPECT_PERK, aspectName, cardText, passiveText } from "../game/text"
 import { computeMods } from "../game/mods"
 import { ALL_ASPECTS, type Aspect, type Card, type HeroDef, type Legacy, type Loc } from "../game/types"
 import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/palette"
-import { glyphTexture, heroTexture, potionTex, relicTex, speciesTexture } from "../gfx/sprites"
-import { abandonRun, inspectRelic, showDeck, showMenu } from "../ui/hud"
+import { glyphTexture, heroTexture, potionTex, passiveTex, speciesTexture } from "../gfx/sprites"
+import { abandonRun, inspectPassive, showDeck, showMenu } from "../ui/hud"
 import { enterQuickBattle, showQuickBattle } from "../ui/quick"
 import { aspectChip, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
@@ -43,7 +43,7 @@ function starfield(root: Container, n = 50): void {
 }
 
 const DRIFT_BEH = ["brute", "archer", "mortar", "charger", "hexer", "summoner", "guardian", "kamikaze", "harpooner", "shover", "leech", "blinker", "pyro", "healer", "siege"]
-const DRIFT_TR = ["shielded", "veiled", "flying", "mirage", "thorns", "heavy", "swift", "explosive", "regen", "splitting", "berserk", "pyrophore"]
+const DRIFT_TR = ["shielded", "jammed", "flying", "mirage", "thorns", "heavy", "swift", "explosive", "regen", "splitting", "berserk", "pyrophore"]
 
 interface Shot {
   g: Graphics
@@ -1073,7 +1073,7 @@ export class HeroSelectScene extends Scene {
     const passiveH = Math.max(
       44,
       ...[hero, ...this.fakes].map((h) => {
-        const probe = txt(relicText(h.passive, lang), { size: 15, wrap: pWrap, lineHeight: 13 })
+        const probe = txt(passiveText(h.passive, lang), { size: 15, wrap: pWrap, lineHeight: 13 })
         const hh = 17 + probe.height + 5
         probe.destroy()
         return hh
@@ -1082,21 +1082,21 @@ export class HeroSelectScene extends Scene {
     const passiveRow = (h: HeroDef, dim: boolean) => {
       const row = new Container()
       row.addChild(box(colW, passiveH, { border: dim ? SHADOW : PAPER }))
-      const ic = sprite(relicTex(h.passive), 2, 0.5, 0.5)
+      const ic = sprite(passiveTex(h.passive), 2, 0.5, 0.5)
       ic.position.set(18, passiveH / 2)
       if (dim) ic.alpha = 0.4
       row.addChild(ic)
       const head2 = txt(t("passive"), { size: 13, color: dim ? SHADOW : palette.accent })
       head2.position.set(34, 3)
       row.addChild(head2)
-      const tt = txt(relicText(h.passive, lang), { size: 15, wrap: pWrap, lineHeight: 13, color: dim ? 0x77746c : PAPER })
+      const tt = txt(passiveText(h.passive, lang), { size: 15, wrap: pWrap, lineHeight: 13, color: dim ? 0x77746c : PAPER })
       tt.position.set(34, 17)
       row.addChild(tt)
       return row
     }
     const passiveY = statY + 22
     const passiveSlot = slot(colX, passiveY, 1300, (c) => c.addChild(passiveRow(pick(), true)), (c) => c.addChild(passiveRow(hero, false)))
-    press(passiveSlot, { long: () => inspectRelic(hero.passive), tap: () => (this.spinning ? this.skip() : inspectRelic(hero.passive)) })
+    press(passiveSlot, { long: () => inspectPassive(hero.passive), tap: () => (this.spinning ? this.skip() : inspectPassive(hero.passive)) })
     y = Math.max(y + frameS, passiveY + passiveH) + 6 + gap
 
     const consLabel = (h: HeroDef) => (h.consumable ? `${h.consumable.name[lang]} — ${cardText(h.consumable.card, lang)}` : "")
@@ -1427,9 +1427,9 @@ export class HeroSelectScene extends Scene {
           cy2 += ch.height + 3
         }
       } else if (g === "passive") {
-        const pt = txt(p.passive ? relicText(p.passive, lang) : "—", { size: 12, color: on ? PAPER : 0xd8d4c8, wrap: inner, lineHeight: 12 })
+        const pt = txt(p.passive ? passiveText(p.passive, lang) : "—", { size: 12, color: on ? PAPER : 0xd8d4c8, wrap: inner, lineHeight: 12 })
         add(pt, 6, Math.max(4, cellH / 2 - pt.height / 2))
-        if (p.passive) inspectIt = () => inspectRelic(p.passive!)
+        if (p.passive) inspectIt = () => inspectPassive(p.passive!)
       } else if (g === "deck") {
         const counts = new Map<string, number>()
         for (const c of p.deck) {
@@ -1501,12 +1501,12 @@ export class HeroSelectScene extends Scene {
     ch.position.set(86, hp.y + hp.height + 4)
     this.root.addChild(ch)
     const py = Math.max(y + 84, ch.y + 26)
-    const pt = txt(`${t("passive")} — ${relicText(child.passive, lang)}`, { size: 14, wrap: W - 40, lineHeight: 13 })
+    const pt = txt(`${t("passive")} — ${passiveText(child.passive, lang)}`, { size: 14, wrap: W - 40, lineHeight: 13 })
     pt.position.set(20, py)
     this.root.addChild(pt)
     const ph = new Container()
     ph.hitArea = new Rectangle(10, py, W - 20, pt.height)
-    press(ph, { tap: () => inspectRelic(child.passive), long: () => inspectRelic(child.passive) })
+    press(ph, { tap: () => inspectPassive(child.passive), long: () => inspectPassive(child.passive) })
     this.root.addChild(ph)
     if (child.consumable) {
       const ct = txt(`${child.consumable.name[lang]} — ${cardText(child.consumable.card, lang)}`, { size: 14, wrap: W - 40, color: 0xa9a59b })

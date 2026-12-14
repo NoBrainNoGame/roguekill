@@ -45,7 +45,7 @@ describe("arcade mini-games", () => {
     expect(run.reward?.chest).toBe(true)
   })
 
-  it("a perfect score gives a cosmic chest with relics and boon-only mutations", () => {
+  it("a perfect score gives a cosmic chest with passives and boon-only mutations", () => {
     const run = setup()
     resolveEvent(run, "play")
     const res = finishArcade(run, 18, 18, 0)
@@ -53,9 +53,9 @@ describe("arcade mini-games", () => {
     expect(res.banes).toHaveLength(0)
     const r = run.reward!
     expect(r.chestTier).toBe(4)
-    expect(r.relicsAll).toBe(true)
-    expect(r.relics.length).toBe(2)
-    expect(r.relics[0].name.en).not.toBe(r.relics[1].name.en)
+    expect(r.passivesAll).toBe(true)
+    expect(r.passives.length).toBe(2)
+    expect(r.passives[0].name.en).not.toBe(r.passives[1].name.en)
     expect(r.mutations?.length).toBe(2)
     expect(r.mutations!.every((m) => m.boon && !m.bane)).toBe(true)
   })

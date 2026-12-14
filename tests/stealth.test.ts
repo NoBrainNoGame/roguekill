@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { dist, key } from "../src/engine/hex"
-import { createCombat, endTurn, isVeiled, playCard } from "../src/game/combat"
+import { createCombat, endTurn, isJammed, playCard } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Trait, Behavior, Unit } from "../src/game/types"
@@ -12,7 +12,7 @@ void createCombat
 function setup(behaviors: Behavior[], traits: Trait[], at: number, extra: Partial<Species> = {}): RunState {
   const run = newRun(777, newMeta())
   chooseHero(run, run.heroChoices![0])
-  run.relics = []
+  run.passives = []
   run.aspects = []
   enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!
@@ -88,7 +88,7 @@ describe("new enemies", () => {
     endTurn(cs, run)
     expect(u.ghost).toEqual({ q: 6, r: 1 })
     expect(u.pos).not.toEqual({ q: 6, r: 1 })
-    expect(isVeiled(cs, u)).toBe(true)
+    expect(isJammed(cs, u)).toBe(true)
     const hp = u.hp
     playCard(cs, run, card([{ k: "dmg", n: 3 }], { kind: "cell", range: 9, radius: 0 }), { q: 6, r: 1 })
     expect(u.hp).toBe(hp)

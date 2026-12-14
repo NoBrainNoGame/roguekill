@@ -248,7 +248,7 @@ export function creatureSprite(o: CreatureSpec): Pix {
     for (let x = mid - half; x <= mid + half; x++) if ((x - mid) % 2 === 0) p.set(x, bot + 2, MK)
     for (let x = mid - half + 1; x <= mid + half - 1; x++) if ((x - mid) % 2 !== 0) p.set(x, bot + 3, MD)
   }
-  if (traits.has("veiled")) for (const [x, y] of bodyPix()) if ((x + y) % 2 === 0) p.set(x, y, MD)
+  if (traits.has("jammed")) for (const [x, y] of bodyPix()) if ((x + y) % 2 === 0) p.set(x, y, MD)
   if (traits.has("mirage")) for (const [x, y] of bodyPix()) if (!p.get(x - 2, y)) p.set(x - 2, y, MD)
   if (traits.has("explosive")) for (let i = 0; i < 4; i++) {
     const [x, y] = rng.pick(bodyPix())
@@ -485,7 +485,7 @@ const NOUN_OBJ: [RegExp, string][] = [
 
 const PAYLOAD_OBJ: Record<string, string> = {
   block: "shield", draw: "chip", nextDraw: "beacon", energy: "cell", storeEnergy: "cell", dmgAdjacent: "mine", dmgRandom: "drone",
-  burnRandom: "torch", burnAll: "reactor", fractureRandom: "drill", fractureAll: "drill", heal: "medkit", thorns: "mine", feast: "xeno",
+  burnRandom: "torch", burnAll: "reactor", fractureRandom: "drill", fractureAll: "drill", heal: "medkit", thorns: "mine", absorb: "xeno",
   empower: "gauntlet", moves: "boot", gold: "card", afflict: "injector", stat: "insignia",
 }
 
@@ -500,7 +500,7 @@ const TRIGGER_BADGE: Record<string, string[]> = {
   aspectPlayed: [".+.", "+.+", ".+."],
 }
 
-export function relicObjectPix(seed: number, noun: string | undefined, trigger: string, effect: string): Pix {
+export function passiveObjectPix(seed: number, noun: string | undefined, trigger: string, effect: string): Pix {
   const rng = new Rng(seed)
   const key = (noun && NOUN_OBJ.find(([re]) => re.test(noun))?.[1]) || PAYLOAD_OBJ[effect] || "insignia"
   const g = OBJ[key]

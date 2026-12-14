@@ -1,10 +1,10 @@
 import { Rng } from "../engine/rng"
 import { BALANCE } from "../game/balance"
-import { cardSupported, relicSupported } from "../game/synergy"
-import type { Aspect, Card, HeroDef, Legacy, Rarity, Relic } from "../game/types"
+import { cardSupported, passiveSupported } from "../game/synergy"
+import type { Aspect, Card, HeroDef, Legacy, Rarity, Passive } from "../game/types"
 import { fxUnlocked } from "../game/unlocks"
 import { composeTemplates, generateCard, type FxDef, type FxSpec, type TplDesc } from "./cards"
-import { generateConsumable, generateRelic } from "./items"
+import { generateConsumable, generatePassive } from "./items"
 import { heroName } from "./lexicon"
 
 type Role = "atk" | "def" | "free"
@@ -14,7 +14,7 @@ const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legen
 const STARTER_RARITIES: Rarity[] = ["common", "rare", "rare", "rare", "epic"]
 const STARTER_ROLES: Role[] = ["atk", "atk", "def", "def", "free"]
 const ATK_KEYS = new Set(["dmg", "blockdmg"])
-const DEF_KEYS = new Set(["block", "spikes", "heal", "mend", "moonward", "bulwark", "vanish"])
+const DEF_KEYS = new Set(["block", "spikes", "heal", "nanoheal", "coldshield", "persist", "cloak"])
 
 const specKey = (x: FxSpec) => ("fixed" in x ? x.fixed.k : x.s)
 const tplFits = (d: TplDesc, role: Role) => role === "free" || d.fx.some((x) => (role === "atk" ? ATK_KEYS : DEF_KEYS).has(specKey(x)))
@@ -84,9 +84,9 @@ export function starterDeck(rng: Rng, aspects: Aspect[], uid: () => string, o: S
   return [basic("strike"), ...byRole("atk"), basic("guard"), ...byRole("def"), ...byRole("free"), basic("step")]
 }
 
-export function heroPassive(rng: Rng, aspects: Aspect[], families: string[], deck: Card[], uid: string, rare: boolean, unlocked?: string[]): Relic {
-  let passive = generateRelic(rng.fork("passive"), { uid, aspects, families, rarity: rare ? "rare" : "common", unlocked })
-  for (let i = 0; i < 12 && !relicSupported(passive, deck); i++) passive = generateRelic(rng.fork("passive" + i), { uid, aspects, families, rarity: rare ? "rare" : "common", unlocked })
+export function heroPassive(rng: Rng, aspects: Aspect[], families: string[], deck: Card[], uid: string, rare: boolean, unlocked?: string[]): Passive {
+  let passive = generatePassive(rng.fork("passive"), { uid, aspects, families, rarity: rare ? "rare" : "common", unlocked })
+  for (let i = 0; i < 12 && !passiveSupported(passive, deck); i++) passive = generatePassive(rng.fork("passive" + i), { uid, aspects, families, rarity: rare ? "rare" : "common", unlocked })
   return passive
 }
 

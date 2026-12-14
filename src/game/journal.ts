@@ -1,6 +1,6 @@
 import { cardAspects } from "./types"
-import { aspectName, cardDiff, cardText, relicText } from "./text"
-import type { Card, CombatState, Lang, Loc, Relic, RunState } from "./types"
+import { aspectName, cardDiff, cardText, passiveText } from "./text"
+import type { Card, CombatState, Lang, Loc, Passive, RunState } from "./types"
 
 export type LogTone = "good" | "bad" | "info"
 
@@ -26,7 +26,7 @@ export function journal(run: RunState, icon: string, tone: LogTone, text: Loc | 
 const fr = (lang: Lang, a: string, b: string) => (lang === "fr" ? a : b)
 
 export const cardLabel = (card: Card, lang: Lang) => `« ${cardText(card, lang).replace(/\.$/, "")} » (${cardAspects(card).map((a) => aspectName(a, lang)).join(" + ")}${card.upgraded ? " +" : ""})`
-const relicLabel = (r: Relic, lang: Lang) => `${r.name[lang]} — ${relicText(r, lang).replace(/\.$/, "")}`
+const passiveLabel = (r: Passive, lang: Lang) => `${r.name[lang]} — ${passiveText(r, lang).replace(/\.$/, "")}`
 
 export function logCard(run: RunState, card: Card, how: "reward" | "shop" | "event" | "dup", price = 0): void {
   journal(run, "deck", "good", (l) => {
@@ -36,8 +36,8 @@ export function logCard(run: RunState, card: Card, how: "reward" | "shop" | "eve
   })
 }
 
-export function logRelic(run: RunState, r: Relic, price = 0): void {
-  journal(run, "power", "good", (l) => (price ? fr(l, `Achète le passif ${relicLabel(r, l)} pour ${price} éclats.`, `Buys the passive ${relicLabel(r, l)} for ${price} shards.`) : fr(l, `Obtient le passif ${relicLabel(r, l)}.`, `Gains the passive ${relicLabel(r, l)}.`)))
+export function logPassive(run: RunState, r: Passive, price = 0): void {
+  journal(run, "power", "good", (l) => (price ? fr(l, `Achète le passif ${passiveLabel(r, l)} pour ${price} éclats.`, `Buys the passive ${passiveLabel(r, l)} for ${price} shards.`) : fr(l, `Obtient le passif ${passiveLabel(r, l)}.`, `Gains the passive ${passiveLabel(r, l)}.`)))
 }
 
 export function logUpgrade(run: RunState, before: Card, after: Card): void {

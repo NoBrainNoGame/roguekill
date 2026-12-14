@@ -20,19 +20,19 @@ import {
   freeMoveTargets,
   hasTrait,
   intentArea,
-  isVeiled,
+  isJammed,
   seenPos,
   seenUnitAt,
   playCard,
   rangeCells,
-  relicProgress,
-  relicsFedBy,
+  passiveProgress,
+  passivesFedBy,
   resetTurn,
   speciesOf,
   unitAt,
   useConsumable,
   validTargets,
-  moonPhase,
+  reactorPhase,
   mirrorReflecting,
   focusThreshold,
   surgeReady,
@@ -53,13 +53,13 @@ import { hybridPerks, hybridText } from "../game/hybrid"
 import { KEYS } from "../game/inventory"
 import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
-import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardArchetype, cardText, intentText, KEYWORDS, relicEffectShort, relicText, TERRAIN, TRAIT, mutationText } from "../game/text"
+import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardArchetype, cardText, intentText, KEYWORDS, passiveEffectShort, passiveText, TERRAIN, TRAIT, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
 import { veilFilter, setVeilTime } from "../gfx/veil"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
-import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, EMBER_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
+import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc, MAX_AUTO_LEVEL } from "../game/automata"
-import { relicStrip, showDeck } from "../ui/hud"
+import { passiveStrip, showDeck } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, tip, toast, txt, type InspectChip, type InspectLine, inspectAspect } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
@@ -100,7 +100,7 @@ const DIR_ANG = [0, -60, -120, 180, 120, 60].map((d) => (d * Math.PI) / 180)
 
 export class CombatScene extends Scene {
   private lastHitSfx = 0
-  private coinSkip = false
+  private measureSkip = false
   private board!: Container
   private tiles!: Container
   private overlays!: Container
@@ -119,7 +119,7 @@ export class CombatScene extends Scene {
   private views = new Map<string, UnitView>()
   private tileSprites = new Map<string, Sprite>()
   private tileShown = new Map<string, Terrain>()
-  private relicSprites = new Map<string, Sprite>()
+  private passiveSprites = new Map<string, Sprite>()
   private selected: Card | null = null
   private selectedCons: Consumable | null = null
   private preview: Hex | null = null
@@ -148,7 +148,7 @@ export class CombatScene extends Scene {
     this.views.clear()
     this.tileSprites.clear()
     this.tileShown.clear()
-    this.relicSprites.clear()
+    this.passiveSprites.clear()
     this.selected = null
     this.selectedCons = null
     this.preview = null
@@ -197,7 +197,7 @@ export class CombatScene extends Scene {
       this.tileShown.set(key(c), c.t)
     }
     this.animateRifts()
-    this.animateEmbers()
+    this.animatePlasma()
     this.animateVeil()
     this.intentsReady = true
     this.syncUnits()
@@ -225,7 +225,7 @@ export class CombatScene extends Scene {
     this.overlays.visible = false
     this.intentsReady = false
     this.intents.visible = false
-    const terrains: Terrain[] = ["floor", "floor", "rock", "void", "crystal", "ember", "rift", "sanctum"]
+    const terrains: Terrain[] = ["floor", "floor", "rock", "void", "crystal", "plasma", "rift", "sanctum"]
     for (const c of Object.values(cs.cells)) {
       const s = this.tileSprites.get(key(c))
       if (!s) continue
@@ -628,19 +628,19 @@ export class CombatScene extends Scene {
     if (u.burn > 0) mid.push(["burn", u.burn, foe])
     if (u.fracture > 0) mid.push(["fracture", u.fracture, foe])
     if (u.stun > 0 && u.side !== "enemy") mid.push(["stun", u.stun, false])
-    if (u.charm) mid.push(["charm", u.charm, foe])
+    if (u.hijack) mid.push(["charm", u.hijack, foe])
     if (u.bleed) mid.push(["drop", u.bleed, foe])
     if (u.corrode) mid.push(["corruption", u.corrode, foe])
-    if (u.root) mid.push(["leaf", u.root, foe])
-    if (u.mark) mid.push(["eye", u.mark, foe])
+    if (u.snare) mid.push(["leaf", u.snare, foe])
+    if (u.lockon) mid.push(["eye", u.lockon, foe])
     if (u.chill) mid.push(["crystal", u.chill, foe])
     if (u.side === "hero") {
       const cs = this.cs
       if (cs.charge) mid.push(["spark", cs.charge, true])
-      if (cs.veil) mid.push(["veiled", 1, true])
-      if (cs.runes?.length) mid.push(["crystal", cs.runes.length, true])
-      if (cs.loaded) mid.push(["gold", 1, true])
-      if (cs.moonOff !== undefined) mid.push(["moon", moonPhase(cs), true])
+      if (cs.cloak) mid.push(["veiled", 1, true])
+      if (cs.vectors?.length) mid.push(["crystal", cs.vectors.length, true])
+      if (cs.observed) mid.push(["gold", 1, true])
+      if (cs.reactorOff !== undefined) mid.push(["moon", reactorPhase(cs), true])
     }
     if (mid.length) {
       const band = statBand(mid, 0.8)
@@ -650,7 +650,7 @@ export class CombatScene extends Scene {
     if (u.side === "hero") {
       const top: [string, number, boolean][] = []
       if (this.cs.empower) top.push(["power", this.cs.empower, true])
-      if (this.cs.feast) top.push(["fang", this.cs.feast, true])
+      if (this.cs.absorb) top.push(["fang", this.cs.absorb, true])
       if (this.cs.storedEnergy) top.push(["energy", this.cs.storedEnergy, false])
       if (this.cs.bonusDraw) top.push(["deck", this.cs.bonusDraw, false])
       if (top.length) {
@@ -720,8 +720,8 @@ export class CombatScene extends Scene {
   private drawCellStats(): void {
     for (const ch of this.cellStats.removeChildren()) ch.destroy({ children: true })
     for (const c of Object.values(this.cs.cells)) {
-      if (c.t !== "crystal" && c.t !== "seed" && c.t !== "bomb") continue
-      const band = c.t === "bomb" ? statBand([["boom", 2 - (c.g ?? 0), true]]) : c.t === "seed" ? statBand([["leaf", (c.g ?? 0) + 1, true]]) : statBand([[c.ck === "heal" ? "heart" : c.ck === "block" ? "block" : "dmg", crystalHp(this.cs, c), true]])
+      if (c.t !== "crystal" && c.t !== "spore" && c.t !== "bomb") continue
+      const band = c.t === "bomb" ? statBand([["boom", 2 - (c.g ?? 0), true]]) : c.t === "spore" ? statBand([["leaf", (c.g ?? 0) + 1, true]]) : statBand([[c.ck === "heal" ? "heart" : c.ck === "block" ? "block" : "dmg", crystalHp(this.cs, c), true]])
       const p = this.px(c)
       band.position.set(p.x + band.x, p.y + 14)
       this.cellStats.addChild(band)
@@ -1040,8 +1040,8 @@ export class CombatScene extends Scene {
       if (v.c.destroyed || v.skin.destroyed) continue
       const u = id === "hero" ? cs.hero : cs.enemies.find((x) => x.id === id) ?? cs.allies?.find((x) => x.id === id)
       const on = (n?: number) => (u && u.hp > 0 && (n ?? 0) > 0 ? 1 : 0)
-      const target: StatusWeights = { shock: id === "hero" && u && u.hp > 0 ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), root: on(u?.root), mark: on(u?.mark), charm: on(u?.charm) }
-      const w = (v.fxW ??= { shock: 0, burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, root: 0, mark: 0, charm: 0 })
+      const target: StatusWeights = { shock: id === "hero" && u && u.hp > 0 ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
+      const w = (v.fxW ??= { shock: 0, burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, snare: 0, lockon: 0, hijack: 0 })
       let any = false
       for (const k of Object.keys(w) as (keyof StatusWeights)[]) {
         w[k] += (target[k] - w[k]) * 0.12
@@ -1089,7 +1089,7 @@ export class CombatScene extends Scene {
   }
 
   private tileTex(c: { q: number; r: number; t: Terrain; deco: number; pair?: string }): Texture {
-    return c.t === "rift" ? riftTexture(this.riftPair(c), this.riftFrame) : tileTexture(c.t, c.deco, false, this.emberFrame)
+    return c.t === "rift" ? riftTexture(this.riftPair(c), this.riftFrame) : tileTexture(c.t, c.deco, false, this.plasmaFrame)
   }
 
   private animateRifts(): void {
@@ -1110,22 +1110,22 @@ export class CombatScene extends Scene {
     G.app.ticker.add(tick)
   }
 
-  private emberFrame = 0
+  private plasmaFrame = 0
 
-  private animateEmbers(): void {
+  private animatePlasma(): void {
     const tiles = this.tiles
     const tick = () => {
       if (tiles.destroyed) {
         G.app.ticker.remove(tick)
         return
       }
-      const f = Math.floor(performance.now() / 130) % EMBER_FRAMES
-      if (f === this.emberFrame) return
-      this.emberFrame = f
+      const f = Math.floor(performance.now() / 130) % PLASMA_FRAMES
+      if (f === this.plasmaFrame) return
+      this.plasmaFrame = f
       for (const c of Object.values(this.cs.cells)) {
-        if ((this.tileShown.get(key(c)) ?? c.t) !== "ember") continue
+        if ((this.tileShown.get(key(c)) ?? c.t) !== "plasma") continue
         const s = this.tileSprites.get(key(c))
-        if (s && !s.destroyed) s.texture = tileTexture("ember", c.deco, false, f)
+        if (s && !s.destroyed) s.texture = tileTexture("plasma", c.deco, false, f)
       }
     }
     G.app.ticker.add(tick)
@@ -1145,7 +1145,7 @@ export class CombatScene extends Scene {
         return
       }
       const v = this.views.get("hero")
-      const on = !!this.cs.veil && !!v && !v.c.destroyed && this.cs.phase === "player"
+      const on = !!this.cs.cloak && !!v && !v.c.destroyed && this.cs.phase === "player"
       if (body && (body.destroyed || body !== v?.body || !on)) {
         if (!body.destroyed) body.filters = null
         body = null
@@ -1222,7 +1222,7 @@ export class CombatScene extends Scene {
     this.drawRiftLinks()
     const danger = dangerMap(cs)
     for (const u of cs.enemies) {
-      if (u.stun > 0 || isVeiled(cs, u)) continue
+      if (u.stun > 0 || isJammed(cs, u)) continue
       for (const it of u.intents) {
         const a = intentArea(cs, u, it)
         for (const h of a.path) if (!a.cells.some((c) => eq(c, h))) put(h, it.k === "charge" ? "rush" : "path")
@@ -1282,7 +1282,7 @@ export class CombatScene extends Scene {
       const v = this.views.get(u.id)
       if (!v) return
       const c = new Container()
-      const veiled = isVeiled(cs, u)
+      const veiled = isJammed(cs, u)
       const its = u.intents
       let x = 0
       const g = new Graphics()
@@ -1348,26 +1348,26 @@ export class CombatScene extends Scene {
 
   private drawHud(): void {
     for (const ch of this.hud.removeChildren()) ch.destroy({ children: true })
-    this.relicSprites.clear()
+    this.passiveSprites.clear()
     const cs = this.cs
     this.topBar = undefined
     const hv = this.views.get("hero")
     this.drawTopBar(hv && !hv.c.destroyed ? Math.max(0, hv.hpVal) : cs.hero.hp, hv && !hv.c.destroyed ? hv.blockVal : cs.hero.block)
-    const strip = relicStrip(this.run, W - 110)
+    const strip = passiveStrip(this.run, W - 110)
     strip.position.set(8, 34)
     this.hud.addChild(strip)
-    const fed = new Set((this.activeCard() ? relicsFedBy(cs, this.run, this.activeCard()!) : []).map((r) => r.uid))
-    this.run.relics.forEach((r, i) => {
+    const fed = new Set((this.activeCard() ? passivesFedBy(cs, this.run, this.activeCard()!) : []).map((r) => r.uid))
+    this.run.passives.forEach((r, i) => {
       const s = strip.children[i] as Sprite
       if (!s) return
-      this.relicSprites.set(r.uid, s)
+      this.passiveSprites.set(r.uid, s)
       const cx = strip.x + s.x + s.width / 2
       if (fed.has(r.uid)) {
         const g = new Graphics()
         g.rect(strip.x + s.x - 2, strip.y + s.y - 2, s.width + 4, s.height + 4).stroke({ color: palette.accent, width: 2 })
         this.hud.addChildAt(g, this.hud.getChildIndex(strip))
       }
-      const pr = relicProgress(cs, r)
+      const pr = passiveProgress(cs, r)
       if (pr) {
         const ready = pr[0] === pr[1] - 1
         const tt = txt(`${pr[0]}/${pr[1]}`, { size: 12, ax: 0.5, ay: 0, color: ready ? palette.accent : 0xa9a59b })
@@ -1441,7 +1441,7 @@ export class CombatScene extends Scene {
     this.info.addChild(desc)
     const tgtNow = card.target.kind === "self" || card.target.kind === "nova" ? null : this.preview
     const reacts = tgtNow || card.target.kind === "self" || card.target.kind === "nova" ? predictReactions(this.cs, card, tgtNow) : []
-    const thunder = cardHasAspect(card, "thunder")
+    const thunder = cardHasAspect(card, "ionics")
     const ch = this.cs.charge ?? 0
     const chargeLine = !thunder && !surgeReady(this.cs, card)
       ? ""
@@ -1473,7 +1473,7 @@ export class CombatScene extends Scene {
       ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !"
       : surge
         ? lang === "fr" ? `⚡ Surcharge : ${BALANCE.surge} à chacun` : `⚡ Overcharge: ${BALANCE.surge} each`
-        : cardHasAspect(card, "thunder")
+        : cardHasAspect(card, "ionics")
           ? `⚡ ${ch} → ${Math.min(3, ch + 1)}/3`
           : ""
     const tw = 136
@@ -1685,7 +1685,7 @@ export class CombatScene extends Scene {
     for (const [uid, cv] of [...this.cardViews]) {
       if (kept.has(uid)) continue
       const s = this.shownCards.get(uid)
-      if (s && !cv.destroyed) this.animVanish(s.card, cv.x, cv.y, true)
+      if (s && !cv.destroyed) this.animCloak(s.card, cv.x, cv.y, true)
       if (!cv.destroyed) cv.destroy({ children: true })
       this.cardViews.delete(uid)
       this.shownCards.delete(uid)
@@ -1709,7 +1709,7 @@ export class CombatScene extends Scene {
     for (const ch of this.hand.removeChildren()) ch.destroy({ children: true })
     const cs = this.cs
     const n = cs.hand.length
-    for (const [uid, s] of this.shownCards) if (s.card.ghost && !cs.hand.some((c) => c.uid === uid)) this.animVanish(s.card, s.x, s.y, true)
+    for (const [uid, s] of this.shownCards) if (s.card.temporal && !cs.hand.some((c) => c.uid === uid)) this.animCloak(s.card, s.x, s.y, true)
     if (!n) {
       this.shownCards.clear()
       return
@@ -1726,7 +1726,7 @@ export class CombatScene extends Scene {
       cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
       this.shownCards.set(card.uid, { card, x: x0 + i * spacing, y: this.handY })
       this.cardViews.set(card.uid, cv)
-      const feeds = relicsFedBy(cs, this.run, card)
+      const feeds = passivesFedBy(cs, this.run, card)
       if (feeds.length) {
         const mk = sprite(glyphTexture("spark", "accent"), 2, 0.5, 0.5)
         mk.position.set(CARD_W - 8, gaugeSteps(card) > 0 ? 24 : card.upgraded ? 22 : 8)
@@ -1740,7 +1740,7 @@ export class CombatScene extends Scene {
       const was = before.get(card.uid)
       if (was) this.slide(cv, was)
       else if (!prev.has(card.uid)) {
-        if (card.ghost) this.animCreate(cv, fresh)
+        if (card.temporal) this.animCreate(cv, fresh)
         else this.animDraw(cv, fresh)
         fresh++
       }
@@ -1769,17 +1769,17 @@ export class CombatScene extends Scene {
 
   private feedLines(card: Card): { text: string; color?: number; size?: number }[] {
     const lang = getLang()
-    const feeds = relicsFedBy(this.cs, this.run, card)
+    const feeds = passivesFedBy(this.cs, this.run, card)
     if (!feeds.length) return []
     const out: { text: string; color?: number; size?: number }[] = [{ text: lang === "fr" ? "Déclenche tes passifs :" : "Triggers your passives:", color: palette.accent, size: 16 }]
     for (const r of feeds) {
-      const pr = relicProgress(this.cs, r)
-      out.push({ text: `${r.name[lang]}${pr ? ` (${pr[0]}/${pr[1]})` : ""} — ${relicText(r, lang)}`, size: 15 })
+      const pr = passiveProgress(this.cs, r)
+      out.push({ text: `${r.name[lang]}${pr ? ` (${pr[0]}/${pr[1]})` : ""} — ${passiveText(r, lang)}`, size: 15 })
     }
     return out
   }
 
-  private relicCombo = 0
+  private passiveCombo = 0
   private comboText: Container | null = null
 
   private hudFloat(x: number, y: number, text: string, color = PAPER, size = 14): void {
@@ -1804,17 +1804,17 @@ export class CombatScene extends Scene {
     )
   }
 
-  private relicFx(uid: string, n: number): void {
-    const s = this.relicSprites.get(uid)
-    const r = this.run.relics.find((x) => x.uid === uid)
+  private passiveFx(uid: string, n: number): void {
+    const s = this.passiveSprites.get(uid)
+    const r = this.run.passives.find((x) => x.uid === uid)
     if (!s || s.destroyed || !r) return
     const sx = s.x
     const sy = s.y
     const base = s.scale.x
     const parent = s.parent
     const p = this.root.toLocal(s.toGlobal({ x: s.texture.width / 2, y: s.texture.height / 2 }))
-    audio.play(r.effect.k === "gold" ? "coin" : "relic")
-    if (r.effect.k === "gold") this.coinSkip = true
+    audio.play(r.effect.k === "gold" ? "coin" : "passive")
+    if (r.effect.k === "gold") this.measureSkip = true
     const ring = new Graphics()
     this.cardFx.addChild(ring)
     this.spawn(
@@ -1843,9 +1843,9 @@ export class CombatScene extends Scene {
         }),
       ]),
     )
-    const label = relicEffectShort(r, n, getLang())
+    const label = passiveEffectShort(r, n, getLang())
     if (label) this.hudFloat(p.x, p.y + 24, label, palette.accent, 14)
-    const selfFx = ["block", "heal", "draw", "energy", "empower", "feast", "storeEnergy", "nextDraw"]
+    const selfFx = ["block", "heal", "draw", "energy", "empower", "absorb", "storeEnergy", "nextDraw"]
     const hv = this.views.get(this.cs.hero.id)
     if (selfFx.includes(r.effect.k) && hv) {
       const to = { x: this.board.x + hv.c.x, y: this.board.y + hv.c.y - 10 }
@@ -1870,18 +1870,18 @@ export class CombatScene extends Scene {
         ]),
       )
     }
-    this.relicCombo += 1
-    if (this.relicCombo >= 2) {
+    this.passiveCombo += 1
+    if (this.passiveCombo >= 2) {
       if (this.comboText && !this.comboText.destroyed) this.comboText.destroy({ children: true })
       const c = new Container()
-      const tt = txt(`${getLang() === "fr" ? "SYNERGIE" : "SYNERGY"} ×${this.relicCombo}`, { size: 16, ax: 0.5, ay: 0.5, color: INK, title: true })
+      const tt = txt(`${getLang() === "fr" ? "SYNERGIE" : "SYNERGY"} ×${this.passiveCombo}`, { size: 16, ax: 0.5, ay: 0.5, color: INK, title: true })
       const bg = new Graphics()
       bg.rect(-tt.width / 2 - 6, -tt.height / 2 - 2, tt.width + 12, tt.height + 4).fill({ color: palette.accent })
       c.addChild(bg, tt)
       c.position.set(W / 2, this.barY - 18)
       this.cardFx.addChildAt(c, 0)
       this.comboText = c
-      if (this.relicCombo >= 3) triggerGlitch(0.25, 140)
+      if (this.passiveCombo >= 3) triggerGlitch(0.25, 140)
       this.spawn(
         new Sequence([
           tween(160, (k) => !c.destroyed && c.scale.set(1.5 - 0.5 * k)),
@@ -1978,7 +1978,7 @@ export class CombatScene extends Scene {
     )
   }
 
-  private animVanish(card: Card, x: number, y: number, exhaust: boolean): void {
+  private animCloak(card: Card, x: number, y: number, exhaust: boolean): void {
     const cv = cardView(card, { tall: this.tall })
     cv.position.set(x, y)
     this.cardFx.addChild(cv)
@@ -2158,7 +2158,7 @@ export class CombatScene extends Scene {
     }
     if (from && !cons) {
       this.shownCards.delete(card.uid)
-      if (card.exhaust || card.ghost) this.animVanish(card, from.x, from.y - 14, !card.ghost)
+      if (card.exhaust || card.temporal) this.animCloak(card, from.x, from.y - 14, !card.temporal)
       else this.animDiscard(card, from.x, from.y - 14)
     }
     audio.play("card")
@@ -2170,7 +2170,7 @@ export class CombatScene extends Scene {
     this.drawHand()
     this.drawBar()
     this.drawHud()
-    if (card.effects.some((e) => e.k === "flood" || e.k === "drown" || e.k === "undertow")) wavePulse("water", 1300, "water")
+    if (card.effects.some((e) => e.k === "flood" || e.k === "drown" || e.k === "siphon")) wavePulse("water", 1300, "water")
     else if (card.effects.some((e) => e.k === "corrupt")) wavePulse("trip", 1800, "corrupt")
     await this.animate(ev, "play")
   }
@@ -2322,7 +2322,7 @@ export class CombatScene extends Scene {
     this.selected = null
     this.selectedCons = null
     this.preview = null
-    const kept = new Set(this.cs.hand.filter((c) => !c.ghost).map((c) => c.uid))
+    const kept = new Set(this.cs.hand.filter((c) => !c.temporal).map((c) => c.uid))
     const ev = endTurn(this.cs, this.run)
     persist()
     this.settleHandForEnemyTurn(kept)
@@ -2377,7 +2377,7 @@ export class CombatScene extends Scene {
               : l === "fr" ? `Coup de ${amt} dégâts sur ${this.nameOf(id, l)}${by(l)} (14 ou plus).` : `Hit of ${amt} damage on ${this.nameOf(id, l)}${by(l)} (14 or more).`,
         }
       }
-      const nr = ev.filter((e) => e.t === "relic").length
+      const nr = ev.filter((e) => e.t === "passive").length
       if (nr >= 3) return { at: ev.length - 1, kind: "synergy", why: (l) => (l === "fr" ? `${nr} déclenchements de passifs en une seule action${by(l)} (3 ou plus).` : `${nr} passive triggers in a single action${by(l)} (3 or more).`) }
       if (cs.cardsThisTurn >= 5 && this.comboTurn !== cs.turn) {
         this.comboTurn = cs.turn
@@ -2515,7 +2515,7 @@ export class CombatScene extends Scene {
   }
 
   private async animate(ev: GameEvent[], src: "play" | "enemy" | "other" = "other"): Promise<void> {
-    this.relicCombo = 0
+    this.passiveCombo = 0
     const chips: Chip[] = []
     const drama = this.planDrama(ev, src)
     ev.forEach((e, i) => {
@@ -3143,7 +3143,7 @@ export class CombatScene extends Scene {
           safeLambda(() => g.destroy()),
         ])
       }
-      case "reveal": {
+      case "decrypt": {
         const v = this.views.get(e.id)
         if (!v) return null
         return safeLambda(() => this.floatText({ x: v.c.x, y: v.c.y }, "!", palette.accent, 22))
@@ -3152,13 +3152,13 @@ export class CombatScene extends Scene {
         return new Sequence([safeLambda(() => {
           const s = loc(e.text)
           if (/^\+\d+ (éclats|shards)/.test(s)) {
-            if (!this.coinSkip) audio.play("coin")
-            this.coinSkip = false
+            if (!this.measureSkip) audio.play("coin")
+            this.measureSkip = false
           }
           this.floatText(this.px(e.at), s, palette.accent, 15)
         }), new Wait(120)])
-      case "relic":
-        return new Sequence([safeLambda(() => this.relicFx(e.uid, e.n)), new Wait(140)])
+      case "passive":
+        return new Sequence([safeLambda(() => this.passiveFx(e.uid, e.n)), new Wait(140)])
       case "draw":
       case "played":
         return null
@@ -3241,18 +3241,18 @@ export class CombatScene extends Scene {
 
     const buffs: string[] = []
     if (cs.empower) buffs.push(fr ? `Puissance ${cs.empower} : +${cs.empower} sur ta prochaine carte de dégâts ou d'Armure.` : `Power ${cs.empower}: +${cs.empower} on your next damage or Block card.`)
-    if (cs.feast) buffs.push(fr ? `Absorption ${cs.feast} : +${cs.feast} dégâts sur toutes tes attaques ce combat.` : `Absorb ${cs.feast}: +${cs.feast} damage on all your attacks this combat.`)
-    if (cs.wrath) buffs.push(fr ? `Escalade : prochaine Escalade +${3 * cs.wrath}.` : `Escalation: next Escalation +${3 * cs.wrath}.`)
+    if (cs.absorb) buffs.push(fr ? `Absorption ${cs.absorb} : +${cs.absorb} dégâts sur toutes tes attaques ce combat.` : `Absorb ${cs.absorb}: +${cs.absorb} damage on all your attacks this combat.`)
+    if (cs.escalation) buffs.push(fr ? `Escalade : prochaine Escalade +${3 * cs.escalation}.` : `Escalation: next Escalation +${3 * cs.escalation}.`)
     if (cs.keepBlock) buffs.push(fr ? "Rémanence : ton Armure sera conservée au prochain tour." : "Persistence: your Block will be kept next turn.")
     if (mods.lowHpAttack && u.hp <= u.maxHp / 2) buffs.push(fr ? `Rage : +${mods.lowHpAttack} dégâts par coup (PV sous la moitié).` : `Rage: +${mods.lowHpAttack} damage per hit (below half HP).`)
     chipRow(fr ? "Bonus :" : "Bonuses:", buffs)
 
     const res: string[] = []
     if (cs.charge) res.push(fr ? `Charges ${cs.charge}/3 : chaque carte Ionique en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (Chaîne d'éclairs : ${BALANCE.surge} dégâts à ses cibles et aux ennemis collés à toi, propagée à chaque ennemi collé à un ennemi touché, tous en même temps) et consomme 3 Charges.` : `Charges ${cs.charge}/3: every Ionics card adds 1; at 3, any attack that hits triggers an Overcharge (Chain lightning: ${BALANCE.surge} damage to its targets and enemies next to you, spreading to every enemy next to a hit enemy, all at once) and spends 3 Charges.`)
-    if (cs.runes?.length) res.push(fr ? `Noyaux ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} : noyau(x) différent(s) chargé(s) ce tour.` : `Cores ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4}: different cores charged this turn.`)
-    if (cs.loaded) res.push(fr ? "Observation : prochaine mesure quantique sur Haut." : "Observe: next quantum measurement lands Up.")
-    if (cs.veil) res.push(fr ? "Camouflé : les ennemis visent ta dernière position connue." : "Cloaked: enemies aim at your last known position.")
-    if (cs.moonOff !== undefined) res.push((fr ? ["Réacteur : Veille", "Réacteur : Montée", "Réacteur : Pic", "Réacteur : Déclin"] : ["Reactor: Idle", "Reactor: Rising", "Reactor: Peak", "Reactor: Falling"])[moonPhase(cs)])
+    if (cs.vectors?.length) res.push(fr ? `Vecteurs ${cs.vectors.length}/${run.aspects.includes("matrix") ? 3 : 4} : vecteur(s) différent(s) chargé(s) ce tour.` : `Vectors ${cs.vectors.length}/${run.aspects.includes("matrix") ? 3 : 4}: different vectors charged this turn.`)
+    if (cs.observed) res.push(fr ? "Observation : prochaine mesure quantique sur Haut." : "Observe: next quantum measurement lands Up.")
+    if (cs.cloak) res.push(fr ? "Camouflé : les ennemis visent ta dernière position connue." : "Cloaked: enemies aim at your last known position.")
+    if (cs.reactorOff !== undefined) res.push((fr ? ["Réacteur : Veille", "Réacteur : Montée", "Réacteur : Pic", "Réacteur : Déclin"] : ["Reactor: Idle", "Reactor: Rising", "Reactor: Peak", "Reactor: Falling"])[reactorPhase(cs)])
     chipRow(fr ? "Ressources :" : "Resources:", res)
 
     const next: string[] = []
@@ -3320,13 +3320,13 @@ export class CombatScene extends Scene {
       if (u.chill) st.push(kw("chill", u.chill))
       if (u.bleed) st.push(kw("bleed", u.bleed))
       if (u.corrode) st.push(kw("acid", u.corrode))
-      if (u.mark) st.push(kw("mark", u.mark))
-      if (u.root) st.push(kw("root"))
+      if (u.lockon) st.push(kw("lockon", u.lockon))
+      if (u.snare) st.push(kw("snare"))
       if (u.stun > 0) st.push(kw("stun"))
-      if (u.charm) st.push(kw("charm", u.charm))
+      if (u.hijack) st.push(kw("hijack", u.hijack))
       if (st.length) lines.push({ text: lang === "fr" ? "Statuts :" : "Statuses:", color: palette.accent, size: 15, chips: st })
       if (u.stun > 0) lines.push({ text: t("stunnedLabel"), color: palette.accent })
-      else if (isVeiled(cs, u)) lines.push({ text: t("hidden"), color: palette.accent })
+      else if (isJammed(cs, u)) lines.push({ text: t("hidden"), color: palette.accent })
       else for (const it of u.intents) lines.push({ text: intentText(it as Intent, lang), color: palette.accent })
       lines.push({ text: t("order", { n: idx }), size: 14, color: 0xa9a59b })
       const kit: InspectChip[] = [...sp.behaviors.map((b) => tip(BEHAVIOR[b][lang])), ...sp.traits.map((tr) => tip(`${TRAIT[tr].name[lang]} : ${TRAIT[tr].desc[lang]}`))]
@@ -3352,7 +3352,7 @@ export class CombatScene extends Scene {
                       : sp.mech === "tyrant"
                         ? cs.tyrant ? (lang === "fr" ? `Lignée opprimée : ${aspectName(cs.tyrant, lang)} (+1 coût).` : `Oppressed lineage: ${aspectName(cs.tyrant, lang)} (+1 cost).`) : (lang === "fr" ? "Aucune lignée opprimée pour l'instant." : "No lineage oppressed yet.")
                         : sp.mech === "collector" && cs.stolen
-                          ? (lang === "fr" ? `A volé : ${cs.stolen.relic ? cs.stolen.relic.name.fr : KEYS[cs.stolen.key!].name.fr}. ${cs.turn <= 6 ? `Tue-le avant la fin du tour 6 (tour ${cs.turn}).` : "Trop tard : il le garde."}` : `Stole: ${cs.stolen.relic ? cs.stolen.relic.name.en : KEYS[cs.stolen.key!].name.en}. ${cs.turn <= 6 ? `Kill it before the end of turn 6 (turn ${cs.turn}).` : "Too late: it keeps it."}`)
+                          ? (lang === "fr" ? `A volé : ${cs.stolen.passive ? cs.stolen.passive.name.fr : KEYS[cs.stolen.key!].name.fr}. ${cs.turn <= 6 ? `Tue-le avant la fin du tour 6 (tour ${cs.turn}).` : "Trop tard : il le garde."}` : `Stole: ${cs.stolen.passive ? cs.stolen.passive.name.en : KEYS[cs.stolen.key!].name.en}. ${cs.turn <= 6 ? `Kill it before the end of turn 6 (turn ${cs.turn}).` : "Too late: it keeps it."}`)
                           : sp.mech === "twins" && u.struck === cs.turn && !cs.enemies.some((e) => e.id === u.twin && e.hp > 0 && e.struck === cs.turn)
                             ? (lang === "fr" ? "Frappé ce tour : il n'attaquera pas." : "Hit this turn: it will not attack.")
                             : ""
@@ -3384,12 +3384,12 @@ export class CombatScene extends Scene {
     const danger = dangerMap(cs).get(key(h))
     const lines: (string | InspectLine)[] = [tr.desc[lang]]
     if (cell.t === "crystal") lines.unshift(`${t("hp")} ${crystalHp(cs, h)}/${BALANCE.crystalHp}`)
-    if (cell.t === "seed") lines.unshift(lang === "fr" ? `Croissance ${(cell.g ?? 0) + 1}/${BALANCE.seedGrowth}` : `Growth ${(cell.g ?? 0) + 1}/${BALANCE.seedGrowth}`)
+    if (cell.t === "spore") lines.unshift(lang === "fr" ? `Croissance ${(cell.g ?? 0) + 1}/${BALANCE.sporeGrowth}` : `Growth ${(cell.g ?? 0) + 1}/${BALANCE.sporeGrowth}`)
     if (cell.t === "bomb") lines.unshift(lang === "fr" ? `Explose dans ${2 - (cell.g ?? 0)} tour(s)` : `Explodes in ${2 - (cell.g ?? 0)} turn(s)`)
     if (danger) {
       lines.push({ text: lang === "fr" ? `Menacée : ${danger.dmg} dégâts au total.` : `Threatened: ${danger.dmg} damage in total.`, color: palette.accent })
       cs.enemies.forEach((u, idx) => {
-        if (u.stun > 0 || isVeiled(cs, u)) return
+        if (u.stun > 0 || isJammed(cs, u)) return
         for (const it of u.intents) {
           const area = intentArea(cs, u, it)
           if (!area.cells.some((c) => eq(c, h))) continue

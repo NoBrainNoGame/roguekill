@@ -1,7 +1,7 @@
 import { Texture } from "pixi.js"
 import { effectIconCells, type IconCell, potionShape } from "./effectIcons"
 import { Rng } from "../engine/rng"
-import { C, type Col, Pix, type Prob, creaturePix, creatureSprite, outline, relicObjectPix } from "./pixcore"
+import { C, type Col, Pix, type Prob, creaturePix, creatureSprite, outline, passiveObjectPix } from "./pixcore"
 export { C, Pix }
 import type { Terrain } from "../game/types"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN, TERRAIN_DIM, palette } from "./palette"
@@ -131,7 +131,7 @@ export function heroPix(seed: number, aspects: string[]): Pix {
 
   const feature = (a: string, big: boolean) => {
     switch (a) {
-      case "void": {
+      case "gravitics": {
         const cy = Math.min(tail - 2, w0 + 1)
         sym(7, cy, C.INK)
         if (big) {
@@ -142,7 +142,7 @@ export function heroPix(seed: number, aspects: string[]): Pix {
         }
         break
       }
-      case "ember":
+      case "plasma":
         for (const [x, y] of exhaust) {
           sym(x, y, C.PAPER)
           sym(x, y + 1, C.ACC)
@@ -150,7 +150,7 @@ export function heroPix(seed: number, aspects: string[]): Pix {
         }
         if (big) sym(tip.x, tip.top - 1, C.PAPER)
         break
-      case "crystal":
+      case "refraction":
         if (big) for (const w of wing.slice(0, 2)) {
           sym(w.x, w.top - 1, C.PAPER)
           sym(w.x, w.top - 2, C.PAPER)
@@ -161,7 +161,7 @@ export function heroPix(seed: number, aspects: string[]): Pix {
       case "rift":
         for (let y = noseTop + 1; y <= tail; y++) if (get(7, y)) sym(7, y, y % 2 ? C.INK : C.PAPER)
         break
-      case "entropy": {
+      case "fission": {
         const holes = big ? 4 : 2
         for (let i = 0; i < holes; i++) {
           const x = rng.int(span, 7)
@@ -170,7 +170,7 @@ export function heroPix(seed: number, aspects: string[]): Pix {
         }
         break
       }
-      case "echo":
+      case "chrono":
         if (big) {
           for (let y = N - 1; y >= 2; y--)
             for (let x = 0; x < N; x++) if (g[y - 2][x] && g[y - 2][x] !== C.DIM && !get(x, y)) set(x, y, C.DIM)
@@ -179,7 +179,7 @@ export function heroPix(seed: number, aspects: string[]): Pix {
         sym(1, eyeY + 3, C.PAPER)
         sym(1, eyeY + 5, C.PAPER)
         break
-      case "eye":
+      case "psionics":
         if (big) {
           sym(6, eyeY, C.PAPER)
           sym(7, eyeY, C.INK)
@@ -187,71 +187,71 @@ export function heroPix(seed: number, aspects: string[]): Pix {
           sym(7, eyeY + 1, C.PAPER)
         } else sym(7, eyeY, C.PAPER)
         break
-      case "hunger": {
+      case "predation": {
         const fx = 7 - hw - 1
         for (let y = noseTop + 1; y <= noseTop + 4; y++) sym(fx, y, y === noseTop + 1 ? C.PAPER : C.ACC)
         if (big) sym(fx + 1, noseTop + 1, C.PAPER)
         break
       }
-      case "tide":
+      case "hydraulics":
         for (let x = 1; x <= 7; x++) if ((x + seed) % 3 !== 0 && !get(x, 15)) sym(x, 15, C.ACC)
         sym(hx, w0 + 1, C.PAPER)
         break
-      case "sap":
+      case "biotech":
         sym(7 - hw - 1, noseTop + 3, C.ACC)
         sym(7 - hw - 2, noseTop + 2, C.ACC)
         sym(tip.x - 1, tip.top, C.ACC)
         break
-      case "blood":
+      case "hemotech":
         for (let y = w0 - 2; y <= tail; y += 2) if (get(7, y)) sym(7, y, C.INK)
         sym(hx, w0 + 2, C.INK)
         break
-      case "thunder":
+      case "ionics":
         sym(tip.x, tip.top - 1, C.PAPER)
         sym(tip.x + 1, tip.top - 2, C.PAPER)
         sym(tip.x, tip.top - 3, C.ACC)
         break
-      case "rust":
+      case "nanites":
         for (let i = 0; i < 3; i++) {
           const x = rng.int(span, 7)
           const y = rng.int(w0, tail)
           if (get(x, y)) sym(x, y, C.SHADOW)
         }
         break
-      case "shadow":
+      case "stealth":
         for (const w of wing) for (let y = w.top; y <= w.bot; y++) if ((w.x + y) % 2 === 0) sym(w.x, y, C.DIM)
         sym(7, eyeY, C.DIM)
         break
-      case "choir":
+      case "frequency":
         sym(hx, w0 - 2, C.PAPER)
         sym(hx - 1, w0 - 3, C.PAPER)
         sym(hx - 1, w0 - 4, C.ACC)
         break
-      case "moon":
+      case "reactor":
         sym(tip.x, tip.top - 1, C.PAPER)
         sym(Math.max(0, tip.x - 1), tip.top, C.PAPER)
         sym(Math.max(0, tip.x - 1), tip.top + 1, C.PAPER)
         sym(tip.x, tip.bot + 1, C.PAPER)
         break
-      case "chance":
+      case "quantum":
         for (const w of wing) if ((w.x - span) % 2 === 0) sym(w.x, Math.floor((w.top + w.bot) / 2), C.PAPER)
         break
-      case "aim":
+      case "ballistics":
         for (let y = 0; y <= w0; y++) if (!get(hx, y)) sym(hx, y, y % 3 === 0 ? C.ACC : C.PAPER)
         break
-      case "rune":
+      case "matrix":
         sym(1, 2, C.ACC)
         sym(0, 9, C.ACC)
         break
-      case "frost":
+      case "cryogenics":
         for (const w of wing) if ((w.x - span) % 2 === 0) sym(w.x, w.bot + 1, C.PAPER)
         sym(1, 1, C.ACC)
         break
-      case "quake":
+      case "tectonics":
         for (let y = tail - 1; y <= 15; y++) if (!get(hx, y)) sym(hx, y, y === 15 ? C.SHADOW : C.ACC)
         for (let y = w0; y <= tail; y++) if (get(7, y) && y % 3 === 0) sym(7, y, C.INK)
         break
-      case "forge":
+      case "robotics":
         if (big) {
           sym(7, w0, C.PAPER)
           sym(7, w0 + 1, C.SHADOW)
@@ -264,10 +264,10 @@ export function heroPix(seed: number, aspects: string[]): Pix {
         break
     }
   }
-  if (!aspects.includes("eye") && !aspects.includes("forge")) eyes()
+  if (!aspects.includes("psionics") && !aspects.includes("robotics")) eyes()
   for (const a of [...aspects].reverse()) feature(a, true)
   if (!aspects.length) plainGear()
-  if (rng.chance(0.5) && !aspects.includes("forge") && !aspects.includes("aim")) {
+  if (rng.chance(0.5) && !aspects.includes("robotics") && !aspects.includes("ballistics")) {
     const wx = tip.x + 1 <= hx ? tip.x + 1 : tip.x
     const wt = wing.find((w) => w.x === wx)?.top ?? w0
     for (let y = wt - 3; y < wt; y++) if (!get(wx, y)) sym(wx, y, y === wt - 3 ? C.ACC : C.PAPER)
@@ -303,19 +303,19 @@ export function creatureTexture(seed: number, size: number, body: number, kind: 
 }
 
 const MOTIF: Record<string, Prob> = {
-  void: (x, y, s) => {
+  gravitics: (x, y, s) => {
     const d = Math.hypot(x, y - s / 2)
     return d > s * 0.22 && d < s * 0.42 ? 0.95 : 0.05
   },
-  ember: (x, y, s) => (y > s * 0.15 && x < (y / s) * s * 0.42 ? 0.8 : 0.03),
-  crystal: (x, y, s) => (x + Math.abs(y - s / 2) < s * 0.45 ? 0.85 : 0.02),
+  plasma: (x, y, s) => (y > s * 0.15 && x < (y / s) * s * 0.42 ? 0.8 : 0.03),
+  refraction: (x, y, s) => (x + Math.abs(y - s / 2) < s * 0.45 ? 0.85 : 0.02),
   rift: (x, y, s) => (Math.abs(Math.sin((y + x * 1.5) / 2.2)) > 0.6 && x < s * 0.45 ? 0.85 : 0.05),
-  entropy: (x, y, s) => (x < s * 0.45 ? 0.45 : 0),
-  echo: (x, y, s) => (Math.floor(Math.hypot(x, y - s / 2)) % 3 === 1 ? 0.9 : 0.05),
-  eye: (x, y, s) => (Math.abs(y - s / 2) < s * 0.3 - x * 0.45 ? (Math.hypot(x, y - s / 2) < s * 0.15 ? 0.1 : 0.9) : 0.02),
-  hunger: (x, y, s) => (y > s * 0.3 && y < s * 0.7 && x < s * 0.45 ? (y > s * 0.45 && y < s * 0.55 ? 0.05 : 0.9) : 0.05),
+  fission: (x, y, s) => (x < s * 0.45 ? 0.45 : 0),
+  chrono: (x, y, s) => (Math.floor(Math.hypot(x, y - s / 2)) % 3 === 1 ? 0.9 : 0.05),
+  psionics: (x, y, s) => (Math.abs(y - s / 2) < s * 0.3 - x * 0.45 ? (Math.hypot(x, y - s / 2) < s * 0.15 ? 0.1 : 0.9) : 0.02),
+  predation: (x, y, s) => (y > s * 0.3 && y < s * 0.7 && x < s * 0.45 ? (y > s * 0.45 && y < s * 0.55 ? 0.05 : 0.9) : 0.05),
   neutral: (x, y, s) => (x < s * 0.12 || Math.abs(y - s * 0.4) < s * 0.08 ? 0.9 : 0.05),
-  forge: (x, y, s) => {
+  robotics: (x, y, s) => {
     const d = Math.hypot(x, y - s / 2)
     const ang = Math.atan2(y - s / 2, x)
     const tooth = Math.cos(ang * 8) > 0.3
@@ -388,12 +388,12 @@ export function cardIcon(card: { icon: number; aspect: string; effects: { k: str
 }
 
 
-export function relicTexture(seed: number, trigger?: string, effect?: { k: string; stat?: string }, noun?: string): Texture {
-  return cached(`ri:${seed}:${trigger ?? ""}:${effect?.k ?? ""}:${noun ?? ""}`, () => relicObjectPix(seed, noun, trigger ?? "", effect?.k ?? ""))
+export function passiveTexture(seed: number, trigger?: string, effect?: { k: string; stat?: string }, noun?: string): Texture {
+  return cached(`ri:${seed}:${trigger ?? ""}:${effect?.k ?? ""}:${noun ?? ""}`, () => passiveObjectPix(seed, noun, trigger ?? "", effect?.k ?? ""))
 }
 
-export function relicTex(r: { icon: number; trigger: string; effect: { k: string; stat?: string }; name?: { en: string } }): Texture {
-  return relicTexture(r.icon, r.trigger, r.effect as { k: string; stat?: string }, r.name?.en)
+export function passiveTex(r: { icon: number; trigger: string; effect: { k: string; stat?: string }; name?: { en: string } }): Texture {
+  return passiveTexture(r.icon, r.trigger, r.effect as { k: string; stat?: string }, r.name?.en)
 }
 
 const CONS_ART: Record<string, string[]> = {
@@ -515,11 +515,11 @@ export function riftTexture(pair: number, frame: number): Texture {
   return cached(`rift:${pair % 3}:${frame % RIFT_FRAMES}`, () => riftPix(pair % 3, frame % RIFT_FRAMES))
 }
 
-export const EMBER_FRAMES = 6
+export const PLASMA_FRAMES = 6
 
 export function tileTexture(t: Terrain, deco: number, bare = false, frame = 0): Texture {
   const v = deco % 4
-  const fr = t === "ember" ? frame % EMBER_FRAMES : 0
+  const fr = t === "plasma" ? frame % PLASMA_FRAMES : 0
   return cached(`tile:${t}:${v}:${bare}:${fr}`, () => {
     const p = new Pix(HEX_W, HEX_H)
     const rng = new Rng(deco * 31 + 7)
@@ -580,14 +580,14 @@ export function tileTexture(t: Terrain, deco: number, bare = false, frame = 0): 
           if (dx * 1.6 + Math.abs(dy) < 9) p.set(x, y, dx * 1.6 + Math.abs(dy) > 7.5 ? C.PAPER : dx < 1 || dy < -3 ? C.TER : C.TDIM)
         }
     }
-    if (t === "ember") {
+    if (t === "plasma") {
       for (let i = 0; i < 9; i++) {
         const x = rng.int(5, HEX_W - 6)
         const y0 = rng.int(9, HEX_H - 6)
         const base = rng.int(2, 5)
-        const ph = rng.int(0, EMBER_FRAMES - 1)
+        const ph = rng.int(0, PLASMA_FRAMES - 1)
         const lean = rng.chance(0.5) ? 1 : -1
-        const f = (fr + ph) % EMBER_FRAMES
+        const f = (fr + ph) % PLASMA_FRAMES
         const hgt = Math.max(1, base + [0, 1, 1, 0, -1, -1][f])
         const sway = [0, 0, 1, 1, 0, 0][f] * lean
         for (let k = 0; k < hgt; k++) {
@@ -637,7 +637,7 @@ export function tileTexture(t: Terrain, deco: number, bare = false, frame = 0): 
       p.set(cx + 1, cy - 4, C.PAPER)
       p.set(cx + 2, cy - 5, C.TER)
     }
-    if (t === "seed") {
+    if (t === "spore") {
       for (let y = 0; y < 6; y++) for (let x = -1; x <= 0; x++) p.set(cx + x, cy + 2 - y, C.TER)
       for (const [dx, dy] of [[-3, -3], [-2, -4], [-4, -4], [1, -5], [2, -6], [3, -5]]) p.set(cx + dx, cy + dy, C.PAPER)
       for (let x = -3; x <= 2; x++) p.set(cx + x, cy + 3, C.TDIM)
@@ -916,28 +916,28 @@ export function doorTexture(type: string, veiled: boolean, seed: number): Textur
 }
 
 const ASPECT_GLYPHS: Record<string, string[]> = {
-  void: ["..###..", ".#...#.", "#.....#", "#..#..#", "#.....#", ".#...#.", "..###.."],
-  ember: ["...#...", "..##...", "..###.#", ".####.#", "#######", "##.#.##", ".#####."],
-  crystal: ["..#....", ".###.#.", ".###.##", "####.##", "####.##", ".###.#.", "..#...."],
+  gravitics: ["..###..", ".#...#.", "#.....#", "#..#..#", "#.....#", ".#...#.", "..###.."],
+  plasma: ["...#...", "..##...", "..###.#", ".####.#", "#######", "##.#.##", ".#####."],
+  refraction: ["..#....", ".###.#.", ".###.##", "####.##", "####.##", ".###.#.", "..#...."],
   rift: ["####.##", "###.###", "###..##", "##.####", "##..###", "#.#####", "##.####"],
-  entropy: ["#######", "#......", "#.####.", "#.#..#.", "#.#.##.", "#.#....", "#.#####"],
-  echo: ["..#..#.", ".#..#..", "#..#..#", "#..#..#", "#..#..#", ".#..#..", "..#..#."],
-  eye: [".......", "..###..", ".#...#.", "#..#..#", ".#...#.", "..###..", "......."],
-  hunger: ["#.....#", "#######", ".#.#.#.", ".......", ".#.#.#.", "#######", "#.....#"],
-  forge: [".####..", "######.", ".####..", "...#...", "...#...", "...#...", "..###.."],
-  tide: ["..##...", ".#..#..", "#....##", ".......", "..##...", ".#..#..", "#....##"],
-  sap: ["##...##", "###.###", ".##.##.", "...#...", "...#...", "...#...", "..###.."],
-  blood: ["...#...", "..###..", ".#####.", "##.####", "#.#####", "#######", ".#####."],
-  thunder: ["...###", "..###.", ".#####", "...##.", "..##..", ".##...", "#....."],
-  rust: [".#.#.#.", "#######", ".##.##.", "###.###", ".##.##.", "#######", ".#.#.#."],
-  shadow: ["..###..", ".##..#.", "###...#", "###...#", "###...#", ".##..#.", "..###.."],
-  choir: ["..#####", "..#...#", "..#...#", "..#...#", "###.###", "###.###", "......."],
-  moon: ["..####.", ".###...", "###....", "###....", "###....", ".###...", "..####."],
-  chance: ["#######", "#.#...#", "#.....#", "#..#..#", "#.....#", "#...#.#", "#######"],
-  aim: ["...#...", ".##.##.", ".#...#.", "##.#.##", ".#...#.", ".##.##.", "...#..."],
-  rune: ["...#...", "..#.#..", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#."],
-  quake: ["...#...", "..##.#.", "#.##.#.", "#######", "..#.##.", "..#.#..", "....#.."],
-  frost: ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
+  fission: ["#######", "#......", "#.####.", "#.#..#.", "#.#.##.", "#.#....", "#.#####"],
+  chrono: ["..#..#.", ".#..#..", "#..#..#", "#..#..#", "#..#..#", ".#..#..", "..#..#."],
+  psionics: [".......", "..###..", ".#...#.", "#..#..#", ".#...#.", "..###..", "......."],
+  predation: ["#.....#", "#######", ".#.#.#.", ".......", ".#.#.#.", "#######", "#.....#"],
+  robotics: [".####..", "######.", ".####..", "...#...", "...#...", "...#...", "..###.."],
+  hydraulics: ["..##...", ".#..#..", "#....##", ".......", "..##...", ".#..#..", "#....##"],
+  biotech: ["##...##", "###.###", ".##.##.", "...#...", "...#...", "...#...", "..###.."],
+  hemotech: ["...#...", "..###..", ".#####.", "##.####", "#.#####", "#######", ".#####."],
+  ionics: ["...###", "..###.", ".#####", "...##.", "..##..", ".##...", "#....."],
+  nanites: [".#.#.#.", "#######", ".##.##.", "###.###", ".##.##.", "#######", ".#.#.#."],
+  stealth: ["..###..", ".##..#.", "###...#", "###...#", "###...#", ".##..#.", "..###.."],
+  frequency: ["..#####", "..#...#", "..#...#", "..#...#", "###.###", "###.###", "......."],
+  reactor: ["..####.", ".###...", "###....", "###....", "###....", ".###...", "..####."],
+  quantum: ["#######", "#.#...#", "#.....#", "#..#..#", "#.....#", "#...#.#", "#######"],
+  ballistics: ["...#...", ".##.##.", ".#...#.", "##.#.##", ".#...#.", ".##.##.", "...#..."],
+  matrix: ["...#...", "..#.#..", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#."],
+  tectonics: ["...#...", "..##.#.", "#.##.#.", "#######", "..#.##.", "..#.#..", "....#.."],
+  cryogenics: ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
 }
 
 const NEUTRAL_GLYPH = ["...#...", "..#.#..", ".#...#.", "#..#..#", ".#...#.", "..#.#..", "...#..."]

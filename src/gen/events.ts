@@ -25,7 +25,7 @@ export const EVENT_TPLS: EventTpl[] = [
         },
         choices: [
           { id: "card", label: { fr: "Saigner (7 PV)", en: "Bleed (7 HP)" }, hint: { fr: "Choisir une carte rare.", en: "Pick a rare card." }, disabled: ctx.hp <= 7 },
-          { id: "relic", label: { fr: "Don total (14 PV)", en: "Full offering (14 HP)" }, hint: { fr: "Obtenir un passif.", en: "Gain a passive." }, disabled: ctx.hp <= 14 },
+          { id: "passive", label: { fr: "Don total (14 PV)", en: "Full offering (14 HP)" }, hint: { fr: "Obtenir un passif.", en: "Gain a passive." }, disabled: ctx.hp <= 14 },
           leave(),
         ],
       }

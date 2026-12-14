@@ -5,12 +5,12 @@ import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Cell, Species } from "../src/game/types"
 
-const TIMING: any = { uid: "tm", tpl: "t", aspect: "choir", cost: 0, rarity: "common", kind: "skill", target: { kind: "self" }, effects: [{ k: "crescendo" }], icon: 1 }
+const TIMING: any = { uid: "tm", tpl: "t", aspect: "frequency", cost: 0, rarity: "common", kind: "skill", target: { kind: "self" }, effects: [{ k: "crescendo" }], icon: 1 }
 
 function setup() {
   const run = newRun(4242, newMeta())
   chooseHero(run, run.heroChoices![0])
-  run.relics = []
+  run.passives = []
   run.aspects = []
   enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
   const cs = run.combat!

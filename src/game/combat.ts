@@ -8,10 +8,10 @@ import { BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery } from ".
 import { cardHasTag } from "./tags"
 import { MAX_ALLIES, MAX_AUTO_LEVEL, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
-import { aspectName as aspectNameOf, cardText, relicEffectShort, REACTION } from "./text"
+import { aspectName as aspectNameOf, cardText, passiveEffectShort, REACTION } from "./text"
 import { hybridPerks, type Affliction } from "./hybrid"
 import { dropFor, inventory, RESOURCE_IDS, RESOURCES, type ResourceId } from "./inventory"
-import type { Aspect, BossMech, ReactionId, AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Relic, RunState, Scale, Species, Terrain, Trigger, Unit, Cell } from "./types"
+import type { Aspect, BossMech, ReactionId, AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Passive, RunState, Scale, Species, Terrain, Trigger, Unit, Cell } from "./types"
 
 export type GameEvent =
   | { t: "move"; id: string; path: Hex[] }
@@ -35,9 +35,9 @@ export type GameEvent =
   | { t: "terrain"; at: Hex; terrain: Terrain }
   | { t: "spawn"; id: string }
   | { t: "curse"; id: string; to: string }
-  | { t: "reveal"; id: string }
+  | { t: "decrypt"; id: string }
   | { t: "text"; at: Hex; text: Loc }
-  | { t: "relic"; uid: string; n: number }
+  | { t: "passive"; uid: string; n: number }
   | { t: "draw"; n: number }
   | { t: "phase"; side: "enemy" | "player" }
   | { t: "corrupt"; n: number }
@@ -57,7 +57,7 @@ const TXT = {
   float: { fr: "Flotte", en: "Floats" },
   contagion: { fr: "Contagion", en: "Contagion" },
   disintegrate: { fr: "Désintégration", en: "Disintegration" },
-  charmed: { fr: "Piraté", en: "Hijacked" },
+  hijacked: { fr: "Piraté", en: "Hijacked" },
   immune: { fr: "Immunisé", en: "Immune" },
   executed: { fr: "Exécuté", en: "Executed" },
 }
@@ -91,11 +91,11 @@ export interface Snap {
   burn: number
   fracture: number
   stun: number
-  charm?: number
+  hijack?: number
   bleed?: number
   corrode?: number
-  root?: number
-  mark?: number
+  snare?: number
+  lockon?: number
   chill?: number
 }
 
@@ -126,7 +126,7 @@ function trackEvents(cs: CombatState, ev: GameEvent[], c?: Ctx): GameEvent[] {
       logShownText(cs, it, !!c?.enemyTurn)
       if (!SNAP_EVENTS.has(it.t) || !("id" in it)) continue
       const u = unitById(cs, it.id)
-      if (u) (it as { snap?: Snap }).snap = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, charm: u.charm, bleed: u.bleed, corrode: u.corrode, root: u.root, mark: u.mark, chill: u.chill }
+      if (u) (it as { snap?: Snap }).snap = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, hijack: u.hijack, bleed: u.bleed, corrode: u.corrode, snare: u.snare, lockon: u.lockon, chill: u.chill }
     }
     return Array.prototype.push.apply(ev, items)
   }
@@ -187,7 +187,7 @@ export function unshroud(c: Ctx, u: Unit): void {
 }
 
 function done(c: Ctx): GameEvent[] {
-  for (const u of c.cs.enemies) if (u.ghost && (dist(u.pos, c.cs.hero.pos) <= 1 || hasPerk(c.cs, "eye"))) unshroud(c, u)
+  for (const u of c.cs.enemies) if (u.ghost && (dist(u.pos, c.cs.hero.pos) <= 1 || hasPerk(c.cs, "psionics"))) unshroud(c, u)
   c.cs.rng = c.rng.state
   return c.ev
 }
@@ -252,12 +252,12 @@ function rayTrace(cs: CombatState, from: Hex, d12: number, range: number, stopAt
 
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
-const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "tremor", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "runeearth", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
+const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "redline", "ambush", "resonance", "salvo", "discharge", "tremor", "snipe", "recoil", "vectorfire", "vectorwater", "vectorair", "escalate", "vectorearth", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
 const isTargetAt = (cs: CombatState, card: Card, h: Hex) => (isEnemyAt(cs, h) && !unitAt(cs, h)?.ghost) || cs.enemies.some((e) => e.ghost && eq(e.ghost, h)) || (hurtsCrystals(card) && isCrystalAt(cs, h))
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
-const hasUnitEffect = (card: Card) => card.effects.some((e) => ["chill", "icelance", "hoard", "arsenal", "breach", "magnet", "ricochet", "dice", "hunt", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
+const hasUnitEffect = (card: Card) => card.effects.some((e) => ["chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "bifurcate", "snipe", "recoil", "vectorfire", "vectorwater", "vectorair", "bribe", "escalate", "lockon", "drown", "redline", "ambush", "resonance", "salvo", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "pulsewave", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "weaken", "meltdown"].includes(e.k))
 
-const ENEMY_FX = new Set(["chill", "icelance", "hoard", "arsenal", "breach", "magnet", "ricochet", "dice", "hunt", "tremor", "aftershock", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "weaken", "inferno", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "feast", "lifesteal", "chain"])
+const ENEMY_FX = new Set(["chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "aftershock", "bifurcate", "snipe", "recoil", "vectorfire", "vectorwater", "vectorair", "bribe", "escalate", "lockon", "drown", "redline", "ambush", "resonance", "salvo", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "pulsewave", "weaken", "meltdown", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "absorb", "lifesteal", "chain"])
 const COST_FX = new Set(["selfdmg", "corrupt"])
 
 export function needsEnemyInArea(card: Card): boolean {
@@ -447,25 +447,25 @@ function scaleValue(c: Ctx, sc: Scale, qty: Qty): number {
   }
 }
 
-function condOk(c: Ctx, r: Relic): boolean {
+function condOk(c: Ctx, r: Passive): boolean {
   const h = c.cs.hero
   if (r.cond === "fullHp") return h.hp >= h.maxHp
   if (r.cond === "lowHp") return h.hp <= h.maxHp / 2
   return true
 }
 
-function triggerRelics(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty } = {}): void {
+function triggerPassives(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty } = {}): void {
   if (c.depth > 6 || c.cs.phase === "lost") return
   c.depth += 1
   try {
-    triggerRelicsInner(c, trig, info)
+    triggerPassivesInner(c, trig, info)
   } finally {
     c.depth -= 1
   }
 }
 
-function triggerRelicsInner(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty }): void {
-  for (const r of c.run.relics) {
+function triggerPassivesInner(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty }): void {
+  for (const r of c.run.passives) {
     if (r.trigger !== trig) continue
     if (trig === "healed" && r.effect.k === "heal") continue
     if (trig === "aspectPlayed" && !(r.aspects?.length ? r.aspects.includes(info.aspect as Aspect) : r.aspect === info.aspect)) continue
@@ -476,33 +476,33 @@ function triggerRelicsInner(c: Ctx, trig: Trigger, info: { aspect?: string; sour
       } else if (trig === "cardsPlayed") {
         if (c.cs.cardsThisTurn % r.every !== 0) continue
       } else {
-        const n = (c.cs.relicCounters[r.uid] ?? 0) + 1
-        c.cs.relicCounters[r.uid] = n
+        const n = (c.cs.passiveCounters[r.uid] ?? 0) + 1
+        c.cs.passiveCounters[r.uid] = n
         if (n % r.every !== 0) continue
       }
     }
     const n = "n" in r.effect ? (r.scale ? Math.floor(r.effect.n * scaleValue(c, r.scale, info.qty ?? {})) : r.effect.n) : 0
     if (r.effect.k !== "stat" && n <= 0) continue
-    applyRelic(c, r, n, info.source)
+    applyPassive(c, r, n, info.source)
     if (c.cs.phase === "lost") return
   }
 }
 
-function applyRelic(c: Ctx, r: Relic, n: number, source?: Unit): void {
+function applyPassive(c: Ctx, r: Passive, n: number, source?: Unit): void {
   const prev = c.cause
   c.cause = r.name
-  clog(c, "info", (l) => `${l === "fr" ? "Passif" : "Passive"} ${r.name[l]} : ${relicEffectShort(r, n, l)}`)
+  clog(c, "info", (l) => `${l === "fr" ? "Passif" : "Passive"} ${r.name[l]} : ${passiveEffectShort(r, n, l)}`)
   try {
-    applyRelicInner(c, r, n, source)
+    applyPassiveInner(c, r, n, source)
   } finally {
     c.cause = prev
   }
 }
 
-function applyRelicInner(c: Ctx, r: Relic, n: number, source?: Unit): void {
+function applyPassiveInner(c: Ctx, r: Passive, n: number, source?: Unit): void {
   const e = r.effect
   const hero = c.cs.hero
-  c.ev.push({ t: "relic", uid: r.uid, n })
+  c.ev.push({ t: "passive", uid: r.uid, n })
   switch (e.k) {
     case "block":
       gainBlock(c, hero, n)
@@ -542,8 +542,8 @@ function applyRelicInner(c: Ctx, r: Relic, n: number, source?: Unit): void {
     case "empower":
       gainPower(c, n)
       break
-    case "feast":
-      c.cs.feast = (c.cs.feast ?? 0) + n
+    case "absorb":
+      c.cs.absorb = (c.cs.absorb ?? 0) + n
       c.ev.push({ t: "text", at: hero.pos, text: { fr: `Absorption +${n}`, en: `Absorb +${n}` } })
       break
     case "moves":
@@ -576,7 +576,7 @@ function gainPower(c: Ctx, n: number): void {
 }
 
 export function attackBonusNow(cs: CombatState, run: RunState, mods: Mods = computeMods(run)): number {
-  let b = mods.attackBonus + (cs.feast ?? 0)
+  let b = mods.attackBonus + (cs.absorb ?? 0)
   if (mods.lowHpAttack && cs.hero.hp <= cs.hero.maxHp / 2) b += mods.lowHpAttack
   if (mods.corruptionAttack) b += mods.corruptionAttack * Math.floor(run.corruption / 10)
   return b
@@ -615,7 +615,7 @@ function heal(c: Ctx, u: Unit, n: number): void {
   u.hp += amount
   c.ev.push({ t: "heal", id: u.id, amount })
   clog(c, toneFor(c.cs, u, true), (l) => `${unitName(c.cs, u, l)} : +${amount} ${l === "fr" ? "PV" : "HP"}${c.cause ? ` (${c.cause[l]})` : ""}`)
-  if (u === c.cs.hero) triggerRelics(c, "healed")
+  if (u === c.cs.hero) triggerPassives(c, "healed")
 }
 
 function spreadBurn(c: Ctx): void {
@@ -642,14 +642,14 @@ function spreadBurn(c: Ctx): void {
   }
   c.cause = prevCause
   if (spread) {
-    triggerRelics(c, "contagion")
+    triggerPassives(c, "contagion")
     chainHook(c, "contagion")
   }
 }
 
 function addStatus(c: Ctx, u: Unit, s: "burn" | "fracture" | "stun", n: number): void {
   if (n <= 0 || u.hp <= 0) return
-  if (s === "burn" && u === c.cs.hero && hasPerk(c.cs, "ember")) {
+  if (s === "burn" && u === c.cs.hero && hasPerk(c.cs, "plasma")) {
     c.ev.push({ t: "text", at: u.pos, text: { fr: "Immunisé au feu", en: "Fireproof" } })
     return
   }
@@ -691,7 +691,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   if (target.hp <= 0 || amount <= 0) return 0
   if (target.ghost) unshroud(c, target)
   if (src.unit && src.unit.side === "enemy" && target.side !== "enemy" && hasTrait(c.cs, src.unit, "piercing") && !src.pierce) src = { ...src, pierce: true }
-  if (src.unit && src.unit !== target && src.unit.side === "enemy" && target.side === "enemy" && !(src.unit.charm ?? 0) && speciesOf(c.cs, src.unit)?.tier === "boss") return 0
+  if (src.unit && src.unit !== target && src.unit.side === "enemy" && target.side === "enemy" && !(src.unit.hijack ?? 0) && speciesOf(c.cs, src.unit)?.tier === "boss") return 0
   if (c.breach && src.unit === c.cs.hero && src.kind === "normal") src = { ...src, pierce: true }
   let n = amount
   const parts: Loc[] = []
@@ -710,21 +710,21 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     P(`+${c.mods.backstabBonus} dans le dos`, `+${c.mods.backstabBonus} backstab`)
     c.ev.push({ t: "text", at: target.pos, text: { fr: "Dans le dos !", en: "Backstab!" } })
   }
-  if (src.kind === "normal" && target.mark) {
-    n += target.mark
-    P(`+${target.mark} Verrouillage`, `+${target.mark} Lock-on`)
+  if (src.kind === "normal" && target.lockon) {
+    n += target.lockon
+    P(`+${target.lockon} Verrouillage`, `+${target.lockon} Lock-on`)
   }
-  if (src.kind === "normal" && target.mark && src.unit === c.cs.hero && (c.cs.veil ?? 0) > 0 && target.side === "enemy") {
+  if (src.kind === "normal" && target.lockon && src.unit === c.cs.hero && (c.cs.cloak ?? 0) > 0 && target.side === "enemy") {
     n += 3
     P("+3 Traqueur", "+3 Stalker")
     react(c, "stalker", target.pos)
   }
-  if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && hasPerk(c.cs, "aim") && dist(target.pos, c.cs.hero.pos) > 3) {
+  if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && hasPerk(c.cs, "ballistics") && dist(target.pos, c.cs.hero.pos) > 3) {
     const d = dist(target.pos, c.cs.hero.pos) - 3
     n += d
     P(`+${d} Œil de lynx`, `+${d} Hawkeye`)
   }
-  if (src.kind === "normal" && onWater(c.cs, target) && !(target === c.cs.hero && hasPerk(c.cs, "tide"))) {
+  if (src.kind === "normal" && onWater(c.cs, target) && !(target === c.cs.hero && hasPerk(c.cs, "hydraulics"))) {
     n += 1
     P("+1 dans l'eau", "+1 in water")
   }
@@ -759,7 +759,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
       return 0
     }
   }
-  if (target.side === "enemy" && (target.corrode ?? 0) > 0 && src.unit === c.cs.hero && hasPerk(c.cs, "rust")) {
+  if (target.side === "enemy" && (target.corrode ?? 0) > 0 && src.unit === c.cs.hero && hasPerk(c.cs, "nanites")) {
     n += 2
     P("+2 Oxyde (Corrodé)", "+2 Oxide (Corroded)")
   }
@@ -773,8 +773,8 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   target.hp -= dealt
   if (target.side === "enemy" && dealt > 0 && !c.enemyTurn) target.struck = c.cs.turn
   if (dealt > 0 && target.side === "enemy" && !c.enemyTurn && speciesOf(c.cs, target)?.mech === "cataclysm") breakFocus(c, target, dealt)
-  if (blocked > 0 && target.side === "enemy" && src.unit === c.cs.hero && hasPerk(c.cs, "rust")) gainBlock(c, c.cs.hero, blocked)
-  if (target === c.cs.hero && dealt > 0 && !c.enemyTurn && hasPerk(c.cs, "blood") && (c.cs.bloodGuard ?? 0) < 10) {
+  if (blocked > 0 && target.side === "enemy" && src.unit === c.cs.hero && hasPerk(c.cs, "nanites")) gainBlock(c, c.cs.hero, blocked)
+  if (target === c.cs.hero && dealt > 0 && !c.enemyTurn && hasPerk(c.cs, "hemotech") && (c.cs.bloodGuard ?? 0) < 10) {
     const g = Math.min(dealt, 10 - (c.cs.bloodGuard ?? 0))
     c.cs.bloodGuard = (c.cs.bloodGuard ?? 0) + g
     target.block += g
@@ -795,7 +795,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     c.run.stats.damageTaken += dealt
   }
   if (target.illusion && n > 0) target.hp = 0
-  if (target === c.cs.hero && src.unit && src.unit !== target && dealt + blocked > 0 && src.kind === "normal") triggerRelics(c, "damaged", { source: src.unit })
+  if (target === c.cs.hero && src.unit && src.unit !== target && dealt + blocked > 0 && src.kind === "normal") triggerPassives(c, "damaged", { source: src.unit })
   if (target === c.cs.hero && c.cs.spikes && src.unit && src.unit.side === "enemy" && src.unit.hp > 0 && src.kind === "normal" && dist(src.unit.pos, target.pos) === 1) damage(c, src.unit, c.cs.spikes, { kind: "normal", label: { fr: "Épines", en: "Spikes" } })
   const after = () => {
     if (src.el === "shock" && target.side === "enemy" && !c.reacting && target.hp > 0) shockReactions(c, target)
@@ -843,20 +843,20 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
   if (u.swarm && !c.enemyTurn) c.cs.swarmKill = c.cs.turn
   if (u.illusion) {
     c.ev.push({ t: "text", at: u.pos, text: TXT.illusion })
-    triggerRelics(c, "illusion")
+    triggerPassives(c, "illusion")
   } else {
     if (!u.core) dropLoot(c, u)
     if (u.species) (c.cs.slain ??= {})[u.species] = (c.cs.slain[u.species] ?? 0) + 1
     c.run.stats.kills += 1
     if (src.kind === "fall") {
       c.run.stats.voidKills += 1
-      triggerRelics(c, "voidFall")
+      triggerPassives(c, "voidFall")
     }
     if (src.kind === "bump") c.run.stats.bumpKills += 1
     if (src.unit && src.unit.side === "enemy") c.run.stats.friendlyKills += 1
-    triggerRelics(c, "kill")
-    if (hasPerk(c.cs, "hunger") && !u.illusion) {
-      c.cs.feast = (c.cs.feast ?? 0) + 1
+    triggerPassives(c, "kill")
+    if (hasPerk(c.cs, "predation") && !u.illusion) {
+      c.cs.absorb = (c.cs.absorb ?? 0) + 1
       c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: "Absorption +1", en: "Absorb +1" } })
       heal(c, c.cs.hero, 2)
     }
@@ -864,7 +864,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
       const cells = neighbors(u.pos).filter((h) => cellAt(c.cs, h))
       c.ev.push({ t: "text", at: u.pos, text: TXT.disintegrate })
       c.ev.push({ t: "blast", cells })
-      triggerRelics(c, "disintegrate")
+      triggerPassives(c, "disintegrate")
       chainHook(c, "disintegrate")
       grouped(c, () => {
         for (const h of cells) {
@@ -920,7 +920,7 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
   }
   if (u.hp > 0 && u.side === "enemy" && opts.byHero) {
     for (const h of hybridPerks(c.cs.perks ?? [])) if (h.kind === "elan") afflict(c, u, h.status, 1)
-    triggerRelics(c, "displaced", { source: u })
+    triggerPassives(c, "displaced", { source: u })
   }
   enteredWater(c, u)
 }
@@ -933,7 +933,7 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
   }
   const flying = hasTrait(c.cs, u, "flying")
   let glided = false
-  if (onWater(c.cs, u) && !(u === c.cs.hero && hasPerk(c.cs, "tide"))) {
+  if (onWater(c.cs, u) && !(u === c.cs.hero && hasPerk(c.cs, "hydraulics"))) {
     glided = true
     n += 1
   }
@@ -944,9 +944,9 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
     const other = cell ? unitAt(c.cs, next) : undefined
     if (!cell || SOLID.has(cell.t) || cell.t === "crystal" || other) {
       c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
-      if (opts.byHero) triggerRelics(c, "bump", { source: u })
+      if (opts.byHero) triggerPassives(c, "bump", { source: u })
       chainHook(c, "collision")
-      const bump = bumpDamage(c) + (u.side === "enemy" && onWater(c.cs, u) && hasPerk(c.cs, "tide") ? 2 : 0)
+      const bump = bumpDamage(c) + (u.side === "enemy" && onWater(c.cs, u) && hasPerk(c.cs, "hydraulics") ? 2 : 0)
       damage(c, u, bump * rustMul(u), { kind: "bump" })
       if (other) damage(c, other, bump * rustMul(other), { kind: "bump" })
       if (cell?.t === "crystal") breakCrystal(c, next)
@@ -961,7 +961,7 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
     if (cell.t === "void" && !flying) {
       if (u === c.cs.hero) {
         c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
-        if (hasPerk(c.cs, "void")) c.ev.push({ t: "text", at: u.pos, text: { fr: "Le vide te retient", en: "The void holds you" } })
+        if (hasPerk(c.cs, "gravitics")) c.ev.push({ t: "text", at: u.pos, text: { fr: "Le vide te retient", en: "The void holds you" } })
         else damage(c, u, FALL_HERO_DMG, { kind: "fall" })
         return
       }
@@ -981,7 +981,7 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
       glided = true
       n += 1
     }
-    if (cell.t === "ember") pyreAt(c, u, next)
+    if (cell.t === "plasma") plasmaAt(c, u, next)
     if (cell.t === "rift" && enterRift(c, u)) return
   }
 }
@@ -997,7 +997,7 @@ function enterRift(c: Ctx, u: Unit): boolean {
   const from = u.pos
   u.pos = to
   c.ev.push({ t: "teleport", id: u.id, from, to })
-  triggerRelics(c, "riftUsed")
+  triggerPassives(c, "riftUsed")
   return true
 }
 
@@ -1009,7 +1009,7 @@ function drawCards(c: Ctx, n: number): void {
       if (!c.cs.discard.length) break
       c.cs.draw = c.rng.shuffle(c.cs.discard)
       c.cs.discard = []
-      triggerRelics(c, "reshuffle")
+      triggerPassives(c, "reshuffle")
       if (c.cs.hand.length >= 10 || !c.cs.draw.length) break
     }
     c.cs.hand.push(c.cs.draw.pop()!)
@@ -1044,7 +1044,7 @@ function tutorCards(c: Ctx, n: number, tag: string): void {
 }
 
 function heroMoved(c: Ctx): void {
-  triggerRelics(c, "move")
+  triggerPassives(c, "move")
   fillGauge(c, 1)
 }
 
@@ -1119,7 +1119,7 @@ export function surgeVictims(cs: CombatState, targets: Unit[], reach = 1): Unit[
 export function surgeReady(cs: CombatState, card: Card): boolean {
   if (!card.effects.some((e) => DAMAGING.has(e.k)) || card.effects.some((e) => e.k === "discharge")) return false
   const extra = card.effects.reduce((n, e) => n + (e.k === "static" ? 1 : e.k === "overload" ? Math.max(1, (cs.charge ?? 0) * ((e.x ?? 2) - 1)) : 0), 0)
-  return (cs.charge ?? 0) + (cardHasAspect(card, "thunder") ? 1 : 0) + extra >= 3
+  return (cs.charge ?? 0) + (cardHasAspect(card, "ionics") ? 1 : 0) + extra >= 3
 }
 
 export function timing(cs: CombatState): number {
@@ -1128,7 +1128,7 @@ export function timing(cs: CombatState): number {
 
 export function gaugeSteps(card: Card): number {
   const k = card.target.kind
-  return (k === "blink" || k === "dash" ? 1 : 0) + card.effects.filter((e) => e.k === "crescendo" || e.k === "swap" || e.k === "rewind").length
+  return (k === "blink" || k === "dash" ? 1 : 0) + card.effects.filter((e) => e.k === "crescendo" || e.k === "swap" || e.k === "recall").length
 }
 
 export function willTimeout(cs: CombatState, card: Card): boolean {
@@ -1227,7 +1227,7 @@ function pulse(c: Ctx): void {
     }
   }
   updateTyrant(c)
-  triggerRelics(c, "pulse")
+  triggerPassives(c, "pulse")
 }
 
 function fillGauge(c: Ctx, by: number): void {
@@ -1243,7 +1243,7 @@ function fillGaugeOnce(c: Ctx): void {
   }
   cs.moveCount = 0
   c.ev.push({ t: "timeout" })
-  if (hasPerk(cs, "choir")) {
+  if (hasPerk(cs, "frequency")) {
     cs.energy += 1
     c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Timeout : +1 Énergie", en: "Timeout: +1 Energy" } })
     drawCards(c, 1)
@@ -1283,11 +1283,11 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   }
   const hero = cs.hero
   const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
-  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "chord", "moonward", "vanish", "waltz", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
+  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["drown", "redline", "ambush", "resonance", "salvo", "discharge", "phaseshield", "coldshield", "cloak", "centrifuge", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
   const power = usesPower ? (cs.empower ?? 0) : 0
   if (power) cs.empower = 0
   const bonus = usesPower && chain ? chain.n * cs.cardsThisTurn : 0
-  const atk = attackBonusNow(cs, run, c.mods) + ((cs.veil ?? 0) > 0 && hasPerk(cs, "shadow") ? 2 : 0)
+  const atk = attackBonusNow(cs, run, c.mods) + ((cs.cloak ?? 0) > 0 && hasPerk(cs, "stealth") ? 2 : 0)
   let zone = 0
   const hitN = (n: number) => {
     const parts: Loc[] = []
@@ -1304,7 +1304,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     const from = hero.pos
     hero.pos = tgt
     c.ev.push({ t: "teleport", id: hero.id, from, to: tgt })
-    pyreAt(c, hero, tgt)
+    plasmaAt(c, hero, tgt)
     enterRift(c, hero)
     heroMoved(c)
   }
@@ -1321,14 +1321,14 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (path.length > 1) {
       hero.pos = dest
       c.ev.push({ t: "charge", id: hero.id, path, dir: dashDir })
-      crossPyres(c, hero, path.slice(1))
+      crossPlasma(c, hero, path.slice(1))
       heroMoved(c)
     }
   }
 
   const cells = affectedCells(cs, card, tgt)
   const units = cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u && u !== hero)
-  if (hasPerk(cs, "quake") && isAreaCard(card)) {
+  if (hasPerk(cs, "tectonics") && isAreaCard(card)) {
     const k = units.filter((u) => cs.enemies.includes(u)).length
     zone = k > 0 ? k + 1 : 0
   }
@@ -1362,7 +1362,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   c.breach = card.effects.some((e) => e.k === "breach")
   c.cardLoot = card.effects.reduce((n, e) => n + (e.k === "loot" ? e.n : 0), 0) || undefined
   const selfBlast = card.target.kind === "cell" && !!card.target.radius && cells.some((h) => eq(h, hero.pos))
-  const ghosts: Card[] = []
+  const temporals: Card[] = []
   for (const e of card.effects) {
     c.fxNote = undefined
     c.hit = undefined
@@ -1399,10 +1399,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of sorted) {
           if (u.hp <= 0) continue
           const d = e.k === "push" ? pushDir.get(u)! : dirTo(u.pos, hero.pos)
-          pushUnit(c, u, d, e.n + (hasPerk(cs, "void") ? 1 : 0), { pull: e.k === "pull", byHero: true })
+          pushUnit(c, u, d, e.n + (hasPerk(cs, "gravitics") ? 1 : 0), { pull: e.k === "pull", byHero: true })
           pushed = true
         }
-        if (pushed) triggerRelics(c, "push")
+        if (pushed) triggerPassives(c, "push")
         break
       }
       case "block":
@@ -1417,17 +1417,17 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "stun":
         for (const u of alive) {
           addStatus(c, u, "stun", 1)
-          if (hasPerk(cs, "eye")) u.stun = Math.max(u.stun, 2)
-          triggerRelics(c, "stunned")
+          if (hasPerk(cs, "psionics")) u.stun = Math.max(u.stun, 2)
+          triggerPassives(c, "stunned")
         }
         break
       case "empower":
         gainPower(c, e.n)
         break
-      case "reveal":
+      case "decrypt":
         for (const u of alive) {
-          u.revealed = true
-          c.ev.push({ t: "reveal", id: u.id })
+          u.decrypted = true
+          c.ev.push({ t: "decrypt", id: u.id })
         }
         break
       case "draw":
@@ -1439,8 +1439,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "summon":
         if (tgt && canStand(cs, tgt)) {
           spawnAlly(c, e.auto, e.n, tgt)
-          if (hasPerk(cs, "forge")) alliesAct(c, cs.allies![cs.allies!.length - 1])
-          triggerRelics(c, "summoned")
+          if (hasPerk(cs, "robotics")) alliesAct(c, cs.allies![cs.allies!.length - 1])
+          triggerPassives(c, "summoned")
         }
         break
       case "warp": {
@@ -1502,7 +1502,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         }
         break
       }
-      case "decay":
+      case "irradiate":
         for (const u of [...cs.enemies]) addStatus(c, u, "fracture", e.n)
         break
       case "overclock":
@@ -1511,19 +1511,19 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           c.ev.push({ t: "text", at: a.pos, text: { fr: `+${e.n} puissance`, en: `+${e.n} power` } })
         }
         break
-      case "inferno":
+      case "meltdown":
         for (const u of alive) if (u.burn > 0) addStatus(c, u, "burn", u.burn * ((e.x ?? 2) - 1))
         break
       case "flood":
         for (const h of cells) {
           const cl = cellAt(cs, h)
-          if (cl?.t === "ember") douse(c, h)
+          if (cl?.t === "plasma") douse(c, h)
           else if (cl && cl.t === "floor") {
             cl.t = "water"
             c.ev.push({ t: "terrain", at: h, terrain: "water" })
           }
         }
-        triggerRelics(c, "terrainMade")
+        triggerPassives(c, "terrainMade")
         break
       case "drown":
         for (const u of alive) {
@@ -1531,31 +1531,31 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           dealtTotal += damage(c, u, hitN(e.n) * (onWater(cs, u) ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         }
         break
-      case "undertow":
+      case "siphon":
         for (const u of [...cs.enemies].sort((a, b) => dist(a.pos, hero.pos) - dist(b.pos, hero.pos))) {
           if (dist(u.pos, hero.pos) <= 1) continue
           pushUnit(c, u, dirTo(u.pos, hero.pos), e.n, { pull: true, byHero: true })
         }
         break
-      case "sow":
+      case "spore":
         if (tgt) {
           const cl = cellAt(cs, tgt)
           if (cl && (cl.t === "floor" || cl.t === "water")) {
-            cl.t = "seed"
-            cl.g = hasPerk(cs, "sap") ? 1 : 0
-            c.ev.push({ t: "terrain", at: tgt, terrain: "seed" })
-            triggerRelics(c, "terrainMade")
+            cl.t = "spore"
+            cl.g = hasPerk(cs, "biotech") ? 1 : 0
+            c.ev.push({ t: "terrain", at: tgt, terrain: "spore" })
+            triggerPassives(c, "terrainMade")
           }
         }
         break
-      case "nurture":
-        growSeeds(c, e.n)
+      case "catalyze":
+        growSpores(c, e.n)
         break
-      case "harvest":
-        for (const cl of Object.values(cs.cells)) if (cl.t === "seed") bloom(c, cl, e.n)
+      case "hatch":
+        for (const cl of Object.values(cs.cells)) if (cl.t === "spore") hatch(c, cl, e.n)
         break
-      case "root":
-        for (const u of alive) rootUnit(c, u)
+      case "snare":
+        for (const u of alive) snareUnit(c, u)
         break
       case "bleed":
         for (const u of alive) afflict(c, u, "bleed", e.n)
@@ -1563,13 +1563,13 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "chill":
         for (const u of alive) afflict(c, u, "chill", e.n)
         break
-      case "icelance":
+      case "cryolance":
         for (const u of alive) {
           if (u.stun > 0) c.fxNote = { fr: "×2 sur un ennemi gelé", en: "×2 on a frozen enemy" }
           dealtTotal += damage(c, u, hitN(e.n) * (u.stun > 0 ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         }
         break
-      case "frenzy":
+      case "redline":
         for (const u of alive) {
           const fz = Math.floor((hero.maxHp - hero.hp) / 5)
           c.fxNote = { fr: `+${fz} Surrégime (${hero.maxHp - hero.hp} PV manquants)`, en: `+${fz} Redline (${hero.maxHp - hero.hp} HP missing)` }
@@ -1606,22 +1606,22 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           if (b > 0) dealtTotal += damage(c, u, b * 2, { kind: "normal", unit: hero, indirect: true })
         }
         break
-      case "vanish":
-        cs.veil = 1
+      case "cloak":
+        cs.cloak = 1
         cs.lastSeen = { ...hero.pos }
         if (e.n > 0) gainBlock(c, hero, e.n + power)
         c.ev.push({ t: "text", at: hero.pos, text: { fr: "Camouflé", en: "Cloaked" } })
         clog(c, "good", (l) => (l === "fr" ? "Tu te fonds dans l'ombre : les ennemis visent ta dernière position connue." : "You melt into shadow: enemies aim at your last known position."))
         break
       case "ambush":
-        c.fxNote = (cs.veil ?? 0) > 0 ? { fr: "+50 % Embuscade (tu es Camouflé)", en: "+50% Ambush (you are Cloaked)" } : { fr: "Embuscade : pas Camouflé, pas de bonus", en: "Ambush: not Cloaked, no bonus" }
-        for (const u of alive) dealtTotal += damage(c, u, Math.ceil(hitN(e.n) * ((cs.veil ?? 0) > 0 ? 1.5 : 1)), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        c.fxNote = (cs.cloak ?? 0) > 0 ? { fr: "+50 % Embuscade (tu es Camouflé)", en: "+50% Ambush (you are Cloaked)" } : { fr: "Embuscade : pas Camouflé, pas de bonus", en: "Ambush: not Cloaked, no bonus" }
+        for (const u of alive) dealtTotal += damage(c, u, Math.ceil(hitN(e.n) * ((cs.cloak ?? 0) > 0 ? 1.5 : 1)), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       case "resonance":
         c.fxNote = { fr: `+${2 * timing(cs)} jauge de timing (${timing(cs)} case(s))`, en: `+${2 * timing(cs)} timing gauge (${timing(cs)} cell(s))` }
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + 2 * timing(cs), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
-      case "chord":
+      case "phaseshield":
         gainBlock(c, hero, e.n + 2 * timing(cs) + power + c.mods.blockBonus)
         break
       case "crescendo":
@@ -1633,25 +1633,25 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         if (timing(cs) > 0) c.ev.push({ t: "timeout" })
         cs.moveCount = 0
         break
-      case "silver":
-        c.fxNote = moonPhase(cs) === 2 ? { fr: "×2 Pic du réacteur", en: "×2 reactor Peak" } : { fr: "Salve : réacteur pas au Pic, pas de bonus", en: "Salvo: reactor not at Peak, no bonus" }
-        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) * (moonPhase(cs) === 2 ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
+      case "salvo":
+        c.fxNote = reactorPhase(cs) === 2 ? { fr: "×2 Pic du réacteur", en: "×2 reactor Peak" } : { fr: "Salve : réacteur pas au Pic, pas de bonus", en: "Salvo: reactor not at Peak, no bonus" }
+        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) * (reactorPhase(cs) === 2 ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
-      case "moontide": {
-        const pull = moonPhase(cs) === 0 || moonPhase(cs) === 3
+      case "pulsewave": {
+        const pull = reactorPhase(cs) === 0 || reactorPhase(cs) === 3
         for (const u of movable) pushUnit(c, u, pull ? dirTo(u.pos, hero.pos) : pushDir.get(u) ?? dirTo(hero.pos, u.pos), e.n, { pull, byHero: true })
         break
       }
-      case "eclipse":
-        cs.moonOff = (((-cs.turn) % 4) + 4) % 4
+      case "blackout":
+        cs.reactorOff = (((-cs.turn) % 4) + 4) % 4
         for (const u of cs.enemies) u.intents = u.intents.map((it) => (it.k === "shoot" || it.k === "lob" || it.k === "curse" ? { k: "idle" } : it))
         c.ev.push({ t: "text", at: hero.pos, text: { fr: "Black-out : Veille", en: "Blackout: Idle" } })
         break
-      case "moonward":
-        gainBlock(c, hero, (e.n + power + c.mods.blockBonus) * (moonPhase(cs) === 0 ? 2 : 1))
+      case "coldshield":
+        gainBlock(c, hero, (e.n + power + c.mods.blockBonus) * (reactorPhase(cs) === 0 ? 2 : 1))
         break
-      case "coin": {
-        const win = flipCoin(c, { fr: "Haut ! Double", en: "Up! Double" }, { fr: "Bas… Remboursé", en: "Down… Refund" })
+      case "bifurcate": {
+        const win = measure(c, { fr: "Haut ! Double", en: "Up! Double" }, { fr: "Bas… Remboursé", en: "Down… Refund" })
         if (win) {
           c.fxNote = { fr: "Double", en: "Double" }
           grouped(c, () => {
@@ -1671,8 +1671,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         }
         break
       }
-      case "flip": {
-        const f = flipCoin(c) ? e.heads : e.tails
+      case "superpose": {
+        const f = measure(c) ? e.up : e.down
         if (f.k === "block") gainBlock(c, hero, f.n + c.mods.blockBonus + power)
         else if (f.k === "draw") drawCards(c, f.n)
         else if (f.k === "energy") cs.energy += f.n
@@ -1681,7 +1681,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         else gainPower(c, f.n)
         break
       }
-      case "wheel": {
+      case "fluctuate": {
         const roll = c.rng.int(0, 3)
         if (roll === 0) {
           cs.energy += 2
@@ -1692,8 +1692,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         clog(c, "info", (l) => (l === "fr" ? ["Fluctuation : +2 Énergie.", "Fluctuation : pioche 2.", "Fluctuation : +10 Armure.", "Fluctuation : 8 dégâts à un ennemi."][roll] : ["Fluctuation: +2 Energy.", "Fluctuation: draw 2.", "Fluctuation: +10 Block.", "Fluctuation: 8 damage to an enemy."][roll]))
         break
       }
-      case "loaded":
-        cs.loaded = true
+      case "observe":
+        cs.observed = true
         c.ev.push({ t: "text", at: hero.pos, text: { fr: "Observation", en: "Observe" } })
         break
       case "snipe":
@@ -1706,33 +1706,33 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
         gainMoves(c, 1)
         break
-      case "runefire":
+      case "vectorfire":
         for (const u of alive) {
           dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
           addStatus(c, u, "burn", 2)
-          setTerrainUnder(c, u.pos, "ember")
+          setTerrainUnder(c, u.pos, "plasma")
         }
-        addRune(c, "fire")
+        addVector(c, "fire")
         break
-      case "runewater":
+      case "vectorwater":
         for (const u of alive) {
           dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
           setTerrainUnder(c, u.pos, "water")
         }
         heal(c, hero, 2)
-        addRune(c, "water")
+        addVector(c, "water")
         break
-      case "runeearth":
+      case "vectorearth":
         gainBlock(c, hero, e.n + power + c.mods.blockBonus)
-        for (const u of cs.enemies) if (dist(u.pos, hero.pos) === 1) rootUnit(c, u)
-        addRune(c, "earth")
+        for (const u of cs.enemies) if (dist(u.pos, hero.pos) === 1) snareUnit(c, u)
+        addVector(c, "earth")
         break
-      case "runeair":
+      case "vectorair":
         for (const u of alive) {
           dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
           if (u.hp > 0) pushUnit(c, u, pushDir.get(u) ?? dirTo(hero.pos, u.pos), 1, { byHero: true })
         }
-        addRune(c, "air")
+        addVector(c, "air")
         break
       case "bribe":
         for (const u of alive) {
@@ -1745,19 +1745,19 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           clog(c, "good", (l) => (l === "fr" ? `Pot-de-vin : ${unitName(cs, u, l)} passe son tour (-${BALANCE.bribe} éclats).` : `Bribe: ${unitName(cs, u, l)} skips its turn (-${BALANCE.bribe} shards).`))
         }
         break
-      case "wrath": {
-        const extra = 3 * (cs.wrath ?? 0)
-        c.fxNote = { fr: `+${extra} Escalade (${cs.wrath ?? 0} déjà jouée(s))`, en: `+${extra} Escalation (${cs.wrath ?? 0} already played)` }
+      case "escalate": {
+        const extra = 3 * (cs.escalation ?? 0)
+        c.fxNote = { fr: `+${extra} Escalade (${cs.escalation ?? 0} déjà jouée(s))`, en: `+${extra} Escalation (${cs.escalation ?? 0} already played)` }
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + extra, { kind: "normal", from: attackFrom, unit: hero, indirect })
-        cs.wrath = (cs.wrath ?? 0) + 1
+        cs.escalation = (cs.escalation ?? 0) + 1
         break
       }
-      case "mend":
+      case "nanoheal":
         heal(c, hero, e.n)
         for (const a of [...(cs.allies ?? [])]) heal(c, a, e.n)
         break
-      case "mark":
-        for (const u of alive) afflict(c, u, "mark", e.n)
+      case "lockon":
+        for (const u of alive) afflict(c, u, "lockon", e.n)
         break
       case "trap":
       case "bomb":
@@ -1767,15 +1767,15 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
             cl.t = e.k
             cl.g = 0
             c.ev.push({ t: "terrain", at: tgt, terrain: e.k })
-            triggerRelics(c, "terrainMade")
+            triggerPassives(c, "terrainMade")
           }
         }
         break
-      case "bulwark":
+      case "persist":
         cs.keepBlock = true
         c.ev.push({ t: "text", at: hero.pos, text: { fr: "Rémanence : Armure conservée", en: "Persistence: Block kept" } })
         break
-      case "syncopate": {
+      case "dephase": {
         const g = timing(cs)
         if (g > 0) c.ev.push({ t: "timeout" })
         cs.moveCount = 0
@@ -1786,8 +1786,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         c.ev.push({ t: "text", at: hero.pos, text: { fr: `Déphasage (${g})`, en: `Dephase (${g})` } })
         break
       }
-      case "waltz": {
-        waltz(c)
+      case "centrifuge": {
+        centrifuge(c)
         c.fxNote = { fr: `+${2 * timing(cs)} jauge de timing`, en: `+${2 * timing(cs)} timing gauge` }
         for (const u of [...cs.enemies]) if (u.hp > 0 && dist(u.pos, hero.pos) === 1) dealtTotal += damage(c, u, hitN(e.n) + 2 * timing(cs), { kind: "normal", unit: hero, indirect: true })
         break
@@ -1810,7 +1810,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           let cur = u.pos
           for (let i = 0; i < 4; i++) {
             const next = cs.enemies.filter((v) => v.hp > 0 && !hit.has(v) && dist(v.pos, cur) <= 2).sort((a, b) => dist(a.pos, cur) - dist(b.pos, cur))[0]
-            if (!next || !flipCoin(c)) break
+            if (!next || !measure(c)) break
             c.ev.push({ t: "projectile", from: cur, to: next.pos, enemy: false })
             hit.add(next)
             dealtTotal += damage(c, next, hitN(e.n), { kind: "normal", unit: hero, indirect: true, label: { fr: "Ricochet", en: "Ricochet" } })
@@ -1818,9 +1818,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           }
         }
         break
-      case "dice":
+      case "impulse":
         for (const u of movable) {
-          const win = flipCoin(c)
+          const win = measure(c)
           pushUnit(c, u, pushDir.get(u) ?? dirTo(hero.pos, u.pos), win ? e.n * 3 : e.n, { byHero: true })
         }
         break
@@ -1850,7 +1850,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           dealtTotal += damage(c, u, hitN(e.n) * (alone ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         }
         break
-      case "rewind": {
+      case "recall": {
         const back = cs.turnPos
         if (!back || eq(back, hero.pos) || !canStand(cs, back)) {
           c.ev.push({ t: "text", at: hero.pos, text: { fr: "Rappel impossible", en: "Can't recall" } })
@@ -1859,7 +1859,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         const from = hero.pos
         hero.pos = { ...back }
         c.ev.push({ t: "teleport", id: hero.id, from, to: hero.pos })
-        pyreAt(c, hero, hero.pos)
+        plasmaAt(c, hero, hero.pos)
         enterRift(c, hero)
         heroMoved(c)
         break
@@ -1880,7 +1880,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const v of around) dealtTotal += damage(c, v, e.n, { kind: "normal", unit: hero, indirect: true, label: { fr: "Contrecoup", en: "Aftershock" } })
         break
       }
-      case "stoke":
+      case "overheat":
         for (const u of [...cs.enemies]) if (u.burn > 0) addStatus(c, u, "burn", e.n + c.mods.burnBonus)
         break
       case "portal":
@@ -1898,23 +1898,23 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       }
       case "echo":
-        if (!card.ghost) ghosts.push(card)
+        if (!card.temporal) temporals.push(card)
         break
       case "replay":
-        if (cs.lastPlayed) ghosts.push(cs.lastPlayed)
+        if (cs.lastPlayed) temporals.push(cs.lastPlayed)
         break
-      case "charm":
+      case "hijack":
         for (const u of alive) {
           if (speciesOf(cs, u)?.tier === "boss") {
             c.ev.push({ t: "text", at: u.pos, text: TXT.immune })
             clog(c, "info", (l) => (l === "fr" ? `${unitName(cs, u, l)} résiste au Piratage.` : `${unitName(cs, u, l)} resists Hijack.`))
             continue
           }
-          u.charm = Math.max(u.charm ?? 0, e.n)
-          c.ev.push({ t: "text", at: u.pos, text: TXT.charmed })
+          u.hijack = Math.max(u.hijack ?? 0, e.n)
+          c.ev.push({ t: "text", at: u.pos, text: TXT.hijacked })
           clog(c, "good", (l) => (l === "fr" ? `${unitName(cs, u, l)} est piraté.` : `${unitName(cs, u, l)} is hijacked.`))
           retarget(cs, u)
-          triggerRelics(c, "charmed")
+          triggerPassives(c, "hijacked")
         }
         break
       case "execute":
@@ -1925,10 +1925,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           kill(c, u, { kind: "normal", unit: hero })
         }
         break
-      case "feast": {
+      case "absorb": {
         const eaten = units.filter((u) => u.side === "enemy" && u.hp <= 0 && !u.illusion).length
         if (eaten) {
-          cs.feast = (cs.feast ?? 0) + eaten
+          cs.absorb = (cs.absorb ?? 0) + eaten
           c.ev.push({ t: "text", at: hero.pos, text: { fr: `Absorption +${eaten}`, en: `Absorb +${eaten}` } })
         }
         break
@@ -1940,13 +1940,13 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       }
       case "crystal":
       case "voidify":
-      case "ember": {
+      case "plasma": {
         let changed = 0
         for (const h of cells) {
           const cell = cellAt(cs, h)
           if (!cell || unitAt(cs, h)) continue
-          if (cell.t !== "floor" && !(e.k === "ember" && cell.t === "ember")) continue
-          const t: Terrain = e.k === "crystal" ? "crystal" : e.k === "voidify" ? "void" : "ember"
+          if (cell.t !== "floor" && !(e.k === "plasma" && cell.t === "plasma")) continue
+          const t: Terrain = e.k === "crystal" ? "crystal" : e.k === "voidify" ? "void" : "plasma"
           cell.t = t
           if (t === "crystal") {
             cell.hp = BALANCE.crystalHp
@@ -1955,7 +1955,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           c.ev.push({ t: "terrain", at: h, terrain: t })
           changed++
         }
-        if (changed) triggerRelics(c, "terrainMade")
+        if (changed) triggerPassives(c, "terrainMade")
         break
       }
       case "swap": {
@@ -1985,8 +1985,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     clog(c, "good", (l) => (l === "fr" ? `Épicentre : +${zone} Puissance (${zone} ennemi${zone > 1 ? "s" : ""} dans la zone).` : `Epicenter: +${zone} Power (${zone} enem${zone > 1 ? "ies" : "y"} in the area).`))
     gainPower(c, zone)
   }
-  for (const g of ghosts) {
-    const copy = ghostOf(cs, g)
+  for (const g of temporals) {
+    const copy = temporalOf(cs, g)
     if (copy && cs.hand.length < 10) {
       cs.hand.push(copy)
       c.ev.push({ t: "draw", n: 1 })
@@ -1996,17 +1996,17 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   c.breach = undefined
   if (!card.effects.some((e) => e.k === "replay")) cs.lastPlayed = card
   if (!fromConsumable) {
-    if (card.ghost) {
-      triggerRelics(c, "exhaust")
+    if (card.temporal) {
+      triggerPassives(c, "exhaust")
     } else if (card.exhaust) {
       cs.exhausted.push(card)
-      triggerRelics(c, "exhaust")
+      triggerPassives(c, "exhaust")
     } else cs.discard.push(card)
-    if (cost === 0) triggerRelics(c, "zeroCost")
-    if (card.ghost) triggerRelics(c, "ghostPlayed")
+    if (cost === 0) triggerPassives(c, "zeroCost")
+    if (card.temporal) triggerPassives(c, "temporalPlayed")
     cs.cardsThisTurn += 1
     cs.lastCost = cost
-    if (cardHasAspect(card, "thunder")) addCharge(c, 1)
+    if (cardHasAspect(card, "ionics")) addCharge(c, 1)
     if ((cs.charge ?? 0) >= 3 && dealtTotal > 0) {
       cs.charge! -= 3
       const chain = surgeChain(cs, units, arcReach(card))
@@ -2015,8 +2015,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       clog(c, "good", (l) => (l === "fr" ? `Surcharge (3 Charges consommées) : Chaîne d'éclairs depuis la cible et toi, propagée d'ennemi en ennemi (bonds de ${reach} case${reach > 1 ? "s" : ""}${reach > 1 ? ", Arc électrique" : ""}) : ${BALANCE.surge} dégâts à chacun, tous en même temps — ${victims.length} touché${victims.length > 1 ? "s" : ""}.` : `Overcharge (3 Charges spent): Chain lightning from the target and you, spreading enemy to enemy (${reach}-cell hops${reach > 1 ? ", Arc" : ""}): ${BALANCE.surge} damage each, all at once — ${victims.length} hit.`))
       chainStrike(c, chain, BALANCE.surge, { kind: "normal", unit: hero, indirect: true, el: "shock", label: { fr: "Chaîne d'éclairs", en: "Chain lightning" } })
     }
-    if (cs.cardsThisTurn === 3 && !card.ghost && hasPerk(cs, "echo") && cs.hand.length < 10) {
-      const copy = ghostOf(cs, card)
+    if (cs.cardsThisTurn === 3 && !card.temporal && hasPerk(cs, "chrono") && cs.hand.length < 10) {
+      const copy = temporalOf(cs, card)
       if (copy) {
         cs.hand.push(copy)
         c.ev.push({ t: "draw", n: 1 })
@@ -2025,42 +2025,42 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     }
     run.stats.maxCardsInTurn = Math.max(run.stats.maxCardsInTurn, cs.cardsThisTurn)
     lineageRhythm(c, card)
-    for (const a of cardAspects(card)) if (a !== "neutral") triggerRelics(c, "aspectPlayed", { aspect: a })
-    triggerRelics(c, "cardsPlayed")
+    for (const a of cardAspects(card)) if (a !== "neutral") triggerPassives(c, "aspectPlayed", { aspect: a })
+    triggerPassives(c, "cardsPlayed")
   } else {
     run.stats.consumablesUsed += 1
-    triggerRelics(c, "consumable")
+    triggerPassives(c, "consumable")
   }
   if (foes(cs).length === 0 && cs.phase === "player") cs.phase = "won"
   return done(c)
 }
 
-export function relicsFedBy(cs: CombatState, run: RunState, card: Card): Relic[] {
+export function passivesFedBy(cs: CombatState, run: RunState, card: Card): Passive[] {
   const fx = new Set(card.effects.map((e) => e.k))
   const cost = cardCost(cs, run, card)
-  return run.relics.filter((r) => {
+  return run.passives.filter((r) => {
     switch (r.trigger) {
       case "aspectPlayed":
         return (r.aspects?.length ? r.aspects : r.aspect ? [r.aspect] : []).some((a) => cardHasAspect(card, a))
       case "zeroCost":
         return cost === 0
       case "exhaust":
-        return !!card.exhaust || !!card.ghost
-      case "ghostPlayed":
-        return !!card.ghost
+        return !!card.exhaust || !!card.temporal
+      case "temporalPlayed":
+        return !!card.temporal
       case "push":
       case "bump":
         return fx.has("push") || fx.has("pull")
       case "summoned":
         return fx.has("summon")
       case "terrainMade":
-        return fx.has("crystal") || fx.has("voidify") || fx.has("ember") || fx.has("portal")
+        return fx.has("crystal") || fx.has("voidify") || fx.has("plasma") || fx.has("portal")
       case "crystalBreak":
         return fx.has("shatter")
       case "stunned":
         return fx.has("stun")
-      case "charmed":
-        return fx.has("charm")
+      case "hijacked":
+        return fx.has("hijack")
       case "move":
         return card.target.kind === "blink" || card.target.kind === "dash" || fx.has("swap")
       case "healed":
@@ -2073,21 +2073,21 @@ export function relicsFedBy(cs: CombatState, run: RunState, card: Card): Relic[]
   })
 }
 
-export function relicProgress(cs: CombatState, r: Relic): [number, number] | null {
+export function passiveProgress(cs: CombatState, r: Passive): [number, number] | null {
   if (!r.every || r.every < 2) return null
   if (r.trigger === "turnStart") return [cs.turn % r.every, r.every]
   if (r.trigger === "cardsPlayed") return [cs.cardsThisTurn % r.every, r.every]
-  return [(cs.relicCounters[r.uid] ?? 0) % r.every, r.every]
+  return [(cs.passiveCounters[r.uid] ?? 0) % r.every, r.every]
 }
 
-export function ghostOf(cs: CombatState, card: Card): Card | null {
+export function temporalOf(cs: CombatState, card: Card): Card | null {
   const copy: Card = JSON.parse(JSON.stringify(card))
   copy.effects = copy.effects.filter((e) => e.k !== "echo" && e.k !== "replay")
   if (!copy.effects.length && copy.target.kind !== "blink") return null
   cs.uid += 1
   copy.uid = `g${cs.uid}`
   copy.cost = 0
-  copy.ghost = true
+  copy.temporal = true
   delete copy.exhaust
   delete copy.name
   return copy
@@ -2106,7 +2106,7 @@ function openPortal(c: Ctx, tgt: Hex): void {
   cs.portals = []
   const okCell = (h: Hex) => {
     const cl = cellAt(cs, h)
-    return !!cl && (cl.t === "floor" || cl.t === "ember")
+    return !!cl && (cl.t === "floor" || cl.t === "plasma")
   }
   const home: Hex | undefined = okCell(cs.hero.pos) ? cs.hero.pos : neighbors(cs.hero.pos).find((h) => okCell(h) && !unitAt(cs, h) && !eq(h, tgt))
   if (!home || !okCell(tgt) || eq(home, tgt)) return
@@ -2119,7 +2119,7 @@ function openPortal(c: Ctx, tgt: Hex): void {
   cs.portals = [key(home), key(tgt)]
   c.ev.push({ t: "terrain", at: { ...home }, terrain: "rift" })
   c.ev.push({ t: "terrain", at: { ...tgt }, terrain: "rift" })
-  triggerRelics(c, "terrainMade")
+  triggerPassives(c, "terrainMade")
   if (eq(cs.hero.pos, home)) enterRift(c, cs.hero)
 }
 
@@ -2155,18 +2155,18 @@ export function freeMove(cs: CombatState, run: RunState, to: Hex): GameEvent[] {
     c.ev.push({ t: "move", id: ally.id, path: [to, from] })
   }
   c.ev.push({ t: "move", id: cs.hero.id, path: [from, to] })
-  pyreAt(c, cs.hero, to)
+  plasmaAt(c, cs.hero, to)
   enteredWater(c, cs.hero)
   enterRift(c, cs.hero)
-  triggerRelics(c, "move")
+  triggerPassives(c, "move")
   if (c.mods.hasteMoves > 0) fillGauge(c, 1)
   return done(c)
 }
 
-export function isVeiled(cs: CombatState, u: Unit): boolean {
-  if (hasPerk(cs, "eye")) return false
+export function isJammed(cs: CombatState, u: Unit): boolean {
+  if (hasPerk(cs, "psionics")) return false
   if (u.ghost) return true
-  return hasTrait(cs, u, "veiled") && !u.revealed && dist(u.pos, cs.hero.pos) > 1
+  return hasTrait(cs, u, "jammed") && !u.decrypted && dist(u.pos, cs.hero.pos) > 1
 }
 
 export interface IntentArea {
@@ -2236,7 +2236,7 @@ function chargePath(cs: CombatState, u: Unit, d: number, range: number): { path:
 export function dangerMap(cs: CombatState): Map<string, { dmg: number; tracking: boolean }> {
   const m = new Map<string, { dmg: number; tracking: boolean }>()
   for (const u of cs.enemies) {
-    if (u.stun > 0 || isVeiled(cs, u)) continue
+    if (u.stun > 0 || isJammed(cs, u)) continue
     for (const it of u.intents) {
       const a = intentArea(cs, u, it)
       for (const h of a.cells) {
@@ -2295,7 +2295,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       if (path.length) {
         c.ev.push({ t: "charge", id: u.id, path: [u.pos, ...path], dir: it.dir })
         u.pos = path[path.length - 1]
-        crossPyres(c, u, path)
+        crossPlasma(c, u, path)
       }
       if (hit) {
         const v = unitAt(cs, hit)
@@ -2418,8 +2418,8 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
           if (it.dmg > 0) damage(c, v, it.dmg, { kind: "normal", unit: u, from: it.cell })
           if (!u.illusion) addStatus(c, v, "burn", it.burn)
         } else if (cell.t === "floor" && !u.illusion) {
-          cell.t = "ember"
-          c.ev.push({ t: "terrain", at: h, terrain: "ember" })
+          cell.t = "plasma"
+          c.ev.push({ t: "terrain", at: h, terrain: "plasma" })
         } else if (cell.t === "water" && !u.illusion) douse(c, h)
       }
       break
@@ -2464,7 +2464,7 @@ export function breakCrystal(c: Ctx, h: Hex, bonus = 0, hpBefore?: number): void
   const prev = c.cause
   c.cause = { fr: "Cristal", en: "Crystal" }
   chainHook(c, "crystal")
-  const molten = around.some((n) => cellAt(c.cs, n)?.t === "ember")
+  const molten = around.some((n) => cellAt(c.cs, n)?.t === "plasma")
   if (molten) react(c, "moltenglass", h)
   if (kind === "dmg") {
     for (const n of around) {
@@ -2477,7 +2477,7 @@ export function breakCrystal(c: Ctx, h: Hex, bonus = 0, hpBefore?: number): void
   } else if (kind === "heal") heal(c, c.cs.hero, Math.ceil(power / 2))
   else gainBlock(c, c.cs.hero, power)
   c.cause = prev
-  triggerRelics(c, "crystalBreak")
+  triggerPassives(c, "crystalBreak")
 }
 
 const ZONE_LABEL: Record<string, Loc> = { rays: { fr: "Rayons", en: "Rays" }, ring: { fr: "Onde", en: "Shockwave" }, cone: { fr: "Souffle", en: "Breath" }, rain: { fr: "Déluge", en: "Barrage" }, maw: { fr: "Mâchoires", en: "Maw" }, beam: { fr: "Faisceau", en: "Beam" }, area: { fr: "Sentence", en: "Sentence" } }
@@ -2616,12 +2616,12 @@ function setupBossMech(c: Ctx, rng: Rng): void {
     }
   }
   if (mech === "collector") {
-    const pool = c.run.relics.slice(1)
+    const pool = c.run.passives.slice(1)
     const keys = inventory(c.run).keys
     if (pool.length) {
       const r = rng.pick(pool)
-      c.run.relics.splice(c.run.relics.indexOf(r), 1)
-      cs.stolen = { relic: r }
+      c.run.passives.splice(c.run.passives.indexOf(r), 1)
+      cs.stolen = { passive: r }
     } else if (keys.length) {
       const k = rng.pick(keys)
       keys.splice(keys.indexOf(k), 1)
@@ -2746,7 +2746,7 @@ export const foes = (cs: CombatState): Unit[] => cs.enemies.filter((e) => !e.min
 export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState): Unit {
   cs.uid += 1
   const mods = computeMods(run)
-  const hp = Math.round((sp.hp + (sp.tier === "minion" ? 0 : mods.enemyHpBonus)) * threatHpMult(run.relics))
+  const hp = Math.round((sp.hp + (sp.tier === "minion" ? 0 : mods.enemyHpBonus)) * threatHpMult(run.passives))
   const u: Unit = {
     id: `e${cs.uid}`,
     side: "enemy",
@@ -2766,15 +2766,15 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   return u
 }
 
-const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "frenzy", "ambush", "resonance", "silver", "discharge", "dissolve", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "tremor", "aftershock", "waltz", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
+const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "redline", "ambush", "resonance", "salvo", "discharge", "dissolve", "snipe", "recoil", "vectorfire", "vectorwater", "vectorair", "escalate", "tremor", "aftershock", "centrifuge", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
 
 export function isAreaCard(card: Card): boolean {
   const k = card.target.kind
   return k === "arc" || k === "nova" || k === "beam" || (k === "cell" && !!card.target.radius)
 }
 
-export function moonPhase(cs: CombatState): number {
-  return (((cs.turn + (cs.moonOff ?? 0)) % 4) + 4) % 4
+export function reactorPhase(cs: CombatState): number {
+  return (((cs.turn + (cs.reactorOff ?? 0)) % 4) + 4) % 4
 }
 
 function onWater(cs: CombatState, u: Unit): boolean {
@@ -2786,7 +2786,7 @@ function stripBlock(c: Ctx, u: Unit): number {
   if (b <= 0) return 0
   u.block = 0
   c.ev.push({ t: "text", at: u.pos, text: { fr: `-${b} Armure`, en: `-${b} Block` } })
-  if (u.side === "enemy" && hasPerk(c.cs, "rust")) gainBlock(c, c.cs.hero, b)
+  if (u.side === "enemy" && hasPerk(c.cs, "nanites")) gainBlock(c, c.cs.hero, b)
   return b
 }
 
@@ -2801,7 +2801,7 @@ function react(c: Ctx, id: ReactionId, at: Hex): void {
     clog(c, "good", (l) => (l === "fr" ? `Découverte ! ${r.name.fr} rejoint ton Codex des réactions.` : `Discovery! ${r.name.en} joins your Reactions codex.`))
   }
   chainHook(c, `react:${id}`)
-  triggerRelics(c, "reaction")
+  triggerPassives(c, "reaction")
 }
 
 export function chainHook(c: Ctx, kind: string): void {
@@ -2856,11 +2856,11 @@ function lineageRhythm(c: Ctx, card: Card): void {
     gainPower(c, 2)
   }
   for (const h of hybridPerks(cs.perks ?? [])) {
-    if (h.kind !== "accord") continue
+    if (h.kind !== "synergy") continue
     const id = h.a + "+" + h.b
-    cs.accords ??= []
-    if (cs.accords.includes(id) || !cs.turnAspects[h.a] || !cs.turnAspects[h.b]) continue
-    cs.accords.push(id)
+    cs.synergies ??= []
+    if (cs.synergies.includes(id) || !cs.turnAspects[h.a] || !cs.turnAspects[h.b]) continue
+    cs.synergies.push(id)
     clog(c, "good", (l) => (l === "fr" ? "Synergie : +4 Armure et +1 Puissance." : "Synergy: +4 Block and +1 Power."))
     gainBlock(c, cs.hero, 4)
     gainPower(c, 1)
@@ -2874,14 +2874,14 @@ function afflict(c: Ctx, u: Unit, s: Affliction, n: number, chained = false): vo
     return
   }
   if (s === "chill") {
-    const need = hasPerk(c.cs, "frost") ? 2 : 3
+    const need = hasPerk(c.cs, "cryogenics") ? 2 : 3
     u.chill = (u.chill ?? 0) + n
     c.ev.push({ t: "text", at: u.pos, text: { fr: `Givre ${u.chill}/${need}`, en: `Frost ${u.chill}/${need}` } })
     if (u.chill >= need) {
       u.chill -= need
       u.stun = Math.max(u.stun, 1)
       c.ev.push({ t: "text", at: u.pos, text: { fr: "Gelé !", en: "Frozen!" } })
-      if (hasPerk(c.cs, "frost") && u.side === "enemy") damage(c, u, 4, { kind: "normal", pierce: true, label: { fr: "Éclat de glace", en: "Ice shatter" } })
+      if (hasPerk(c.cs, "cryogenics") && u.side === "enemy") damage(c, u, 4, { kind: "normal", pierce: true, label: { fr: "Éclat de glace", en: "Ice shatter" } })
       clog(c, toneFor(c.cs, u, false), (l) => (l === "fr" ? `${unitName(c.cs, u, l)} est gelé et passera son tour.` : `${unitName(c.cs, u, l)} is frozen and will skip its turn.`))
     }
     return
@@ -2890,8 +2890,8 @@ function afflict(c: Ctx, u: Unit, s: Affliction, n: number, chained = false): vo
   else if (s === "corrode") {
     u.corrode = Math.max(u.corrode ?? 0, n)
     stripBlock(c, u)
-  } else u.mark = Math.max(u.mark ?? 0, n)
-  const label = { bleed: { fr: "Saignement", en: "Bleed" }, corrode: { fr: "Corrosion", en: "Corrode" }, mark: { fr: "Verrouillage", en: "Lock-on" } }[s]
+  } else u.lockon = Math.max(u.lockon ?? 0, n)
+  const label = { bleed: { fr: "Saignement", en: "Bleed" }, corrode: { fr: "Corrosion", en: "Corrode" }, lockon: { fr: "Verrouillage", en: "Lock-on" } }[s]
   c.ev.push({ t: "text", at: u.pos, text: { fr: `${label.fr} ${u[s]}`, en: `${label.en} ${u[s]}` } })
   if (u.side === "enemy") afterAffliction(c, u, s, chained)
 }
@@ -2919,12 +2919,12 @@ function afterAffliction(c: Ctx, u: Unit, s: Affliction, chained = false): void 
   }
 }
 
-function rootUnit(c: Ctx, u: Unit): void {
+function snareUnit(c: Ctx, u: Unit): void {
   if (u.hp <= 0 || speciesOf(c.cs, u)?.tier === "boss") return
   const wet = onWater(c.cs, u)
-  u.root = Math.max(u.root ?? 0, wet ? 2 : 1)
+  u.snare = Math.max(u.snare ?? 0, wet ? 2 : 1)
   c.ev.push({ t: "text", at: u.pos, text: { fr: "Englué", en: "Snared" } })
-  if (wet) react(c, "mangrove", u.pos)
+  if (wet) react(c, "quagmire", u.pos)
 }
 
 function shockReactions(c: Ctx, target: Unit): void {
@@ -2964,7 +2964,7 @@ function shockReactions(c: Ctx, target: Unit): void {
 
 function douse(c: Ctx, h: Hex): void {
   const cl = cellAt(c.cs, h)
-  if (cl && (cl.t === "ember" || cl.t === "water")) {
+  if (cl && (cl.t === "plasma" || cl.t === "water")) {
     cl.t = "floor"
     c.ev.push({ t: "terrain", at: h, terrain: "floor" })
   }
@@ -2980,7 +2980,7 @@ function steam(c: Ctx, h: Hex): void {
     if (v && v.side === "enemy") damage(c, v, 3, { kind: "normal", indirect: true, label: REACTION.steam.name })
   }
   if (cs.phase === "player" && !c.enemyTurn && dist(cs.hero.pos, h) <= 2) {
-    cs.veil = 1
+    cs.cloak = 1
     cs.lastSeen = { ...cs.hero.pos }
   }
 }
@@ -3011,14 +3011,14 @@ function dropLoot(c: Ctx, u: Unit): void {
 
 function setTerrainUnder(c: Ctx, h: Hex, t: Terrain): void {
   const cl = cellAt(c.cs, h)
-  if (cl && ((cl.t === "ember" && t === "water") || (cl.t === "water" && t === "ember"))) return douse(c, h)
+  if (cl && ((cl.t === "plasma" && t === "water") || (cl.t === "water" && t === "plasma"))) return douse(c, h)
   if (!cl || cl.t !== "floor") return
   cl.t = t
   c.ev.push({ t: "terrain", at: h, terrain: t })
-  triggerRelics(c, "terrainMade")
+  triggerPassives(c, "terrainMade")
 }
 
-function waltz(c: Ctx): void {
+function centrifuge(c: Ctx): void {
   const cs = c.cs
   const hero = cs.hero
   const ring = [0, 1, 2, 3, 4, 5].map((d) => neighbor(hero.pos, d))
@@ -3048,16 +3048,16 @@ function addCharge(c: Ctx, n: number): void {
   c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: `Charge ${c.cs.charge}`, en: `Charge ${c.cs.charge}` } })
 }
 
-function bloom(c: Ctx, cl: Cell, bonus = 0): void {
+function hatch(c: Ctx, cl: Cell, bonus = 0): void {
   const cs = c.cs
   cl.t = "floor"
   cl.g = undefined
   c.ev.push({ t: "terrain", at: cl, terrain: "floor" })
   const around = [cl as Hex, ...neighbors(cl)]
-  const fire = around.some((h) => cellAt(cs, h)?.t === "ember" || ((unitAt(cs, h)?.burn ?? 0) > 0 && unitAt(cs, h)?.side === "enemy"))
-  const dmg = BALANCE.seedBloom + bonus + (fire ? 3 : 0)
+  const fire = around.some((h) => cellAt(cs, h)?.t === "plasma" || ((unitAt(cs, h)?.burn ?? 0) > 0 && unitAt(cs, h)?.side === "enemy"))
+  const dmg = BALANCE.sporeBloom + bonus + (fire ? 3 : 0)
   chainHook(c, "bloom")
-  if (fire) react(c, "wildfire", cl)
+  if (fire) react(c, "sporeflare", cl)
   c.ev.push({ t: "blast", cells: around.filter((h) => cellAt(cs, h)) })
   clog(c, "good", (l) => (l === "fr" ? `Une spore éclot : ${dmg} dégâts autour.` : `A spore hatches: ${dmg} damage around it.`))
   for (const h of around) {
@@ -3067,26 +3067,26 @@ function bloom(c: Ctx, cl: Cell, bonus = 0): void {
       if (fire) addStatus(c, u, "burn", 2)
     }
   }
-  if (around.some((h) => eq(h, cs.hero.pos))) heal(c, cs.hero, hasPerk(cs, "sap") ? 5 : 2)
+  if (around.some((h) => eq(h, cs.hero.pos))) heal(c, cs.hero, hasPerk(cs, "biotech") ? 5 : 2)
 }
 
-function growSeeds(c: Ctx, by: number): void {
+function growSpores(c: Ctx, by: number): void {
   for (const cl of Object.values(c.cs.cells)) {
-    if (cl.t !== "seed") continue
+    if (cl.t !== "spore") continue
     cl.g = (cl.g ?? 0) + by
-    if (cl.g >= BALANCE.seedGrowth) bloom(c, cl)
+    if (cl.g >= BALANCE.sporeGrowth) hatch(c, cl)
   }
 }
 
-function flipCoin(c: Ctx, heads: Loc = { fr: "Haut !", en: "Up!" }, tails: Loc = { fr: "Bas…", en: "Down…" }): boolean {
+function measure(c: Ctx, heads: Loc = { fr: "Haut !", en: "Up!" }, tails: Loc = { fr: "Bas…", en: "Down…" }): boolean {
   const cs = c.cs
   let win: boolean
-  if (cs.loaded) {
-    cs.loaded = false
+  if (cs.observed) {
+    cs.observed = false
     win = true
   } else {
     win = c.rng.chance(0.5)
-    if (!win && hasPerk(cs, "chance") && !cs.rerolled) {
+    if (!win && hasPerk(cs, "quantum") && !cs.rerolled) {
       cs.rerolled = true
       win = c.rng.chance(0.5)
       clog(c, "info", (l) => (l === "fr" ? "Intrication : l'état est remesuré." : "Entanglement: the state is measured again."))
@@ -3096,16 +3096,16 @@ function flipCoin(c: Ctx, heads: Loc = { fr: "Haut !", en: "Up!" }, tails: Loc =
   return win
 }
 
-function addRune(c: Ctx, el: string): void {
+function addVector(c: Ctx, el: string): void {
   const cs = c.cs
-  const runes = new Set([...(cs.runes ?? []), el])
-  cs.runes = [...runes]
-  c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `Noyaux ${runes.size}/${hasPerk(cs, "rune") ? 3 : 4}`, en: `Cores ${runes.size}/${hasPerk(cs, "rune") ? 3 : 4}` } })
-  if (runes.size >= (hasPerk(cs, "rune") ? 3 : 4)) {
-    cs.runes = []
-    clog(c, "good", (l) => (l === "fr" ? `Convergence : ${BALANCE.quintessence} dégâts à tous les ennemis, pioche 1.` : `Convergence: ${BALANCE.quintessence} damage to every enemy, draw 1.`))
+  const vecs = new Set([...(cs.vectors ?? []), el])
+  cs.vectors = [...vecs]
+  c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `Vecteurs ${vecs.size}/${hasPerk(cs, "matrix") ? 3 : 4}`, en: `Vectors ${vecs.size}/${hasPerk(cs, "matrix") ? 3 : 4}` } })
+  if (vecs.size >= (hasPerk(cs, "matrix") ? 3 : 4)) {
+    cs.vectors = []
+    clog(c, "good", (l) => (l === "fr" ? `Convergence : ${BALANCE.convergence} dégâts à tous les ennemis, pioche 1.` : `Convergence: ${BALANCE.convergence} damage to every enemy, draw 1.`))
     c.ev.push({ t: "blast", cells: cs.enemies.map((u) => u.pos) })
-    for (const u of [...cs.enemies]) damage(c, u, BALANCE.quintessence, { kind: "normal", unit: cs.hero, indirect: true, label: { fr: "Convergence", en: "Convergence" } })
+    for (const u of [...cs.enemies]) damage(c, u, BALANCE.convergence, { kind: "normal", unit: cs.hero, indirect: true, label: { fr: "Convergence", en: "Convergence" } })
     drawCards(c, 1)
   }
 }
@@ -3115,9 +3115,9 @@ function springTrap(c: Ctx, u: Unit): void {
   if (!cl || cl.t !== "trap" || u.side !== "enemy" || u.hp <= 0) return
   cl.t = "floor"
   c.ev.push({ t: "terrain", at: u.pos, terrain: "floor" })
-  damage(c, u, BALANCE.trap + (hasPerk(c.cs, "shadow") ? 2 : 0), { kind: "normal", indirect: true, label: { fr: "Piège", en: "Trap" } })
+  damage(c, u, BALANCE.trap + (hasPerk(c.cs, "stealth") ? 2 : 0), { kind: "normal", indirect: true, label: { fr: "Piège", en: "Trap" } })
   chainHook(c, "trap")
-  if (u.hp > 0) rootUnit(c, u)
+  if (u.hp > 0) snareUnit(c, u)
   const bombs = neighbors(u.pos).map((h) => cellAt(c.cs, h)).filter((b): b is Cell => b?.t === "bomb")
   if (bombs.length) {
     react(c, "mine", u.pos)
@@ -3146,23 +3146,23 @@ function explodeBomb(c: Ctx, cl: Cell): void {
   clog(c, "info", (l) => (l === "fr" ? `Une bombe explose : ${BALANCE.bombDmg} dégâts autour.` : `A bomb explodes: ${BALANCE.bombDmg} damage around.`))
   for (const h of around) {
     const u = unitAt(cs, h)
-    if (u) damage(c, u, BALANCE.bombDmg + (hasPerk(cs, "ember") ? 2 : 0), { kind: "normal", indirect: true, label: { fr: "Bombe", en: "Bomb" } })
+    if (u) damage(c, u, BALANCE.bombDmg + (hasPerk(cs, "plasma") ? 2 : 0), { kind: "normal", indirect: true, label: { fr: "Bombe", en: "Bomb" } })
   }
 }
 
-function pyreAt(c: Ctx, u: Unit, h: Hex): void {
-  if (u.hp <= 0 || cellAt(c.cs, h)?.t !== "ember" || hasTrait(c.cs, u, "flying")) return
-  if (u === c.cs.hero && hasPerk(c.cs, "ember")) return
+function plasmaAt(c: Ctx, u: Unit, h: Hex): void {
+  if (u.hp <= 0 || cellAt(c.cs, h)?.t !== "plasma" || hasTrait(c.cs, u, "flying")) return
+  if (u === c.cs.hero && hasPerk(c.cs, "plasma")) return
   if (u.side === "enemy") chainHook(c, "pyre")
   const k = nearStar(c.cs, h) ? 2 : 1
-  damage(c, u, BALANCE.pyreDmg * k, { kind: "burn", label: { fr: "Plasma", en: "Plasma" } })
-  addStatus(c, u, "burn", BALANCE.pyreBurn * k)
+  damage(c, u, BALANCE.plasmaDmg * k, { kind: "burn", label: { fr: "Plasma", en: "Plasma" } })
+  addStatus(c, u, "burn", BALANCE.plasmaBurn * k)
 }
 
-function crossPyres(c: Ctx, u: Unit, cells: Hex[]): void {
+function crossPlasma(c: Ctx, u: Unit, cells: Hex[]): void {
   for (const h of cells) {
     if (u.hp <= 0) return
-    pyreAt(c, u, h)
+    plasmaAt(c, u, h)
   }
 }
 
@@ -3170,14 +3170,14 @@ function tickStatuses(c: Ctx, u: Unit): void {
   if (u.bleed && u.bleed > 0) u.bleed -= 1
   if (u.corrode && u.corrode > 0) u.corrode -= 1
   const cell = cellAt(c.cs, u.pos)
-  if (cell?.t === "ember") pyreAt(c, u, u.pos)
+  if (cell?.t === "plasma") plasmaAt(c, u, u.pos)
   if (u.burn > 0) {
     const n = u.burn
     u.burn -= 1
-    damage(c, u, n + (u.side === "enemy" && hasPerk(c.cs, "ember") ? 1 : 0), { kind: "burn" })
-    if (u.side === "enemy") triggerRelics(c, "burnTick")
+    damage(c, u, n + (u.side === "enemy" && hasPerk(c.cs, "plasma") ? 1 : 0), { kind: "burn" })
+    if (u.side === "enemy") triggerPassives(c, "burnTick")
   }
-  if (u.fracture > 0 && !(u.side === "enemy" && hasPerk(c.cs, "entropy"))) u.fracture -= 1
+  if (u.fracture > 0 && !(u.side === "enemy" && hasPerk(c.cs, "fission"))) u.fracture -= 1
   c.ev.push({ t: "sync", id: u.id })
 }
 
@@ -3185,10 +3185,10 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   if (cs.phase !== "player") return []
   const c = ctxOf(cs, run)
   const hero = cs.hero
-  triggerRelics(c, "turnEnd", { qty: { energyLeft: cs.energy, movesLeft: cs.freeMoves, handLeft: cs.hand.length } })
+  triggerPassives(c, "turnEnd", { qty: { energyLeft: cs.energy, movesLeft: cs.freeMoves, handLeft: cs.hand.length } })
   if (cs.phase !== "player") return done(c)
-  const faded = cs.hand.filter((h) => h.ghost).length
-  if (hasPerk(cs, "crystal")) {
+  const faded = cs.hand.filter((h) => h.temporal).length
+  if (hasPerk(cs, "refraction")) {
     let grown = 0
     for (const cl of Object.values(cs.cells)) {
       if (cl.t !== "crystal") continue
@@ -3197,12 +3197,12 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
     }
     if (grown) clog(c, "good", (l) => (l === "fr" ? `Tes cristaux grandissent (+1 PV).` : `Your crystals grow (+1 HP).`))
   }
-  growSeeds(c, 1)
+  growSpores(c, 1)
   tickBombs(c)
   firePulsars(c)
   if (cs.phase !== "player") return done(c)
-  cs.hand = cs.hand.filter((h) => !h.ghost)
-  for (let i = 0; i < faded && cs.phase === "player"; i++) triggerRelics(c, "exhaust")
+  cs.hand = cs.hand.filter((h) => !h.temporal)
+  for (let i = 0; i < faded && cs.phase === "player"; i++) triggerPassives(c, "exhaust")
   if (cs.phase !== "player") return done(c)
   tickStatuses(c, hero)
   if (cs.phase !== "player") return done(c)
@@ -3237,7 +3237,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
       if (u.hp <= 0 || cs.hero.hp <= 0) break
       executeIntent(c, u, it)
     }
-    if (u.charm && u.intents.some((it) => it.k !== "idle")) u.charm -= 1
+    if (u.hijack && u.intents.some((it) => it.k !== "idle")) u.hijack -= 1
     if (cs.hero.hp <= 0) {
       cs.phase = "lost"
       return done(c)
@@ -3281,8 +3281,8 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
 
 function planAndMove(c: Ctx, u: Unit): void {
   if (u.mine) return
-  if (u.root && u.root > 0) {
-    u.root -= 1
+  if (u.snare && u.snare > 0) {
+    u.snare -= 1
     u.planTurn = c.cs.turn
     retarget(c.cs, u)
     c.ev.push({ t: "text", at: u.pos, text: { fr: "Englué", en: "Snared" } })
@@ -3291,7 +3291,7 @@ function planAndMove(c: Ctx, u: Unit): void {
   const plan = planEnemy(c.cs, u, c.rng)
   if (plan.path.length > 1) {
     const end = plan.path[plan.path.length - 1]
-    const hide = hasTrait(c.cs, u, "shrouded") && !hasPerk(c.cs, "eye") && dist(end, c.cs.hero.pos) > 1
+    const hide = hasTrait(c.cs, u, "shrouded") && !hasPerk(c.cs, "psionics") && dist(end, c.cs.hero.pos) > 1
     if (hide) u.ghost = u.ghost ?? plan.path[0]
     else if (u.ghost) unshroud(c, u)
     if (!hide) c.ev.push({ t: "move", id: u.id, path: plan.path })
@@ -3303,14 +3303,14 @@ function planAndMove(c: Ctx, u: Unit): void {
     if (hasTrait(c.cs, u, "pyrophore")) {
       const left = cellAt(c.cs, plan.path[0])
       if (left?.t === "floor" && !unitAt(c.cs, plan.path[0])) {
-        left.t = "ember"
-        c.ev.push({ t: "terrain", at: plan.path[0], terrain: "ember" })
+        left.t = "plasma"
+        c.ev.push({ t: "terrain", at: plan.path[0], terrain: "plasma" })
       }
     }
     const cell = cellAt(c.cs, u.pos)
     if (cell?.t === "rift") enterRift(c, u)
     if (u.bleed && u.hp > 0) damage(c, u, u.bleed, { kind: "burn", label: { fr: "Saignement", en: "Bleed" } })
-    crossPyres(c, u, plan.path.slice(1))
+    crossPlasma(c, u, plan.path.slice(1))
     enteredWater(c, u)
     for (const h of plan.path.slice(1)) {
       if (u.hp <= 0 || cellAt(c.cs, h)?.t !== "trap") continue
@@ -3339,17 +3339,17 @@ function startPlayerTurn(c: Ctx): void {
   cs.turnAspects = {}
   cs.harmony = false
   cs.devotion = false
-  cs.accords = []
+  cs.synergies = []
   cs.lastPlayed = undefined
   cs.lastCost = undefined
   cs.bloodGuard = 0
   cs.rerolled = false
-  cs.runes = []
-  cs.veil = 0
-  if (cs.turn > 1 && hasPerk(cs, "thunder")) addCharge(c, 1)
-  if (cs.moonOff !== undefined) {
+  cs.vectors = []
+  cs.cloak = 0
+  if (cs.turn > 1 && hasPerk(cs, "ionics")) addCharge(c, 1)
+  if (cs.reactorOff !== undefined) {
     const names = [{ fr: "Réacteur : Veille", en: "Reactor: Idle" }, { fr: "Réacteur : Montée", en: "Reactor: Rising" }, { fr: "Réacteur : Pic", en: "Reactor: Peak" }, { fr: "Réacteur : Déclin", en: "Reactor: Falling" }]
-    const ph = names[moonPhase(cs)]
+    const ph = names[reactorPhase(cs)]
     clog(c, "info", (l) => ph[l])
   }
   cs.energy = ENERGY_BASE + c.mods.maxEnergy + (cs.storedEnergy ?? 0)
@@ -3359,7 +3359,7 @@ function startPlayerTurn(c: Ctx): void {
   const blockLeft = cs.hero.block
   cs.spikes = Math.max(0, (cs.spikes ?? 0) - 1)
   if (cs.keepBlock) cs.keepBlock = false
-  else if (hasPerk(cs, "crystal")) cs.hero.block = Math.floor(cs.hero.block / 2)
+  else if (hasPerk(cs, "refraction")) cs.hero.block = Math.floor(cs.hero.block / 2)
   else cs.hero.block = 0
   c.ev.push({ t: "sync", id: cs.hero.id })
   c.ev.push({ t: "phase", side: "player" })
@@ -3371,7 +3371,7 @@ function startPlayerTurn(c: Ctx): void {
     c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `Rage du vide : ennemis +${rage}`, en: `Void rage: enemies +${rage}` } })
     clog(c, "bad", (l) => (l === "fr" ? `Rage du vide : toutes les attaques ennemies +${rage}.` : `Void rage: all enemy attacks +${rage}.`))
   }
-  triggerRelics(c, "turnStart", { qty: { blockLeft } })
+  triggerPassives(c, "turnStart", { qty: { blockLeft } })
   takeSnapshot(c)
 }
 
@@ -3425,7 +3425,7 @@ function bossReinforce(c: Ctx, boss: Unit): void {
 
 export function buildEncounter(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
   const d = run.depth ?? 0
-  const extra = threatTraits(run.relics) + (d >= 4 ? 1 : 0)
+  const extra = threatTraits(run.passives) + (d >= 4 ? 1 : 0)
   return buildEncounterBase(run, kind, rng).map((s0) => {
     let s = s0.tier === "elite" ? withExtraTraits(rng, s0, extra, run.unlocked) : s0
     if (d >= 3 || d >= 8) s = { ...s, hp: d >= 3 ? Math.round(s.hp * 1.1) : s.hp, dmg: s.dmg + (d >= 8 ? 1 : 0) }
@@ -3517,7 +3517,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
     resetAvailable: true,
     snapshot: null,
     phase: "player",
-    relicCounters: {},
+    passiveCounters: {},
     uid: 0,
     damageTaken: 0,
   }
@@ -3549,15 +3549,15 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   }
   const c = ctxOf(cs, run)
   const mods = c.mods
-  if (hasPerk(cs, "thunder")) cs.charge = 2
-  if (run.aspects.includes("moon")) cs.moonOff = hasPerk(cs, "moon") ? 1 : rng.int(0, 3)
+  if (hasPerk(cs, "ionics")) cs.charge = 2
+  if (run.aspects.includes("reactor")) cs.reactorOff = hasPerk(cs, "reactor") ? 1 : rng.int(0, 3)
   if (mods.corruptionPerCombat) addCorruption(run, mods.corruptionPerCombat)
   setupBossMech(c, rng)
   for (const u of [...cs.enemies]) planAndMove(c, u)
   c.ev = trackEvents(cs, [])
   if (mods.startBlock) gainBlock(c, hero, mods.startBlock)
   if (mods.combatStartSelfDmg) damage(c, hero, mods.combatStartSelfDmg, { kind: "self" })
-  triggerRelics(c, "combatStart")
+  triggerPassives(c, "combatStart")
   const startBlock = hero.block
   hero.block = 0
   startPlayerTurn(c)
@@ -3583,7 +3583,7 @@ function spawnAlly(c: Ctx, auto: AutoKind, n: number, pos: Hex): void {
     kill(c, old, { kind: "self" })
   }
   cs.uid += 1
-  const hp = AUTO[auto].hp(n + c.mods.automatonPower) + (hasPerk(cs, "forge") ? 3 : 0)
+  const hp = AUTO[auto].hp(n + c.mods.automatonPower) + (hasPerk(cs, "robotics") ? 3 : 0)
   const a: Unit = { id: `a${cs.uid}`, side: "ally", auto, power: n, pos, hp, maxHp: hp, block: 0, burn: 0, fracture: 0, stun: 0, facing: 2, intents: [] }
   cs.allies.push(a)
   c.ev.push({ t: "spawn", id: a.id })
@@ -3718,8 +3718,8 @@ function alliesAct(c: Ctx, only?: Unit): void {
         for (const h of path.slice(0, -1)) {
           const cl = cellAt(cs, h)
           if (cl?.t === "floor" && !unitAt(cs, h)) {
-            cl.t = "ember"
-            c.ev.push({ t: "terrain", at: h, terrain: "ember" })
+            cl.t = "plasma"
+            c.ev.push({ t: "terrain", at: h, terrain: "plasma" })
           }
         }
         for (const e of cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) === 1)) addStatus(c, e, "burn", p)
@@ -3739,13 +3739,13 @@ function alliesAct(c: Ctx, only?: Unit): void {
       case "bramble":
         for (const e of cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) <= (lv > 0 ? 2 : 1))) {
           damage(c, e, p, { kind: "normal", from: a.pos, unit: a })
-          if (e.hp > 0) rootUnit(c, e)
+          if (e.hp > 0) snareUnit(c, e)
         }
         break
       case "spring":
         for (const h of spiral(a.pos, lv > 0 ? 2 : 1).filter((x) => !eq(x, a.pos))) {
           const cl = cellAt(cs, h)
-          if (cl?.t === "ember") douse(c, h)
+          if (cl?.t === "plasma") douse(c, h)
           else if (cl?.t === "floor") {
             cl.t = "water"
             c.ev.push({ t: "terrain", at: h, terrain: "water" })

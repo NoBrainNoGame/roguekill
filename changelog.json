@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.38.0",
+    "date": "2026-12-14",
+    "fr": [
+      "Les identifiants internes suivent les nouveaux noms des lignées, des effets et des passifs ; tes sauvegardes sont converties automatiquement.",
+      "Les noyaux de la Matrice deviennent des vecteurs, pour ne plus les confondre avec les noyaux du gardien."
+    ],
+    "en": [
+      "Internal ids now follow the new names of lineages, effects and passives; your saves are converted automatically.",
+      "Matrix cores are now vectors, so they no longer get mixed up with the guardian's cores."
+    ]
+  },
+  {
     "version": "0.37.1",
     "date": "2026-12-14",
     "fr": [

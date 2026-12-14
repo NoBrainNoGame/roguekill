@@ -13,21 +13,21 @@ interface BehaviorBase {
 }
 
 const BASES: Record<Behavior, BehaviorBase> = {
-  brute: { hp: 18, dmg: 6, range: [1, 1], move: 2, traits: ["shielded", "heavy", "swift", "thorns", "explosive", "regen", "flying", "veiled", "berserk", "splitting", "pyrophore", "minelayer", "piercing", "shrouded"] },
-  archer: { hp: 11, dmg: 5, range: [4, 5], move: 2, traits: ["mirage", "flying", "veiled", "regen", "swift", "minelayer", "piercing", "shrouded"] },
-  mortar: { hp: 12, dmg: 7, range: [4, 6], move: 1, traits: ["heavy", "shielded", "regen", "veiled", "explosive"] },
+  brute: { hp: 18, dmg: 6, range: [1, 1], move: 2, traits: ["shielded", "heavy", "swift", "thorns", "explosive", "regen", "flying", "jammed", "berserk", "splitting", "pyrophore", "minelayer", "piercing", "shrouded"] },
+  archer: { hp: 11, dmg: 5, range: [4, 5], move: 2, traits: ["mirage", "flying", "jammed", "regen", "swift", "minelayer", "piercing", "shrouded"] },
+  mortar: { hp: 12, dmg: 7, range: [4, 6], move: 1, traits: ["heavy", "shielded", "regen", "jammed", "explosive"] },
   charger: { hp: 15, dmg: 5, range: [3, 4], move: 2, traits: ["shielded", "heavy", "thorns", "flying", "explosive", "minelayer", "piercing"] },
-  hexer: { hp: 10, dmg: 3, range: [9, 9], move: 1, traits: ["mirage", "veiled", "flying", "regen"] },
-  summoner: { hp: 14, dmg: 2, range: [9, 9], move: 1, traits: ["heavy", "regen", "veiled", "shielded"] },
+  hexer: { hp: 10, dmg: 3, range: [9, 9], move: 1, traits: ["mirage", "jammed", "flying", "regen"] },
+  summoner: { hp: 14, dmg: 2, range: [9, 9], move: 1, traits: ["heavy", "regen", "jammed", "shielded"] },
   guardian: { hp: 16, dmg: 4, range: [2, 2], move: 2, traits: ["shielded", "heavy", "thorns", "regen", "splitting"] },
-  kamikaze: { hp: 7, dmg: 7, range: [1, 1], move: 3, traits: ["flying", "swift", "splitting", "veiled", "shrouded"] },
-  harpooner: { hp: 12, dmg: 3, range: [4, 5], move: 2, traits: ["shielded", "heavy", "veiled", "berserk", "pyrophore", "piercing"] },
+  kamikaze: { hp: 7, dmg: 7, range: [1, 1], move: 3, traits: ["flying", "swift", "splitting", "jammed", "shrouded"] },
+  harpooner: { hp: 12, dmg: 3, range: [4, 5], move: 2, traits: ["shielded", "heavy", "jammed", "berserk", "pyrophore", "piercing"] },
   shover: { hp: 16, dmg: 4, range: [1, 1], move: 2, traits: ["heavy", "thorns", "berserk", "shielded", "splitting", "piercing"] },
-  leech: { hp: 15, dmg: 5, range: [1, 1], move: 2, traits: ["swift", "flying", "berserk", "regen", "veiled", "shrouded"] },
-  blinker: { hp: 10, dmg: 6, range: [1, 1], move: 1, traits: ["mirage", "berserk", "explosive", "veiled", "shrouded"] },
-  pyro: { hp: 11, dmg: 4, range: [4, 5], move: 2, traits: ["pyrophore", "explosive", "regen", "veiled"] },
+  leech: { hp: 15, dmg: 5, range: [1, 1], move: 2, traits: ["swift", "flying", "berserk", "regen", "jammed", "shrouded"] },
+  blinker: { hp: 10, dmg: 6, range: [1, 1], move: 1, traits: ["mirage", "berserk", "explosive", "jammed", "shrouded"] },
+  pyro: { hp: 11, dmg: 4, range: [4, 5], move: 2, traits: ["pyrophore", "explosive", "regen", "jammed"] },
   healer: { hp: 13, dmg: 3, range: [3, 3], move: 2, traits: ["shielded", "flying", "regen", "splitting"] },
-  siege: { hp: 14, dmg: 6, range: [5, 6], move: 1, traits: ["heavy", "shielded", "regen", "veiled", "piercing", "shrouded"] },
+  siege: { hp: 14, dmg: 6, range: [5, 6], move: 1, traits: ["heavy", "shielded", "regen", "jammed", "piercing", "shrouded"] },
 }
 
 const BODY_OF: Partial<Record<Behavior, number[]>> = {
@@ -48,7 +48,7 @@ const BODY_OF: Partial<Record<Behavior, number[]>> = {
   siege: [4, 6],
 }
 
-const ALL_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying", "pyrophore", "mirage", "explosive", "regen", "thorns", "berserk", "veiled", "splitting", "minelayer", "shrouded", "piercing"]
+const ALL_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying", "pyrophore", "mirage", "explosive", "regen", "thorns", "berserk", "jammed", "splitting", "minelayer", "shrouded", "piercing"]
 
 function pickTraits(rng: Rng, preferred: Trait[], count: number): Trait[] {
   const out: Trait[] = []

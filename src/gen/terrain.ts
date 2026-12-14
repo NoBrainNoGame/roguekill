@@ -6,7 +6,7 @@ import { terrainUnlocked } from "../game/unlocks"
 export const COLS = 7
 export const ROWS = 9
 
-export const WALKABLE: ReadonlySet<Terrain> = new Set(["floor", "ember", "rift", "sanctum", "water", "seed", "trap", "bomb"])
+export const WALKABLE: ReadonlySet<Terrain> = new Set(["floor", "plasma", "rift", "sanctum", "water", "spore", "trap", "bomb"])
 
 export const SOLID: ReadonlySet<Terrain> = new Set(["rock", "star", "pulsar"])
 
@@ -65,10 +65,10 @@ export function generateArena(rng: Rng, act: number, boss = false, unlocked?: st
     }
   }
 
-  const embers = allow("ember") ? rng.int(0, act) : 0
-  for (let i = 0; i < embers; i++) {
+  const plasmaPools = allow("plasma") ? rng.int(0, act) : 0
+  for (let i = 0; i < plasmaPools; i++) {
     const c = rng.pick(free())
-    if (c) c.t = "ember"
+    if (c) c.t = "plasma"
   }
 
   const stars = rng.int(0, 2)

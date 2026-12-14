@@ -11,7 +11,7 @@ describe("full deck replacement", () => {
     while (run.deck.length < MAX_DECK) run.deck.push({ ...run.deck[0], uid: "f" + run.deck.length })
     const offer = generateCard(new Rng(1), { uid: "r1" })
     run.screen = "reward"
-    run.reward = { cards: [offer], relics: [], gold: 0 }
+    run.reward = { cards: [offer], passives: [], gold: 0 }
     takeRewardCard(run, "r1")
     expect(run.pick?.purpose).toBe("replace")
     applyPick(run, null)

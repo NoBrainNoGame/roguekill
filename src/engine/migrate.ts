@@ -1,0 +1,138 @@
+type Rec = Record<string, unknown>
+type Map = Record<string, string>
+
+export const OLD_ASPECTS: Map = {
+  void: "gravitics", ember: "plasma", crystal: "refraction", entropy: "fission", echo: "chrono", eye: "psionics", hunger: "predation",
+  forge: "robotics", tide: "hydraulics", sap: "biotech", blood: "hemotech", thunder: "ionics", rust: "nanites", shadow: "stealth",
+  choir: "frequency", moon: "reactor", chance: "quantum", aim: "ballistics", rune: "matrix", quake: "tectonics", frost: "cryogenics",
+}
+
+export const OLD_EFFECTS: Map = {
+  stoke: "overheat", charm: "hijack", feast: "absorb", ember: "plasma", reveal: "decrypt", decay: "irradiate", inferno: "meltdown",
+  undertow: "siphon", sow: "spore", nurture: "catalyze", harvest: "hatch", root: "snare", frenzy: "redline", vanish: "cloak",
+  chord: "phaseshield", silver: "salvo", moontide: "pulsewave", icelance: "cryolance", eclipse: "blackout", moonward: "coldshield",
+  coin: "bifurcate", flip: "superpose", wheel: "fluctuate", loaded: "observe", runefire: "vectorfire", runewater: "vectorwater",
+  runeearth: "vectorearth", runeair: "vectorair", wrath: "escalate", mend: "nanoheal", mark: "lockon", bulwark: "persist",
+  waltz: "centrifuge", dice: "impulse", rewind: "recall", syncopate: "dephase",
+}
+
+const TPL: Map = { ...OLD_EFFECTS, shadowstep: "phasestep", quake: "seism", frost: "cryoray" }
+const TERRAIN: Map = { ember: "plasma", seed: "spore" }
+const TRAIT: Map = { veiled: "jammed" }
+const TRIGGER: Map = { ghostPlayed: "temporalPlayed", charmed: "hijacked", passive: "always" }
+const PASSIVE_FX: Map = { feast: "absorb" }
+const STATUS: Map = { mark: "lockon" }
+const NS: Record<string, Map> = { fx: OLD_EFFECTS, aspect: OLD_ASPECTS, terrain: TERRAIN, trait: TRAIT, passive: TRIGGER, relic: TRIGGER, card: TPL }
+
+const ren = (m: Map, v: unknown) => (typeof v === "string" && m[v] ? m[v] : v)
+
+export function renameTpl(id: unknown): unknown {
+  if (typeof id !== "string") return id
+  if (TPL[id]) return TPL[id]
+  const i = id.indexOf("-")
+  return i > 0 && OLD_ASPECTS[id.slice(0, i)] ? OLD_ASPECTS[id.slice(0, i)] + id.slice(i) : id
+}
+const renList = (m: Map, a: unknown[]) => [...new Set(a.map((x) => ren(m, x)))]
+const renKeys = (m: Map, o: Rec) => Object.fromEntries(Object.entries(o).map(([k, v]) => [m[k] ?? k, v]))
+
+function move(o: Rec, from: string, to: string): void {
+  if (!(from in o)) return
+  if (!(to in o)) o[to] = o[from]
+  delete o[from]
+}
+
+export function renameUnlock(u: string): string {
+  const i = u.indexOf(":")
+  const m = i > 0 ? NS[u.slice(0, i)] : undefined
+  if (!m) return u
+  const ns = u.slice(0, i) === "relic" ? "passive" : u.slice(0, i)
+  const rest = u.slice(i + 1)
+  return `${ns}:${m[rest] ?? rest}`
+}
+
+function renEffect(e: unknown): void {
+  if (!e || typeof e !== "object") return
+  const r = e as Rec
+  r.k = ren(OLD_EFFECTS, r.k)
+  if (r.k === "superpose") {
+    move(r, "heads", "up")
+    move(r, "tails", "down")
+  }
+}
+
+function renCombat(r: Rec): void {
+  move(r, "moonOff", "reactorOff")
+  move(r, "veil", "cloak")
+  move(r, "loaded", "observed")
+  move(r, "runes", "vectors")
+  move(r, "wrath", "escalation")
+  move(r, "feast", "absorb")
+  move(r, "accords", "synergies")
+  if (Array.isArray(r.perks)) r.perks = renList(OLD_ASPECTS, r.perks)
+  r.tyrant = ren(OLD_ASPECTS, r.tyrant)
+  for (const k of ["aspectCounts", "turnAspects"]) if (r[k] && typeof r[k] === "object") r[k] = renKeys(OLD_ASPECTS, r[k] as Rec)
+  if (Array.isArray(r.synergies)) r.synergies = r.synergies.map((s) => (typeof s === "string" ? s.split("+").map((a) => OLD_ASPECTS[a] ?? a).join("+") : s))
+  if (typeof r.snapshot === "string") {
+    try {
+      const snap = JSON.parse(r.snapshot)
+      renameIds(snap)
+      r.snapshot = JSON.stringify(snap)
+    } catch {
+      r.snapshot = null
+    }
+  }
+}
+
+export function renameIds(o: unknown, seen = new Set<object>()): void {
+  if (!o || typeof o !== "object" || seen.has(o)) return
+  seen.add(o)
+  if (Array.isArray(o)) {
+    for (const x of o) renameIds(x, seen)
+    return
+  }
+  const r = o as Rec
+  move(r, "relics", "passives")
+  move(r, "relicTaken", "passiveTaken")
+  move(r, "relicsAll", "passivesAll")
+  move(r, "relicCounters", "passiveCounters")
+  if (r.relic && typeof r.relic === "object") move(r, "relic", "passive")
+  if (r.kind === "relic" && "price" in r) r.kind = "passive"
+  if (Array.isArray(r.effects)) {
+    move(r, "ghost", "temporal")
+    r.effects.forEach(renEffect)
+    r.tpl = renameTpl(r.tpl)
+  }
+  if ("hp" in r && "pos" in r) {
+    move(r, "root", "snare")
+    move(r, "mark", "lockon")
+    move(r, "charm", "hijack")
+    move(r, "revealed", "decrypted")
+  }
+  if ("cells" in r && "hero" in r) renCombat(r)
+  if ("q" in r && "r" in r && typeof r.t === "string") r.t = ren(TERRAIN, r.t)
+  r.aspect = ren(OLD_ASPECTS, r.aspect)
+  for (const k of ["aspects", "archetypes"]) if (Array.isArray(r[k])) r[k] = renList(OLD_ASPECTS, r[k] as unknown[])
+  if (Array.isArray(r.traits)) r.traits = renList(TRAIT, r.traits)
+  if (typeof r.trigger === "string" && r.effect && typeof r.effect === "object") {
+    r.trigger = ren(TRIGGER, r.trigger)
+    r.family = ren(OLD_ASPECTS, r.family)
+    const fx = r.effect as Rec
+    fx.k = ren(PASSIVE_FX, fx.k)
+    fx.status = ren(STATUS, fx.status)
+    if (fx.status === undefined) delete fx.status
+  }
+  if (Array.isArray(r.fx) && typeof r.id === "string") {
+    r.id = renameTpl(r.id)
+    for (const sp of r.fx as Rec[]) {
+      if (!sp || typeof sp !== "object") continue
+      sp.s = ren(OLD_EFFECTS, sp.s)
+      if (sp.s === undefined) delete sp.s
+      renEffect(sp.fixed)
+    }
+  }
+  if (Array.isArray(r.choices)) for (const c of r.choices as Rec[]) if (c && c.id === "relic") c.id = "passive"
+  for (const k of ["unlocked", "newUnlocks"]) if (Array.isArray(r[k])) r[k] = [...new Set((r[k] as unknown[]).map((u) => (typeof u === "string" ? renameUnlock(u) : u)))]
+  for (const k of ["nextReveal", "nextTrophy"]) if (typeof r[k] === "string") r[k] = renameUnlock(r[k] as string)
+  for (const k of ["aspect", "tyrant", "family"]) if (r[k] === undefined) delete r[k]
+  for (const v of Object.values(r)) renameIds(v, seen)
+}

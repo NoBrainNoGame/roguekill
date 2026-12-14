@@ -302,7 +302,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const playable = o.playable ?? true
   const border = playable ? rarityColor(card.rarity) : SHADOW
   c.addChild(box(w, h, { border, thick: rarityThick(card.rarity) }))
-  if (card.ghost) {
+  if (card.temporal) {
     const veil = new Graphics()
     for (let y = 4; y < h - 4; y += 4) veil.rect(3, y, w - 6, 1).fill({ color: palette.accent, alpha: 0.18 })
     c.addChild(veil)

@@ -838,13 +838,13 @@ const GAMES: Record<ArcadeKind, { make: (c: Ctx) => Mini; name: L; how: L; close
 type Boon = "vigor" | "regen" | "aegis" | "veil" | "dodge" | "slow" | "time"
 
 const BOON_OF: Record<string, Boon> = {
-  blood: "vigor", hunger: "vigor", echo: "vigor",
-  sap: "regen", tide: "regen", choir: "regen",
-  forge: "aegis", crystal: "aegis", rust: "aegis", quake: "aegis", ember: "aegis",
-  void: "veil", shadow: "veil", moon: "veil",
-  chance: "dodge", aim: "dodge", thunder: "dodge",
-  frost: "slow", entropy: "slow",
-  eye: "time", rune: "time",
+  hemotech: "vigor", predation: "vigor", chrono: "vigor",
+  biotech: "regen", hydraulics: "regen", frequency: "regen",
+  robotics: "aegis", refraction: "aegis", nanites: "aegis", tectonics: "aegis", plasma: "aegis",
+  gravitics: "veil", stealth: "veil", reactor: "veil",
+  quantum: "dodge", ballistics: "dodge", ionics: "dodge",
+  cryogenics: "slow", fission: "slow",
+  psionics: "time", matrix: "time",
 }
 
 const BOON_TEXT: Record<Boon, L> = {
@@ -1159,7 +1159,7 @@ export class ArcadeScene extends Scene {
     if (run.quick) {
       const tier = arcadeTier(score, max)
       audio.combatEnd(this.lives > 0 && score > 0)
-      if (tier === 4) audio.play("relic")
+      if (tier === 4) audio.play("passive")
       else if (this.lives <= 0) audio.play("death")
       else audio.play("reward")
       this.showEnd(score, max, lost, tier, [], aborted, this.closed)
@@ -1167,7 +1167,7 @@ export class ArcadeScene extends Scene {
     }
     const res = finishArcade(run, score, max, lost)
     persist()
-    if (res.tier === 4) audio.play("relic")
+    if (res.tier === 4) audio.play("passive")
     else if (lost >= 3) audio.play("death")
     else audio.play("reward")
     this.showEnd(score, max, lost, res.tier, res.banes, aborted, this.closed)

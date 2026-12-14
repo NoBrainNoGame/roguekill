@@ -6,19 +6,19 @@ import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { computeMods } from "../game/mods"
 import { MAX_CONSUMABLES, MAX_DECK, STEPS_PER_ACT } from "../game/run"
-import { ASPECT_PERK, aspectName, cardText, mutationText, relicText } from "../game/text"
+import { ASPECT_PERK, aspectName, cardText, mutationText, passiveText } from "../game/text"
 import { ALL_ASPECTS, type Card, type CombatLogEntry, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { glyphTexture, heroTexture, itemTexture, mutationTexture, potionTexture, relicTexture } from "../gfx/sprites"
+import { glyphTexture, heroTexture, itemTexture, mutationTexture, potionTexture, passiveTexture } from "../gfx/sprites"
 import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCE_IDS, RESOURCES, type KeyId, type ResourceId } from "../game/inventory"
 import { audio } from "../engine/audio"
 import { persist } from "../engine/services"
 import type { Texture } from "pixi.js"
-import { inspectRelic, overlayBase } from "./hud"
+import { inspectPassive, overlayBase } from "./hud"
 import { threatLabel } from "../scenes/map"
 import { aspectChip, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, hpBar, inspectCard, sprite, txt } from "./kit"
 
-export type VesselTab = "vessel" | "deck" | "relics" | "bag" | "journal"
+export type VesselTab = "vessel" | "deck" | "passives" | "bag" | "journal"
 
 const GREY = 0xa9a59b
 
@@ -35,7 +35,7 @@ export function showVessel(tab: VesselTab = "vessel"): void {
   const tabs: [VesselTab, string][] = [
     ["vessel", t("heroTab")],
     ["deck", `${t("deck")} ${run.deck.length}`],
-    ["relics", `${t("relics")} ${run.relics.length + run.mutations.length}`],
+    ["passives", `${t("passives")} ${run.passives.length + run.mutations.length}`],
     ["bag", getLang() === "fr" ? "Sac" : "Bag"],
     ["journal", t("journal")],
   ]
@@ -70,7 +70,7 @@ export function showVessel(tab: VesselTab = "vessel"): void {
     close()
     showVessel("bag")
   })
-  else h = relicsTab(run, content)
+  else h = passivesTab(run, content)
   content.hitArea = new Rectangle(0, 0, W, Math.max(viewH, h))
   let scrollY = 0
   const scrollBy = (dy: number) => {
@@ -146,12 +146,12 @@ function vesselTab(run: RunState, c: Container): number {
   for (const a of run.aspects) y = para(c, y, ASPECT_PERK[a][lang], { color: palette.accent, size: 15 })
   y = para(c, y, t("aspectHint2"), { color: GREY, size: 14 })
 
-  const passive = run.relics[0]
+  const passive = run.passives[0]
   if (passive) {
     y = section(c, y, t("passive"))
-    const row = relicRow(passive.icon, passive.name[lang], relicText(passive, lang), false)
+    const row = passiveRow(passive.icon, passive.name[lang], passiveText(passive, lang), false)
     row.position.set(12, y)
-    press(row, { tap: () => inspectRelic(passive), long: () => inspectRelic(passive) })
+    press(row, { tap: () => inspectPassive(passive), long: () => inspectPassive(passive) })
     c.addChild(row)
     y += row.height + 8
   }
@@ -159,7 +159,7 @@ function vesselTab(run: RunState, c: Container): number {
   y = section(c, y, `${t("consumables")} ${run.consumables.length}/${MAX_CONSUMABLES}`)
   if (!run.consumables.length) y = para(c, y, t("noConsumable"), { color: GREY })
   for (const k of run.consumables) {
-    const row = relicRow(k.icon, k.name[lang], cardText(k.card, lang), true)
+    const row = passiveRow(k.icon, k.name[lang], cardText(k.card, lang), true)
     row.position.set(12, y)
     press(row, { tap: () => inspectConsumable(k, false, () => reopenVessel?.()) })
     c.addChild(row)
@@ -181,7 +181,7 @@ function vesselTab(run: RunState, c: Container): number {
   return y + 10
 }
 
-function relicRow(icon: number, name: string, text: string, potion: boolean): Container {
+function passiveRow(icon: number, name: string, text: string, potion: boolean): Container {
   const row = new Container()
   const w = W - 24
   const desc = txt(text, { size: 15, color: GREY, wrap: w - 52, lineHeight: 14 })
@@ -190,7 +190,7 @@ function relicRow(icon: number, name: string, text: string, potion: boolean): Co
   desc.position.set(46, 4 + nt.height + 2)
   const hgt = Math.max(46, desc.y + desc.height + 6)
   row.addChild(box(w, hgt, { border: SHADOW }))
-  const ic = sprite(potion ? potionTexture(icon) : relicTexture(icon), 2.5, 0.5, 0.5)
+  const ic = sprite(potion ? potionTexture(icon) : passiveTexture(icon), 2.5, 0.5, 0.5)
   ic.position.set(24, hgt / 2)
   row.addChild(ic)
   row.addChild(nt, desc)
@@ -385,14 +385,14 @@ function bagTab(run: RunState, c: Container, reopen: () => void): number {
   return y + 10
 }
 
-function relicsTab(run: RunState, c: Container): number {
+function passivesTab(run: RunState, c: Container): number {
   const lang = getLang()
   let y = 4
-  y = section(c, y, `${t("relics")} (${run.relics.length})`)
-  run.relics.forEach((r, i) => {
-    const row = relicRow(r.icon, `${r.name[lang]}${i === 0 ? ` · ${t("passive")}` : ""}`, relicText(r, lang), false)
+  y = section(c, y, `${t("passives")} (${run.passives.length})`)
+  run.passives.forEach((r, i) => {
+    const row = passiveRow(r.icon, `${r.name[lang]}${i === 0 ? ` · ${t("passive")}` : ""}`, passiveText(r, lang), false)
     row.position.set(12, y)
-    press(row, { tap: () => inspectRelic(r), long: () => inspectRelic(r) })
+    press(row, { tap: () => inspectPassive(r), long: () => inspectPassive(r) })
     c.addChild(row)
     y += row.height + 6
   })

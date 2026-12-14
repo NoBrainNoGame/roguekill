@@ -1,4 +1,4 @@
-import { BALANCE, relicCount, threatHpMult, threatTraits } from "../game/balance"
+import { BALANCE, passiveCount, threatHpMult, threatTraits } from "../game/balance"
 import type { Roulette } from "../engine/roulette"
 import { Fakes } from "./fakes"
 import { showVessel } from "../ui/vessel"
@@ -9,7 +9,7 @@ import { getLang, loc, t, type UiKey } from "../engine/i18n"
 import { Scene, press, triggerGlitch } from "../engine/pixi"
 import { G, W, exitQuickBattle, persist } from "../engine/services"
 import { computeMods, countBanes } from "../game/mods"
-import { advance, rewardRelicTaken, takeRewardMutation,
+import { advance, rewardPassiveTaken, takeRewardMutation,
   applyPick,
   buyShopItem,
   enterDoor,
@@ -21,14 +21,14 @@ import { advance, rewardRelicTaken, takeRewardMutation,
   takeGold,
   takeRewardCard,
   takeRewardConsumable,
-  takeRewardRelic, discardConsumable } from "../game/run"
-import { aspectName, cardArchetype, cardDiff, cardText, FX_NAME, mainValue, mutationText, relicText } from "../game/text"
-import type { Aspect, AutoKind, Card, Consumable, Loc, Mutation, PickPurpose, Relic, RunState } from "../game/types"
+  takeRewardPassive, discardConsumable } from "../game/run"
+import { aspectName, cardArchetype, cardDiff, cardText, FX_NAME, mainValue, mutationText, passiveText } from "../game/text"
+import type { Aspect, AutoKind, Card, Consumable, Loc, Mutation, PickPurpose, Passive, RunState } from "../game/types"
 import { cardAspects } from "../game/types"
 import { upgradeCard } from "../gen/cards"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
-import { cardIcon, doorTexture, glyphTexture, mutationTexture, potionTex, relicTex, relicTexture, speciesTexture } from "../gfx/sprites"
-import { abandonRun, inspectRelic, overlayBase, relicStrip, showDeck, showMenu } from "../ui/hud"
+import { cardIcon, doorTexture, glyphTexture, mutationTexture, potionTex, passiveTex, passiveTexture, speciesTexture } from "../gfx/sprites"
+import { abandonRun, inspectPassive, overlayBase, passiveStrip, showDeck, showMenu } from "../ui/hud"
 import { deckReactions } from "../game/reactions"
 import { generateEvent, keyEventFor } from "../gen/events"
 import { engraveCard, engraveOptions, ENGRAVE_STEPS, TK_LABEL, type EngraveState, type EngraveStep, type FxDef } from "../gen/cards"
@@ -69,7 +69,7 @@ abstract class MapScene extends Scene {
     const bar = this.topBarFor()
     this.root.addChild(bar)
     const cols = Math.min(3, run.consumables.length)
-    const strip = relicStrip(run, W - 60 - cols * 24)
+    const strip = passiveStrip(run, W - 60 - cols * 24)
     strip.position.set(10, 36)
     this.root.addChild(strip)
     const x = W - 10 - cols * 24
@@ -186,14 +186,14 @@ function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabl
   G.overlay.addChild(layer)
 }
 
-function relicTile(rel: Relic, w: number, h: number, state: "open" | "chosen" | "lost"): Container {
+function passiveTile(rel: Passive, w: number, h: number, state: "open" | "chosen" | "lost"): Container {
   const c = new Container()
   const chosen = state === "chosen"
   const lost = state === "lost" || chosen
   c.addChild(box(w, h, { border: lost ? SHADOW : rarityColor(rel.rarity), thick: lost ? 2 : rarityThick(rel.rarity) }))
   if (!lost) rarityFx(c, w, h, rel.rarity, 44, h - 4)
   const lang = getLang()
-  const ic = sprite(relicTex(rel), 3, 0.5, 0.5)
+  const ic = sprite(passiveTex(rel), 3, 0.5, 0.5)
   ic.position.set(w / 2, 26)
   if (lost) ic.alpha = 0.3
   c.addChild(ic)
@@ -203,11 +203,11 @@ function relicTile(rel: Relic, w: number, h: number, state: "open" | "chosen" | 
   const top = 50 + name.height + 2
   const room = h - top - 18
   let size = 15
-  let desc = txt(relicText(rel, lang), { size, ax: 0.5, align: "center", wrap: w - 10, color: lost ? SHADOW : 0xa9a59b, lineHeight: Math.round(size * 0.85) })
+  let desc = txt(passiveText(rel, lang), { size, ax: 0.5, align: "center", wrap: w - 10, color: lost ? SHADOW : 0xa9a59b, lineHeight: Math.round(size * 0.85) })
   while (desc.height > room && size > 10) {
     desc.destroy()
     size -= 1
-    desc = txt(relicText(rel, lang), { size, ax: 0.5, align: "center", wrap: w - 10, color: lost ? SHADOW : 0xa9a59b, lineHeight: Math.round(size * 0.85) })
+    desc = txt(passiveText(rel, lang), { size, ax: 0.5, align: "center", wrap: w - 10, color: lost ? SHADOW : 0xa9a59b, lineHeight: Math.round(size * 0.85) })
   }
   desc.position.set(w / 2, top)
   c.addChild(desc)
@@ -218,17 +218,17 @@ function relicTile(rel: Relic, w: number, h: number, state: "open" | "chosen" | 
   return c
 }
 
-function relicOffer(rel: Relic, onTake: () => void): void {
+function passiveOffer(rel: Passive, onTake: () => void): void {
   closeInspector()
   const layer = new Container()
   const bg = new Graphics()
   bg.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.92 })
   bg.eventMode = "static"
   layer.addChild(bg)
-  const tile = relicTile(rel, 220, 230, "open")
+  const tile = passiveTile(rel, 220, 230, "open")
   tile.position.set(W / 2 - 110, 40)
   layer.addChild(tile)
-  press(tile, { tap: () => inspectRelic(rel), long: () => inspectRelic(rel) })
+  press(tile, { tap: () => inspectPassive(rel), long: () => inspectPassive(rel) })
   const close = () => layer.destroy({ children: true })
   const take = button(t("take"), 200, 46, () => {
     close()
@@ -295,7 +295,7 @@ export class DoorsScene extends MapScene {
     if (tl) {
       const th = txt(tl, { size: 16, ax: 0.5, color: 0xa9a59b, align: "center", wrap: W - 20 })
       th.position.set(W / 2, y)
-      press(th, { tap: () => inspect(t("relics"), [t("threatHint")]), long: () => inspect(t("relics"), [t("threatHint")]) })
+      press(th, { tap: () => inspect(t("passives"), [t("threatHint")]), long: () => inspect(t("passives"), [t("threatHint")]) })
       this.root.addChild(th)
       y += th.height + 4
     }
@@ -311,7 +311,7 @@ export class DoorsScene extends MapScene {
     const roll = this.startRoulette(`d:${run.seed}:${run.act}:${run.step}`)
     const fakes = new Fakes(run)
     const keys = inventory(run).keys
-    const eventOf = (d: (typeof doors)[number]) => generateEvent(new Rng(d.seed), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys, lucky: run.aspects.includes("chance"), greedy: run.aspects.includes("hunger"), banes: countBanes(run) }, d.type === "rift", d.event)
+    const eventOf = (d: (typeof doors)[number]) => generateEvent(new Rng(d.seed), run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys, lucky: run.aspects.includes("quantum"), greedy: run.aspects.includes("predation"), banes: countBanes(run) }, d.type === "rift", d.event)
     const knownTitle = (d: (typeof doors)[number]) => (d.type === "event" && !d.veiled && d.event && run.knownEvents?.includes(d.event) ? eventOf(d).title[getLang()] : undefined)
     const reveal = (d: (typeof doors)[number]) => {
       const k = keyEventFor(d.type === "rift" ? "rift" : d.event, keys)
@@ -614,7 +614,7 @@ function pendingCraft(run: RunState): KeyId | null {
 function craftPrompt(scene: MapScene, run: RunState, k: KeyId): void {
   const lang = getLang()
   const { layer, close } = overlayBase()
-  audio.play("relic")
+  audio.play("passive")
   const rec = KEYS[k].recipe!
   let y = Math.max(60, G.H / 2 - 230)
   const title = txt(t("craftTitle"), { size: 22, title: true, ax: 0.5, color: palette.accent, wrap: W - 30, align: "center" })
@@ -1038,7 +1038,7 @@ export class RewardScene extends MapScene {
   }
 }
 
-type RowData = [ReturnType<typeof relicTexture> | null, string, string]
+type RowData = [ReturnType<typeof passiveTexture> | null, string, string]
 
 function makeRow(iconTex: RowData[0], label: string, sub: string, taken: boolean, minH = 0): Container {
   const c = new Container()
@@ -1203,50 +1203,50 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
       toast(`+${r.gold}`, 70)
     }, undefined, () => [glyphTexture("gold"), t("gold", { n: fakes.number(5, 70) }), ""])
   }
-  if (r.relics.length >= 2 && !r.relicsAll) {
-    const head = txt(r.relicTaken ? "" : t("chooseRelic"), { size: 18, ax: 0.5, color: 0xa9a59b })
+  if (r.passives.length >= 2 && !r.passivesAll) {
+    const head = txt(r.passiveTaken ? "" : t("choosePassive"), { size: 18, ax: 0.5, color: 0xa9a59b })
     head.position.set(W / 2, y)
     scene.root.addChild(head)
     y += 24
-    const n = r.relics.length
+    const n = r.passives.length
     const gap = 10
     const tw = Math.floor((W - 40 - gap * (n - 1)) / n)
     const th = 150
-    const owned = new Set(run.relics.map((x) => x.uid))
-    r.relics.forEach((rel, i) => {
-      const state = !r.relicTaken ? "open" : owned.has(rel.uid) ? "chosen" : "lost"
-      const tile = relicTile(rel, tw, th, state)
+    const owned = new Set(run.passives.map((x) => x.uid))
+    r.passives.forEach((rel, i) => {
+      const state = !r.passiveTaken ? "open" : owned.has(rel.uid) ? "chosen" : "lost"
+      const tile = passiveTile(rel, tw, th, state)
       tile.position.set(20 + i * (tw + gap), y)
       press(tile, {
         tap: () => {
-          if (r.relicTaken) return inspectRelic2(rel)
-          relicOffer(rel, () => {
+          if (r.passiveTaken) return inspectPassive2(rel)
+          passiveOffer(rel, () => {
             audio.play("reward")
             buzz(25)
-            takeRewardRelic(run, rel.uid)
+            takeRewardPassive(run, rel.uid)
             persist()
             scene.rebuild()
           })
         },
-        long: () => inspectRelic2(rel),
+        long: () => inspectPassive2(rel),
       })
       scene.root.addChild(tile)
-      roll?.wrap(tile, 450 + slot++ * 380, () => relicTile(fakes.relic(), tw, th, "open"))
+      roll?.wrap(tile, 450 + slot++ * 380, () => passiveTile(fakes.passive(), tw, th, "open"))
     })
     y += th + 10
   }
-  for (const rel of r.relics.length >= 2 && !r.relicsAll ? [] : r.relics) {
-    const taken = rewardRelicTaken(run, rel.uid)
-    row(relicTex(rel), rel.name[getLang()], relicText(rel, getLang()), taken, () => {
+  for (const rel of r.passives.length >= 2 && !r.passivesAll ? [] : r.passives) {
+    const taken = rewardPassiveTaken(run, rel.uid)
+    row(passiveTex(rel), rel.name[getLang()], passiveText(rel, getLang()), taken, () => {
       if (taken) return
       audio.play("reward")
       buzz(25)
-      takeRewardRelic(run, rel.uid)
+      takeRewardPassive(run, rel.uid)
       persist()
       scene.rebuild()
-    }, () => inspectRelic2(rel), () => {
-      const f = fakes.relic()
-      return [relicTex(f), f.name[getLang()], relicText(f, getLang())]
+    }, () => inspectPassive2(rel), () => {
+      const f = fakes.passive()
+      return [passiveTex(f), f.name[getLang()], passiveText(f, getLang())]
     })
   }
   for (const mu of r.mutations ?? []) {
@@ -1321,8 +1321,8 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
   return y
 }
 
-function inspectRelic2(r: Relic) {
-  inspectRelic(r)
+function inspectPassive2(r: Passive) {
+  inspectPassive(r)
 }
 
 export class RestScene extends MapScene {
@@ -1426,14 +1426,14 @@ export class ShopScene extends MapScene {
     for (const { it, i } of items.map((it, i) => ({ it, i })).filter((x) => x.it.kind !== "card")) {
       const affordable = run.gold >= it.price && !it.sold
       let data: RowData
-      if (it.kind === "relic") data = [relicTex(it.relic!), it.relic!.name[getLang()], relicText(it.relic!, getLang())]
+      if (it.kind === "passive") data = [passiveTex(it.passive!), it.passive!.name[getLang()], passiveText(it.passive!, getLang())]
       else if (it.kind === "consumable") data = [potionTex(it.consumable!), it.consumable!.name[getLang()], cardText(it.consumable!.card, getLang())]
       else data = [glyphTexture("skull"), t("shopRemove"), t("restRemoveHint")]
       const fake: (() => RowData) | null =
-        roll && !it.sold && it.kind === "relic"
+        roll && !it.sold && it.kind === "passive"
           ? () => {
-              const f = fakes.relic()
-              return [relicTex(f), f.name[getLang()], relicText(f, getLang())]
+              const f = fakes.passive()
+              return [passiveTex(f), f.name[getLang()], passiveText(f, getLang())]
             }
           : roll && !it.sold && it.kind === "consumable"
             ? () => {
@@ -1445,7 +1445,7 @@ export class ShopScene extends MapScene {
       const minH = fake ? rollHeight((m) => shopRow(data, String(it.price), !!it.sold, affordable, m), () => (m) => shopRow(fake(), String(fakePrice()), false, true, m)) : 0
       const c = shopRow(data, it.sold ? t("sold") : String(it.price), !!it.sold, affordable, minH)
       c.position.set(20, y)
-      press(c, { tap: () => this.buy(i), long: () => (it.relic ? inspectRelic2(it.relic) : it.consumable ? inspectConsumable(it.consumable) : null) })
+      press(c, { tap: () => this.buy(i), long: () => (it.passive ? inspectPassive2(it.passive) : it.consumable ? inspectConsumable(it.consumable) : null) })
       this.root.addChild(c)
       if (fake) roll?.wrap(c, 450 + slot++ * 300, () => shopRow(fake(), String(fakePrice()), false, true, minH))
       y += c.height + 6
@@ -1779,9 +1779,9 @@ export class PickScene extends Scene {
 }
 
 export function threatLabel(run: NonNullable<typeof G.run>): string | null {
-  const n = relicCount(run.relics)
+  const n = passiveCount(run.passives)
   if (!n) return null
-  const p = Math.round((threatHpMult(run.relics) - 1) * 100)
-  const tr = threatTraits(run.relics)
+  const p = Math.round((threatHpMult(run.passives) - 1) * 100)
+  const tr = threatTraits(run.passives)
   return t("threat", { p, t: tr ? t("threatTraits", { n: tr, s: tr > 1 ? "s" : "" }) : "" })
 }

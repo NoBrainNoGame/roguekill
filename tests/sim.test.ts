@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { dist, eq, key } from "../src/engine/hex"
 import { affectedCells, cardCost, dangerMap, endTurn, freeMove, freeMoveTargets, playCard, resetTurn, unitAt, useConsumable, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
-import { advance, applyPick, buyShopItem, chooseHero, enterDoor, finishArcade, loseCombat, resolveEvent, restHeal, takeRewardCard, takeRewardRelic, winCombat } from "../src/game/run"
+import { advance, applyPick, buyShopItem, chooseHero, enterDoor, finishArcade, loseCombat, resolveEvent, restHeal, takeRewardCard, takeRewardPassive, winCombat } from "../src/game/run"
 import type { RunState } from "../src/game/types"
 
 function checkInvariants(run: RunState) {
@@ -17,7 +17,7 @@ function checkInvariants(run: RunState) {
     if (u.side === "enemy") expect(u.hp).toBeGreaterThan(0)
     expect(u.hp).toBeLessThanOrEqual(u.maxHp)
   }
-  const real = (l: { ghost?: boolean }[]) => l.filter((x) => !x.ghost).length
+  const real = (l: { temporal?: boolean }[]) => l.filter((x) => !x.temporal).length
   expect(real(cs.hand) + real(cs.draw) + real(cs.discard) + real(cs.exhausted)).toBe(run.deck.length)
 }
 
@@ -69,7 +69,7 @@ function botTurn(run: RunState): void {
 
 function playRun(seed: number): { act: number; step: number; turns: number; won: boolean } {
   const meta = newMeta()
-  meta.unlocked = ["aspect:echo", "aspect:eye", "aspect:hunger", "family:collision", "family:discord", "door:rift", "event:more"]
+  meta.unlocked = ["aspect:chrono", "aspect:psionics", "aspect:predation", "family:collision", "family:discord", "door:rift", "event:more"]
   const { newRun } = require_run()
   const run: RunState = newRun(seed, meta)
   chooseHero(run, run.heroChoices![seed % run.heroChoices!.length])
@@ -114,7 +114,7 @@ function playRun(seed: number): { act: number; step: number; turns: number; won:
         const r = run.reward!
         runModule.takeGold(run)
         if (r.cards[0]) takeRewardCard(run, r.cards[0].uid)
-        if (r.relics[0]) takeRewardRelic(run, r.relics[0].uid)
+        if (r.passives[0]) takeRewardPassive(run, r.passives[0].uid)
         if (!run.pick) advance(run)
         break
       }
@@ -135,7 +135,7 @@ function playRun(seed: number): { act: number; step: number; turns: number; won:
           resolveEvent(run, c.id)
         } else {
           if (run.reward?.cards[0]) takeRewardCard(run, run.reward.cards[0].uid)
-          if (run.reward?.relics[0]) takeRewardRelic(run, run.reward.relics[0].uid)
+          if (run.reward?.passives[0]) takeRewardPassive(run, run.reward.passives[0].uid)
           if (!run.pick && run.screen === "event") advance(run)
         }
         break

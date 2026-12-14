@@ -145,7 +145,7 @@ export const UNLOCKS: Unlock[] = [
     id: "feat:collector",
     name: { fr: "Reliquaire", en: "Reliquary" },
     cond: { fr: "Posséder 10 passifs.", en: "Hold 10 passives." },
-    check: (r) => r.relics.length >= 10,
+    check: (r) => r.passives.length >= 10,
   },
   {
     id: "feat:alchemist",
@@ -251,7 +251,7 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
   const fresh = [...checkUnlocks(meta, run, won), ...applyKills(meta).map((a) => `aspect:${a}`)]
   if (won) {
     meta.pantheon ??= []
-    meta.pantheon.unshift({ name: run.heroName, sprite: run.heroSprite, aspects: [...run.aspects], depth: run.depth ?? 0, date: Date.now(), seed: run.seed, maxHp: run.maxHp, deck: JSON.parse(JSON.stringify(run.deck)), relics: JSON.parse(JSON.stringify(run.relics)) })
+    meta.pantheon.unshift({ name: run.heroName, sprite: run.heroSprite, aspects: [...run.aspects], depth: run.depth ?? 0, date: Date.now(), seed: run.seed, maxHp: run.maxHp, deck: JSON.parse(JSON.stringify(run.deck)), passives: JSON.parse(JSON.stringify(run.passives)) })
     meta.pantheon = meta.pantheon.slice(0, 30)
     fresh.push("pantheon")
     const lin = maxLineages(meta)
@@ -280,7 +280,7 @@ export function migrateMeta(meta: MetaState): void {
   nextTrophy(meta)
   const v = meta.version ?? 1
   if (v >= 4) return
-  if (meta.runs > 0) for (const a of ["void", "ember", "crystal", "entropy", "forge"]) if (!meta.unlocked.includes(`aspect:${a}`)) meta.unlocked.push(`aspect:${a}`)
+  if (meta.runs > 0) for (const a of ["gravitics", "plasma", "refraction", "fission", "robotics"]) if (!meta.unlocked.includes(`aspect:${a}`)) meta.unlocked.push(`aspect:${a}`)
   applyKills(meta)
   if (v < 2) {
     meta.insight = 0

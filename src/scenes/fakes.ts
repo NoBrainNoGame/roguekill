@@ -1,15 +1,15 @@
 import { Rng } from "../engine/rng"
 import { unlockedAspects, unlockedFamilies } from "../game/meta"
-import type { Card, Consumable, DoorType, Relic, RunState } from "../game/types"
+import type { Card, Consumable, DoorType, Passive, RunState } from "../game/types"
 import { generateCard } from "../gen/cards"
-import { generateConsumable, generateRelic } from "../gen/items"
+import { generateConsumable, generatePassive } from "../gen/items"
 
 const rnd = () => Math.floor(Math.random() * 2 ** 31)
 const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)]
 
 export class Fakes {
   private cards: Card[] = []
-  private relics: Relic[] = []
+  private passives: Passive[] = []
   private cons: Consumable[] = []
 
   constructor(private run: RunState) {}
@@ -24,13 +24,13 @@ export class Fakes {
     return pick(this.cards)
   }
 
-  relic(): Relic {
-    if (this.relics.length < 6) {
-      const r = generateRelic(new Rng(rnd()), { uid: "fake", aspects: this.run.aspects.length ? this.run.aspects : ["void"], families: unlockedFamilies(this.run.unlocked) })
-      this.relics.push(r)
+  passive(): Passive {
+    if (this.passives.length < 6) {
+      const r = generatePassive(new Rng(rnd()), { uid: "fake", aspects: this.run.aspects.length ? this.run.aspects : ["gravitics"], families: unlockedFamilies(this.run.unlocked) })
+      this.passives.push(r)
       return r
     }
-    return pick(this.relics)
+    return pick(this.passives)
   }
 
   consumable(): Consumable {

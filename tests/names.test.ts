@@ -7,7 +7,7 @@ import { Rng } from "../src/engine/rng"
 describe("names", () => {
   it("prints samples and stays clean", () => {
     const meta = newMeta()
-    meta.unlocked = ["aspect:echo", "aspect:eye", "aspect:hunger"]
+    meta.unlocked = ["aspect:chrono", "aspect:psionics", "aspect:predation"]
     const heroes: string[] = []
     const enemies = new Set<string>()
     for (let s = 1; s <= 12; s++) {

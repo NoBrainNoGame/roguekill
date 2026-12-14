@@ -29,7 +29,7 @@ export type Sfx =
   | "door"
   | "heal"
   | "create"
-  | "relic"
+  | "passive"
   | "exhaust"
   | "gulp"
   | "zap"
@@ -60,7 +60,7 @@ export const SCALES: { id: string; fr: string; en: string; s: number[] }[] = [
 export const DEFAULT_SCALES = ["aeolian", "phrygian", "phrygdom"]
 export const ACT_ROOT_SEMI = [9, 7, 4]
 const scaleById = (id: string) => (SCALES.find((x) => x.id === id) ?? SCALES[1]).s
-const JINGLES = new Set<Sfx>(["reward", "relic", "create", "door"])
+const JINGLES = new Set<Sfx>(["reward", "passive", "create", "door"])
 
 class Synth {
   private ctx: AudioContext | null = null
@@ -505,7 +505,7 @@ class Synth {
         for (let i = 0; i < 4; i++) this.tone("sine", this.n(i * 2, 4), this.n(i * 2 + 1, 4), 0.07, 0.07, i * 0.035)
         this.burst(0.15, 5000, 2, 0.06, "highpass", 0.02)
         break
-      case "relic":
+      case "passive":
         this.tone("triangle", this.n(4, 4), this.n(7, 4), 0.09, 0.09)
         this.tone("sine", this.n(8, 4), this.n(11, 4), 0.12, 0.05, 0.04)
         break

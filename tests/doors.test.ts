@@ -17,10 +17,10 @@ describe("doors", () => {
     }
   })
 
-  it("the threshold relic always offers at least three doors", () => {
+  it("the threshold passive always offers at least three doors", () => {
     const run = newRun(7, newMeta())
     chooseHero(run, run.heroChoices![0])
-    run.relics.push({ uid: "rx", name: { fr: "x", en: "x" }, rarity: "rare", trigger: "passive", effect: { k: "stat", stat: "doorChoices", n: 1 } } as never)
+    run.passives.push({ uid: "rx", name: { fr: "x", en: "x" }, rarity: "rare", trigger: "always", effect: { k: "stat", stat: "doorChoices", n: 1 } } as never)
     for (let step = 0; step < STEPS_PER_ACT; step++) {
       run.step = step
       expect(generateDoors(run).length).toBeGreaterThanOrEqual(3)

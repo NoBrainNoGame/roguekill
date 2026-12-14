@@ -1,16 +1,16 @@
-import type { Card, Relic } from "./types"
+import type { Card, Passive } from "./types"
 
-export type Need = "crystal" | "burn" | "fracture" | "ally" | "push" | "terrain" | "stun" | "charm" | "ghost" | "exhaust" | "move" | "zero" | "seed" | "veil" | "water"
+export type Need = "crystal" | "burn" | "fracture" | "ally" | "push" | "terrain" | "stun" | "hijack" | "temporal" | "exhaust" | "move" | "zero" | "spore" | "cloak" | "water"
 
 export function cardNeeds(card: Card): Need[] {
   const out = new Set<Need>()
   for (const e of card.effects) {
     if (e.k === "shatter") out.add("crystal")
-    if (e.k === "combust" || e.k === "stoke") out.add("burn")
+    if (e.k === "combust" || e.k === "overheat") out.add("burn")
     if (e.k === "fracturedmg") out.add("fracture")
     if (e.k === "activate" || e.k === "repair") out.add("ally")
-    if (e.k === "nurture" || e.k === "harvest") out.add("seed")
-    if (e.k === "ambush") out.add("veil")
+    if (e.k === "catalyze" || e.k === "hatch") out.add("spore")
+    if (e.k === "ambush") out.add("cloak")
     if (e.k === "drown") out.add("water")
   }
   return [...out]
@@ -20,24 +20,24 @@ export function cardProvides(card: Card): Need[] {
   const out = new Set<Need>()
   for (const e of card.effects) {
     if (e.k === "crystal") out.add("crystal").add("terrain")
-    if (e.k === "burn" || e.k === "ember") out.add("burn")
-    if (e.k === "ember" || e.k === "voidify" || e.k === "portal") out.add("terrain")
+    if (e.k === "burn" || e.k === "plasma") out.add("burn")
+    if (e.k === "plasma" || e.k === "voidify" || e.k === "portal") out.add("terrain")
     if (e.k === "fracture") out.add("fracture")
     if (e.k === "summon") out.add("ally")
-    if (e.k === "sow") out.add("seed").add("terrain")
-    if (e.k === "vanish") out.add("veil")
+    if (e.k === "spore") out.add("spore").add("terrain")
+    if (e.k === "cloak") out.add("cloak")
     if (e.k === "flood") out.add("water").add("terrain")
     if (e.k === "trap" || e.k === "bomb") out.add("terrain")
-    if (e.k === "push" || e.k === "pull" || e.k === "dice" || e.k === "magnet" || e.k === "waltz" || e.k === "runeair" || e.k === "undertow" || e.k === "moontide") out.add("push")
-    if (e.k === "runefire") out.add("burn").add("terrain")
-    if (e.k === "runewater") out.add("water").add("terrain")
+    if (e.k === "push" || e.k === "pull" || e.k === "impulse" || e.k === "magnet" || e.k === "centrifuge" || e.k === "vectorair" || e.k === "siphon" || e.k === "pulsewave") out.add("push")
+    if (e.k === "vectorfire") out.add("burn").add("terrain")
+    if (e.k === "vectorwater") out.add("water").add("terrain")
     if (e.k === "stun") out.add("stun")
-    if (e.k === "charm") out.add("charm")
-    if (e.k === "echo" || e.k === "replay") out.add("ghost").add("exhaust").add("zero")
+    if (e.k === "hijack") out.add("hijack")
+    if (e.k === "echo" || e.k === "replay") out.add("temporal").add("exhaust").add("zero")
   }
   if (card.exhaust) out.add("exhaust")
   if (card.cost === 0) out.add("zero")
-  if (card.target.kind === "blink" || card.target.kind === "dash" || card.effects.some((e) => e.k === "swap" || e.k === "rewind")) out.add("move")
+  if (card.target.kind === "blink" || card.target.kind === "dash" || card.effects.some((e) => e.k === "swap" || e.k === "recall")) out.add("move")
   return [...out]
 }
 
@@ -54,7 +54,7 @@ export function cardSupported(card: Card, deck: Card[]): boolean {
   return needs.every((n) => have.has(n))
 }
 
-const RELIC_NEEDS: Partial<Record<Relic["trigger"], Need>> = {
+const PASSIVE_NEEDS: Partial<Record<Passive["trigger"], Need>> = {
   crystalBreak: "crystal",
   burnTick: "burn",
   contagion: "burn",
@@ -66,20 +66,20 @@ const RELIC_NEEDS: Partial<Record<Relic["trigger"], Need>> = {
   displaced: "push",
   terrainMade: "terrain",
   stunned: "stun",
-  charmed: "charm",
-  ghostPlayed: "ghost",
+  hijacked: "hijack",
+  temporalPlayed: "temporal",
   exhaust: "exhaust",
   zeroCost: "zero",
 }
 
-export function relicNeeds(r: Relic): Need | null {
+export function passiveNeeds(r: Passive): Need | null {
   if (r.effect.k === "stat" && r.effect.stat === "automatonPower") return "ally"
   if (r.effect.k === "stat" && r.effect.stat === "burnBonus") return "burn"
   if (r.effect.k === "stat" && r.effect.stat === "bumpBonus") return "push"
-  return RELIC_NEEDS[r.trigger] ?? null
+  return PASSIVE_NEEDS[r.trigger] ?? null
 }
 
-export function relicSupported(r: Relic, deck: Card[]): boolean {
-  const n = relicNeeds(r)
+export function passiveSupported(r: Passive, deck: Card[]): boolean {
+  const n = passiveNeeds(r)
   return !n || deckProvides(deck).has(n)
 }

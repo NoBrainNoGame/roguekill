@@ -54,7 +54,7 @@ export function itemLabel(id0: string, lang: Lang): string {
       const d = FX_BY_ID[id]
       return `${lang === "fr" ? "Effet" : "Effect"} ${FX_NAME[id]?.[lang] ?? id}${d && d.aspect !== "neutral" ? ` (${aspectName(d.aspect, lang)})` : ""}`
     }
-    case "relic":
+    case "passive":
       if (v === "scale") return lang === "fr" ? "Passifs possibles : conversion (par Énergie, carte ou Armure restante…)" : "Possible passives: conversion (per leftover Energy, card or Block…)"
       return lang === "fr" ? `Déclencheur de passif possible : « ${TRIG[v]?.[lang] ?? v} »` : `Possible passive trigger: "${TRIG[v]?.[lang] ?? v}"`
     case "enemy":
@@ -67,7 +67,7 @@ export function itemLabel(id0: string, lang: Lang): string {
   return id0
 }
 
-const OBVIOUS_RELIC_TRIGGERS = new Set(["bump", "voidFall", "zeroCost", "consumable", "stunned", "scale"])
+const OBVIOUS_PASSIVE_TRIGGERS = new Set(["bump", "voidFall", "zeroCost", "consumable", "stunned", "scale"])
 
 /** Returns an explanatory description for a revelation/trophy when its label alone is not self-explanatory. */
 export function itemDesc(id0: string, lang: Lang): string {
@@ -83,8 +83,8 @@ export function itemDesc(id0: string, lang: Lang): string {
       }
       return KEYWORDS[id]?.[lang] ?? ""
     }
-    case "relic":
-      if (OBVIOUS_RELIC_TRIGGERS.has(v)) return ""
+    case "passive":
+      if (OBVIOUS_PASSIVE_TRIGGERS.has(v)) return ""
       return triggerHelp(v, lang)
     default:
       // enemy / trait / terrain already embed their description in itemLabel
@@ -328,7 +328,7 @@ function contentTab(c: Container): number {
   }
   const triggers = Object.keys(TRIG).filter((k) => !k.endsWith("Every")) as Trigger[]
   const trigOk = triggers.filter((tr) => triggerUnlocked(u, tr))
-  y = section(c, y + 4, t("cxRelics"), [trigOk.length, triggers.length])
+  y = section(c, y + 4, t("cxPassives"), [trigOk.length, triggers.length])
   for (const tr of triggers) y = entry(c, y, triggerUnlocked(u, tr), TRIG[tr][lang].replace("{a}", "…").replace("{e}", "N"), "")
   const behaviors = [...BASE_BEHAVIORS, ...ADV_BEHAVIORS]
   y = section(c, y + 4, t("cxEnemies"), [behaviors.filter((b) => behaviorUnlocked(u, b)).length, behaviors.length])
@@ -358,21 +358,21 @@ const STATUSES: { key: string; icon: string; need?: string }[] = [
   { key: "exhaust", icon: "exhaust" },
   { key: "crystal", icon: "crystal" },
   { key: "voidify", icon: "skull" },
-  { key: "ember", icon: "fire", need: "terrain:ember" },
+  { key: "plasma", icon: "fire", need: "terrain:plasma" },
   { key: "portal", icon: "blink", need: "card:gate" },
   { key: "impact", icon: "boom", need: "card:rupture" },
   { key: "combust", icon: "fire", need: "card:combust" },
-  { key: "stoke", icon: "fire", need: "card:stoke" },
+  { key: "overheat", icon: "fire", need: "card:overheat" },
   { key: "automaton", icon: "gear" },
   { key: "tutor", icon: "deck" },
-  { key: "chain", icon: "link", need: "aspect:echo" },
+  { key: "chain", icon: "link", need: "aspect:chrono" },
   { key: "echo", icon: "ghost", need: "card:resound" },
-  { key: "ghost", icon: "ghost", need: "card:resound" },
+  { key: "temporal", icon: "ghost", need: "card:resound" },
   { key: "replay", icon: "ghost", need: "card:mirror" },
-  { key: "reveal", icon: "eye", need: "aspect:eye" },
-  { key: "charm", icon: "charm", need: "card:thrall" },
-  { key: "lifesteal", icon: "heart", need: "aspect:hunger" },
-  { key: "feast", icon: "fang", need: "card:maw" },
+  { key: "decrypt", icon: "eye", need: "aspect:psionics" },
+  { key: "hijack", icon: "charm", need: "card:thrall" },
+  { key: "lifesteal", icon: "heart", need: "aspect:predation" },
+  { key: "absorb", icon: "fang", need: "card:maw" },
   { key: "execute", icon: "skull", need: "card:gorge" },
   { key: "corrupt", icon: "corruption" },
 ]
@@ -483,7 +483,7 @@ function pantheonTab(c: Container, onLegacy?: (l: Legacy) => void): number {
     deckB.position.set(10, hh)
     row.addChild(deckB)
     if (onLegacy) {
-      const lb = button(t("pantheonLegacy"), 120, 34, () => onLegacy({ name: e.name, aspects: e.aspects, passive: e.relics[0] }), { size: 15, accent: true })
+      const lb = button(t("pantheonLegacy"), 120, 34, () => onLegacy({ name: e.name, aspects: e.aspects, passive: e.passives[0] }), { size: 15, accent: true })
       lb.position.set(118, hh)
       row.addChild(lb)
       const hint = txt(t("pantheonLegacyHint"), { size: 12, color: GREY, wrap: W - 270 })

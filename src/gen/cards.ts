@@ -23,50 +23,50 @@ type ScalKey =
   | "repair"
   | "shatter"
   | "combust"
-  | "stoke"
+  | "overheat"
   | "impact"
   | "execute"
   | "move"
   | "weaken"
   | "spikes"
   | "plunder"
-  | "decay"
+  | "irradiate"
   | "overclock"
   | "drown"
-  | "undertow"
-  | "nurture"
-  | "harvest"
+  | "siphon"
+  | "catalyze"
+  | "hatch"
   | "bleed"
-  | "frenzy"
+  | "redline"
   | "zap"
   | "discharge"
   | "acid"
-  | "vanish"
+  | "cloak"
   | "ambush"
   | "resonance"
-  | "chord"
-  | "silver"
-  | "moontide"
-  | "moonward"
+  | "phaseshield"
+  | "salvo"
+  | "pulsewave"
+  | "coldshield"
   | "tremor"
   | "aftershock"
   | "snipe"
   | "recoil"
-  | "runefire"
-  | "runewater"
-  | "runeearth"
-  | "runeair"
-  | "wrath"
-  | "mend"
-  | "mark"
-  | "waltz"
+  | "vectorfire"
+  | "vectorwater"
+  | "vectorearth"
+  | "vectorair"
+  | "escalate"
+  | "nanoheal"
+  | "lockon"
+  | "centrifuge"
   | "magnet"
   | "ricochet"
   | "hunt"
   | "arsenal"
   | "hoard"
   | "chill"
-  | "icelance"
+  | "cryolance"
 
 interface Scal {
   s: ScalKey
@@ -94,7 +94,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65, legendary: 2.1, cosmic: 2.65 }
 
-const UNIT_EFFECTS = new Set(["chill", "icelance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "charm", "execute", "weaken", "inferno", "drown", "bleed", "frenzy", "discharge", "acid", "dissolve", "root", "ambush", "resonance", "silver", "moontide", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "tremor", "magnet", "ricochet", "hunt", "dice", "breach", "arsenal", "hoard"])
+const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "drown", "bleed", "redline", "discharge", "acid", "dissolve", "snare", "ambush", "resonance", "salvo", "pulsewave", "bifurcate", "snipe", "recoil", "vectorfire", "vectorwater", "vectorair", "bribe", "escalate", "lockon", "tremor", "magnet", "ricochet", "hunt", "impulse", "breach", "arsenal", "hoard"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -143,50 +143,50 @@ const UNIT_COST: Record<ScalKey, number> = {
   repair: 0.8,
   shatter: 1.4,
   combust: 4,
-  stoke: 2.2,
+  overheat: 2.2,
   impact: 1.5,
   execute: 0.9,
   move: 3,
   weaken: 1.3,
   spikes: 0.9,
   plunder: 0.6,
-  decay: 3.2,
+  irradiate: 3.2,
   overclock: 2.6,
   drown: 1.35,
-  undertow: 4,
-  nurture: 2.6,
-  harvest: 1.5,
+  siphon: 4,
+  catalyze: 2.6,
+  hatch: 1.5,
   bleed: 1.3,
-  frenzy: 1.15,
+  redline: 1.15,
   zap: 2.1,
   discharge: 3,
   acid: 1.6,
-  vanish: 2.2,
+  cloak: 2.2,
   ambush: 1.3,
   resonance: 1.2,
-  chord: 1.15,
-  silver: 1.4,
-  moontide: 2,
-  moonward: 1.35,
+  phaseshield: 1.15,
+  salvo: 1.4,
+  pulsewave: 2,
+  coldshield: 1.35,
   tremor: 1.5,
   aftershock: 2,
   snipe: 1.0,
   recoil: 1.5,
-  runefire: 1.5,
-  runewater: 1.4,
-  runeearth: 1.2,
-  runeair: 1.6,
-  wrath: 1.0,
-  mend: 1.9,
-  mark: 2.2,
-  waltz: 1.5,
+  vectorfire: 1.5,
+  vectorwater: 1.4,
+  vectorearth: 1.2,
+  vectorair: 1.6,
+  escalate: 1.0,
+  nanoheal: 1.9,
+  lockon: 2.2,
+  centrifuge: 1.5,
   magnet: 1.6,
   ricochet: 1.6,
   hunt: 1.4,
   arsenal: 1.25,
   hoard: 1.3,
   chill: 2.2,
-  icelance: 1.4,
+  cryolance: 1.4,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -206,11 +206,11 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 4
     case "replay":
       return 5
-    case "charm":
+    case "hijack":
       return 6.5 * e.n * m
-    case "feast":
+    case "absorb":
       return 2
-    case "ember":
+    case "plasma":
       return t.kind === "arc" ? 4 : 2.5
     case "selfdmg":
       return -1.2 * e.n
@@ -218,17 +218,17 @@ function fixedCost(e: Effect, t: Targeting): number {
       return -2 * e.n
     case "blockdmg":
       return 5
-    case "reveal":
+    case "decrypt":
       return 0.5
     case "swap":
       return 3
-    case "inferno":
+    case "meltdown":
       return 5.5 * m * ((e.x ?? 2) - 1)
     case "flood":
       return 3
-    case "sow":
+    case "spore":
       return 2.5
-    case "root":
+    case "snare":
       return 4 * m
     case "transfuse":
       return 3
@@ -244,11 +244,11 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 1.5
     case "silence":
       return 6
-    case "eclipse":
+    case "blackout":
       return 5
-    case "wheel":
+    case "fluctuate":
       return 6
-    case "loaded":
+    case "observe":
       return 2
     case "bribe":
       return 3
@@ -256,13 +256,13 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 3
     case "bomb":
       return 3.5
-    case "bulwark":
+    case "persist":
       return 3
-    case "dice":
+    case "impulse":
       return UNIT_COST.push * e.n * 1.8 * m
-    case "rewind":
+    case "recall":
       return 2.5
-    case "syncopate":
+    case "dephase":
       return 3
     case "zap":
       return 1.6 * e.n
@@ -274,10 +274,10 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 2
     case "breach":
       return 2.5 * m
-    case "coin":
+    case "bifurcate":
       return 3 * m
-    case "flip":
-      return (UNIT_COST[e.heads.k] * e.heads.n + UNIT_COST[e.tails.k] * e.tails.n) / 2 + 0.5
+    case "superpose":
+      return (UNIT_COST[e.up.k] * e.up.n + UNIT_COST[e.down.k] * e.down.n) / 2 + 0.5
     case "push":
     case "pull":
       return UNIT_COST.push * e.n * m
@@ -340,13 +340,13 @@ export interface FxDef {
 
 const UNIT_ALL: TK[] = ["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash"]
 
-const FLIPS: Effect[] = [
-  { k: "flip", heads: { k: "block", n: 9 }, tails: { k: "draw", n: 2 } },
-  { k: "flip", heads: { k: "energy", n: 2 }, tails: { k: "block", n: 5 } },
-  { k: "flip", heads: { k: "draw", n: 3 }, tails: { k: "energy", n: 1 } },
-  { k: "flip", heads: { k: "heal", n: 6 }, tails: { k: "block", n: 6 } },
-  { k: "flip", heads: { k: "empower", n: 3 }, tails: { k: "draw", n: 2 } },
-  { k: "flip", heads: { k: "move", n: 3 }, tails: { k: "block", n: 7 } },
+const SUPERPOSITIONS: Effect[] = [
+  { k: "superpose", up: { k: "block", n: 9 }, down: { k: "draw", n: 2 } },
+  { k: "superpose", up: { k: "energy", n: 2 }, down: { k: "block", n: 5 } },
+  { k: "superpose", up: { k: "draw", n: 3 }, down: { k: "energy", n: 1 } },
+  { k: "superpose", up: { k: "heal", n: 6 }, down: { k: "block", n: 6 } },
+  { k: "superpose", up: { k: "empower", n: 3 }, down: { k: "draw", n: 2 } },
+  { k: "superpose", up: { k: "move", n: 3 }, down: { k: "block", n: 7 } },
 ]
 
 export const FX_DEFS: FxDef[] = [
@@ -359,116 +359,116 @@ export const FX_DEFS: FxDef[] = [
   { id: "weaken", aspect: "neutral", kind: "skill", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("weaken", 0.7, 2), S("block", 0.3, 0)] }, rider: { needs: "unit", spec: () => S("weaken", 0.4, 1, 3) } },
   { id: "spikes", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("spikes", 0.6, 2), S("block", 0.4, 0)] }, rider: { needs: "any", spec: () => S("spikes", 0.35, 1) } },
   { id: "plunder", aspect: "neutral", kind: "attack", rider: { needs: "dmg", spec: () => S("plunder", 0.3, 2, 6) } },
-  { id: "push", aspect: "void", kind: "attack", main: { targets: ["adjacent", "line", "nova", "arc"], specs: (r) => [S("dmg", 0.55), F({ k: "push", n: r.int(1, 3) })] }, rider: { needs: "unit", spec: (r) => F({ k: "push", n: r.int(1, 2) }) } },
-  { id: "pull", aspect: "void", kind: "skill", main: { targets: ["ranged", "line"], specs: (r) => [F({ k: "pull", n: r.int(1, 3) }), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => F({ k: "pull", n: 1 }) } },
-  { id: "voidify", aspect: "void", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "voidify" })], costs: [2, 3], minRarity: "rare", exhaust: 1 } },
-  { id: "burn", aspect: "ember", kind: "skill", main: { targets: ["ranged", "arc", "area", "nova", "adjacent"], specs: () => [S("burn", 1)] }, rider: { needs: "unit", spec: () => S("burn", 0.4) } },
-  { id: "ember", aspect: "ember", kind: "skill", main: { targets: ["arc", "area"], specs: () => [F({ k: "ember" }), S("burn", 1, 0)] } },
-  { id: "combust", aspect: "ember", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("combust", 1, 1, 2)] } },
-  { id: "inferno", aspect: "ember", kind: "skill", main: { targets: ["ranged", "adjacent"], specs: (r) => [F({ k: "inferno" }), S("burn", 1, r.int(0, 1))], costs: [1, 2], minRarity: "rare" } },
-  { id: "stoke", aspect: "ember", kind: "skill", main: { targets: ["self"], specs: () => [S("stoke", 0.7, 1), S("block", 0.3, 0)], costs: [0, 1] } },
-  { id: "crystal", aspect: "crystal", kind: "skill", main: { targets: ["empty", "empty", "arc", "nova"], specs: (r) => [F(r.chance(0.5) ? { k: "crystal" } : { k: "crystal", v: r.pick(["heal", "block"] as const) })], costs: [0, 1] } },
-  { id: "blockdmg", aspect: "crystal", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("block", 1), F({ k: "blockdmg" })] } },
-  { id: "shatter", aspect: "crystal", kind: "attack", main: { targets: ["self"], specs: () => [S("shatter", 0.6, 1), S("block", 0.4, 0)], costs: [0, 1] } },
-  { id: "blink", aspect: "void", kind: "move", main: { targets: ["blink"], specs: (r) => [r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 2)], costs: [0, 1] } },
-  { id: "swap", aspect: "void", kind: "move", main: { targets: ["ranged"], specs: () => [F({ k: "swap" }), S("dmg", 1, 0)] } },
-  { id: "dash", aspect: "void", kind: "attack", main: { targets: ["dash"], specs: () => [S("dmg", 0.7), F({ k: "push", n: 1 })] } },
-  { id: "portal", aspect: "void", kind: "skill", main: { targets: ["portal"], specs: (r) => [F({ k: "portal" }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)] } },
-  { id: "impact", aspect: "void", kind: "attack", main: { targets: ["blink"], specs: () => [S("impact", 1)] } },
-  { id: "fracture", aspect: "entropy", kind: "skill", main: { targets: ["ranged", "nova", "area", "adjacent"], specs: () => [S("fracture", 1, 1)] }, rider: { needs: "unit", spec: () => S("fracture", 0.5, 1) } },
-  { id: "multihit", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("dmg", 1, 1, undefined, [2, 4])] } },
-  { id: "decay", aspect: "entropy", kind: "skill", main: { targets: ["self"], specs: () => [S("decay", 1, 1, 3)], costs: [1, 2], minRarity: "rare" } },
-  { id: "fracturedmg", aspect: "entropy", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("fracturedmg", 1, 1, 4)], minRarity: "rare" } },
-  { id: "chain", aspect: "echo", kind: "skill", rider: { needs: "power", spec: () => S("chain", 0.4, 1, 3) } },
-  { id: "echo", aspect: "echo", kind: "skill", rider: { needs: "any", spec: () => F({ k: "echo" }) } },
-  { id: "replay", aspect: "echo", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "replay" })], minRarity: "rare" } },
+  { id: "push", aspect: "gravitics", kind: "attack", main: { targets: ["adjacent", "line", "nova", "arc"], specs: (r) => [S("dmg", 0.55), F({ k: "push", n: r.int(1, 3) })] }, rider: { needs: "unit", spec: (r) => F({ k: "push", n: r.int(1, 2) }) } },
+  { id: "pull", aspect: "gravitics", kind: "skill", main: { targets: ["ranged", "line"], specs: (r) => [F({ k: "pull", n: r.int(1, 3) }), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => F({ k: "pull", n: 1 }) } },
+  { id: "voidify", aspect: "gravitics", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "voidify" })], costs: [2, 3], minRarity: "rare", exhaust: 1 } },
+  { id: "burn", aspect: "plasma", kind: "skill", main: { targets: ["ranged", "arc", "area", "nova", "adjacent"], specs: () => [S("burn", 1)] }, rider: { needs: "unit", spec: () => S("burn", 0.4) } },
+  { id: "plasma", aspect: "plasma", kind: "skill", main: { targets: ["arc", "area"], specs: () => [F({ k: "plasma" }), S("burn", 1, 0)] } },
+  { id: "combust", aspect: "plasma", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("combust", 1, 1, 2)] } },
+  { id: "meltdown", aspect: "plasma", kind: "skill", main: { targets: ["ranged", "adjacent"], specs: (r) => [F({ k: "meltdown" }), S("burn", 1, r.int(0, 1))], costs: [1, 2], minRarity: "rare" } },
+  { id: "overheat", aspect: "plasma", kind: "skill", main: { targets: ["self"], specs: () => [S("overheat", 0.7, 1), S("block", 0.3, 0)], costs: [0, 1] } },
+  { id: "crystal", aspect: "refraction", kind: "skill", main: { targets: ["empty", "empty", "arc", "nova"], specs: (r) => [F(r.chance(0.5) ? { k: "crystal" } : { k: "crystal", v: r.pick(["heal", "block"] as const) })], costs: [0, 1] } },
+  { id: "blockdmg", aspect: "refraction", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("block", 1), F({ k: "blockdmg" })] } },
+  { id: "shatter", aspect: "refraction", kind: "attack", main: { targets: ["self"], specs: () => [S("shatter", 0.6, 1), S("block", 0.4, 0)], costs: [0, 1] } },
+  { id: "blink", aspect: "gravitics", kind: "move", main: { targets: ["blink"], specs: (r) => [r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 2)], costs: [0, 1] } },
+  { id: "swap", aspect: "gravitics", kind: "move", main: { targets: ["ranged"], specs: () => [F({ k: "swap" }), S("dmg", 1, 0)] } },
+  { id: "dash", aspect: "gravitics", kind: "attack", main: { targets: ["dash"], specs: () => [S("dmg", 0.7), F({ k: "push", n: 1 })] } },
+  { id: "portal", aspect: "gravitics", kind: "skill", main: { targets: ["portal"], specs: (r) => [F({ k: "portal" }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)] } },
+  { id: "impact", aspect: "gravitics", kind: "attack", main: { targets: ["blink"], specs: () => [S("impact", 1)] } },
+  { id: "fracture", aspect: "fission", kind: "skill", main: { targets: ["ranged", "nova", "area", "adjacent"], specs: () => [S("fracture", 1, 1)] }, rider: { needs: "unit", spec: () => S("fracture", 0.5, 1) } },
+  { id: "multihit", aspect: "fission", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("dmg", 1, 1, undefined, [2, 4])] } },
+  { id: "irradiate", aspect: "fission", kind: "skill", main: { targets: ["self"], specs: () => [S("irradiate", 1, 1, 3)], costs: [1, 2], minRarity: "rare" } },
+  { id: "fracturedmg", aspect: "fission", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("fracturedmg", 1, 1, 4)], minRarity: "rare" } },
+  { id: "chain", aspect: "chrono", kind: "skill", rider: { needs: "power", spec: () => S("chain", 0.4, 1, 3) } },
+  { id: "echo", aspect: "chrono", kind: "skill", rider: { needs: "any", spec: () => F({ k: "echo" }) } },
+  { id: "replay", aspect: "chrono", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "replay" })], minRarity: "rare" } },
   ...(["turret", "drone", "decoy", "grapple", "repulsor", "aegis", "mender", "seismic"] as AutoKind[]).map(
-    (a): FxDef => ({ id: `summon:${a}`, aspect: "forge", kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, a === "grapple" ? 2 : a === "decoy" ? 4 : 1, a === "grapple" ? 3 : undefined)], costs: a === "drone" || a === "decoy" ? [0, 1] : a === "mender" ? [2] : [1, 2] } }),
+    (a): FxDef => ({ id: `summon:${a}`, aspect: "robotics", kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, a === "grapple" ? 2 : a === "decoy" ? 4 : 1, a === "grapple" ? 3 : undefined)], costs: a === "drone" || a === "decoy" ? [0, 1] : a === "mender" ? [2] : [1, 2] } }),
   ),
-  ...([["clone", "echo"], ["salamander", "ember"], ["golem", "crystal"], ["bramble", "sap"], ["spring", "tide"], ["coil", "thunder"], ["shade", "shadow"], ["singularity", "void"], ["totem", "quake"]] as [AutoKind, Aspect][]).map(
+  ...([["clone", "chrono"], ["salamander", "plasma"], ["golem", "refraction"], ["bramble", "biotech"], ["spring", "hydraulics"], ["coil", "ionics"], ["shade", "stealth"], ["singularity", "gravitics"], ["totem", "tectonics"]] as [AutoKind, Aspect][]).map(
     ([a, asp]): FxDef => ({ id: `summon:${a}`, aspect: asp, kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, 1)], costs: a === "golem" || a === "totem" || a === "singularity" ? [2] : [1, 2] } }),
   ),
-  { id: "loot", aspect: "hunger", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "loot", n: 1 }) } },
-  { id: "salvage", aspect: "hunger", kind: "skill", main: { targets: ["self"], specs: (r) => [F({ k: "salvage", n: r.int(1, 2) }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
-  { id: "arsenal", aspect: "hunger", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [S("arsenal", 1)] } },
-  { id: "hoard", aspect: "hunger", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("hoard", 1)] } },
-  { id: "syncopate", aspect: "choir", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "syncopate" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
-  { id: "breach", aspect: "entropy", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("dmg", 1), F({ k: "breach" })] }, rider: { needs: "dmg", spec: () => F({ k: "breach" }) } },
-  { id: "warp", aspect: "forge", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "warp" }), F({ k: "crescendo" }), S("block", 1, 0)], costs: [0, 1] } },
-  { id: "forgetick", aspect: "forge", kind: "skill", rider: { needs: "any", spec: () => F({ k: "crescendo" }) } },
-  { id: "activate", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "activate" }), S("block", 1, 0)] } },
-  { id: "overclock", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("overclock", 0.7, 1, 3), S("draw", 0.3, 0, 1)], costs: [0, 1] } },
-  { id: "repair", aspect: "forge", kind: "skill", main: { targets: ["self"], specs: () => [S("repair", 1, 2)], costs: [0] } },
-  { id: "stun", aspect: "eye", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "stun" }), S("dmg", 1, 0)], costs: [1, 2] } },
-  { id: "reveal", aspect: "eye", kind: "skill", rider: { needs: "unit", spec: () => F({ k: "reveal" }) } },
-  { id: "energy", aspect: "eye", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "energy", n: 1 }), S("draw", 1, 1, 2)], costs: [1] }, rider: { needs: "any", spec: () => F({ k: "energy", n: 1 }) } },
-  { id: "charm", aspect: "eye", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "charm", n: 1 }), S("draw", 1, 0, 1)], costs: [1, 2] } },
-  { id: "lifesteal", aspect: "hunger", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "lifesteal" }) } },
-  { id: "selfdmg", aspect: "hunger", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "selfdmg", n: r.int(2, 4) }) } },
-  { id: "corrupt", aspect: "hunger", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "corrupt", n: r.int(1, 2) }) } },
-  { id: "feast", aspect: "hunger", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "feast" }) } },
-  { id: "flood", aspect: "tide", kind: "skill", main: { targets: ["area"], specs: () => [F({ k: "flood" }), S("dmg", 1, 0)], costs: [1] } },
-  { id: "drown", aspect: "tide", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("drown", 1)] } },
-  { id: "undertow", aspect: "tide", kind: "skill", main: { targets: ["self"], specs: () => [S("undertow", 0.6, 1, 2), S("block", 0.4, 0)], costs: [1, 2] } },
-  { id: "wave", aspect: "tide", kind: "attack", main: { targets: ["beam"], specs: (r) => [S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] } },
-  { id: "sow", aspect: "sap", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "sow" }), S("block", 1, 0)], costs: [0, 1] } },
-  { id: "nurture", aspect: "sap", kind: "skill", main: { targets: ["self"], specs: () => [S("nurture", 0.6, 1, 2), S("draw", 0.4, 0, 1)], costs: [0, 1] } },
-  { id: "harvest", aspect: "sap", kind: "attack", main: { targets: ["self"], specs: () => [S("harvest", 1, 1)], costs: [1, 2] } },
-  { id: "root", aspect: "sap", kind: "skill", main: { targets: ["ranged", "adjacent"], specs: () => [F({ k: "root" }), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => F({ k: "root" }) } },
-  { id: "bloodlet", aspect: "blood", kind: "attack", main: { targets: ["adjacent", "arc", "dash"], specs: (r) => [S("dmg", 1), F({ k: "selfdmg", n: r.int(2, 4) })] } },
-  { id: "bleed", aspect: "blood", kind: "skill", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("bleed", 1, 1)] }, rider: { needs: "unit", spec: () => S("bleed", 0.4, 1) } },
-  { id: "transfuse", aspect: "blood", kind: "skill", main: { targets: ["self"], specs: () => [S("block", 1), F({ k: "transfuse" })], costs: [1, 2] } },
-  { id: "frenzy", aspect: "blood", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("frenzy", 1)] } },
-  { id: "zap", aspect: "thunder", kind: "attack", main: { targets: ["ranged", "line", "adjacent"], specs: (r) => [S("dmg", 1), F({ k: "zap", n: r.int(1, 2) })] }, rider: { needs: "dmg", spec: (r) => F({ k: "zap", n: r.int(1, 2) }) } },
-  { id: "static", aspect: "thunder", kind: "skill", rider: { needs: "any", spec: () => F({ k: "static" }) } },
-  { id: "overload", aspect: "thunder", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "overload" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
-  { id: "discharge", aspect: "thunder", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("discharge", 1, 1, 3)], costs: [1, 2], minRarity: "rare" } },
-  { id: "acid", aspect: "rust", kind: "skill", main: { targets: ["ranged", "adjacent", "area", "arc"], specs: () => [S("acid", 0.6, 1, 3), S("dmg", 0.4, 0)] }, rider: { needs: "unit", spec: () => S("acid", 0.3, 1, 2) } },
-  { id: "dissolve", aspect: "rust", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [F({ k: "dissolve" }), S("dmg", 1, 0)] } },
-  { id: "vanish", aspect: "shadow", kind: "skill", main: { targets: ["self"], specs: () => [S("vanish", 1, 1)], costs: [1] } },
-  { id: "shadowstep", aspect: "shadow", kind: "move", main: { targets: ["blink"], specs: () => [S("vanish", 1, 1)], costs: [1, 2] } },
-  { id: "ambush", aspect: "shadow", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("ambush", 1)] } },
-  { id: "resonance", aspect: "choir", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("resonance", 1)] } },
-  { id: "chord", aspect: "choir", kind: "skill", main: { targets: ["self"], specs: () => [S("chord", 1)] } },
-  { id: "crescendo", aspect: "choir", kind: "skill", rider: { needs: "any", spec: () => F({ k: "crescendo" }) } },
-  { id: "silence", aspect: "choir", kind: "skill", main: { targets: ["nova"], specs: () => [F({ k: "silence" }), S("block", 1, 0)], costs: [1, 2] } },
-  { id: "silver", aspect: "moon", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("silver", 1)] } },
-  { id: "moontide", aspect: "moon", kind: "skill", main: { targets: ["ranged", "line", "arc"], specs: () => [S("moontide", 0.5, 1, 2), S("dmg", 0.5, 0)] } },
-  { id: "eclipse", aspect: "moon", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "eclipse" }), S("block", 1, 0)], costs: [1, 2], minRarity: "rare" } },
-  { id: "moonward", aspect: "moon", kind: "skill", main: { targets: ["self"], specs: () => [S("moonward", 1)] } },
-  { id: "coin", aspect: "chance", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("dmg", 0.8), F({ k: "coin" })] }, rider: { needs: "dmg", spec: () => F({ k: "coin" }) } },
-  { id: "flip", aspect: "chance", kind: "skill", main: { targets: ["self"], specs: (rng) => [F(rng.pick(FLIPS))] } },
-  { id: "wheel", aspect: "chance", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "wheel" })], costs: [1] } },
-  { id: "loaded", aspect: "chance", kind: "skill", rider: { needs: "any", spec: () => F({ k: "loaded" }) } },
-  { id: "snipe", aspect: "aim", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("snipe", 1)] } },
-  { id: "pierce", aspect: "aim", kind: "attack", main: { targets: ["beam"], specs: () => [S("dmg", 1)] } },
-  { id: "recoil", aspect: "aim", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("recoil", 1)] } },
-  { id: "runefire", aspect: "rune", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("runefire", 1)] } },
-  { id: "runewater", aspect: "rune", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("runewater", 1)] } },
-  { id: "runeearth", aspect: "rune", kind: "skill", main: { targets: ["self"], specs: () => [S("runeearth", 1)], costs: [0, 1] } },
-  { id: "runeair", aspect: "rune", kind: "attack", main: { targets: ["adjacent", "line"], specs: () => [S("runeair", 1)] } },
-  { id: "bribe", aspect: "hunger", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "bribe" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
-  { id: "wrath", aspect: "blood", kind: "attack", main: { targets: ["adjacent", "arc"], specs: () => [S("wrath", 1)] } },
-  { id: "mend", aspect: "sap", kind: "skill", main: { targets: ["self"], specs: () => [S("mend", 1)], costs: [1] } },
-  { id: "mark", aspect: "eye", kind: "skill", main: { targets: ["ranged"], specs: () => [S("mark", 1, 1, 3), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => S("mark", 0.3, 1, 1) } },
-  { id: "trap", aspect: "shadow", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "trap" }), S("block", 1, 0)], costs: [0, 1] } },
-  { id: "bomb", aspect: "ember", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "bomb" }), S("burn", 1, 0)], costs: [1] } },
-  { id: "bulwark", aspect: "crystal", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "bulwark" }), S("block", 1, 2)], costs: [1, 2] } },
-  { id: "quake", aspect: "quake", kind: "attack", main: { targets: ["nova", "area"], specs: () => [S("dmg", 0.8), F({ k: "push", n: 1 })] } },
-  { id: "shockwave", aspect: "quake", kind: "attack", main: { targets: ["beam", "arc"], specs: () => [S("dmg", 1)] } },
-  { id: "tremor", aspect: "quake", kind: "attack", main: { targets: ["arc", "nova", "area"], specs: () => [S("tremor", 1)] } },
-  { id: "aftershock", aspect: "quake", kind: "attack", rider: { needs: "dmg", spec: () => S("aftershock", 0.35, 1, 4) } },
-  { id: "frost", aspect: "frost", kind: "attack", main: { targets: ["ranged", "arc", "line"], specs: () => [S("dmg", 0.6), S("chill", 0.4, 1, 2)] }, rider: { needs: "unit", spec: () => S("chill", 0.35, 1, 1) } },
-  { id: "blizzard", aspect: "frost", kind: "skill", main: { targets: ["nova", "area"], specs: () => [S("chill", 1, 1, 2), S("block", 1, 0)], costs: [1, 2] } },
-  { id: "icelance", aspect: "frost", kind: "attack", main: { targets: ["ranged", "line", "beam"], specs: () => [S("icelance", 1)] } },
-  { id: "waltz", aspect: "choir", kind: "attack", main: { targets: ["self"], specs: () => [S("waltz", 1)], costs: [1, 2] } },
-  { id: "magnet", aspect: "thunder", kind: "attack", main: { targets: ["ranged", "area"], specs: () => [S("magnet", 1)], costs: [1, 2] } },
-  { id: "ricochet", aspect: "chance", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("ricochet", 1)] } },
-  { id: "dice", aspect: "chance", kind: "attack", main: { targets: ["adjacent", "line"], specs: () => [S("dmg", 1), F({ k: "dice", n: 1 })] }, rider: { needs: "unit", spec: () => F({ k: "dice", n: 1 }) } },
-  { id: "hunt", aspect: "hunger", kind: "attack", main: { targets: ["adjacent", "ranged", "dash"], specs: () => [S("hunt", 1)] } },
-  { id: "rewind", aspect: "echo", kind: "move", main: { targets: ["self"], specs: (r) => [F({ k: "rewind" }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
-  { id: "acidpush", aspect: "rust", kind: "attack", main: { targets: ["adjacent", "line"], specs: (r) => [S("acid", 0.4, 1, 2), S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] } },
-  { id: "execute", aspect: "hunger", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("dmg", 0.45), S("execute", 0.55, 3)] } },
+  { id: "loot", aspect: "predation", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "loot", n: 1 }) } },
+  { id: "salvage", aspect: "predation", kind: "skill", main: { targets: ["self"], specs: (r) => [F({ k: "salvage", n: r.int(1, 2) }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "arsenal", aspect: "predation", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [S("arsenal", 1)] } },
+  { id: "hoard", aspect: "predation", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("hoard", 1)] } },
+  { id: "dephase", aspect: "frequency", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "dephase" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "breach", aspect: "fission", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("dmg", 1), F({ k: "breach" })] }, rider: { needs: "dmg", spec: () => F({ k: "breach" }) } },
+  { id: "warp", aspect: "robotics", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "warp" }), F({ k: "crescendo" }), S("block", 1, 0)], costs: [0, 1] } },
+  { id: "forgetick", aspect: "robotics", kind: "skill", rider: { needs: "any", spec: () => F({ k: "crescendo" }) } },
+  { id: "activate", aspect: "robotics", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "activate" }), S("block", 1, 0)] } },
+  { id: "overclock", aspect: "robotics", kind: "skill", main: { targets: ["self"], specs: () => [S("overclock", 0.7, 1, 3), S("draw", 0.3, 0, 1)], costs: [0, 1] } },
+  { id: "repair", aspect: "robotics", kind: "skill", main: { targets: ["self"], specs: () => [S("repair", 1, 2)], costs: [0] } },
+  { id: "stun", aspect: "psionics", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "stun" }), S("dmg", 1, 0)], costs: [1, 2] } },
+  { id: "decrypt", aspect: "psionics", kind: "skill", rider: { needs: "unit", spec: () => F({ k: "decrypt" }) } },
+  { id: "energy", aspect: "psionics", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "energy", n: 1 }), S("draw", 1, 1, 2)], costs: [1] }, rider: { needs: "any", spec: () => F({ k: "energy", n: 1 }) } },
+  { id: "hijack", aspect: "psionics", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "hijack", n: 1 }), S("draw", 1, 0, 1)], costs: [1, 2] } },
+  { id: "lifesteal", aspect: "predation", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "lifesteal" }) } },
+  { id: "selfdmg", aspect: "predation", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "selfdmg", n: r.int(2, 4) }) } },
+  { id: "corrupt", aspect: "predation", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "corrupt", n: r.int(1, 2) }) } },
+  { id: "absorb", aspect: "predation", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "absorb" }) } },
+  { id: "flood", aspect: "hydraulics", kind: "skill", main: { targets: ["area"], specs: () => [F({ k: "flood" }), S("dmg", 1, 0)], costs: [1] } },
+  { id: "drown", aspect: "hydraulics", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("drown", 1)] } },
+  { id: "siphon", aspect: "hydraulics", kind: "skill", main: { targets: ["self"], specs: () => [S("siphon", 0.6, 1, 2), S("block", 0.4, 0)], costs: [1, 2] } },
+  { id: "wave", aspect: "hydraulics", kind: "attack", main: { targets: ["beam"], specs: (r) => [S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] } },
+  { id: "spore", aspect: "biotech", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "spore" }), S("block", 1, 0)], costs: [0, 1] } },
+  { id: "catalyze", aspect: "biotech", kind: "skill", main: { targets: ["self"], specs: () => [S("catalyze", 0.6, 1, 2), S("draw", 0.4, 0, 1)], costs: [0, 1] } },
+  { id: "hatch", aspect: "biotech", kind: "attack", main: { targets: ["self"], specs: () => [S("hatch", 1, 1)], costs: [1, 2] } },
+  { id: "snare", aspect: "biotech", kind: "skill", main: { targets: ["ranged", "adjacent"], specs: () => [F({ k: "snare" }), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => F({ k: "snare" }) } },
+  { id: "bloodlet", aspect: "hemotech", kind: "attack", main: { targets: ["adjacent", "arc", "dash"], specs: (r) => [S("dmg", 1), F({ k: "selfdmg", n: r.int(2, 4) })] } },
+  { id: "bleed", aspect: "hemotech", kind: "skill", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("bleed", 1, 1)] }, rider: { needs: "unit", spec: () => S("bleed", 0.4, 1) } },
+  { id: "transfuse", aspect: "hemotech", kind: "skill", main: { targets: ["self"], specs: () => [S("block", 1), F({ k: "transfuse" })], costs: [1, 2] } },
+  { id: "redline", aspect: "hemotech", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("redline", 1)] } },
+  { id: "zap", aspect: "ionics", kind: "attack", main: { targets: ["ranged", "line", "adjacent"], specs: (r) => [S("dmg", 1), F({ k: "zap", n: r.int(1, 2) })] }, rider: { needs: "dmg", spec: (r) => F({ k: "zap", n: r.int(1, 2) }) } },
+  { id: "static", aspect: "ionics", kind: "skill", rider: { needs: "any", spec: () => F({ k: "static" }) } },
+  { id: "overload", aspect: "ionics", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "overload" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "discharge", aspect: "ionics", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("discharge", 1, 1, 3)], costs: [1, 2], minRarity: "rare" } },
+  { id: "acid", aspect: "nanites", kind: "skill", main: { targets: ["ranged", "adjacent", "area", "arc"], specs: () => [S("acid", 0.6, 1, 3), S("dmg", 0.4, 0)] }, rider: { needs: "unit", spec: () => S("acid", 0.3, 1, 2) } },
+  { id: "dissolve", aspect: "nanites", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [F({ k: "dissolve" }), S("dmg", 1, 0)] } },
+  { id: "cloak", aspect: "stealth", kind: "skill", main: { targets: ["self"], specs: () => [S("cloak", 1, 1)], costs: [1] } },
+  { id: "phasestep", aspect: "stealth", kind: "move", main: { targets: ["blink"], specs: () => [S("cloak", 1, 1)], costs: [1, 2] } },
+  { id: "ambush", aspect: "stealth", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("ambush", 1)] } },
+  { id: "resonance", aspect: "frequency", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("resonance", 1)] } },
+  { id: "phaseshield", aspect: "frequency", kind: "skill", main: { targets: ["self"], specs: () => [S("phaseshield", 1)] } },
+  { id: "crescendo", aspect: "frequency", kind: "skill", rider: { needs: "any", spec: () => F({ k: "crescendo" }) } },
+  { id: "silence", aspect: "frequency", kind: "skill", main: { targets: ["nova"], specs: () => [F({ k: "silence" }), S("block", 1, 0)], costs: [1, 2] } },
+  { id: "salvo", aspect: "reactor", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("salvo", 1)] } },
+  { id: "pulsewave", aspect: "reactor", kind: "skill", main: { targets: ["ranged", "line", "arc"], specs: () => [S("pulsewave", 0.5, 1, 2), S("dmg", 0.5, 0)] } },
+  { id: "blackout", aspect: "reactor", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "blackout" }), S("block", 1, 0)], costs: [1, 2], minRarity: "rare" } },
+  { id: "coldshield", aspect: "reactor", kind: "skill", main: { targets: ["self"], specs: () => [S("coldshield", 1)] } },
+  { id: "bifurcate", aspect: "quantum", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("dmg", 0.8), F({ k: "bifurcate" })] }, rider: { needs: "dmg", spec: () => F({ k: "bifurcate" }) } },
+  { id: "superpose", aspect: "quantum", kind: "skill", main: { targets: ["self"], specs: (rng) => [F(rng.pick(SUPERPOSITIONS))] } },
+  { id: "fluctuate", aspect: "quantum", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "fluctuate" })], costs: [1] } },
+  { id: "observe", aspect: "quantum", kind: "skill", rider: { needs: "any", spec: () => F({ k: "observe" }) } },
+  { id: "snipe", aspect: "ballistics", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("snipe", 1)] } },
+  { id: "pierce", aspect: "ballistics", kind: "attack", main: { targets: ["beam"], specs: () => [S("dmg", 1)] } },
+  { id: "recoil", aspect: "ballistics", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("recoil", 1)] } },
+  { id: "vectorfire", aspect: "matrix", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("vectorfire", 1)] } },
+  { id: "vectorwater", aspect: "matrix", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("vectorwater", 1)] } },
+  { id: "vectorearth", aspect: "matrix", kind: "skill", main: { targets: ["self"], specs: () => [S("vectorearth", 1)], costs: [0, 1] } },
+  { id: "vectorair", aspect: "matrix", kind: "attack", main: { targets: ["adjacent", "line"], specs: () => [S("vectorair", 1)] } },
+  { id: "bribe", aspect: "predation", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "bribe" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "escalate", aspect: "hemotech", kind: "attack", main: { targets: ["adjacent", "arc"], specs: () => [S("escalate", 1)] } },
+  { id: "nanoheal", aspect: "biotech", kind: "skill", main: { targets: ["self"], specs: () => [S("nanoheal", 1)], costs: [1] } },
+  { id: "lockon", aspect: "psionics", kind: "skill", main: { targets: ["ranged"], specs: () => [S("lockon", 1, 1, 3), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => S("lockon", 0.3, 1, 1) } },
+  { id: "trap", aspect: "stealth", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "trap" }), S("block", 1, 0)], costs: [0, 1] } },
+  { id: "bomb", aspect: "plasma", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "bomb" }), S("burn", 1, 0)], costs: [1] } },
+  { id: "persist", aspect: "refraction", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "persist" }), S("block", 1, 2)], costs: [1, 2] } },
+  { id: "seism", aspect: "tectonics", kind: "attack", main: { targets: ["nova", "area"], specs: () => [S("dmg", 0.8), F({ k: "push", n: 1 })] } },
+  { id: "shockwave", aspect: "tectonics", kind: "attack", main: { targets: ["beam", "arc"], specs: () => [S("dmg", 1)] } },
+  { id: "tremor", aspect: "tectonics", kind: "attack", main: { targets: ["arc", "nova", "area"], specs: () => [S("tremor", 1)] } },
+  { id: "aftershock", aspect: "tectonics", kind: "attack", rider: { needs: "dmg", spec: () => S("aftershock", 0.35, 1, 4) } },
+  { id: "cryoray", aspect: "cryogenics", kind: "attack", main: { targets: ["ranged", "arc", "line"], specs: () => [S("dmg", 0.6), S("chill", 0.4, 1, 2)] }, rider: { needs: "unit", spec: () => S("chill", 0.35, 1, 1) } },
+  { id: "blizzard", aspect: "cryogenics", kind: "skill", main: { targets: ["nova", "area"], specs: () => [S("chill", 1, 1, 2), S("block", 1, 0)], costs: [1, 2] } },
+  { id: "cryolance", aspect: "cryogenics", kind: "attack", main: { targets: ["ranged", "line", "beam"], specs: () => [S("cryolance", 1)] } },
+  { id: "centrifuge", aspect: "frequency", kind: "attack", main: { targets: ["self"], specs: () => [S("centrifuge", 1)], costs: [1, 2] } },
+  { id: "magnet", aspect: "ionics", kind: "attack", main: { targets: ["ranged", "area"], specs: () => [S("magnet", 1)], costs: [1, 2] } },
+  { id: "ricochet", aspect: "quantum", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("ricochet", 1)] } },
+  { id: "impulse", aspect: "quantum", kind: "attack", main: { targets: ["adjacent", "line"], specs: () => [S("dmg", 1), F({ k: "impulse", n: 1 })] }, rider: { needs: "unit", spec: () => F({ k: "impulse", n: 1 }) } },
+  { id: "hunt", aspect: "predation", kind: "attack", main: { targets: ["adjacent", "ranged", "dash"], specs: () => [S("hunt", 1)] } },
+  { id: "recall", aspect: "chrono", kind: "move", main: { targets: ["self"], specs: (r) => [F({ k: "recall" }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "acidpush", aspect: "nanites", kind: "attack", main: { targets: ["adjacent", "line"], specs: (r) => [S("acid", 0.4, 1, 2), S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] } },
+  { id: "execute", aspect: "predation", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("dmg", 0.45), S("execute", 0.55, 3)] } },
 ]
 
 export const FX_BY_ID = Object.fromEntries(FX_DEFS.map((d) => [d.id, d]))
@@ -781,16 +781,16 @@ export function foldEnergy<T extends { cost: number; effects: { k: string; n?: n
   return card
 }
 
-const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter", "combust", "stoke", "impact", "execute", "charm"])
+const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter", "combust", "overheat", "impact", "execute", "hijack"])
 
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))
   c.upgraded = true
   c.rarity = RARITY_ORDER[Math.min(RARITY_ORDER.length - 1, RARITY_ORDER.indexOf(c.rarity) + 1)]
   delete c.name
-  const mult = c.effects.findIndex((e) => e.k === "inferno" || e.k === "overload")
+  const mult = c.effects.findIndex((e) => e.k === "meltdown" || e.k === "overload")
   if (mult >= 0) {
-    const e = c.effects[mult] as Extract<Effect, { k: "inferno" | "overload" }>
+    const e = c.effects[mult] as Extract<Effect, { k: "meltdown" | "overload" }>
     c.effects[mult] = { ...e, x: (e.x ?? 2) + 1 }
     return c
   }
@@ -798,7 +798,7 @@ export function upgradeCard(card: Card): Card {
   c.effects = c.effects.map((e) => {
     if (!SCALABLE.has(e.k) || !("n" in e)) return e
     scaled = true
-    const n = e.k === "draw" || e.k === "chain" || e.k === "fracturedmg" || e.k === "tutor" || e.k === "combust" || e.k === "charm" ? e.n + 1 : Math.max(e.n + 1, Math.ceil(e.n * 1.35))
+    const n = e.k === "draw" || e.k === "chain" || e.k === "fracturedmg" || e.k === "tutor" || e.k === "combust" || e.k === "hijack" ? e.n + 1 : Math.max(e.n + 1, Math.ceil(e.n * 1.35))
     return { ...e, n } as Effect
   })
   if (!scaled || (c.cost >= 2 && c.effects.length <= 1)) {
