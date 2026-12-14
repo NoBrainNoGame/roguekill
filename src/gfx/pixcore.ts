@@ -425,55 +425,65 @@ function crop(p: Pix): Pix {
 }
 
 const OBJ: Record<string, string[]> = {
-  shield: [".#########.", "###########", "##ooo#ooo##", "##o#####o##", "##o##+##o##", "##o#+++#o##", "##o##+##o##", ".##o###o##.", "..##o#o##..", "...##o##...", "....###....", ".....#....."],
-  armor: ["##......##", "###.##.###", "##########", "#o######o#", "#o##++##o#", "#o######o#", ".#o####o#.", ".##oooo##.", ".########.", "..######.."],
-  book: ["..#########", ".#ooooooo##", "#########o#", "#+++#####o#", "#+#+#ooo#o#", "#+++#####o#", "#####ooo#o#", "#########o#", "#ooooo###o#", "#########o.", "#########..", ".oooooooo.."],
-  battery: ["...##...", ".######.", ".#oooo#.", ".#++++#.", ".#oooo#.", ".#++++#.", ".#oooo#.", ".#++++#.", ".######."],
-  heart: [".##...##.", "####.####", "#++######", "#+#######", "#########", ".#######.", "..#####..", "...###...", "....#...."],
-  orb: ["...####...", ".##++++##.", ".#++##++#.", "#++####++#", "#+######+#", "#++####++#", ".#++##++#.", ".##++++##.", "...####..."],
-  dagger: [".........##", "........#+#", ".......#+#.", "......#+#..", ".....#+#...", "....#+#....", ".o.#+#.....", "..o##......", "..oo.......", ".o..o......", "o.........."],
-  thorn: [".#.##.#.", "..####..", "##o..o##", ".#....#.", "##o..o##", "..####..", ".#.##.#."],
-  torch: ["....+.....", "...+++....", "..++#++...", "..+###+...", "...###....", "..#####...", "..#ooo#...", "...#o#....", "...#o#....", "...#o#....", "...#o#....", "...ooo...."],
-  lantern: ["....##....", "...#..#...", "..######..", ".#o####o#.", ".#o#++#o#.", ".#o++++o#.", ".#o#++#o#.", ".#o####o#.", "..######..", "...####..."],
-  hammer: ["##########", "##########", "#oooooooo#", "....##....", "....##....", "....#o....", "....#o....", "....#o....", "....#o....", "....++...."],
-  hourglass: ["##########", ".#++++++#.", "..#++++#..", "...#++#...", "....##....", "...#..#...", "..#..+.#..", ".#..+++.#.", "##########"],
-  chalice: ["##########", "#oooooooo#", "#o++++++o#", ".#o++++o#.", "..#oooo#..", "...####...", "....##....", "....##....", "...####...", "..######.."],
-  fang: ["..####..", ".#oooo#.", "#o####o#", "#o####o#", ".#o##o#.", ".#o##o#.", "..#o+#..", "..#oo#..", "...#+...", "...+...."],
+  shield: ["..+++++++..", ".+.......+.", "+..#####..+", "..#ooooo#..", ".#o##+##o#.", ".#o#+++#o#.", ".#o##+##o#.", "..#ooooo#..", "...#####...", "....#o#....", "...#####..."],
+  armor: ["##.....##", "###...###", "#########", "#o#+#+#o#", "#########", "#o#####o#", ".#ooooo#.", ".#######.", ".#o#o#o#.", "..#####.."],
+  chip: [".#.#.#.#.", "#########", "#ooooooo#", "#o+++++o#", "#o+###+o#", "#o+###+o#", "#o+++++o#", "#ooooooo#", "#########", ".#.#.#.#."],
+  cell: ["..####..", ".#o##o#.", "########", "#o++++o#", "#o++++o#", "#oooooo#", "#o++++o#", "#o++++o#", "########", ".#o##o#."],
+  medkit: ["...###...", "..#ooo#..", "#########", "#o##+##o#", "#o##+##o#", "#o+++++o#", "#o##+##o#", "#o##+##o#", "#########"],
+  core: ["#........#", "##.####.##", ".##++++##.", ".#++##++#.", ".#+####+#.", ".#+####+#.", ".#++##++#.", ".##++++##.", "##.####.##", "#........#"],
+  blade: [".........++", "........+#+", ".......+#+.", "......+#+..", ".....+#+...", "..o.+#+....", "...o#+.....", "...##o.....", "..#o.oo....", ".#o........", "#o........."],
+  drone: ["....##....", "...####...", "#..#++#..#", "##########", "#o######o#", "...#oo#...", "..##..##..", "..+....+.."],
+  mine: ["#...#...#", ".#.###.#.", "..#ooo#..", ".#o#+#o#.", "###+++###", ".#o#+#o#.", "..#ooo#..", ".#.###.#.", "#...#...#"],
+  torch: ["....+.....", "...+++....", "...+#+....", "....#.....", "...###....", "..#ooo#...", "..#o+o#...", "..#o+o#...", "..#ooo#...", "..#####...", "...#.#...."],
+  reactor: ["....##....", "...#oo#...", "..######..", ".#oooooo#.", "#o+#++#+o#", "#o++##++o#", "#o+#++#+o#", ".#oooooo#.", "..######.."],
+  drill: ["..######..", "..#oooo#..", "..######..", "..#o##o#..", "..######..", "...#++#...", "...+##+...", "....#+....", "....+#....", ".....+...."],
+  chrono: ["..######..", ".#oooooo#.", "#o##+###o#", "#o##+###o#", "#o##++++o#", "#o######o#", "#o######o#", ".#oooooo#.", "..######..", "...#..#..."],
+  injector: ["...###...", "....#....", "..#####..", "..#o+o#..", "..#o+o#..", "..#o+o#..", "..#o+o#..", "..#####..", "...#o#...", "....#....", "....#...."],
+  xeno: ["...####...", "..######..", ".########.", "##########", "#++####++#", "#+++##+++#", ".#++##++#.", "..######..", "...#oo#...", "..#o..o#..", ".#o....o#."],
   gauntlet: [".#.#.#....", ".#.#.#.#..", ".#.#.#.#..", ".#######..", ".########.", ".#######o#", ".#######o.", ".######o..", "..#+#+#...", "..#####..."],
-  boot: ["..#####...", "..#ooo#...", "..#####...", "..#####...", "..#####...", "..######..", "..#######.", ".#########", ".##+######", ".oooooooo#"],
-  purse: ["...#..#...", "....##....", "...####...", "..#o##o#..", ".########.", "#########o", "####++###o", "###+##+##o", "####++###o", ".#######o.", "..oooooo.."],
-  coin: ["..######..", ".#oooooo#.", "#o######o#", "#o##++##o#", "#o#+##+#o#", "#o##++##o#", "#o######o#", ".#oooooo#.", "..######.."],
+  boot: ["..#####...", "..#ooo#...", "..#####...", "..#o#o#...", "..#####...", "..#######.", ".#########", ".##o##o###", ".#########", "..+..+....", ".+..+....."],
+  card: ["##########", "#oooooooo#", "#o++#####o", "#o++#oooo#", "#oooooooo#", "##########", "#o#o#o#o##", "##########"],
+  coin: ["...####...", "..#oooo#..", ".#o####o#.", "#o##++##o#", "#o#+##+#o#", "#o#+####o#", "#o#+##+#o#", "#o##++##o#", ".#o####o#.", "..#oooo#..", "...####..."],
   gear: ["...#..#...", "..######..", ".########.", "####oo####", "###o..o###", "###o..o###", "####oo####", ".########.", "..######..", "...#..#..."],
-  amulet: ["#........#", ".#......#.", "..#....#..", "...#..#...", "...####...", "..#++++#..", ".#++##++#.", ".#+####+#.", "..#++++#..", "...####..."],
+  tags: [".#......#.", "#........#", ".#......#.", "..#....#..", "..######..", ".#oooooo#.", ".#o++++o#.", ".#o####o#.", ".#o++++o#.", ".#oooooo#.", "..######.."],
+  insignia: ["+........+", "++......++", ".++....++.", "..++..++..", "...++++...", "#........#", "##......##", ".##....##.", "..##..##..", "...####..."],
+  scope: ["....+....", "..##+##..", ".#o.+.o#.", "#o..+..o#", "++++.++++", "#o..+..o#", ".#o.+.o#.", "..##+##..", "....+...."],
+  gun: ["....+......", "###########", "#o#o#o####+", "###########", ".##o#......", ".#o##......", "#o........."],
+  beacon: ["#........", "##.....+.", ".##...+..", "..##.+...", "...###...", "..##.##..", ".##...##.", "....#....", "...###...", "..#####.."],
 }
 
 const NOUN_OBJ: [RegExp, string][] = [
-  [/^(Scale\b(?!s)|Carapace|Shield|Aegis|Bulwark)/, "shield"],
-  [/^(Breastplate|Cuirass)/, "armor"],
-  [/^(Grimoire|Scroll|Bookmark|Herbarium|Blueprint)/, "book"],
-  [/^(Cell|Battery|Phial|Dynamo|Beating Heart)/, "battery"],
-  [/^(Heart)/, "heart"],
-  [/^(Spark|Star Heart|Captive Star|Reactor)/, "orb"],
-  [/^(Whirling Blade|Dart|Dagger|Needle|Stiletto|Knife|Blade)/, "dagger"],
-  [/^(Thorn|Bramble|Urchin)/, "thorn"],
-  [/^(Torch|Wick|Flint|Bellows)/, "torch"],
-  [/^(Lantern|Censer|Brazier)/, "lantern"],
-  [/^(Chisel|Hammer|Crack)/, "hammer"],
-  [/(Hourglass)/, "hourglass"],
-  [/^(Chalice|Balm|Bandage)/, "chalice"],
-  [/^(Jaw|Fang)/, "fang"],
-  [/^(Gauntlet|Fist|Whetstone|Six-Fingered|Extra Hand)/, "gauntlet"],
-  [/^(Boot|Sandal|Feather|Wings)/, "boot"],
-  [/^(Purse|Coffer|Scales|Satchel|Looter)/, "purse"],
-  [/^(Coin)/, "coin"],
-  [/^(Cog|Bolt)/, "gear"],
-  [/^(Talisman|Amulet|Fetish|Signet)/, "amulet"],
+  [/^(Deflector|Ion Shield|Ablative|Orbital Aegis|Hull Bulwark|Force Field|Shield)/, "shield"],
+  [/^(Armor Plating|Exoskeleton|Breastplate|Cuirass)/, "armor"],
+  [/^(Tactical Chip|Holo-Slate|Ship Codex|Neural Link)/, "chip"],
+  [/^(Fusion Cell|Capacitor|Ion Coil|Backup Battery|Accumulator|Cell|Battery)/, "cell"],
+  [/^(Medkit|Med Bay|Heart)/, "medkit"],
+  [/^(Fusion Reactor|Captive Star|Reactor)/, "core"],
+  [/^(Plasma Blade|Vibro-Knife|Stealth Blade|Dagger|Blade)/, "blade"],
+  [/^(Auto-Turret|Gun Drone|Flechette Pod)/, "drone"],
+  [/^(Spike Mine|Spiked Hull|Shock Grid|Shock Collar|Thorn)/, "mine"],
+  [/^(Flamer|Plasma Torch|Igniter|Plasma Injector|Burner|Torch)/, "torch"],
+  [/^(Solar Bomb|Leaking Reactor)/, "reactor"],
+  [/^(Drill|Armor Piercer|Breaching Ram|Shockwave)/, "drill"],
+  [/^(Chrono-Core|Overclocker)|Hourglass/, "chrono"],
+  [/^(Nanite|Injector|Viral Injector|Toxin Stinger)/, "injector"],
+  [/^(Xeno Jaw|Hive Fang|Jaw|Fang)/, "xeno"],
+  [/^(Power Gauntlet|Servo Fist|Cyber Arm|Gauntlet)/, "gauntlet"],
+  [/^(Jet Boot|Jump Pack|Stabilizer|Fins|Mag Boots|Afterburner|Boot)/, "boot"],
+  [/^(Credit Chip|Merc Contract|Looter's Hold|Purse)/, "card"],
+  [/^(Bounty Token|Pay Strongbox|Coin)/, "coin"],
+  [/^(Targeting Module|Scope Lens)/, "scope"],
+  [/^(Rifled Barrel)/, "gun"],
+  [/^(Data Beacon|Sector Scanner|Star Chart|Tractor Beam)/, "beacon"],
+  [/^(Dog Tag)/, "tags"],
+  [/^(Insignia)/, "insignia"],
+  [/^(Module|Prototype|Cog)/, "gear"],
 ]
 
 const PAYLOAD_OBJ: Record<string, string> = {
-  block: "shield", draw: "book", nextDraw: "book", energy: "battery", storeEnergy: "battery", dmgAdjacent: "thorn", dmgRandom: "dagger",
-  burnRandom: "torch", burnAll: "lantern", fractureRandom: "hammer", fractureAll: "hammer", heal: "chalice", thorns: "thorn", feast: "fang",
-  empower: "gauntlet", moves: "boot", gold: "purse", afflict: "thorn", stat: "amulet",
+  block: "shield", draw: "chip", nextDraw: "beacon", energy: "cell", storeEnergy: "cell", dmgAdjacent: "mine", dmgRandom: "drone",
+  burnRandom: "torch", burnAll: "reactor", fractureRandom: "drill", fractureAll: "drill", heal: "medkit", thorns: "mine", feast: "xeno",
+  empower: "gauntlet", moves: "boot", gold: "card", afflict: "injector", stat: "insignia",
 }
 
 const TRIGGER_BADGE: Record<string, string[]> = {
@@ -489,10 +499,10 @@ const TRIGGER_BADGE: Record<string, string[]> = {
 
 export function relicObjectPix(seed: number, noun: string | undefined, trigger: string, effect: string): Pix {
   const rng = new Rng(seed)
-  const key = (noun && NOUN_OBJ.find(([re]) => re.test(noun))?.[1]) || PAYLOAD_OBJ[effect] || "amulet"
+  const key = (noun && NOUN_OBJ.find(([re]) => re.test(noun))?.[1]) || PAYLOAD_OBJ[effect] || "insignia"
   const g = OBJ[key]
   const w = Math.max(...g.map((r) => r.length))
-  const flip = rng.chance(0.5) && ["dagger", "torch", "boot", "gauntlet", "hammer", "fang"].includes(key)
+  const flip = rng.chance(0.5) && ["blade", "boot", "gauntlet", "gun", "beacon", "injector"].includes(key)
   const badge = TRIGGER_BADGE[trigger]
   const p = new Pix(w + (badge ? 2 : 0), g.length + (badge ? 2 : 0))
   const swap = rng.chance(0.4)

@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.34.0",
+    "date": "2026-12-14",
+    "fr": [
+      "Icônes des objets, reliques et consommables redessinées en version SF : cartes d'accès, projecteurs, grenades, injecteurs, cellules d'énergie.",
+      "Tous les évènements passent en mode guerre interstellaire : monolithes, IA déchues, épaves de méchas, couvées xéno.",
+      "Ressources renommées : Chitine et Scorie remplacent Os et Cendre.",
+      "Le lexique des noms (reliques, consommables, mutations, vaisseaux) adopte le ton force cosmique et éradication alien."
+    ],
+    "en": [
+      "Item, relic and consumable icons redrawn in sci-fi style: access cards, floodlights, grenades, injectors, power cells.",
+      "Every event now fits the interstellar war: monoliths, fallen AIs, mech wrecks, xeno broods.",
+      "Resources renamed: Chitin and Slag replace Bone and Ash.",
+      "The name lexicon (relics, consumables, mutations, ships) now speaks of cosmic force and alien eradication."
+    ]
+  },
+  {
     "version": "0.33.2",
     "date": "2026-12-13",
     "fr": [

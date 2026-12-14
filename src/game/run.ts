@@ -615,7 +615,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       run.hp -= 7
       const c = rewardCards(run, rng, 3, true, "rare")
       run.reward = { cards: c, relics: [], gold: 0 }
-      out = res("Le sang est accepté.", "The blood is accepted.")
+      out = res("Le monolithe boit ton sang.", "The monolith drinks your blood.")
       break
     }
     case "altar:relic":
@@ -626,7 +626,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "pool:drink":
       run.hp = Math.min(run.maxHp, run.hp + 10)
       addCorruption(run, 4)
-      out = res("Le goût des étoiles reste sur ta langue.", "The taste of stars lingers on your tongue.")
+      out = res("Les nanites picotent ta langue comme des étoiles.", "The nanites tingle on your tongue like stars.")
       break
     case "pool:bathe": {
       const mu = generateMutation(rng, nextUid(run, "m"))
@@ -640,13 +640,13 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       addCorruption(run, -3)
       const p = purgeBane(run, rng)
       out = p
-        ? res(`L'eau dissout ${p.name.fr}. (-3 corruption)`, `The water dissolves ${p.name.en}. (-3 corruption)`)
-        : res("L'eau te lave sans rien trouver à arracher. (-3 corruption)", "The water washes over you, finding nothing to tear away. (-3 corruption)")
+        ? res(`Les nanites dissolvent ${p.name.fr}. (-3 corruption)`, `The nanites dissolve ${p.name.en}. (-3 corruption)`)
+        : res("Les nanites te lavent sans rien trouver à arracher. (-3 corruption)", "The nanites wash over you, finding nothing to tear away. (-3 corruption)")
       break
     }
     case "hermit:remove":
       run.pick = { purpose: "remove", then: "event" }
-      out = res("Les mains attendent.", "The hands wait.")
+      out = res("Les bras mécaniques attendent.", "The mechanical arms wait.")
       break
     case "hermit:upgrade": {
       const candidates = run.deck.filter((c) => !c.upgraded)
@@ -656,8 +656,8 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         const up = upgradeCard(c)
         run.deck[i] = up
         e.resultCards = [c, up]
-        out = res("Une carte est affûtée :", "A card is sharpened:")
-      } else out = res("Il n'y a rien à affûter.", "There is nothing to sharpen.")
+        out = res("Une carte est recalibrée :", "A card is recalibrated:")
+      } else out = res("Il n'y a rien à recalibrer.", "There is nothing to recalibrate.")
       break
     }
     case "merchant:buy": {
@@ -665,7 +665,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       const k = generateConsumable(rng, nextUid(run, "k"))
       const c = rewardCards(run, rng, 1)
       run.reward = { cards: c, relics: [], gold: 0, consumable: k }
-      out = res("Le colporteur sourit avec trop de dents.", "The peddler smiles with too many teeth.")
+      out = res("Le contrebandier sourit avec trop de dents.", "The smuggler smiles with too many teeth.")
       break
     }
     case "fence:open":
@@ -675,7 +675,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "merchant:sell":
       run.gold += 45
       addCorruption(run, 3)
-      out = res("Tu ne te souviens plus de ton enfance.", "You no longer remember your childhood.")
+      out = res("Il extrait ton enfance avec une sonde neurale. Tu ne t'en souviens plus.", "He extracts your childhood with a neural probe. You no longer remember it.")
       break
     case "mirror:dup":
       run.pick = { purpose: "duplicate", then: "event" }
@@ -684,17 +684,17 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "mirror:break":
       run.gold += 30
       addCorruption(run, 3)
-      out = res("Sept éclats. Sept malheurs.", "Seven shards. Seven sorrows.")
+      out = res("Sept éclats de lentille. Sept malheurs.", "Seven lens shards. Seven sorrows.")
       break
     case "statue:graft": {
       const mu = generateMutation(rng, nextUid(run, "m"))
       applyMutation(run, mu)
-      out = res("La chair prend racine.", "The flesh takes root.")
+      out = res("La chair synthétique prend racine.", "The synthetic flesh takes root.")
       break
     }
     case "statue:pray":
       run.hp = Math.min(run.maxHp, run.hp + 6)
-      out = res("La statue ne répond pas. Tu te sens mieux.", "The statue does not answer. You feel better.")
+      out = res("Le clone ne bouge pas. Tu te sens mieux.", "The clone does not move. You feel better.")
       break
     case "dice:small":
       run.gold -= greedPrice(isGreedy(run), 25)
@@ -716,7 +716,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         out = res("Le couvercle cède.", "The lid gives way.")
       } else {
         run.hp -= 10
-        out = res("Le coffre mord. (-10 PV)", "The chest bites. (-10 HP)")
+        out = res("Le conteneur mord. (-10 PV)", "The container bites. (-10 HP)")
       }
       break
     case "chest:listen":
@@ -746,7 +746,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         logRemove(run, v)
         run.deck.splice(run.deck.indexOf(v), 1)
         out = { fr: `L'enclume éclate. Une carte ${cardArchetype(v, "fr")} se brise.`, en: `The anvil bursts. A ${cardArchetype(v, "en")} card shatters.` }
-      } else out = res(n === 2 ? "Deux cartes sortent du feu, affûtées :" : "Une carte sort du feu, affûtée :", n === 2 ? "Two cards come out of the fire, sharpened:" : "A card comes out of the fire, sharpened:")
+      } else out = res(n === 2 ? "Deux cartes sortent du plasma, renforcées :" : "Une carte sort du plasma, renforcée :", n === 2 ? "Two cards come out of the plasma, reinforced:" : "A card comes out of the plasma, reinforced:")
       break
     }
     case "oracle:ask":
@@ -763,7 +763,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "oracle:stare":
       if (good(0.5)) {
         run.hp = run.maxHp
-        out = res("Les étoiles te recousent. (soin complet)", "The stars stitch you up. (full heal)")
+        out = res("Ses lasers te recousent. (soin complet)", "Her lasers stitch you up. (full heal)")
       } else {
         run.hp -= 6
         out = res("Tu clignes des yeux le premier. (-6 PV)", "You blink first. (-6 HP)")
@@ -775,7 +775,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         out = res("L'œuf contenait des trésors.", "The egg held treasures.")
       } else {
         run.hp -= 9
-        out = res("La mère était là. (-9 PV)", "The mother was there. (-9 HP)")
+        out = res("La reine était là. (-9 PV)", "The queen was there. (-9 HP)")
       }
       break
     case "nest:eat":
@@ -791,15 +791,15 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       run.hp -= 6
       if (good(0.7)) {
         run.reward = { cards: rewardCards(run, rng, 3, true, "rare"), relics: [], gold: 0 }
-        out = res("Il te bénit et ouvre sa besace.", "He blesses you and opens his satchel.")
-      } else out = res("Il meurt quand même. (-6 PV)", "He dies anyway. (-6 HP)")
+        out = res("Il te salue et ouvre son paquetage.", "He salutes you and opens his pack.")
+      } else out = res("Il succombe quand même. (-6 PV)", "He dies anyway. (-6 HP)")
       break
     case "pilgrim:rob":
       run.gold += 40
       addCorruption(run, 3)
       if (bad(0.4)) {
         run.hp -= 7
-        out = res("Il avait encore un couteau. (+40 éclats, -7 PV)", "He still had a knife. (+40 shards, -7 HP)")
+        out = res("Il avait encore un pistolet. (+40 éclats, -7 PV)", "He still had a sidearm. (+40 shards, -7 HP)")
       } else out = res("Il ne résiste pas. (+40 éclats)", "He does not resist. (+40 shards)")
       break
     case "rift:enter":
@@ -833,20 +833,20 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         finishEngraving(run, card, choiceId)
         return e.result ?? null
       }
-      out = res("Le burin glisse. Rien n'est gravé.", "The chisel slips. Nothing is engraved.")
+      out = res("Le laser dérape. Rien n'est gravé.", "The laser slips. Nothing is engraved.")
       break
     }
     case "altar:seal":
       takeKey(run, "seal")
       run.reward = { cards: [], relics: [newRelic(run, rng, "epic")], gold: 0 }
-      out = res("Le dieu reconnaît le sceau et s'incline.", "The god recognizes the seal and bows.")
+      out = res("L'entité reconnaît l'insigne et s'incline.", "The entity recognizes the insignia and bows.")
       break
     case "pool:fill":
       takeKey(run, "vial")
       run.hp = Math.min(run.maxHp, run.hp + 10)
       run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng.fork("a"), nextUid(run, "k")) }
       if (run.consumables.length < MAX_CONSUMABLES) run.consumables.push(generateConsumable(rng.fork("b"), nextUid(run, "k")))
-      out = res("La fiole se remplit d'étoiles. (+10 PV)", "The vial fills with stars. (+10 HP)")
+      out = res("La capsule se remplit d'étoiles. (+10 PV)", "The capsule fills with stars. (+10 HP)")
       break
     case "hermit:heart": {
       takeKey(run, "heart")
@@ -861,7 +861,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         logUpgrade(run, c, run.deck[i])
         if (k === 0) e.resultCards = [c, run.deck[i]]
       }
-      out = res("Ses mains prennent le cœur et façonnent tes cartes. (+6 PV max)", "Its hands take the heart and shape your cards. (+6 max HP)")
+      out = res("Ses bras prennent le cœur et reprogramment tes cartes. (+6 PV max)", "Its arms take the heart and reprogram your cards. (+6 max HP)")
       break
     }
     case "merchant:trade":
@@ -873,12 +873,12 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "mirror:light":
     case "pilgrim:kin":
       run.reward = { cards: rewardCards(run, rng, 3, true, "epic"), relics: [], gold: 0 }
-      out = choiceId === "light" ? res("La lumière révèle ce que le reflet cachait.", "The light reveals what the reflection hid.") : res("Il te prend pour l'un des siens et ouvre sa besace.", "He takes you for one of his own and opens his satchel.")
+      out = choiceId === "light" ? res("La lumière révèle ce que le reflet cachait.", "The light reveals what the reflection hid.") : res("Il te prend pour l'un des siens et ouvre son paquetage.", "He takes you for one of his own and opens his pack.")
       break
     case "statue:mask":
       run.hp = Math.min(run.maxHp, run.hp + 6)
       run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
-      out = res("La statue te reconnaît et te tend une offrande. (+6 PV)", "The statue recognizes you and holds out an offering. (+6 HP)")
+      out = res("Le clone te reconnaît et te tend une offrande. (+6 PV)", "The clone recognizes you and holds out an offering. (+6 HP)")
       break
     case "dice:loaded":
       run.gold += 80
@@ -888,7 +888,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "chest:unlock":
       takeKey(run, "key")
       run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
-      out = res("La clé tourne en grinçant. Le coffre s'ouvre.", "The key turns with a creak. The chest opens.")
+      out = res("La carte bipe. Le conteneur se déverrouille.", "The card beeps. The container unlocks.")
       break
     case "forge:seal": {
       takeKey(run, "seal")
@@ -901,7 +901,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         logUpgrade(run, c, run.deck[i])
         if (k === 0) e.resultCards = [c, run.deck[i]]
       }
-      out = res("Le sceau fond dans la forge. Quatre cartes en ressortent plus fortes.", "The seal melts into the forge. Four cards come out stronger.")
+      out = res("L'insigne fond dans la forge. Quatre cartes en ressortent plus fortes.", "The insignia melts into the forge. Four cards come out stronger.")
       break
     }
     case "oracle:lantern":
@@ -913,19 +913,19 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       takeKey(run, "vial")
       run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng.fork("a"), nextUid(run, "k")) }
       if (run.consumables.length < MAX_CONSUMABLES) run.consumables.push(generateConsumable(rng.fork("b"), nextUid(run, "k")))
-      out = res("Le jaune luit dans la fiole.", "The yolk glows in the vial.")
+      out = res("Le vitellus luit dans la capsule.", "The yolk glows in the capsule.")
       break
     case "rift:compass":
       run.reward = { cards: [], relics: [newRelic(run, rng, "epic")], gold: 0 }
-      out = res("L'aiguille ne tremble pas. Tu ressors indemne, les mains pleines.", "The needle never trembles. You come out unharmed, hands full.")
+      out = res("Les coordonnées ne tremblent pas. Tu ressors indemne, les mains pleines.", "The coordinates never waver. You come out unharmed, hands full.")
       break
     case "wreck:strip":
       addRes(run, "scrap", 4)
       addRes(run, "ash", 2)
       if (bad(0.3)) {
         run.hp -= 6
-        out = res("Il se débat dans son sommeil. (+4 Ferraille, +2 Cendre, -6 PV)", "It thrashes in its sleep. (+4 Scrap, +2 Ash, -6 HP)")
-      } else out = res("Il se laisse faire. (+4 Ferraille, +2 Cendre)", "It lets you. (+4 Scrap, +2 Ash)")
+        out = res("Il se débat dans son sommeil. (+4 Ferraille, +2 Scorie, -6 PV)", "It thrashes in its sleep. (+4 Scrap, +2 Slag, -6 HP)")
+      } else out = res("Il se laisse faire. (+4 Ferraille, +2 Scorie)", "It lets you. (+4 Scrap, +2 Slag)")
       break
     case "wreck:wake":
       run.gold -= greedPrice(isGreedy(run), 25)
@@ -935,12 +935,12 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "wreck:core":
       addRes(run, "scrap", 6)
       run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
-      out = res("Le burin trouve la jointure. Le noyau bat encore. (+6 Ferraille)", "The chisel finds the seam. The core still beats. (+6 Scrap)")
+      out = res("Le laser trouve la jointure. Le noyau bat encore. (+6 Ferraille)", "The laser finds the seam. The core still beats. (+6 Scrap)")
       break
     case "ossuary:dig":
       addRes(run, "bone", 5)
       addCorruption(run, 2)
-      out = res("Les crânes se taisent pendant que tu creuses. (+5 Os, +2 corruption)", "The skulls fall silent while you dig. (+5 Bone, +2 corruption)")
+      out = res("Les crânes se taisent pendant que tu creuses. (+5 Chitine, +2 corruption)", "The skulls fall silent while you dig. (+5 Chitin, +2 corruption)")
       break
     case "ossuary:sing":
       run.hp = Math.min(run.maxHp, run.hp + 5)
@@ -951,7 +951,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       run.maxHp += 6
       run.hp += 6
       addRes(run, "bone", 4)
-      out = res("Ils te prennent pour l'un des leurs et t'offrent leurs os. (+6 PV max, +4 Os)", "They take you for one of their own and offer their bones. (+6 max HP, +4 Bone)")
+      out = res("Ils te prennent pour l'un des leurs et t'offrent leur chitine. (+6 PV max, +4 Chitine)", "They take you for one of their own and offer their chitin. (+6 max HP, +4 Chitin)")
       break
     case "comet:catch":
       addRes(run, "dust", 4)
@@ -970,17 +970,17 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "library:read":
       addCorruption(run, 2)
       run.pick = { purpose: "upgrade", then: "event" }
-      out = res("Les mots te lisent autant que tu les lis. (+2 corruption)", "The words read you as much as you read them. (+2 corruption)")
+      out = res("Les données te lisent autant que tu les lis. (+2 corruption)", "The data reads you as much as you read it. (+2 corruption)")
       break
     case "library:burn":
       run.hp = Math.min(run.maxHp, run.hp + 12)
       addRes(run, "ash", 3)
-      out = res("Les livres hurlent un peu, puis te réchauffent. (+12 PV, +3 Cendre)", "The books scream a little, then warm you. (+12 HP, +3 Ash)")
+      out = res("Les cristaux hurlent un peu, puis te réchauffent. (+12 PV, +3 Scorie)", "The crystals scream a little, then warm you. (+12 HP, +3 Slag)")
       break
     case "library:lamp":
       run.reward = { cards: rewardCards(run, rng, 3, true, "rare"), relics: [], gold: 0 }
       run.pick = { purpose: "upgrade", then: "event" }
-      out = res("Sous la lumière, les pages cessent de mentir.", "Under the light, the pages stop lying.")
+      out = res("Sous la lumière, les données cessent de mentir.", "Under the light, the data stops lying.")
       break
     case "well:coin":
       run.gold -= greedPrice(isGreedy(run), 15)
@@ -998,7 +998,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
         out = { fr: `Tu remontes les poches pleines. (+3 ${RESOURCES[a].name.fr}, +2 ${RESOURCES[b].name.fr})`, en: `You climb back with full pockets. (+3 ${RESOURCES[a].name.en}, +2 ${RESOURCES[b].name.en})` }
       } else {
         run.hp -= 9
-        out = res("La corde n'était pas assez longue. (-9 PV)", "The rope was not long enough. (-9 HP)")
+        out = res("Le câble n'était pas assez long. (-9 PV)", "The cable was not long enough. (-9 HP)")
       }
       break
     case "butcher:sell":
@@ -1011,7 +1011,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       addRes(run, "ichor", 3)
       addRes(run, "bone", 3)
       run.hp = Math.min(run.maxHp, run.hp + 10)
-      out = res("Tu manges un peu, tu gardes le reste. (+3 Ichor, +3 Os, +10 PV)", "You eat a little and keep the rest. (+3 Ichor, +3 Bone, +10 HP)")
+      out = res("Tu manges un peu, tu gardes le reste. (+3 Ichor, +3 Chitine, +10 PV)", "You eat a little and keep the rest. (+3 Ichor, +3 Chitin, +10 HP)")
       break
     case "butcher:heart":
       takeKey(run, "heart")
@@ -1022,7 +1022,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       run.hp -= 8
       const p = purgeBane(run, rng)
       out = p
-        ? res(`Un coup net : ${p.name.fr} tombe dans le seau. (-8 PV)`, `One clean slice: ${p.name.en} drops into the bucket. (-8 HP)`)
+        ? res(`Un coup de laser net : ${p.name.fr} tombe dans le seau. (-8 PV)`, `One clean laser slice: ${p.name.en} drops into the bucket. (-8 HP)`)
         : res("Il tâte ta chair et hausse les épaules. (-8 PV)", "He probes your flesh and shrugs. (-8 HP)")
       break
     }
@@ -1034,7 +1034,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "clock:gear":
       if (good(0.45)) {
         run.reward = { cards: [], relics: [newRelic(run, rng, "rare")], gold: 0 }
-        out = res("Le rouage vient. Le balancier ne bouge pas.", "The gear comes loose. The pendulum does not move.")
+        out = res("Le rouage à tachyons vient. Le balancier ne bouge pas.", "The tachyon gear comes loose. The pendulum does not move.")
       } else {
         run.hp -= 8
         out = res("Le balancier se souvient de sa course. (-8 PV)", "The pendulum remembers its swing. (-8 HP)")
@@ -1048,7 +1048,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       run.reward = { cards: [], relics: [], gold: 0, consumable: generateConsumable(rng, nextUid(run, "k")) }
       if (bad(0.35)) {
         run.hp -= 5
-        out = res("La tige est un éclat de verre. (-5 PV)", "The stem is a shard of glass. (-5 HP)")
+        out = res("La tige est un éclat de cristal. (-5 PV)", "The stem is a shard of crystal. (-5 HP)")
       } else out = res("La fleur se détache en chantant.", "The flower comes loose, singing.")
       break
     case "garden:rest":
@@ -1071,8 +1071,8 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       addCorruption(run, -5)
       const n = purgeAllBanes(run, rng)
       out = n
-        ? res(`Le marbre rougit. ${n} malus retiré${n > 1 ? "s" : ""}. (-12 PV, -5 corruption)`, `The marble turns red. ${n} bane${n > 1 ? "s" : ""} removed. (-12 HP, -5 corruption)`)
-        : res("Le marbre reste propre. (-12 PV, -5 corruption)", "The marble stays clean. (-12 HP, -5 corruption)")
+        ? res(`L'acier rougit. ${n} malus retiré${n > 1 ? "s" : ""}. (-12 PV, -5 corruption)`, `The steel turns red. ${n} bane${n > 1 ? "s" : ""} removed. (-12 HP, -5 corruption)`)
+        : res("L'acier reste propre. (-12 PV, -5 corruption)", "The steel stays clean. (-12 HP, -5 corruption)")
       break
     }
     case "surgeon:rest": {
@@ -1080,7 +1080,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       if (clean) {
         run.maxHp += 4
         run.hp = Math.min(run.maxHp, run.hp + 16)
-        out = res("Les gants referment tes plaies et renforcent tes os. (+12 PV, +4 PV max)", "The gloves stitch your wounds and reinforce your bones. (+12 HP, +4 max HP)")
+        out = res("Les pinces referment tes plaies et renforcent tes os au titane. (+12 PV, +4 PV max)", "The pincers stitch your wounds and lace your bones with titanium. (+12 HP, +4 max HP)")
       } else {
         run.hp = Math.min(run.maxHp, run.hp + 12)
         out = res("Un calme glacial t'enveloppe. (+12 PV)", "An icy calm wraps around you. (+12 HP)")
@@ -1095,14 +1095,14 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       e.resultMutation = mu.uid
       out = n
         ? res(`${n} malus distillé${n > 1 ? "s" : ""} en un élixir pur : ${mu.name.fr}.`, `${n} bane${n > 1 ? "s" : ""} distilled into a pure elixir: ${mu.name.en}.`)
-        : res(`La fiole se remplit d'un don pur : ${mu.name.fr}.`, `The vial fills with a pure gift: ${mu.name.en}.`)
+        : res(`La capsule se remplit d'un don pur : ${mu.name.fr}.`, `The capsule fills with a pure gift: ${mu.name.en}.`)
       break
     }
     case "spring:wash": {
       addCorruption(run, -4)
       const p = purgeBane(run, rng)
       out = p
-        ? res(`L'eau emporte ${p.name.fr} sans laisser de trace. (-4 corruption)`, `The water carries ${p.name.en} away without a trace. (-4 corruption)`)
+        ? res(`Les nanites emportent ${p.name.fr} sans laisser de trace. (-4 corruption)`, `The nanites carry ${p.name.en} away without a trace. (-4 corruption)`)
         : res("Ton reflet s'éclaircit. (-4 corruption)", "Your reflection clears. (-4 corruption)")
       break
     }
@@ -1115,7 +1115,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
       const n = purgeAllBanes(run, rng)
       run.hp = Math.min(run.maxHp, run.hp + 10)
       out = n
-        ? res(`La lanterne éclaire le fond : ${n} malus s'évapore${n > 1 ? "nt" : ""}. (+10 PV)`, `The lantern lights the depths: ${n} bane${n > 1 ? "s" : ""} dissolve. (+10 HP)`)
+        ? res(`Le projecteur éclaire le fond : ${n} malus s'évapore${n > 1 ? "nt" : ""}. (+10 PV)`, `The floodlight lights the depths: ${n} bane${n > 1 ? "s" : ""} dissolve. (+10 HP)`)
         : res("La lumière apaise tes blessures. (+10 PV)", "The light soothes your wounds. (+10 HP)")
       break
     }
@@ -1125,7 +1125,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "arcade_rocks:play":
       run.arcade = { kind: e.tpl.slice(7) as ArcadeKind, seed: e.seed }
       run.screen = "arcade"
-      out = res("Une pièce invisible tombe dans la fente.", "An invisible coin drops into the slot.")
+      out = res("Alerte de combat. Tous à vos postes.", "Combat alert. All hands to stations.")
       break
     default:
       out = res("Tu passes ton chemin.", "You move on.")
