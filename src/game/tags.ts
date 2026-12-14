@@ -70,7 +70,7 @@ const ARCH_GROUP: Record<string, string> = {
   flood: "terrain", sow: "terrain", nurture: "terrain",
   transfuse: "heal", mend: "heal",
   coin: "attack", snipe: "attack", recoil: "attack", runefire: "attack", runewater: "attack", runeair: "attack", wrath: "attack",
-  fortune: "defense", runeearth: "defense", bulwark: "defense",
+  flip: "defense", runeearth: "defense", bulwark: "defense",
   mark: "status", bribe: "control",
   trap: "terrain", bomb: "terrain",
   tremor: "attack",

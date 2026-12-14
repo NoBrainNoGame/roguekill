@@ -50,8 +50,6 @@ type ScalKey =
   | "moonward"
   | "tremor"
   | "aftershock"
-  | "coin"
-  | "fortune"
   | "snipe"
   | "recoil"
   | "runefire"
@@ -172,8 +170,6 @@ const UNIT_COST: Record<ScalKey, number> = {
   moonward: 1.35,
   tremor: 1.5,
   aftershock: 2,
-  coin: 1.0,
-  fortune: 1.0,
   snipe: 1.0,
   recoil: 1.5,
   runefire: 1.5,
@@ -278,6 +274,10 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 2
     case "breach":
       return 2.5 * m
+    case "coin":
+      return 3 * m
+    case "flip":
+      return (UNIT_COST[e.heads.k] * e.heads.n + UNIT_COST[e.tails.k] * e.tails.n) / 2 + 0.5
     case "push":
     case "pull":
       return UNIT_COST.push * e.n * m
@@ -339,6 +339,15 @@ export interface FxDef {
 }
 
 const UNIT_ALL: TK[] = ["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash"]
+
+const FLIPS: Effect[] = [
+  { k: "flip", heads: { k: "block", n: 9 }, tails: { k: "draw", n: 2 } },
+  { k: "flip", heads: { k: "energy", n: 2 }, tails: { k: "block", n: 5 } },
+  { k: "flip", heads: { k: "draw", n: 3 }, tails: { k: "energy", n: 1 } },
+  { k: "flip", heads: { k: "heal", n: 6 }, tails: { k: "block", n: 6 } },
+  { k: "flip", heads: { k: "empower", n: 3 }, tails: { k: "draw", n: 2 } },
+  { k: "flip", heads: { k: "move", n: 3 }, tails: { k: "block", n: 7 } },
+]
 
 export const FX_DEFS: FxDef[] = [
   { id: "dmg", aspect: "neutral", kind: "attack", main: { targets: UNIT_ALL, specs: () => [S("dmg", 1)] }, rider: { needs: "unit", spec: () => S("dmg", 0.4) } },
@@ -427,8 +436,8 @@ export const FX_DEFS: FxDef[] = [
   { id: "moontide", aspect: "moon", kind: "skill", main: { targets: ["ranged", "line", "arc"], specs: () => [S("moontide", 0.5, 1, 2), S("dmg", 0.5, 0)] } },
   { id: "eclipse", aspect: "moon", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "eclipse" }), S("block", 1, 0)], costs: [1, 2], minRarity: "rare" } },
   { id: "moonward", aspect: "moon", kind: "skill", main: { targets: ["self"], specs: () => [S("moonward", 1)] } },
-  { id: "coin", aspect: "chance", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("coin", 1)] } },
-  { id: "fortune", aspect: "chance", kind: "skill", main: { targets: ["self"], specs: () => [S("fortune", 1)] } },
+  { id: "coin", aspect: "chance", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("dmg", 0.8), F({ k: "coin" })] }, rider: { needs: "dmg", spec: () => F({ k: "coin" }) } },
+  { id: "flip", aspect: "chance", kind: "skill", main: { targets: ["self"], specs: (rng) => [F(rng.pick(FLIPS))] } },
   { id: "wheel", aspect: "chance", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "wheel" })], costs: [1] } },
   { id: "loaded", aspect: "chance", kind: "skill", rider: { needs: "any", spec: () => F({ k: "loaded" }) } },
   { id: "snipe", aspect: "aim", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("snipe", 1)] } },

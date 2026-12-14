@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.35.0",
+    "date": "2026-12-14",
+    "fr": [
+      "« Pile ou face X » devient « Quitte ou double » : pile, l'attaque frappe une 2e fois ; face, la carte te rend son coût en Énergie.",
+      "Nouvel effet Pile ou face : pile déclenche un effet, face un autre (ex. Pile : +9 Armure · Face : pioche 2).",
+      "Fortune est remplacée par Pile ou face."
+    ],
+    "en": [
+      "\"Heads or tails X\" becomes \"Double or nothing\": heads, the attack strikes again; tails, the card refunds its Energy cost.",
+      "New Heads or tails effect: heads triggers one effect, tails another (e.g. Heads: +9 Block · Tails: draw 2).",
+      "Fortune is replaced by Heads or tails."
+    ]
+  },
+  {
     "version": "0.34.0",
     "date": "2026-12-14",
     "fr": [

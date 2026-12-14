@@ -170,8 +170,7 @@ const FX: Dict = {
   icelance: L("Lance de glace {n}", "Ice lance {n}"),
   eclipse: L("Éclipse", "Eclipse"),
   moonward: L("Garde lunaire {n}", "Moonward {n}"),
-  coin: L("Pile ou face {n}", "Coin flip {n}"),
-  fortune: L("Fortune {n}", "Fortune {n}"),
+  coin: L("Quitte ou double", "Double or nothing"),
   wheel: L("Roue de fortune", "Wheel of fortune"),
   loaded: L("Truque la pièce", "Load the coin"),
   snipe: L("Tir précis {n}", "Snipe {n}"),
@@ -252,6 +251,8 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
       return tr(e.n > 1 ? L("Pioche {n} cartes «{t}»", "Draw {n} \"{t}\" cards") : L("Pioche {n} carte «{t}»", "Draw {n} \"{t}\" card"), lang, { n: e.n, t: tagLabel(e.tag, lang) })
     case "summon":
       return tr(L("Invoque {a} ({s})", "Summon {a} ({s})"), lang, { a: autoName(e.auto, lang), s: autoStat(e.auto, e.n + (mods?.automatonPower ?? 0), lang) })
+    case "flip":
+      return lang === "fr" ? `Pile : ${effectText(e.heads, lang, mods)} · Face : ${effectText(e.tails, lang, mods)}` : `Heads: ${effectText(e.heads, lang, mods)} · Tails: ${effectText(e.tails, lang, mods)}`
     case "inferno":
     case "overload":
       if ((e.x ?? 2) !== 2) return tr(e.k === "inferno" ? L("{m} sa Brûlure", "{m} its Burn") : L("{m} tes Charges", "{m} your Charges"), lang, { m: multWord(e.x ?? 2, lang) })
@@ -451,8 +452,8 @@ export const KEYWORDS: Record<string, Loc> = {
   moontide: L("Marée lunaire X : repousse de X à la lune croissante ou pleine, attire de X à la nouvelle lune ou décroissante.", "Moontide X: pushes X at waxing or full moon, pulls X at new or waning moon."),
   eclipse: L("Éclipse : passe à la nouvelle lune et annule les tirs, bombardements et malédictions ennemis prévus.", "Eclipse: jumps to the new moon and cancels the enemies' planned shots, lobs and curses."),
   moonward: L("Garde lunaire X : X Armure, doublée à la nouvelle lune.", "Moonward X: X Block, doubled at new moon."),
-  coin: L("Pile ou face X : pile, l'effet est doublé ; face, il est divisé par 2.", "Coin flip X: heads doubles the effect; tails halves it."),
-  fortune: L("Fortune X : X Armure, doublée sur pile, divisée par 2 sur face.", "Fortune X: X Block, doubled on heads, halved on tails."),
+  coin: L("Quitte ou double : après l'attaque, lance une pièce. Pile : l'attaque frappe une seconde fois. Face : la carte te rend son coût en Énergie.", "Double or nothing: after the attack, flip a coin. Heads: the attack strikes a second time. Tails: the card refunds its Energy cost."),
+  flip: L("Pile ou face : lance une pièce. Pile déclenche le premier effet, face le second.", "Heads or tails: flip a coin. Heads triggers the first effect, tails the second."),
   wheel: L("Roue de fortune : au hasard, +2 Énergie, pioche 2, +10 Armure ou 8 dégâts à un ennemi.", "Wheel of fortune: at random, +2 Energy, draw 2, +10 Block or 8 damage to an enemy."),
   loaded: L("Pièce truquée : ton prochain pile ou face tombe forcément sur pile.", "Loaded coin: your next coin flip is guaranteed heads."),
   snipe: L("Tir précis X : X dégâts, +1 par case de distance.", "Snipe X: X damage, +1 per cell of distance."),
@@ -584,8 +585,8 @@ export const FX_NAME: Record<string, Loc> = {
   eclipse: L("Éclipse", "Eclipse"),
   moonward: L("Garde lunaire", "Moonward"),
   bloodlet: L("Saignée", "Bloodletting"),
-  coin: L("Pile ou face", "Coin flip"),
-  fortune: L("Fortune", "Fortune"),
+  coin: L("Quitte ou double", "Double or nothing"),
+  flip: L("Pile ou face", "Heads or tails"),
   wheel: L("Roue de fortune", "Wheel of fortune"),
   loaded: L("Pièce truquée", "Loaded coin"),
   snipe: L("Tir précis", "Snipe"),
@@ -674,7 +675,7 @@ export const ASPECT_DESC: Record<string, Loc> = {
   shadow: L("Ombre : disparaître. Sous le Voile, les ennemis visent ta dernière position connue ; bouge, puis frappe en Embuscade pour +50 % de dégâts.", "Shadow: disappear. Under the Veil, enemies aim at your last known position; move, then strike from Ambush for +50% damage."),
   choir: L("Tempo : jouer avec la jauge de timing. Les cartes à horloge la remplissent ; pleine, elle déclenche le Timeout et se vide. Tes cartes gagnent en force avec la jauge, et d'autres la remplissent ou la vident pour choisir le bon moment.", "Tempo: play with the timing gauge. Cards with a clock fill it; when full, it triggers Timeout and empties. Your cards grow stronger with the gauge, and others fill or empty it so you pick the right moment."),
   moon: L("Lune : suivre les phases. Chaque tour change la lune ; l'Argent frappe double à la pleine lune, la Garde double à la nouvelle, et l'Éclipse annule les tirs ennemis.", "Moon: follow the phases. Each turn changes the moon; Silver hits double at full moon, Moonward doubles at new moon, and Eclipse cancels enemy shots."),
-  chance: L("Hasard : tenter sa chance. Des cartes à pile ou face qui doublent ou divisent leur effet, une roue de fortune, des Ricochets qui sautent d'ennemi en ennemi, des Coups de dés qui envoient valser, et de quoi truquer la pièce.", "Chance: try your luck. Coin-flip cards that double or halve their effect, a wheel of fortune, Ricochets that hop from enemy to enemy, Dice rolls that send foes flying, and ways to load the coin."),
+  chance: L("Hasard : tenter sa chance. Des attaques à quitte ou double, des pièces à pile ou face, une roue de fortune, des Ricochets qui sautent d'ennemi en ennemi, des Coups de dés qui envoient valser, et de quoi truquer la pièce.", "Chance: try your luck. Double-or-nothing attacks, heads-or-tails coins, a wheel of fortune, Ricochets that hop from enemy to enemy, Dice rolls that send foes flying, and ways to load the coin."),
   aim: L("Visée : frapper de loin. Tir précis plus fort avec la distance, flèches qui traversent les rangs et tirs de recul pour garder ses distances.", "Aim: strike from afar. Snipes that grow with distance, arrows that pierce through ranks and recoil shots to keep your distance."),
   rune: L("Rune : combiner les éléments. Feu, eau, terre et air ont chacun leur effet ; et marquent le terrain (brasier, eau, racines, poussée) ; réunis dans un même tour, ils déclenchent une Quintessence.", "Rune: combine the elements. Fire, water, earth and air each have their effect; and mark the battlefield (pyre, water, roots, push); gathered in one turn, they trigger a Quintessence."),
   quake: L("Séisme : frapper large. Arcs, novas, rayons et explosions, plus forts quand la zone est pleine ; Secousse fracture tout ce qu'elle touche et Réplique blesse les ennemis tout autour.", "Quake: hit wide. Arcs, novas, beams and blasts, stronger when the area is packed; Tremor fractures everything it hits and Aftershock hurts enemies all around."),

@@ -255,7 +255,7 @@ describe("merged lineage effects", () => {
     const run = setup()
     const cs = run.combat!
     playCard(cs, run, card([{ k: "loaded" }], { kind: "self" }), null)
-    playCard(cs, run, card([{ k: "coin", n: 3 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "dmg", n: 3 }, { k: "coin" }]), { q: 1, r: 1 })
     expect(cs.enemies[0].hp).toBe(14)
     playCard(cs, run, card([{ k: "wrath", n: 1 }]), { q: 1, r: 1 })
     playCard(cs, run, card([{ k: "wrath", n: 1 }]), { q: 1, r: 1 })

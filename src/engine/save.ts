@@ -124,11 +124,29 @@ function fixBreach(c: { effects?: { k: string; n?: number }[] }): void {
   if (!fx.some((e) => e.k === "dmg")) fx.splice(i, 0, { k: "dmg", n })
 }
 
+function fixFortune(c: { effects?: { k: string; n?: number }[] }): void {
+  const fx = c.effects as Record<string, unknown>[] | undefined
+  fx?.forEach((e, i) => {
+    if (e.k === "fortune") fx[i] = { k: "flip", heads: { k: "block", n: e.n ?? 6 }, tails: { k: "draw", n: 2 } }
+  })
+}
+
+function fixCoin(c: { effects?: { k: string; n?: number }[] }): void {
+  const fx = c.effects
+  const i = fx?.findIndex((e) => e.k === "coin" && e.n !== undefined) ?? -1
+  if (!fx || i < 0) return
+  const n = fx[i].n!
+  fx[i] = { k: "coin" }
+  if (!fx.some((e) => e.k === "dmg")) fx.splice(i, 0, { k: "dmg", n })
+}
+
 export function migrateHolder(h: { aspects: string[]; deck: object[]; relics: object[] }): void {
   h.aspects = [...new Set(h.aspects.map(fixAspect))]
   for (const c of h.deck) {
     fixAspects(c as { aspect?: string })
     fixBreach(c as { effects?: { k: string; n?: number }[] })
+    fixCoin(c as { effects?: { k: string; n?: number }[] })
+    fixFortune(c as { effects?: { k: string; n?: number }[] })
     const cc = c as { cost?: number; effects?: { k: string; n?: number }[] }
     if (typeof cc.cost === "number" && cc.effects) foldEnergy(cc as { cost: number; effects: { k: string; n?: number }[] })
   }
@@ -174,7 +192,7 @@ export const loadMeta = (): MetaState => {
   const raw = read<MetaState>(K_META)
   const m = { ...newMeta(), ...(raw ?? {}) }
   if (!m.seed) m.seed = newMetaSeed()
-  m.unlocked = m.unlocked.map((u) => (u === "hero:fourth" ? "hero:triple" : u))
+  m.unlocked = m.unlocked.map((u) => (u === "hero:fourth" ? "hero:triple" : u === "fx:fortune" ? "fx:flip" : u))
   migrateMeta(m)
   for (const p of m.pantheon ?? []) migrateHolder(p as unknown as Parameters<typeof migrateHolder>[0])
   m.unlocked = m.unlocked.filter((u) => u !== "aspect:rift")

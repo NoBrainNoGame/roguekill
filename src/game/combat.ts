@@ -252,7 +252,7 @@ function rayTrace(cs: CombatState, from: Hex, d12: number, range: number, stopAt
 
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
-const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "fortune", "runeearth", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
+const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["drown", "frenzy", "ambush", "resonance", "silver", "discharge", "tremor", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "runeearth", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
 const isTargetAt = (cs: CombatState, card: Card, h: Hex) => (isEnemyAt(cs, h) && !unitAt(cs, h)?.ghost) || cs.enemies.some((e) => e.ghost && eq(e.ghost, h)) || (hurtsCrystals(card) && isCrystalAt(cs, h))
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
 const hasUnitEffect = (card: Card) => card.effects.some((e) => ["chill", "icelance", "hoard", "arsenal", "breach", "magnet", "ricochet", "dice", "hunt", "tremor", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "bribe", "wrath", "mark", "drown", "frenzy", "ambush", "resonance", "silver", "zap", "discharge", "bleed", "acid", "dissolve", "root", "moontide", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "reveal", "combust", "charm", "execute", "weaken", "inferno"].includes(e.k))
@@ -1651,15 +1651,34 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         gainBlock(c, hero, (e.n + power + c.mods.blockBonus) * (moonPhase(cs) === 0 ? 2 : 1))
         break
       case "coin": {
-        const win = flipCoin(c)
-        c.fxNote = win ? { fr: "×2 pile", en: "×2 heads" } : { fr: "÷2 face", en: "÷2 tails" }
-        for (const u of alive) dealtTotal += damage(c, u, win ? hitN(e.n) * 2 : Math.floor(hitN(e.n) / 2), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        const win = flipCoin(c, { fr: "Pile ! Double", en: "Heads! Double" }, { fr: "Face… Quitte", en: "Tails… Quits" })
+        if (win) {
+          c.fxNote = { fr: "Double", en: "Double" }
+          grouped(c, () => {
+            for (const d of card.effects) {
+              if (d.k !== "dmg") continue
+              for (const u of alive) {
+                for (let i = 0; i < (d.hits ?? 1); i++) {
+                  if (u.hp <= 0) break
+                  dealtTotal += damage(c, u, hitN(d.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
+                }
+              }
+            }
+          }, alive.length > 1)
+        } else if (cost > 0) {
+          cs.energy += cost
+          clog(c, "info", (l) => (l === "fr" ? `Quitte : +${cost} Énergie rendue.` : `Quits: +${cost} Energy refunded.`))
+        }
         break
       }
-      case "fortune": {
-        const win = flipCoin(c)
-        const b = e.n + power + c.mods.blockBonus
-        gainBlock(c, hero, win ? b * 2 : Math.floor(b / 2))
+      case "flip": {
+        const f = flipCoin(c) ? e.heads : e.tails
+        if (f.k === "block") gainBlock(c, hero, f.n + c.mods.blockBonus + power)
+        else if (f.k === "draw") drawCards(c, f.n)
+        else if (f.k === "energy") cs.energy += f.n
+        else if (f.k === "heal") heal(c, hero, f.n)
+        else if (f.k === "move") gainMoves(c, f.n)
+        else gainPower(c, f.n)
         break
       }
       case "wheel": {
@@ -2747,7 +2766,7 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   return u
 }
 
-const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "frenzy", "ambush", "resonance", "silver", "discharge", "dissolve", "coin", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "tremor", "aftershock", "waltz", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
+const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "drown", "frenzy", "ambush", "resonance", "silver", "discharge", "dissolve", "snipe", "recoil", "runefire", "runewater", "runeair", "wrath", "tremor", "aftershock", "waltz", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
 
 export function isAreaCard(card: Card): boolean {
   const k = card.target.kind
@@ -3059,7 +3078,7 @@ function growSeeds(c: Ctx, by: number): void {
   }
 }
 
-function flipCoin(c: Ctx): boolean {
+function flipCoin(c: Ctx, heads: Loc = { fr: "Pile !", en: "Heads!" }, tails: Loc = { fr: "Face…", en: "Tails…" }): boolean {
   const cs = c.cs
   let win: boolean
   if (cs.loaded) {
@@ -3073,7 +3092,7 @@ function flipCoin(c: Ctx): boolean {
       clog(c, "info", (l) => (l === "fr" ? "Hasard : la pièce est relancée." : "Chance: the coin is flipped again."))
     }
   }
-  c.ev.push({ t: "text", at: cs.hero.pos, text: win ? { fr: "Pile ! ×2", en: "Heads! ×2" } : { fr: "Face… ÷2", en: "Tails… ÷2" } })
+  c.ev.push({ t: "text", at: cs.hero.pos, text: win ? heads : tails })
   return win
 }
 

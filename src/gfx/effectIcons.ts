@@ -182,7 +182,7 @@ const EFFECT_SHAPE: Record<string, string> = {
   eclipse: "moon",
   moonward: "moon",
   coin: "coin",
-  fortune: "coin",
+  flip: "coin",
   wheel: "gear",
   loaded: "coin",
   snipe: "dash",

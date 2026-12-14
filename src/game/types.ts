@@ -36,6 +36,8 @@ export interface Targeting {
   needsEmpty?: boolean
 }
 
+export type FlipFx = { k: "block" | "draw" | "energy" | "heal" | "move" | "empower"; n: number }
+
 export type Effect =
   | { k: "dmg"; n: number; hits?: number }
   | { k: "push"; n: number }
@@ -109,8 +111,8 @@ export type Effect =
   | { k: "icelance"; n: number }
   | { k: "eclipse" }
   | { k: "moonward"; n: number }
-  | { k: "coin"; n: number }
-  | { k: "fortune"; n: number }
+  | { k: "coin" }
+  | { k: "flip"; heads: FlipFx; tails: FlipFx }
   | { k: "wheel" }
   | { k: "loaded" }
   | { k: "snipe"; n: number }
