@@ -31,7 +31,7 @@ const STATUS_NAME: Record<Affliction, Loc> = {
   fracture: { fr: "Fracture", en: "Fracture" },
   bleed: { fr: "Saignement", en: "Bleed" },
   corrode: { fr: "Corrosion", en: "Corrode" },
-  mark: { fr: "Proie", en: "Prey" },
+  mark: { fr: "Verrouillage", en: "Lock-on" },
   chill: { fr: "Givre", en: "Frost" },
 }
 
@@ -40,10 +40,10 @@ export function hybridText(h: Hybrid, name: (a: Aspect) => string, lang: Lang): 
   const fr = lang === "fr"
   switch (h.kind) {
     case "elan":
-      return fr ? `Atout double ${pair} — Élan : chaque ennemi que tu déplaces de force gagne ${STATUS_NAME[h.status].fr} 1.` : `Dual perk ${pair} — Momentum: every enemy you forcibly move gains ${STATUS_NAME[h.status].en} 1.`
+      return fr ? `Atout d'ingénieur ${pair} — Élan : chaque ennemi que tu déplaces de force gagne ${STATUS_NAME[h.status].fr} 1.` : `Engineer perk ${pair} — Momentum: every enemy you forcibly move gains ${STATUS_NAME[h.status].en} 1.`
     case "alloy":
-      return fr ? `Atout double ${pair} — Alliage : appliquer ${STATUS_NAME[h.from].fr} applique aussi ${STATUS_NAME[h.to].fr} 1.` : `Dual perk ${pair} — Alloy: applying ${STATUS_NAME[h.from].en} also applies ${STATUS_NAME[h.to].en} 1.`
+      return fr ? `Atout d'ingénieur ${pair} — Alliage : appliquer ${STATUS_NAME[h.from].fr} applique aussi ${STATUS_NAME[h.to].fr} 1.` : `Engineer perk ${pair} — Alloy: applying ${STATUS_NAME[h.from].en} also applies ${STATUS_NAME[h.to].en} 1.`
     case "accord":
-      return fr ? `Atout double ${pair} — Accord : jouer une carte de chacune des deux lignées dans le même tour donne 4 Armure et +1 Puissance (une fois par tour).` : `Dual perk ${pair} — Accord: playing a card of each lineage in the same turn grants 4 Block and +1 Power (once per turn).`
+      return fr ? `Atout d'ingénieur ${pair} — Synergie : jouer une carte de chacune des deux technologies dans le même tour donne 4 Armure et +1 Puissance (une fois par tour).` : `Engineer perk ${pair} — Synergy: playing a card of each technology in the same turn grants 4 Block and +1 Power (once per turn).`
   }
 }

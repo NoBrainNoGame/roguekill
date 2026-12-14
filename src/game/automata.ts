@@ -104,7 +104,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   salamander: {
     name: L("Salamandre", "Salamander"),
     stat: L("Brûlure {n}", "Burn {n}"),
-    desc: L("Salamandre : à chaque timeout du timing, avance de 2 vers l'ennemi le plus proche en laissant des Brasiers derrière elle, puis applique Brûlure {n} aux ennemis au contact.", "Salamander: on each timing timeout, moves 2 toward the nearest enemy leaving Pyres behind, then applies Burn {n} to adjacent enemies."),
+    desc: L("Salamandre : à chaque timeout du timing, avance de 2 vers l'ennemi le plus proche en laissant des nappes de plasma derrière elle, puis applique Brûlure {n} aux ennemis au contact.", "Salamander: on each timing timeout, moves 2 toward the nearest enemy leaving plasma pools behind, then applies Burn {n} to adjacent enemies."),
     hp: () => 5,
     base: 3,
     per: 2,
@@ -124,7 +124,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   bramble: {
     name: L("Ronce", "Bramble"),
     stat: L("épines {n}", "thorns {n}"),
-    desc: L("Ronce : à chaque timeout du timing, inflige {n} aux ennemis au contact et les enracine.", "Bramble: on each timing timeout, deals {n} to adjacent enemies and roots them."),
+    desc: L("Ronce : à chaque timeout du timing, inflige {n} aux ennemis au contact et les englue.", "Bramble: on each timing timeout, deals {n} to adjacent enemies and snares them."),
     hp: () => 7,
     base: 3.5,
     per: 2.2,

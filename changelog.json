@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.37.0",
+    "date": "2026-12-14",
+    "fr": [
+      "Les lignées deviennent des technologies ancestrales : Gravitique, Plasma, Réfraction, Fission, Chrono, Psionique, Prédation, Robotique, Hydraulique, Biotech, Hémotech, Ionique, Nanites, Furtivité, Fréquence, Réacteur, Quantique, Balistique, Matrice, Tectonique, Cryogénie.",
+      "Un vaisseau à deux lignées est conçu par un ingénieur qui combine deux technologies.",
+      "Les effets suivent : nappes de plasma, Piratage, Absorption, spores, Camouflage, cycle du réacteur, mesures quantiques, noyaux et Convergence…",
+      "Les atouts et descriptions de lignées sont réécrits dans le même esprit."
+    ],
+    "en": [
+      "Lineages become ancestral technologies: Gravitics, Plasma, Refraction, Fission, Chrono, Psionics, Predation, Robotics, Hydraulics, Biotech, Hemotech, Ionics, Nanites, Stealth, Frequency, Reactor, Quantum, Ballistics, Matrix, Tectonics, Cryogenics.",
+      "A two-lineage ship is designed by an engineer who combines two technologies.",
+      "Effects follow suit: plasma pools, Hijack, Absorb, spores, Cloak, reactor cycle, quantum measurements, cores and Convergence…",
+      "Lineage perks and descriptions are rewritten in the same spirit."
+    ]
+  },
+  {
     "version": "0.36.4",
     "date": "2026-12-14",
     "fr": [

@@ -3241,18 +3241,18 @@ export class CombatScene extends Scene {
 
     const buffs: string[] = []
     if (cs.empower) buffs.push(fr ? `Puissance ${cs.empower} : +${cs.empower} sur ta prochaine carte de dégâts ou d'Armure.` : `Power ${cs.empower}: +${cs.empower} on your next damage or Block card.`)
-    if (cs.feast) buffs.push(fr ? `Festin ${cs.feast} : +${cs.feast} dégâts sur toutes tes attaques ce combat.` : `Feast ${cs.feast}: +${cs.feast} damage on all your attacks this combat.`)
-    if (cs.wrath) buffs.push(fr ? `Colère : prochaine Colère +${3 * cs.wrath}.` : `Wrath: next Wrath +${3 * cs.wrath}.`)
-    if (cs.keepBlock) buffs.push(fr ? "Rempart : ton Armure sera conservée au prochain tour." : "Bulwark: your Block will be kept next turn.")
+    if (cs.feast) buffs.push(fr ? `Absorption ${cs.feast} : +${cs.feast} dégâts sur toutes tes attaques ce combat.` : `Absorb ${cs.feast}: +${cs.feast} damage on all your attacks this combat.`)
+    if (cs.wrath) buffs.push(fr ? `Escalade : prochaine Escalade +${3 * cs.wrath}.` : `Escalation: next Escalation +${3 * cs.wrath}.`)
+    if (cs.keepBlock) buffs.push(fr ? "Rémanence : ton Armure sera conservée au prochain tour." : "Persistence: your Block will be kept next turn.")
     if (mods.lowHpAttack && u.hp <= u.maxHp / 2) buffs.push(fr ? `Rage : +${mods.lowHpAttack} dégâts par coup (PV sous la moitié).` : `Rage: +${mods.lowHpAttack} damage per hit (below half HP).`)
     chipRow(fr ? "Bonus :" : "Bonuses:", buffs)
 
     const res: string[] = []
-    if (cs.charge) res.push(fr ? `Charges ${cs.charge}/3 : chaque carte Tonnerre en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (Chaîne d'éclairs : ${BALANCE.surge} dégâts à ses cibles et aux ennemis collés à toi, propagée à chaque ennemi collé à un ennemi touché, tous en même temps) et consomme 3 Charges.` : `Charges ${cs.charge}/3: every Thunder card adds 1; at 3, any attack that hits triggers an Overcharge (Chain lightning: ${BALANCE.surge} damage to its targets and enemies next to you, spreading to every enemy next to a hit enemy, all at once) and spends 3 Charges.`)
-    if (cs.runes?.length) res.push(fr ? `Runes ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} : élément(s) différents joués ce tour.` : `Runes ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4}: different elements played this turn.`)
-    if (cs.loaded) res.push(fr ? "Pièce truquée : prochain pile ou face gagné." : "Loaded coin: next coin flip wins.")
-    if (cs.veil) res.push(fr ? "Voilé : les ennemis visent ta dernière position connue." : "Veiled: enemies aim at your last known position.")
-    if (cs.moonOff !== undefined) res.push((fr ? ["Nouvelle lune", "Lune croissante", "Pleine lune", "Lune décroissante"] : ["New moon", "Waxing moon", "Full moon", "Waning moon"])[moonPhase(cs)])
+    if (cs.charge) res.push(fr ? `Charges ${cs.charge}/3 : chaque carte Ionique en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (Chaîne d'éclairs : ${BALANCE.surge} dégâts à ses cibles et aux ennemis collés à toi, propagée à chaque ennemi collé à un ennemi touché, tous en même temps) et consomme 3 Charges.` : `Charges ${cs.charge}/3: every Ionics card adds 1; at 3, any attack that hits triggers an Overcharge (Chain lightning: ${BALANCE.surge} damage to its targets and enemies next to you, spreading to every enemy next to a hit enemy, all at once) and spends 3 Charges.`)
+    if (cs.runes?.length) res.push(fr ? `Noyaux ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4} : noyau(x) différent(s) chargé(s) ce tour.` : `Cores ${cs.runes.length}/${run.aspects.includes("rune") ? 3 : 4}: different cores charged this turn.`)
+    if (cs.loaded) res.push(fr ? "Observation : prochaine mesure quantique sur Haut." : "Observe: next quantum measurement lands Up.")
+    if (cs.veil) res.push(fr ? "Camouflé : les ennemis visent ta dernière position connue." : "Cloaked: enemies aim at your last known position.")
+    if (cs.moonOff !== undefined) res.push((fr ? ["Réacteur : Veille", "Réacteur : Montée", "Réacteur : Pic", "Réacteur : Déclin"] : ["Reactor: Idle", "Reactor: Rising", "Reactor: Peak", "Reactor: Falling"])[moonPhase(cs)])
     chipRow(fr ? "Ressources :" : "Resources:", res)
 
     const next: string[] = []
