@@ -35,13 +35,13 @@ export interface Unlock {
 export const UNLOCKS: Unlock[] = [
   {
     id: "family:collision",
-    name: { fr: "Reliques de Collision", en: "Collision relics" },
+    name: { fr: "Passifs de Collision", en: "Collision passives" },
     cond: { fr: "Tuer un ennemi par collision.", en: "Kill an enemy with a collision." },
     check: (r) => r.stats.bumpKills >= 1,
   },
   {
     id: "family:discord",
-    name: { fr: "Reliques de Discorde", en: "Discord relics" },
+    name: { fr: "Passifs de Discorde", en: "Discord passives" },
     cond: { fr: "Faire tuer un ennemi par un autre.", en: "Make an enemy kill another." },
     check: (r) => r.stats.friendlyKills >= 1,
   },
@@ -144,7 +144,7 @@ export const UNLOCKS: Unlock[] = [
   {
     id: "feat:collector",
     name: { fr: "Reliquaire", en: "Reliquary" },
-    cond: { fr: "Posséder 10 reliques.", en: "Hold 10 relics." },
+    cond: { fr: "Posséder 10 passifs.", en: "Hold 10 passives." },
     check: (r) => r.relics.length >= 10,
   },
   {

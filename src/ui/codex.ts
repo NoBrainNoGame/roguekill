@@ -55,8 +55,8 @@ export function itemLabel(id0: string, lang: Lang): string {
       return `${lang === "fr" ? "Effet" : "Effect"} ${FX_NAME[id]?.[lang] ?? id}${d && d.aspect !== "neutral" ? ` (${aspectName(d.aspect, lang)})` : ""}`
     }
     case "relic":
-      if (v === "scale") return lang === "fr" ? "Reliques possibles : conversion (par Énergie, carte ou Armure restante…)" : "Possible relics: conversion (per leftover Energy, card or Block…)"
-      return lang === "fr" ? `Déclencheur de relique possible : « ${TRIG[v]?.[lang] ?? v} »` : `Possible relic trigger: "${TRIG[v]?.[lang] ?? v}"`
+      if (v === "scale") return lang === "fr" ? "Passifs possibles : conversion (par Énergie, carte ou Armure restante…)" : "Possible passives: conversion (per leftover Energy, card or Block…)"
+      return lang === "fr" ? `Déclencheur de passif possible : « ${TRIG[v]?.[lang] ?? v} »` : `Possible passive trigger: "${TRIG[v]?.[lang] ?? v}"`
     case "enemy":
       return `${lang === "fr" ? "Ennemi" : "Enemy"} — ${BEHAVIOR[v as Behavior][lang]}`
     case "trait":
@@ -387,7 +387,7 @@ const ICONS: { icon: string; label: Loc }[] = [
   { icon: "aoeNova", label: { fr: "Zone : les 6 cases autour de toi", en: "Area: the 6 cells around you" } },
   { icon: "aoeBeam", label: { fr: "Zone : rayon qui traverse toute la ligne", en: "Area: beam piercing the whole line" } },
   { icon: "aoeBlast", label: { fr: "Zone : la case visée et les 6 autour", en: "Area: the target cell and the 6 around it" } },
-  { icon: "spark", label: { fr: "Sur une carte : elle déclenche une de tes reliques", en: "On a card: it triggers one of your relics" } },
+  { icon: "spark", label: { fr: "Sur une carte : elle déclenche un de tes passifs", en: "On a card: it triggers one of your passives" } },
   { icon: "eye", label: { fr: "Afficher ou masquer les stats sur le plateau", en: "Show or hide stats on the board" } },
   { icon: "reset", label: { fr: "Recommencer le tour (une fois par combat)", en: "Restart the turn (once per combat)" } },
   { icon: "skull", label: { fr: "Menace, mort, Exécution", en: "Threat, death, Execute" } },

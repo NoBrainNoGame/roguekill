@@ -491,7 +491,7 @@ function triggerRelicsInner(c: Ctx, trig: Trigger, info: { aspect?: string; sour
 function applyRelic(c: Ctx, r: Relic, n: number, source?: Unit): void {
   const prev = c.cause
   c.cause = r.name
-  clog(c, "info", (l) => `${l === "fr" ? "Relique" : "Relic"} ${r.name[l]} : ${relicEffectShort(r, n, l)}`)
+  clog(c, "info", (l) => `${l === "fr" ? "Passif" : "Passive"} ${r.name[l]} : ${relicEffectShort(r, n, l)}`)
   try {
     applyRelicInner(c, r, n, source)
   } finally {

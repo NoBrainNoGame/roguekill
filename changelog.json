@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.37.1",
+    "date": "2026-12-14",
+    "fr": [
+      "Les reliques s'appellent désormais des passifs."
+    ],
+    "en": [
+      "Relics are now called passives."
+    ]
+  },
+  {
     "version": "0.37.0",
     "date": "2026-12-14",
     "fr": [

@@ -37,7 +37,7 @@ export function logCard(run: RunState, card: Card, how: "reward" | "shop" | "eve
 }
 
 export function logRelic(run: RunState, r: Relic, price = 0): void {
-  journal(run, "power", "good", (l) => (price ? fr(l, `Achète la relique ${relicLabel(r, l)} pour ${price} éclats.`, `Buys the relic ${relicLabel(r, l)} for ${price} shards.`) : fr(l, `Obtient la relique ${relicLabel(r, l)}.`, `Gains the relic ${relicLabel(r, l)}.`)))
+  journal(run, "power", "good", (l) => (price ? fr(l, `Achète le passif ${relicLabel(r, l)} pour ${price} éclats.`, `Buys the passive ${relicLabel(r, l)} for ${price} shards.`) : fr(l, `Obtient le passif ${relicLabel(r, l)}.`, `Gains the passive ${relicLabel(r, l)}.`)))
 }
 
 export function logUpgrade(run: RunState, before: Card, after: Card): void {

@@ -1771,7 +1771,7 @@ export class CombatScene extends Scene {
     const lang = getLang()
     const feeds = relicsFedBy(this.cs, this.run, card)
     if (!feeds.length) return []
-    const out: { text: string; color?: number; size?: number }[] = [{ text: lang === "fr" ? "Déclenche tes reliques :" : "Triggers your relics:", color: palette.accent, size: 16 }]
+    const out: { text: string; color?: number; size?: number }[] = [{ text: lang === "fr" ? "Déclenche tes passifs :" : "Triggers your passives:", color: palette.accent, size: 16 }]
     for (const r of feeds) {
       const pr = relicProgress(this.cs, r)
       out.push({ text: `${r.name[lang]}${pr ? ` (${pr[0]}/${pr[1]})` : ""} — ${relicText(r, lang)}`, size: 15 })
@@ -2378,7 +2378,7 @@ export class CombatScene extends Scene {
         }
       }
       const nr = ev.filter((e) => e.t === "relic").length
-      if (nr >= 3) return { at: ev.length - 1, kind: "synergy", why: (l) => (l === "fr" ? `${nr} déclenchements de reliques en une seule action${by(l)} (3 ou plus).` : `${nr} relic triggers in a single action${by(l)} (3 or more).`) }
+      if (nr >= 3) return { at: ev.length - 1, kind: "synergy", why: (l) => (l === "fr" ? `${nr} déclenchements de passifs en une seule action${by(l)} (3 ou plus).` : `${nr} passive triggers in a single action${by(l)} (3 or more).`) }
       if (cs.cardsThisTurn >= 5 && this.comboTurn !== cs.turn) {
         this.comboTurn = cs.turn
         const n = cs.cardsThisTurn
@@ -3352,7 +3352,7 @@ export class CombatScene extends Scene {
                       : sp.mech === "tyrant"
                         ? cs.tyrant ? (lang === "fr" ? `Lignée opprimée : ${aspectName(cs.tyrant, lang)} (+1 coût).` : `Oppressed lineage: ${aspectName(cs.tyrant, lang)} (+1 cost).`) : (lang === "fr" ? "Aucune lignée opprimée pour l'instant." : "No lineage oppressed yet.")
                         : sp.mech === "collector" && cs.stolen
-                          ? (lang === "fr" ? `A volé : ${cs.stolen.relic ? cs.stolen.relic.name.fr : KEYS[cs.stolen.key!].name.fr}. ${cs.turn <= 6 ? `Tue-le avant la fin du tour 6 (tour ${cs.turn}).` : "Trop tard : il la garde."}` : `Stole: ${cs.stolen.relic ? cs.stolen.relic.name.en : KEYS[cs.stolen.key!].name.en}. ${cs.turn <= 6 ? `Kill it before the end of turn 6 (turn ${cs.turn}).` : "Too late: it keeps it."}`)
+                          ? (lang === "fr" ? `A volé : ${cs.stolen.relic ? cs.stolen.relic.name.fr : KEYS[cs.stolen.key!].name.fr}. ${cs.turn <= 6 ? `Tue-le avant la fin du tour 6 (tour ${cs.turn}).` : "Trop tard : il le garde."}` : `Stole: ${cs.stolen.relic ? cs.stolen.relic.name.en : KEYS[cs.stolen.key!].name.en}. ${cs.turn <= 6 ? `Kill it before the end of turn 6 (turn ${cs.turn}).` : "Too late: it keeps it."}`)
                           : sp.mech === "twins" && u.struck === cs.turn && !cs.enemies.some((e) => e.id === u.twin && e.hp > 0 && e.struck === cs.turn)
                             ? (lang === "fr" ? "Frappé ce tour : il n'attaquera pas." : "Hit this turn: it will not attack.")
                             : ""

@@ -25,7 +25,7 @@ export const EVENT_TPLS: EventTpl[] = [
         },
         choices: [
           { id: "card", label: { fr: "Saigner (7 PV)", en: "Bleed (7 HP)" }, hint: { fr: "Choisir une carte rare.", en: "Pick a rare card." }, disabled: ctx.hp <= 7 },
-          { id: "relic", label: { fr: "Don total (14 PV)", en: "Full offering (14 HP)" }, hint: { fr: "Obtenir une relique.", en: "Gain a relic." }, disabled: ctx.hp <= 14 },
+          { id: "relic", label: { fr: "Don total (14 PV)", en: "Full offering (14 HP)" }, hint: { fr: "Obtenir un passif.", en: "Gain a passive." }, disabled: ctx.hp <= 14 },
           leave(),
         ],
       }
@@ -130,7 +130,7 @@ export const EVENT_TPLS: EventTpl[] = [
         text: { fr: "Des dés taillés dans des crocs xénos roulent sur une caisse de munitions. « Une partie, soldat ? »", en: "Dice carved from xeno fangs roll on an ammo crate. \"A game, soldier?\"" },
         choices: [
           { id: "small", label: { fr: "Miser 25 éclats", en: "Bet 25 shards" }, hint: { fr: "55 % : +60 éclats. Sinon : perdus.", en: "55%: +60 shards. Otherwise: lost." }, disabled: ctx.gold < greedPrice(ctx.greedy, 25) },
-          { id: "blood", label: { fr: "Miser ton sang (8 PV)", en: "Bet your blood (8 HP)" }, hint: { fr: "40 % : une relique. Sinon : rien.", en: "40%: a relic. Otherwise: nothing." }, disabled: ctx.hp <= 8 },
+          { id: "blood", label: { fr: "Miser ton sang (8 PV)", en: "Bet your blood (8 HP)" }, hint: { fr: "40 % : un passif. Sinon : rien.", en: "40%: a passive. Otherwise: nothing." }, disabled: ctx.hp <= 8 },
           leave(),
         ],
       }
@@ -142,7 +142,7 @@ export const EVENT_TPLS: EventTpl[] = [
       title: { fr: "Conteneur suintant", en: "Oozing Container" },
       text: { fr: "Un conteneur militaire scellé respire. Quelque chose cliquette à l'intérieur, ou quelqu'un.", en: "A sealed military container breathes. Something rattles inside, or someone." },
       choices: [
-        { id: "force", label: { fr: "Le forcer", en: "Force it" }, hint: { fr: "60 % : une relique rare. Sinon : -10 PV.", en: "60%: a rare relic. Otherwise: -10 HP." } },
+        { id: "force", label: { fr: "Le forcer", en: "Force it" }, hint: { fr: "60 % : un passif rare. Sinon : -10 PV.", en: "60%: a rare passive. Otherwise: -10 HP." } },
         { id: "listen", label: { fr: "Écouter", en: "Listen" }, hint: { fr: "70 % : un consommable. Sinon : +3 corruption.", en: "70%: a consumable. Otherwise: +3 corruption." } },
         leave(),
       ],
@@ -335,7 +335,7 @@ EVENT_TPLS.push(
       },
       choices: [
         C("wind", "Remonter le temps", "Wind back time", "Soin complet, +5 corruption.", "Full heal, +5 corruption."),
-        C("gear", "Arracher un rouage", "Tear out a gear", "45 % : une relique rare. Sinon : le balancier frappe (-8 PV).", "45%: a rare relic. Otherwise: the pendulum strikes (-8 HP)."),
+        C("gear", "Arracher un rouage", "Tear out a gear", "45 % : un passif rare. Sinon : le balancier frappe (-8 PV).", "45%: a rare passive. Otherwise: the pendulum strikes (-8 HP)."),
         leave(),
       ],
     }),
@@ -401,7 +401,7 @@ export const RIFT_EVENT: EventTpl = {
       en: "Space folds like wet paper. An unknown fleet glimmers on the other side.",
     },
     choices: [
-      { id: "enter", label: { fr: "Plonger", en: "Dive in" }, hint: { fr: "50 % : relique épique. Sinon : -12 PV.", en: "50%: epic relic. Otherwise: -12 HP." } },
+      { id: "enter", label: { fr: "Plonger", en: "Dive in" }, hint: { fr: "50 % : passif épique. Sinon : -12 PV.", en: "50%: epic passive. Otherwise: -12 HP." } },
       { id: "reach", label: { fr: "Tendre le bras", en: "Reach in" }, hint: { fr: "Une carte épique, +6 corruption.", en: "An epic card, +6 corruption." } },
       leave(),
     ],
@@ -480,27 +480,27 @@ EVENT_TPLS.push({
 const K = (id: string, need: KeyId, fr: string, en: string, hfr: string, hen: string) => ({ id, need, label: { fr, en }, hint: { fr: hfr, en: hen } })
 
 export const KEY_CHOICES: Record<string, { id: string; need: KeyId; label: Loc; hint: Loc }[]> = {
-  altar: [K("seal", "seal", "Présenter l'insigne", "Present the insignia", "Une relique épique, sans payer de sang. L'insigne est consommé.", "An epic relic, no blood paid. The insignia is used up.")],
+  altar: [K("seal", "seal", "Présenter l'insigne", "Present the insignia", "Un passif épique, sans payer de sang. L'insigne est consommé.", "An epic passive, no blood paid. The insignia is used up.")],
   pool: [K("fill", "vial", "Prélever les nanites", "Sample the nanites", "2 consommables et +10 PV. La capsule est consommée.", "2 consumables and +10 HP. The capsule is used up.")],
   hermit: [K("heart", "heart", "Offrir le cœur de ruche", "Offer the hive heart", "Améliore 3 cartes et +6 PV max. Le cœur est consommé.", "Upgrade 3 cards and +6 max HP. The heart is used up.")],
   merchant: [K("trade", "heart", "Troquer le cœur de ruche", "Trade the hive heart", "+90 éclats et un consommable. Le cœur est consommé.", "+90 shards and a consumable. The heart is used up.")],
   mirror: [K("light", "lantern", "Éclairer le reflet", "Light the reflection", "Choisis une carte épique. Le projecteur reste.", "Pick an epic card. The floodlight stays.")],
-  statue: [K("mask", "mask", "Porter le masque de chitine", "Wear the chitin mask", "Une relique rare et +6 PV. Le masque reste.", "A rare relic and +6 HP. The mask stays.")],
-  dice: [K("loaded", "die", "Lancer le dé quantique", "Roll the quantum die", "Gagne à coup sûr : +80 éclats et une relique.", "Sure win: +80 shards and a relic.")],
-  chest: [K("unlock", "key", "Badger la carte d'accès", "Swipe the access card", "Une relique rare et un consommable. La carte est consommée.", "A rare relic and a consumable. The card is used up.")],
+  statue: [K("mask", "mask", "Porter le masque de chitine", "Wear the chitin mask", "Un passif rare et +6 PV. Le masque reste.", "A rare passive and +6 HP. The mask stays.")],
+  dice: [K("loaded", "die", "Lancer le dé quantique", "Roll the quantum die", "Gagne à coup sûr : +80 éclats et un passif.", "Sure win: +80 shards and a passive.")],
+  chest: [K("unlock", "key", "Badger la carte d'accès", "Swipe the access card", "Un passif rare et un consommable. La carte est consommée.", "A rare passive and a consumable. The card is used up.")],
   forge: [K("seal", "seal", "Fondre l'insigne", "Melt the insignia", "Améliore 4 cartes. L'insigne est consommé.", "Upgrade 4 cards. The insignia is used up.")],
   oracle: [K("lantern", "lantern", "Éclairer son visage", "Light up her face", "+8 PV max et soin complet. Le projecteur reste.", "+8 max HP and a full heal. The floodlight stays.")],
   nest: [K("yolk", "vial", "Prélever le vitellus", "Sample the yolk", "2 consommables. La capsule est consommée.", "2 consumables. The capsule is used up.")],
   pilgrim: [K("kin", "mask", "Lui montrer le masque", "Show him the mask", "Il te confie une carte épique au choix. Le masque reste.", "He entrusts you with an epic card of your choice. The mask stays.")],
   engraver: [K("master", "chisel", "Gravure de maître", "Master engraving", "Compose une carte épique, gratuitement. Le graveur reste.", "Compose an epic card, for free. The engraver stays.")],
-  wreck: [K("core", "chisel", "Dégager son noyau", "Carve out its core", "+6 Ferraille et une relique rare. Le graveur reste.", "+6 Scrap and a rare relic. The engraver stays.")],
+  wreck: [K("core", "chisel", "Dégager son noyau", "Carve out its core", "+6 Ferraille et un passif rare. Le graveur reste.", "+6 Scrap and a rare passive. The engraver stays.")],
   ossuary: [K("choir", "mask", "Rejoindre le chœur", "Join the choir", "+6 PV max et +4 Chitine. Le masque reste.", "+6 max HP and +4 Chitin. The mask stays.")],
   library: [K("lamp", "lantern", "Scanner au projecteur", "Scan by floodlight", "Améliore une carte de ton choix et choisis une carte rare. Le projecteur reste.", "Upgrade a card of your choice and pick a rare card. The floodlight stays.")],
   butcher: [K("heart", "heart", "Lui vendre le cœur de ruche", "Sell him the hive heart", "+120 éclats. Le cœur est consommé.", "+120 shards. The heart is used up.")],
-  clock: [K("die", "die", "Parier sur l'heure", "Bet on the hour", "Une relique rare, sans risque. Le dé reste.", "A rare relic, no risk. The die stays.")],
+  clock: [K("die", "die", "Parier sur l'heure", "Bet on the hour", "Un passif rare, sans risque. Le dé reste.", "A rare passive, no risk. The die stays.")],
   surgeon: [K("distill", "vial", "Distiller la chair", "Distill the flesh", "Retire toutes tes mutations néfastes et gagne une mutation bénéfique. La capsule est consommée.", "Remove all harmful mutations and gain a beneficial mutation. The capsule is used up.")],
   spring: [K("probe", "lantern", "Sonder le fond", "Probe the depths", "Retire toutes tes mutations néfastes et soigne 10 PV. Le projecteur reste.", "Remove all harmful mutations and heal 10 HP. The floodlight stays.")],
-  rift: [K("compass", "compass", "Suivre le navigateur", "Follow the navigator", "Une relique épique, sans risque. Le navigateur reste.", "An epic relic, no risk. The navigator stays.")],
+  rift: [K("compass", "compass", "Suivre le navigateur", "Follow the navigator", "Un passif épique, sans risque. Le navigateur reste.", "An epic passive, no risk. The navigator stays.")],
 }
 
 export function keyEventFor(tplId: string | undefined, keys: string[]): KeyId | null {
