@@ -18,6 +18,8 @@ import {
   endTurn,
   freeMove,
   freeMoveTargets,
+  inWormhole,
+  ultiProgress,
   hasTrait,
   intentArea,
   isJammed,
@@ -55,6 +57,7 @@ import { predictReactions } from "../game/reactions"
 import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardArchetype, cardText, intentText, KEYWORDS, passiveEffectShort, passiveText, TERRAIN, TRAIT, mutationText } from "../game/text"
 import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
 import { veilFilter, setVeilTime } from "../gfx/veil"
+import { ULTI } from "../game/ulti"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
 import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc, MAX_AUTO_LEVEL } from "../game/automata"
@@ -95,6 +98,7 @@ interface UnitView {
 }
 
 const STEP_MS = 95
+const TXT_WORM: Loc = { fr: "Tu es dans un trou noir : touche un trou noir de sortie.", en: "You are inside a black hole: tap an exit black hole." }
 const DIR_ANG = [0, -60, -120, 180, 120, 60].map((d) => (d * Math.PI) / 180)
 
 export class CombatScene extends Scene {
@@ -573,6 +577,7 @@ export class CombatScene extends Scene {
     const v: UnitView = { c, body, skin, hp, hpBox, blockBox, blockTxt, aura, extras, bottom, hud, shield, pos: { ...seenPos(u) }, hpVal: u.hp, blockVal: u.block }
     this.views.set(u.id, v)
     this.updateView(u, v)
+    if (u === this.cs.hero && inWormhole(this.cs)) c.visible = false
     return v
   }
 
@@ -1233,7 +1238,7 @@ export class CombatScene extends Scene {
     for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl)) put(h, "danger", 0.9)
     if (cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1) for (const h of pulseCells(cs)) put(h, "fall", 0.9)
     for (const u of cs.enemies) for (const it of u.intents) if (it.k === "devour") for (const h of it.cells) put(h, "fall")
-    const card = this.activeCard()
+    const card = inWormhole(cs) ? null : this.activeCard()
     if (card) {
       const affordable = this.canAfford(card)
       for (const h of rangeCells(cs, card)) put(h, "range")
@@ -1391,6 +1396,29 @@ export class CombatScene extends Scene {
     })
   }
 
+  private ultiLabel(): Container | null {
+    const cs = this.cs
+    const prog = ultiProgress(cs)
+    if (!prog.length) return null
+    const lang = getLang()
+    const used = cs.ultiGiven
+    const label = used
+      ? `ULTI ✓ ${ULTI[used].name[lang]}`
+      : `ULTI ${prog.map((p) => `${p.n}/${p.goal}`).join(" · ")}`
+    const tt = txt(label, { size: 13, color: used ? 0x8a877f : palette.accent })
+    press(tt, {
+      tap: () =>
+        inspect(
+          "ULTI",
+          [
+            lang === "fr" ? "Un seul ulti par combat : le premier objectif rempli ajoute sa carte cosmique (coût 3) à ta main. Ne la gâche pas !" : "One ulti per combat: the first goal you complete adds its cosmic card (cost 3) to your hand. Don't waste it!",
+            ...prog.map((p) => `${aspectName(p.a, lang)} — ${ULTI[p.a].name[lang]} : ${ULTI[p.a].need[lang].replace("{g}", String(p.goal))} (${p.n}/${p.goal})`),
+          ],
+        ),
+    })
+    return tt
+  }
+
   private drawLogFeed(): void {
     const cs = this.cs
     const log = (cs.log ?? []).filter((e) => !e.text.fr.startsWith("—"))
@@ -1401,6 +1429,11 @@ export class CombatScene extends Scene {
     const head = txt(t("combatLog"), { size: 13, color: SHADOW + 0x404040, ax: 1 })
     head.position.set(W - 14, this.infoY + 2)
     this.info.addChild(head)
+    const ulti = this.ultiLabel()
+    if (ulti) {
+      ulti.position.set(14, this.infoY + 2)
+      this.info.addChild(ulti)
+    }
     const rows = Math.max(1, Math.floor((this.infoH - 18) / 15))
     const last = log.slice(-rows)
     let y = this.infoY + this.infoH - 4
@@ -2090,7 +2123,7 @@ export class CombatScene extends Scene {
       return
     }
     const cs = this.cs
-    const card = this.activeCard()
+    const card = inWormhole(cs) ? null : this.activeCard()
     if (card) {
       const self = card.target.kind === "self" || card.target.kind === "nova"
       if (self) {
@@ -2137,8 +2170,35 @@ export class CombatScene extends Scene {
     this.drawBar()
   }
 
+  private vortexAnim(c: Container, at: Hex, out: boolean): Chip {
+    const o = this.px(at)
+    return tween(out ? 520 : 620, (k0) => {
+      const k = out ? 1 - k0 : k0
+      c.visible = out || k0 < 1
+      const ang = k * Math.PI * 5
+      const r = 14 * Math.sin(Math.PI * Math.min(1, k * 1.3))
+      c.position.set(o.x + Math.cos(ang) * r, o.y + Math.sin(ang) * r * 0.6)
+      c.scale.set(Math.max(0, 1 - k) * (1 + 0.35 * Math.sin(k * 14)), Math.max(0, 1 - k) * (1 - 0.35 * Math.sin(k * 14)))
+      c.skew.set(Math.sin(k * 11) * 0.7 * k, Math.cos(k * 9) * 0.5 * k)
+      c.rotation = k * 9
+      c.alpha = 1 - k * 0.4
+      if (k0 >= 1 && out) {
+        c.position.set(o.x, o.y)
+        c.skew.set(0, 0)
+        c.rotation = 0
+        c.scale.set(1)
+        c.alpha = 1
+      }
+    }, out ? easeOutQuad : easeInQuad)
+  }
+
   private async tryPlay(card: Card, target: Hex | null): Promise<void> {
     const cs = this.cs
+    if (inWormhole(cs)) {
+      audio.play("error")
+      toast(loc(TXT_WORM))
+      return
+    }
     const cons = this.selectedCons && this.selectedCons.card === card ? this.selectedCons : null
     if (!cons && cardCost(cs, this.run, card) > cs.energy) {
       audio.play("error")
@@ -2316,6 +2376,12 @@ export class CombatScene extends Scene {
 
   private async doEndTurn(): Promise<void> {
     if (this.cs.phase !== "player") return
+    if (inWormhole(this.cs)) {
+      audio.play("error")
+      toast(loc(TXT_WORM))
+      this.drawOverlays()
+      return
+    }
     closeInspector()
     this.selected = null
     this.selectedCons = null
@@ -2911,14 +2977,12 @@ export class CombatScene extends Scene {
       case "fall": {
         const v = this.views.get(e.id)
         if (!v) return null
-        return new Sequence([
-          this.sfx("fall"),
-          tween(380, (k) => {
-            v.c.scale.set(1 - k)
-            v.c.rotation = k * 4
-            v.c.alpha = 1 - k * 0.5
-          }, easeInQuad),
-        ])
+        return new Sequence([this.sfx("fall"), this.vortexAnim(v.c, e.at, false)])
+      }
+      case "vortex": {
+        const v = this.views.get(e.id)
+        if (!v) return null
+        return new Sequence([this.sfx(e.out ? "glitch" : "fall"), this.vortexAnim(v.c, e.at, !!e.out)])
       }
       case "damage": {
         const v = this.views.get(e.id)

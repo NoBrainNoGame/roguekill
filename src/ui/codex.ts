@@ -44,33 +44,55 @@ export type CodexTab = "progress" | "content" | "glossary" | "feats" | "pantheon
 const GREY = 0xa9a59b
 const DIM = 0x55534d
 
+const splitDesc = (l: string): [string, string] => {
+  const i = l.indexOf(" : ") >= 0 ? l.indexOf(" : ") : l.indexOf(": ")
+  return i > 0 ? [l.slice(0, i), l.slice(i + (l[i] === " " ? 3 : 2))] : [l, ""]
+}
+
 export function itemLabel(id0: string, lang: Lang): string {
+  const fr = lang === "fr"
   const [kind, v] = id0.split(":")
   switch (kind) {
     case "aspect":
-      return `${lang === "fr" ? "Lignée" : "Lineage"} ${aspectName(v, lang)}`
+      return `${fr ? "Lignée" : "Lineage"} ${aspectName(v, lang)}`
     case "fx": {
       const id = id0.slice(3)
-      const d = FX_BY_ID[id]
-      return `${lang === "fr" ? "Effet" : "Effect"} ${FX_NAME[id]?.[lang] ?? id}${d && d.aspect !== "neutral" ? ` (${aspectName(d.aspect, lang)})` : ""}`
+      if (id.startsWith("summon:")) {
+        const auto = AUTO[id.slice(7) as AutoKind]
+        return `${fr ? "Automate" : "Automaton"} : ${auto?.name[lang] ?? id.slice(7)}`
+      }
+      return `${fr ? "Effet de carte" : "Card effect"} : ${FX_NAME[id]?.[lang] ?? id}`
     }
     case "passive":
-      if (v === "scale") return lang === "fr" ? "Passifs possibles : conversion (par Énergie, carte ou Armure restante…)" : "Possible passives: conversion (per leftover Energy, card or Block…)"
-      return lang === "fr" ? `Déclencheur de passif possible : « ${TRIG[v]?.[lang] ?? v} »` : `Possible passive trigger: "${TRIG[v]?.[lang] ?? v}"`
+      if (v === "scale") return fr ? "Passifs de conversion" : "Conversion passives"
+      return fr ? `Passifs : « ${TRIG[v]?.[lang] ?? v} »` : `Passives: "${TRIG[v]?.[lang] ?? v}"`
     case "enemy":
-      return `${lang === "fr" ? "Ennemi" : "Enemy"} — ${BEHAVIOR[v as Behavior][lang]}`
+      return `${fr ? "Ennemi" : "Enemy"} : ${splitDesc(BEHAVIOR[v as Behavior][lang])[0]}`
     case "trait":
-      return `${lang === "fr" ? "Trait" : "Trait"} ${TRAIT[v as Trait].name[lang]} — ${TRAIT[v as Trait].desc[lang]}`
+      return `${fr ? "Trait ennemi" : "Enemy trait"} : ${TRAIT[v as Trait].name[lang]}`
     case "terrain":
-      return `${lang === "fr" ? "Terrain" : "Terrain"} ${TERRAIN[v as Terrain].name[lang]} — ${TERRAIN[v as Terrain].desc[lang]}`
+      return `${fr ? "Terrain" : "Terrain"} : ${TERRAIN[v as Terrain].name[lang]}`
   }
   return id0
 }
 
-const OBVIOUS_PASSIVE_TRIGGERS = new Set(["bump", "voidFall", "zeroCost", "consumable", "stunned", "scale"])
+const OBVIOUS_PASSIVE_TRIGGERS = new Set(["bump", "voidFall", "zeroCost", "consumable", "stunned"])
 
-/** Returns an explanatory description for a revelation/trophy when its label alone is not self-explanatory. */
-export function itemDesc(id0: string, lang: Lang): string {
+function whereFound(id0: string, lang: Lang): string {
+  const fr = lang === "fr"
+  const [kind] = id0.split(":")
+  if (kind === "fx") {
+    const d = FX_BY_ID[id0.slice(3)]
+    if (!d || d.aspect === "neutral") return fr ? "Peut maintenant apparaître sur les cartes de toutes les lignées." : "Can now appear on cards of every lineage."
+    return fr ? `Peut maintenant apparaître sur les cartes de la lignée ${aspectName(d.aspect, lang)}.` : `Can now appear on ${aspectName(d.aspect, lang)} lineage cards.`
+  }
+  if (kind === "passive") return fr ? "Des passifs liés à ce moment peuvent maintenant apparaître en récompense." : "Passives tied to this moment can now appear as rewards."
+  if (kind === "enemy" || kind === "trait") return fr ? "Peut maintenant apparaître dans tes combats." : "Can now appear in your fights."
+  if (kind === "terrain") return fr ? "Peut maintenant apparaître sur le champ de bataille." : "Can now appear on the battlefield."
+  return ""
+}
+
+function rawDesc(id0: string, lang: Lang): string {
   const [kind, v] = id0.split(":")
   switch (kind) {
     case "aspect":
@@ -84,12 +106,22 @@ export function itemDesc(id0: string, lang: Lang): string {
       return KEYWORDS[id]?.[lang] ?? ""
     }
     case "passive":
+      if (v === "scale") return lang === "fr" ? "Des passifs qui rapportent selon ce qui te reste en fin de tour : Énergie, cartes en main ou Armure." : "Passives that pay out based on what you have left at the end of your turn: Energy, cards in hand or Block."
       if (OBVIOUS_PASSIVE_TRIGGERS.has(v)) return ""
       return triggerHelp(v, lang)
-    default:
-      // enemy / trait / terrain already embed their description in itemLabel
-      return ""
+    case "enemy":
+      return splitDesc(BEHAVIOR[v as Behavior][lang])[1].replace(/^./, (m) => m.toUpperCase())
+    case "trait":
+      return TRAIT[v as Trait].desc[lang]
+    case "terrain":
+      return TERRAIN[v as Terrain].desc[lang]
   }
+  return ""
+}
+
+/** Explains what a technology/trophy does and where the player will meet it. */
+export function itemDesc(id0: string, lang: Lang): string {
+  return [rawDesc(id0, lang), whereFound(id0, lang)].filter(Boolean).join("\n")
 }
 
 export interface ScrollCtl {

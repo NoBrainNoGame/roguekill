@@ -10,6 +10,7 @@ import { MAX_ALLIES, MAX_AUTO_LEVEL, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
 import { aspectName as aspectNameOf, cardText, passiveEffectShort, REACTION } from "./text"
 import { hybridPerks, type Affliction } from "./hybrid"
+import { ULTI, ULTI_COST, type UltiCounter } from "./ulti"
 import { dropFor, inventory, RESOURCE_IDS, RESOURCES, type ResourceId } from "./inventory"
 import type { Aspect, BossMech, ReactionId, AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Passive, RunState, Scale, Species, Terrain, Trigger, Unit, Cell } from "./types"
 
@@ -21,6 +22,7 @@ export type GameEvent =
   | { t: "push"; id: string; from: Hex; to: Hex }
   | { t: "bump"; id: string; at: Hex; dir: number }
   | { t: "fall"; id: string; at: Hex }
+  | { t: "vortex"; id: string; at: Hex; out?: boolean }
   | { t: "damage"; id: string; amount: number; blocked: number; kind: DmgKind; snap?: Snap }
   | { t: "heal"; id: string; amount: number; snap?: Snap }
   | { t: "block"; id: string; amount: number; snap?: Snap }
@@ -51,6 +53,7 @@ export type DmgKind = "normal" | "burn" | "bump" | "self" | "fall"
 
 const TXT = {
   wormhole: { fr: "Trou de ver", en: "Wormhole" },
+  wormholeIn: { fr: "Choisis un trou noir de sortie", en: "Pick an exit black hole" },
   heavy: { fr: "Lourd", en: "Heavy" },
   illusion: { fr: "Illusion !", en: "Illusion!" },
   stunned: { fr: "Étourdi", en: "Stunned" },
@@ -189,6 +192,7 @@ export function unshroud(c: Ctx, u: Unit): void {
 }
 
 function done(c: Ctx): GameEvent[] {
+  swallow(c)
   for (const u of c.cs.enemies) if (u.ghost && (dist(u.pos, c.cs.hero.pos) <= 1 || hasPerk(c.cs, "psionics"))) unshroud(c, u)
   c.cs.rng = c.rng.state
   return c.ev
@@ -232,6 +236,7 @@ export function lineOfSight(cs: CombatState, a: Hex, b: Hex): boolean {
 
 export function cardCost(cs: CombatState, run: RunState, card: Card): number {
   const m = computeMods(run)
+  if (card.tpl === "ulti") return ULTI_COST
   const tyr = cs.tyrant && card.tpl !== "consumable" && cardHasAspect(card, cs.tyrant) && cs.enemies.some((e) => speciesOf(cs, e)?.mech === "tyrant") ? 1 : 0
   return Math.max(0, card.cost + tyr + (cs.cardsThisTurn === 0 && card.tpl !== "consumable" ? m.firstCardTax : 0))
 }
@@ -457,7 +462,19 @@ function condOk(c: Ctx, r: Passive): boolean {
 }
 
 function triggerPassives(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty } = {}): void {
-  if (c.depth > 6 || c.cs.phase === "lost") return
+  if (c.cs.phase === "lost") return
+  if (trig === "terrainMade") {
+    const last = [...c.ev].reverse().find((e): e is Extract<GameEvent, { t: "terrain" }> => e.t === "terrain")
+    if (last && last.terrain !== "floor") {
+      const kinds = new Set(c.cs.ultiTerrains ?? [])
+      if (!kinds.has(last.terrain)) {
+        kinds.add(last.terrain)
+        c.cs.ultiTerrains = [...kinds]
+        ultiCount(c, "terrainKinds")
+      }
+    }
+  } else ultiCount(c, trig, 1, info.aspect)
+  if (c.depth > 6) return
   c.depth += 1
   try {
     triggerPassivesInner(c, trig, info)
@@ -724,6 +741,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && hasPerk(c.cs, "ballistics") && dist(target.pos, c.cs.hero.pos) > 3) {
     const d = dist(target.pos, c.cs.hero.pos) - 3
     n += d
+    ultiCount(c, "longshot")
     P(`+${d} Œil de lynx`, `+${d} Hawkeye`)
   }
   if (src.kind === "normal" && inCoolant(c.cs, target) && !(target === c.cs.hero && (hasPerk(c.cs, "hydraulics") || hasPerk(c.cs, "terraforming")))) {
@@ -960,7 +978,7 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
       const from = u.pos
       u.pos = next
       c.ev.push({ t: "push", id: u.id, from, to: next })
-      c.ev.push({ t: "text", at: next, text: TXT.wormhole })
+      swallow(c)
       return
     }
     if (cell.t === "void" && !flying && u.side === "enemy" && speciesOf(c.cs, u)?.tier === "boss") {
@@ -1239,7 +1257,7 @@ function pulse(c: Ctx): void {
     cl.g = (pulsarDir(cl) + 2) % 12
     c.ev.push({ t: "text", at: { q: cl.q, r: cl.r }, text: { fr: "Le pulsar tourne", en: "The pulsar turns" } })
   }
-  for (const cl of stars) if (dist(cl, cs.hero.pos) === 1) addCharge(c, hasPerk(cs, "terraforming") ? 2 : 1)
+  for (const cl of stars) if (dist(cl, cs.hero.pos) === 1) addCharge(c, hasPerk(cs, "terraforming") ? 2 : 1, true)
   for (const u of cs.enemies) {
     const mech = speciesOf(cs, u)?.mech
     if (u.hp <= 0) continue
@@ -1292,7 +1310,7 @@ function fillGaugeOnce(c: Ctx): void {
 
 export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex | null, fromConsumable = false): GameEvent[] {
   const c = ctxOf(cs, run)
-  if (cs.phase !== "player") return []
+  if (cs.phase !== "player" || cs.wormhole) return []
   const cost = fromConsumable ? 0 : cardCost(cs, run, card)
   if (cost > cs.energy) return []
   const valid = validTargets(cs, card)
@@ -1357,6 +1375,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   if (hasPerk(cs, "tectonics") && isAreaCard(card)) {
     const k = units.filter((u) => cs.enemies.includes(u)).length
     zone = k > 0 ? k + 1 : 0
+    if (zone && card.tpl !== "ulti") ultiCount(c, "epicenter")
   }
   const pushDir = new Map<Unit, number>()
   const center = tgt && card.target.kind === "cell" && card.target.radius ? tgt : null
@@ -1387,7 +1406,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   let dealtTotal = 0
   c.breach = card.effects.some((e) => e.k === "breach")
   c.cardLoot = card.effects.reduce((n, e) => n + (e.k === "loot" ? e.n : 0), 0) || undefined
-  const selfBlast = card.target.kind === "cell" && !!card.target.radius && cells.some((h) => eq(h, hero.pos))
+  const selfBlast = card.target.kind === "cell" && !!card.target.radius && card.tpl !== "ulti" && cells.some((h) => eq(h, hero.pos))
   const temporals: Card[] = []
   for (const e of card.effects) {
     c.fxNote = undefined
@@ -1479,6 +1498,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       }
       case "activate":
         alliesAct(c)
+        break
+      case "ulti":
+        castUlti(c, e.a, e.n)
         break
       case "repair":
         for (const a of [...(cs.allies ?? [])]) heal(c, a, e.n)
@@ -2175,14 +2197,39 @@ export function useConsumable(cs: CombatState, run: RunState, uid: string, targe
   return ev
 }
 
+function wormExits(cs: CombatState): Hex[] {
+  return Object.values(cs.cells)
+    .filter((cl) => cl.t === "void" && !eq(cl, cs.hero.pos) && !unitAt(cs, cl))
+    .map((cl) => ({ q: cl.q, r: cl.r }))
+}
+
+function swallow(c: Ctx): void {
+  const cs = c.cs
+  const hero = cs.hero
+  if (cs.wormhole || hero.hp <= 0 || !hasPerk(cs, "terraforming") || cellAt(cs, hero.pos)?.t !== "void") return
+  if (cs.wormExit === key(hero.pos)) return
+  cs.wormExit = undefined
+  c.ev.push({ t: "vortex", id: hero.id, at: { ...hero.pos } })
+  if (!wormExits(cs).length) {
+    c.ev.push({ t: "vortex", id: hero.id, at: { ...hero.pos }, out: true })
+    c.ev.push({ t: "text", at: hero.pos, text: { fr: "Aucune sortie", en: "No exit" } })
+    cs.wormExit = key(hero.pos)
+    return
+  }
+  cs.wormhole = true
+  c.ev.push({ t: "text", at: hero.pos, text: TXT.wormholeIn })
+}
+
+export const inWormhole = (cs: CombatState): boolean => !!cs.wormhole
+
 export function freeMoveTargets(cs: CombatState): Hex[] {
+  if (cs.wormhole) {
+    const exits = wormExits(cs)
+    return exits.length ? exits : [{ ...cs.hero.pos }]
+  }
   if (cs.freeMoves <= 0 || cs.phase !== "player") return []
   const terra = hasPerk(cs, "terraforming")
-  const out = neighbors(cs.hero.pos).filter((h) => canStand(cs, h, terra) || !!swappableAlly(cs, h))
-  if (terra && cellAt(cs, cs.hero.pos)?.t === "void") {
-    for (const cl of Object.values(cs.cells)) if (cl.t === "void" && dist(cl, cs.hero.pos) > 1 && !unitAt(cs, cl)) out.push({ q: cl.q, r: cl.r })
-  }
-  return out
+  return neighbors(cs.hero.pos).filter((h) => canStand(cs, h, terra) || !!swappableAlly(cs, h))
 }
 
 function swappableAlly(cs: CombatState, h: Hex): Unit | undefined {
@@ -2195,6 +2242,16 @@ export function freeMove(cs: CombatState, run: RunState, to: Hex): GameEvent[] {
   if (!freeMoveTargets(cs).some((h) => eq(h, to))) return []
   const c = ctxOf(cs, run)
   const from = cs.hero.pos
+  if (cs.wormhole) {
+    cs.wormhole = false
+    cs.wormExit = key(to)
+    cs.hero.pos = { ...to }
+    c.ev.push({ t: "vortex", id: cs.hero.id, at: { ...to }, out: true })
+    c.ev.push({ t: "text", at: to, text: TXT.wormhole })
+    if (!eq(from, to)) triggerPassives(c, "riftUsed")
+    return done(c)
+  }
+  cs.wormExit = undefined
   const ally = swappableAlly(cs, to)
   cs.hero.pos = to
   cs.freeMoves -= 1
@@ -2202,14 +2259,7 @@ export function freeMove(cs: CombatState, run: RunState, to: Hex): GameEvent[] {
     ally.pos = from
     c.ev.push({ t: "move", id: ally.id, path: [to, from] })
   }
-  if (dist(from, to) > 1) {
-    c.ev.push({ t: "teleport", id: cs.hero.id, from, to })
-    c.ev.push({ t: "text", at: to, text: TXT.wormhole })
-    triggerPassives(c, "riftUsed")
-  } else {
-    c.ev.push({ t: "move", id: cs.hero.id, path: [from, to] })
-    if (cellAt(cs, to)?.t === "void") c.ev.push({ t: "text", at: to, text: TXT.wormhole })
-  }
+  c.ev.push({ t: "move", id: cs.hero.id, path: [from, to] })
   plasmaAt(c, cs.hero, to)
   enteredCoolant(c, cs.hero)
   enterRift(c, cs.hero)
@@ -2721,7 +2771,7 @@ function devour(c: Ctx, cells: Hex[]): void {
     const v = unitAt(cs, h)
     if (!v) continue
     if (v === cs.hero && hasPerk(cs, "terraforming")) {
-      c.ev.push({ t: "text", at: h, text: TXT.wormhole })
+      swallow(c)
     } else if (v === cs.hero) {
       damage(c, v, BALANCE.devourFall, { kind: "fall" })
       const spot = spiral(h, 4).filter((x) => canStand(cs, x)).sort((a, b) => dist(a, h) - dist(b, h))[0]
@@ -2935,6 +2985,7 @@ function afflict(c: Ctx, u: Unit, s: Affliction, n: number, chained = false): vo
       u.chill -= need
       u.stun = Math.max(u.stun, 1)
       c.ev.push({ t: "text", at: u.pos, text: { fr: "Gelé !", en: "Frozen!" } })
+      if (u.side === "enemy") ultiCount(c, "freeze")
       if (hasPerk(c.cs, "cryogenics") && u.side === "enemy") damage(c, u, 4, { kind: "normal", pierce: true, label: { fr: "Éclat de glace", en: "Ice shatter" } })
       clog(c, toneFor(c.cs, u, false), (l) => (l === "fr" ? `${unitName(c.cs, u, l)} est gelé et passera son tour.` : `${unitName(c.cs, u, l)} is frozen and will skip its turn.`))
     }
@@ -3096,10 +3147,203 @@ function centrifuge(c: Ctx): void {
   }
 }
 
-function addCharge(c: Ctx, n: number): void {
-  if (n > 0 && nearStar(c.cs, c.cs.hero.pos)) n *= hasPerk(c.cs, "terraforming") ? 4 : 2
+function addCharge(c: Ctx, n: number, fromStar = false): void {
+  if (n > 0 && !fromStar && nearStar(c.cs, c.cs.hero.pos)) n *= 2
   c.cs.charge = (c.cs.charge ?? 0) + n
   c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: `Charge ${c.cs.charge}`, en: `Charge ${c.cs.charge}` } })
+  if (n > 0) ultiCount(c, "charge", n)
+}
+
+function ultiCount(c: Ctx, counter: UltiCounter, n = 1, aspect?: string): void {
+  const cs = c.cs
+  if (cs.ultiGiven || cs.phase !== "player") return
+  for (const a of cs.perks ?? []) {
+    const d = ULTI[a]
+    if (!d || d.counter !== counter || (counter === "aspectPlayed" && aspect !== a)) continue
+    const prog = (cs.ulti ??= {})
+    prog[a] = counter === "terrainKinds" ? Math.min(d.goal, cs.ultiTerrains?.length ?? 0) : Math.min(d.goal, (prog[a] ?? 0) + n)
+    if (prog[a]! >= d.goal) {
+      giveUlti(c, a)
+      return
+    }
+  }
+}
+
+export function ultiProgress(cs: CombatState): { a: Aspect; n: number; goal: number }[] {
+  return (cs.perks ?? []).filter((a) => ULTI[a]).map((a) => ({ a, n: cs.ulti?.[a] ?? 0, goal: ULTI[a].goal }))
+}
+
+export function ultiCard(cs: CombatState, a: Aspect): Card {
+  const d = ULTI[a]
+  cs.uid += 1
+  return { uid: `u${cs.uid}`, tpl: "ulti", name: d.name, aspect: a, cost: ULTI_COST, rarity: "cosmic", kind: "attack", target: { ...d.target }, effects: JSON.parse(JSON.stringify(d.effects)), exhaust: true, icon: 0 }
+}
+
+function giveUlti(c: Ctx, a: Aspect): void {
+  const cs = c.cs
+  cs.ultiGiven = a
+  cs.hand.push(ultiCard(cs, a))
+  c.ev.push({ t: "draw", n: 1 })
+  c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `ULTI : ${ULTI[a].name.fr}`, en: `ULTI: ${ULTI[a].name.en}` } })
+  clog(c, "good", (l) => (l === "fr" ? `Ulti prêt : « ${ULTI[a].name.fr} » rejoint ta main. Un seul par combat !` : `Ulti ready: "${ULTI[a].name.en}" joins your hand. Only one per combat!`))
+}
+
+function castUlti(c: Ctx, a: Aspect, n: number): void {
+  const cs = c.cs
+  const hero = cs.hero
+  const foes = () => [...cs.enemies].filter((u) => u.hp > 0)
+  const hit = (u: Unit, amount: number, pierce = false) => damage(c, u, amount, { kind: "normal", unit: hero, indirect: true, pierce, label: ULTI[a].name })
+  const blastAll = () => c.ev.push({ t: "blast", cells: foes().map((u) => ({ ...u.pos })) })
+  switch (a) {
+    case "gravitics": {
+      const near = foes().filter((u) => dist(u.pos, hero.pos) <= 1)
+      c.ev.push({ t: "blast", cells: neighbors(hero.pos).filter((h) => cellAt(cs, h)) })
+      grouped(c, () => near.forEach((u) => hit(u, n)), near.length > 1)
+      break
+    }
+    case "plasma":
+      blastAll()
+      grouped(c, () => foes().forEach((u) => {
+        hit(u, n)
+        addStatus(c, u, "burn", 6)
+      }), true)
+      break
+    case "refraction":
+      for (const u of foes()) {
+        const spot = neighbors(u.pos).find((h) => cellAt(cs, h)?.t === "floor" && !unitAt(cs, h))
+        if (!spot) continue
+        const cl = cellAt(cs, spot)
+        cl.t = "crystal"
+        cl.hp = BALANCE.crystalHp
+        c.ev.push({ t: "terrain", at: { ...spot }, terrain: "crystal" })
+      }
+      for (const cl of Object.values(cs.cells)) {
+        if (cl.t !== "crystal") continue
+        const h = { q: cl.q, r: cl.r }
+        const around = neighbors(h).map((x) => unitAt(cs, x)).filter((u): u is Unit => !!u && cs.enemies.includes(u) && u.hp > 0)
+        cl.t = "floor"
+        delete cl.hp
+        c.ev.push({ t: "terrain", at: h, terrain: "floor" })
+        c.ev.push({ t: "blast", cells: neighbors(h).filter((x) => cellAt(cs, x)) })
+        grouped(c, () => around.forEach((u) => hit(u, n)), around.length > 1)
+      }
+      break
+    case "fission":
+      blastAll()
+      grouped(c, () => foes().forEach((u) => hit(u, n * u.fracture)), true)
+      break
+    case "chrono":
+      for (const u of foes()) {
+        u.stun = Math.max(u.stun, 1)
+        c.ev.push({ t: "status", id: u.id, status: "stun", n: 1 })
+      }
+      break
+    case "psionics":
+      for (const u of foes()) {
+        u.hijack = Math.max(u.hijack ?? 0, n)
+        c.ev.push({ t: "text", at: u.pos, text: TXT.hijacked })
+        reaim(c, u)
+      }
+      break
+    case "predation":
+      blastAll()
+      grouped(c, () => foes().forEach((u) => {
+        if (u.hp <= n && speciesOf(cs, u)?.tier !== "boss") {
+          c.ev.push({ t: "text", at: u.pos, text: TXT.executed })
+          kill(c, u, { kind: "normal", unit: hero })
+        } else hit(u, n)
+      }), true)
+      break
+    case "robotics":
+      for (const h of neighbors(hero.pos)) {
+        if ((cs.allies ?? []).filter((x) => x.hp > 0).length >= 2) break
+        if (canStand(cs, h) && !unitAt(cs, h)) spawnAlly(c, "turret", 3, { ...h })
+      }
+      for (let i = 0; i < n && foes().length; i++) alliesAct(c)
+      break
+    case "hydraulics":
+      blastAll()
+      grouped(c, () => foes().forEach((u) => hit(u, n)), true)
+      for (const u of foes().sort((x, y) => dist(y.pos, hero.pos) - dist(x.pos, hero.pos))) if (u.hp > 0) pushUnit(c, u, dirTo(hero.pos, u.pos), 3, { byHero: true })
+      break
+    case "biotech":
+      blastAll()
+      for (const u of foes()) c.ev.push({ t: "text", at: u.pos, text: { fr: "Éclosion", en: "Hatch" } })
+      grouped(c, () => foes().forEach((u) => hit(u, n)), true)
+      break
+    case "hemotech":
+      blastAll()
+      grouped(c, () => foes().forEach((u) => {
+        hit(u, n)
+        afflict(c, u, "bleed", 6)
+      }), true)
+      break
+    case "ionics": {
+      const k = n + 2 * (cs.charge ?? 0)
+      blastAll()
+      grouped(c, () => foes().forEach((u) => hit(u, k)), true)
+      break
+    }
+    case "nanites":
+      for (const u of foes()) afflict(c, u, "corrode", 5)
+      blastAll()
+      grouped(c, () => foes().forEach((u) => hit(u, n)), true)
+      break
+    case "frequency":
+      for (let i = 0; i < n && cs.phase === "player"; i++) {
+        blastAll()
+        grouped(c, () => foes().forEach((u) => hit(u, 10)), true)
+        if (cs.phase === "player") pulse(c)
+      }
+      break
+    case "terraforming": {
+      const boom = Object.values(cs.cells).filter((cl) => cl.t !== "floor" && neighbors(cl).concat([{ q: cl.q, r: cl.r }]).some((h) => {
+        const u = unitAt(cs, h)
+        return !!u && cs.enemies.includes(u) && u.hp > 0
+      }))
+      for (const cl of boom) {
+        const h = { q: cl.q, r: cl.r }
+        const cells = [h, ...neighbors(h)].filter((x) => cellAt(cs, x))
+        const around = cells.map((x) => unitAt(cs, x)).filter((u): u is Unit => !!u && cs.enemies.includes(u) && u.hp > 0)
+        cl.t = "floor"
+        delete cl.hp
+        delete cl.g
+        delete cl.pair
+        c.ev.push({ t: "terrain", at: h, terrain: "floor" })
+        c.ev.push({ t: "blast", cells })
+        grouped(c, () => around.forEach((u) => hit(u, n)), around.length > 1)
+      }
+      if (!boom.length) c.ev.push({ t: "text", at: hero.pos, text: { fr: "Aucun terrain au contact", en: "No terrain in contact" } })
+      break
+    }
+    case "quantum":
+      for (const u of foes()) {
+        const up = measure(c)
+        hit(u, up ? n * 2 : n)
+      }
+      break
+    case "ballistics":
+      blastAll()
+      grouped(c, () => foes().forEach((u) => hit(u, n + 2 * dist(u.pos, hero.pos))), true)
+      break
+    case "matrix":
+      blastAll()
+      grouped(c, () => foes().forEach((u) => {
+        hit(u, n)
+        addStatus(c, u, "burn", 3)
+        afflict(c, u, "chill", 2)
+      }), true)
+      for (const u of foes()) if (u.hp > 0) pushUnit(c, u, dirTo(hero.pos, u.pos), 1, { byHero: true })
+      break
+    case "cryogenics":
+      for (const u of foes()) {
+        u.stun = Math.max(u.stun, 1)
+        c.ev.push({ t: "text", at: u.pos, text: { fr: "Gelé !", en: "Frozen!" } })
+      }
+      blastAll()
+      grouped(c, () => foes().forEach((u) => hit(u, n)), true)
+      break
+  }
 }
 
 function hatch(c: Ctx, cl: Cell, bonus = 0): void {
@@ -3147,6 +3391,7 @@ function measure(c: Ctx, heads: Loc = { fr: "Haut !", en: "Up!" }, tails: Loc = 
     }
   }
   c.ev.push({ t: "text", at: cs.hero.pos, text: win ? heads : tails })
+  ultiCount(c, "measure")
   return win
 }
 
@@ -3157,6 +3402,7 @@ function addVector(c: Ctx, el: string): void {
   c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `Vecteurs ${vecs.size}/${hasPerk(cs, "matrix") ? 3 : 4}`, en: `Vectors ${vecs.size}/${hasPerk(cs, "matrix") ? 3 : 4}` } })
   if (vecs.size >= (hasPerk(cs, "matrix") ? 3 : 4)) {
     cs.vectors = []
+    ultiCount(c, "convergence")
     clog(c, "good", (l) => (l === "fr" ? `Convergence : ${BALANCE.convergence} dégâts à tous les ennemis, pioche 1.` : `Convergence: ${BALANCE.convergence} damage to every enemy, draw 1.`))
     c.ev.push({ t: "blast", cells: cs.enemies.map((u) => u.pos) })
     for (const u of [...cs.enemies]) damage(c, u, BALANCE.convergence, { kind: "normal", unit: cs.hero, indirect: true, label: { fr: "Convergence", en: "Convergence" } })
@@ -3290,7 +3536,7 @@ function tickStatuses(c: Ctx, u: Unit): void {
 }
 
 export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
-  if (cs.phase !== "player") return []
+  if (cs.phase !== "player" || cs.wormhole) return []
   const c = ctxOf(cs, run)
   const hero = cs.hero
   triggerPassives(c, "turnEnd", { qty: { energyLeft: cs.energy, movesLeft: cs.freeMoves, handLeft: cs.hand.length } })

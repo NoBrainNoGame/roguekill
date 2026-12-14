@@ -9,7 +9,7 @@ import { getLang, loc, t, type UiKey } from "../engine/i18n"
 import { Scene, press, triggerGlitch } from "../engine/pixi"
 import { G, W, exitQuickBattle, persist } from "../engine/services"
 import { computeMods, countBanes } from "../game/mods"
-import { advance, rewardPassiveTaken, takeRewardMutation,
+import { advance, goBack, rewardPassiveTaken, takeRewardMutation,
   applyPick,
   buyShopItem,
   enterDoor,
@@ -393,9 +393,19 @@ export class DoorsScene extends MapScene {
       }
       roll?.wrap(c, 500 + i * 450, () => doorView({ type: fakes.door(), veiled: false, seed: fakes.number(0, 99) }))
     })
-    const deckB = button(t("vessel"), 150, 40, () => showVessel())
-    deckB.position.set(W / 2 - 75, G.H - 56)
+    const backable = !!run.back
+    const deckB = button(t("vessel"), backable ? 130 : 150, 40, () => showVessel())
+    deckB.position.set(backable ? W / 2 + 6 : W / 2 - 75, G.H - 56)
     this.root.addChild(deckB)
+    if (backable) {
+      const backB = button(t("back"), 130, 40, () => {
+        if (!goBack(run)) return
+        persist()
+        this.go()
+      })
+      backB.position.set(W / 2 - 136, G.H - 56)
+      this.root.addChild(backB)
+    }
   }
 }
 

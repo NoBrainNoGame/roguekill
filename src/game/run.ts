@@ -146,6 +146,7 @@ export function generateDoors(run: RunState): Door[] {
 export function enterDoor(run: RunState, index: number): void {
   const d = run.doors[index]
   if (!d) return
+  delete run.back
   run.currentDoor = d
   const rng = new Rng(d.seed)
   switch (d.type) {
@@ -412,6 +413,26 @@ export function takeAllFree(run: RunState): number {
 }
 
 export function advance(run: RunState): void {
+  const backable = run.screen === "reward" || run.screen === "treasure" || run.screen === "shop" || (run.screen === "event" && !!run.event?.result)
+  const back: RunState["back"] = backable ? JSON.parse(JSON.stringify({ screen: run.screen, reward: run.reward, shop: run.shop, event: run.event, currentDoor: run.currentDoor, act: run.act, step: run.step })) : undefined
+  advanceInner(run)
+  if (back && run.screen === "doors") run.back = back
+  else delete run.back
+}
+
+export function goBack(run: RunState): boolean {
+  const b = run.back
+  if (!b || run.screen !== "doors") return false
+  delete run.back
+  delete run.reward
+  delete run.shop
+  delete run.event
+  delete run.currentDoor
+  Object.assign(run, b)
+  return true
+}
+
+function advanceInner(run: RunState): void {
   delete run.reward
   delete run.shop
   delete run.event

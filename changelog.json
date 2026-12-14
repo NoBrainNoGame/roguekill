@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.41.0",
+    "date": "2026-12-14",
+    "fr": [
+      "Nouveau : un ulti par lignée. Remplis l'objectif de ta lignée pendant un combat et sa carte cosmique (coût 3) rejoint ta main. Un seul par combat !",
+      "Exemples : Tectonique déclenche 5 Épicentres pour une faille de 19 cases à 20 dégâts ; Terraformation pose 5 terrains différents et fait exploser tous ceux qui touchent un ennemi.",
+      "La progression de l'ulti s'affiche en haut du journal de combat (touche-la pour voir les objectifs).",
+      "Terraformation : entrer dans un trou noir t'aspire. Le jeu attend que tu choisisses un trou noir de sortie, et ça ne coûte plus de déplacement.",
+      "Nouvelle animation en spirale pour les trous noirs : aspiration, sortie, et ennemis qui y tombent.",
+      "Correctif : Terraformation gagnait 8 Charges près d'une étoile au lieu de 2.",
+      "Bouton Retour sur l'écran des portes pour revenir à la dernière récompense, au cas où tu aurais oublié quelque chose.",
+      "Les Révélations s'appellent maintenant Technologies, et leur écran de fin de partie explique ce qu'elles débloquent et où les trouver."
+    ],
+    "en": [
+      "New: one ulti per lineage. Complete your lineage's goal during a fight and its cosmic card (cost 3) joins your hand. Only one per fight!",
+      "Examples: Tectonics triggers 5 Epicenters for a 19-cell rift dealing 20; Terraforming places 5 different terrains and blows up every one touching an enemy.",
+      "Ulti progress shows at the top of the combat log (tap it to see the goals).",
+      "Terraforming: entering a black hole sucks you in. The game waits until you pick an exit black hole, and it no longer costs a move.",
+      "New spiral animation for black holes: getting sucked in, coming out, and enemies falling in.",
+      "Fix: Terraforming gained 8 Charges near a star instead of 2.",
+      "Back button on the doors screen to return to the last reward, in case you forgot something.",
+      "Revelations are now called Technologies, and their end-of-run screen explains what they unlock and where to find them."
+    ]
+  },
+  {
     "version": "0.40.1",
     "date": "2026-12-14",
     "store": 4,

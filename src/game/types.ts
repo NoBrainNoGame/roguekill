@@ -144,6 +144,7 @@ export type Effect =
   | { k: "salvage"; n: number }
   | { k: "arsenal"; n: number }
   | { k: "hoard"; n: number }
+  | { k: "ulti"; a: Aspect; n: number }
 
 export type Rarity = "common" | "rare" | "epic" | "legendary" | "cosmic"
 export type CardKind = "attack" | "skill" | "move"
@@ -451,6 +452,8 @@ export interface CombatState {
   exhausted: Card[]
   energy: number
   freeMoves: number
+  wormhole?: boolean
+  wormExit?: string
   turn: number
   cardsThisTurn: number
   rng: number
@@ -480,6 +483,9 @@ export interface CombatState {
   absorb?: number
   depth?: number
   perks?: Aspect[]
+  ulti?: Partial<Record<Aspect, number>>
+  ultiTerrains?: string[]
+  ultiGiven?: Aspect
   storedMoves?: number
   turnPos?: Hex
   bossBurst?: number
@@ -648,6 +654,7 @@ export interface RunState {
   reward?: RewardState
   shop?: ShopItem[]
   event?: EventState
+  back?: Pick<RunState, "screen" | "reward" | "shop" | "event" | "currentDoor" | "act" | "step">
   arcade?: ArcadeState
   pick?: { purpose: PickPurpose; then: Screen; payload?: Card; shopIndex?: number }
   stats: RunStats

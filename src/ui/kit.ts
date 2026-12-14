@@ -361,7 +361,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const sf = summonFace(card, getLang(), o.mods)
   const mv = sf ? null : mainValue(card, o.mods)
   const room = footTop - top - areaH
-  const lines = sf ? sf.lines : cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
+  const lines = sf ? sf.lines : card.tpl === "ulti" && card.name ? [card.name[getLang()], ...(card.effects.some((e) => e.k === "dmg") ? [] : [getLang() === "fr" ? "Touche pour lire" : "Tap to read"])] : cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
   const tfr = targetFooter(card.target).range
   const kw0 = targetKeyword(card, getLang())
   const fr = getLang() === "fr"

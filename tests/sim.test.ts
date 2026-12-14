@@ -17,7 +17,7 @@ function checkInvariants(run: RunState) {
     if (u.side === "enemy") expect(u.hp).toBeGreaterThan(0)
     expect(u.hp).toBeLessThanOrEqual(u.maxHp)
   }
-  const real = (l: { temporal?: boolean }[]) => l.filter((x) => !x.temporal).length
+  const real = (l: { temporal?: boolean; tpl: string }[]) => l.filter((x) => !x.temporal && x.tpl !== "ulti").length
   expect(real(cs.hand) + real(cs.draw) + real(cs.discard) + real(cs.exhausted)).toBe(run.deck.length)
 }
 
@@ -177,5 +177,25 @@ describe("simulation", () => {
     expect(unitAt(cs, cs.hero.pos)?.id).toBe("hero")
     expect(cs.hand.length).toBe(5)
     expect(cs.enemies.length).toBeGreaterThan(0)
+  })
+
+  it("lets you go back to the last reward screen until a new door is entered", () => {
+    const run = runModule.newRun(42, newMeta())
+    chooseHero(run, run.heroChoices![0])
+    enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
+    run.combat!.enemies = []
+    winCombat(run)
+    expect(run.screen).toBe("reward")
+    const reward = JSON.stringify(run.reward)
+    advance(run)
+    expect(run.screen).toBe("doors")
+    expect(run.step).toBe(1)
+    expect(runModule.goBack(run)).toBe(true)
+    expect(run.screen).toBe("reward")
+    expect(run.step).toBe(0)
+    expect(JSON.stringify(run.reward)).toBe(reward)
+    advance(run)
+    enterDoor(run, 0)
+    expect(run.back).toBeUndefined()
   })
 })

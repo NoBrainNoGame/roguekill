@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
-import { cardCost, createCombat, endTurn, freeMove, playCard, pulsarRays, resetTurn } from "../src/game/combat"
+import { cardCost, createCombat, endTurn, freeMove, freeMoveTargets, playCard, pulsarRays, resetTurn } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
@@ -1071,8 +1071,15 @@ describe("terraforming", () => {
     freeMove(cs, run, { q: 0, r: 0 })
     expect(cs.hero.pos).toEqual({ q: 0, r: 0 })
     expect(cs.hero.hp).toBe(40)
+    expect(cs.wormhole).toBe(true)
+    expect(endTurn(cs, run)).toEqual([])
+    expect(playCard(cs, run, card([{ k: "block", n: 3 }], { kind: "self" }), null)).toEqual([])
+    expect(freeMoveTargets(cs)).toEqual([{ q: 5, r: 1 }])
     freeMove(cs, run, { q: 5, r: 1 })
     expect(cs.hero.pos).toEqual({ q: 5, r: 1 })
+    expect(cs.wormhole).toBe(false)
+    expect(cs.freeMoves).toBe(1)
+    expect(freeMoveTargets(cs).some((h) => h.q === 0 && h.r === 0)).toBe(false)
   })
 
   it("perk: a pulsar beam through you is fired back in all directions", () => {
@@ -1103,6 +1110,76 @@ describe("terraforming", () => {
         expect(cs.hero.hp).toBe(36)
         expect(cs.enemies[0].hp).toBe(20)
       }
+    }
+  })
+})
+
+describe("ultis", () => {
+  it("tectonics: 5 Epicenters put a cost-3 cosmic ulti in hand, only once per combat", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.perks = ["tectonics"]
+    cs.enemies[0].hp = 999
+    cs.enemies[0].maxHp = 999
+    for (let i = 0; i < 6; i++) playCard(cs, run, card([{ k: "dmg", n: 1 }], { kind: "nova" }), null)
+    const ultis = cs.hand.filter((h) => h.tpl === "ulti")
+    expect(ultis.length).toBe(1)
+    expect(ultis[0]).toMatchObject({ rarity: "cosmic", aspect: "tectonics", target: { kind: "cell", radius: 2 } })
+    expect(cardCost(cs, run, ultis[0])).toBe(3)
+    cs.energy = 3
+    const hp = cs.enemies[0].hp
+    playCard(cs, run, ultis[0], cs.enemies[0].pos)
+    expect(cs.enemies[0].hp).toBeLessThanOrEqual(hp - 20)
+    expect(cs.hand.some((h) => h.tpl === "ulti")).toBe(false)
+    for (let i = 0; i < 6; i++) playCard(cs, run, card([{ k: "dmg", n: 1 }], { kind: "nova" }), null)
+    expect(cs.hand.some((h) => h.tpl === "ulti")).toBe(false)
+  })
+
+  it("terraforming: 5 different terrains, then every terrain touching an enemy explodes", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.perks = ["terraforming"]
+    const e = cs.enemies[0]
+    e.pos = { q: 4, r: 1 }
+    e.hp = 100
+    e.maxHp = 100
+    const spots = [{ q: 3, r: 1 }, { q: 5, r: 1 }, { q: 4, r: 0 }, { q: 4, r: 2 }, { q: 5, r: 0 }]
+    const fx: Card["effects"][] = [[{ k: "blackhole" }], [{ k: "sanctify" }], [{ k: "kindle", n: 0 }], [{ k: "pulsar" }], [{ k: "spore" }]]
+    fx.forEach((f, i) => playCard(cs, run, card(f, { kind: "cell", range: 9, needsEmpty: true }), spots[i]))
+    const ulti = cs.hand.find((h) => h.tpl === "ulti")
+    expect(cs.ultiTerrains?.length).toBe(5)
+    expect(ulti?.aspect).toBe("terraforming")
+    cs.energy = 3
+    const before = e.hp
+    playCard(cs, run, ulti!, null)
+    expect(before - Math.max(0, e.hp)).toBeGreaterThanOrEqual(40)
+    expect(spots.filter((h) => cs.cells[key(h)].t !== "floor").length).toBe(0)
+  })
+})
+
+describe("every ulti", () => {
+  it("can be cast and hurts or controls enemies", async () => {
+    const { ALL_ASPECTS } = await import("../src/game/types")
+    const { ultiCard } = await import("../src/game/combat")
+    const { validTargets } = await import("../src/game/combat")
+    for (const a of ALL_ASPECTS) {
+      const run = setup()
+      const cs = run.combat!
+      cs.perks = [a]
+      cs.enemies = [enemy("e1", 1, 1), enemy("e2", 4, 1)]
+      cs.cells[key({ q: 2, r: 1 })].t = "crystal"
+      cs.cells[key({ q: 2, r: 1 })].hp = 6
+      cs.enemies[1].fracture = 2
+      const u = ultiCard(cs, a)
+      cs.hand.push(u)
+      cs.energy = 3
+      const v = validTargets(cs, u)
+      expect(v.length, a).toBeGreaterThan(0)
+      const tgt = u.target.kind === "self" ? null : v.find((h) => h.q === 1 && h.r === 1) ?? v[0]
+      const ev = playCard(cs, run, u, tgt)
+      expect(ev.length, a).toBeGreaterThan(0)
+      const changed = cs.enemies.length < 2 || cs.enemies.some((e) => e.hp < 20 || e.stun > 0 || (e.hijack ?? 0) > 0)
+      expect(changed, a).toBe(true)
     }
   })
 })

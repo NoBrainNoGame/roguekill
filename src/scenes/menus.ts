@@ -1789,7 +1789,7 @@ export class RevealScene extends Scene {
       for (const id of items) {
         const card = new Container()
         const pool = (isTrophy(id) ? TROPHIES : REVEALS).map((x) => x.id)
-        const label = (i: string) => `${t("revealNew")} ${itemLabel(i, lang)}`
+        const label = (i: string) => `${t("revealNew")}\n${itemLabel(i, lang)}`
         const head = txt(label(id), { size: 19, color: palette.accent, wrap: W - 48 })
         head.position.set(10, 8)
         card.addChild(head)

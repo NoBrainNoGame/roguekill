@@ -1,4 +1,5 @@
 import { cardAspects } from "./types"
+import { ULTI } from "./ulti"
 import { ASPECT_LABEL } from "../gen/lexicon"
 import { ARCHETYPE, archetypeKey, tagLabel } from "./tags"
 import { AUTO, autoName, autoStat } from "./automata"
@@ -78,6 +79,7 @@ export function mainValue(card: Card, mods?: Mods): string | null {
 const hasBreach = (card: Card) => card.effects.some((e) => e.k === "breach")
 
 export function cardArchetype(card: Card, lang: Lang): string {
+  if (card.tpl === "ulti") return "Ulti"
   if (hasBreach(card) && card.effects[0]?.k === "dmg" && archetypeKey(card) === "attack") return tr(FX.breach, lang)
   return ARCHETYPE[archetypeKey(card)][lang]
 }
@@ -259,6 +261,8 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
     case "overload":
       if ((e.x ?? 2) !== 2) return tr(e.k === "meltdown" ? L("{m} sa Brûlure", "{m} its Burn") : L("{m} tes Charges", "{m} your Charges"), lang, { m: multWord(e.x ?? 2, lang) })
       return tr(FX[e.k], lang, {})
+    case "ulti":
+      return tr(ULTI[e.a].fx, lang, { n: e.n })
     default:
       return tr(FX[e.k], lang, "n" in e ? { n: e.n } : {})
   }
@@ -411,11 +415,11 @@ export const KEYWORDS: Record<string, Loc> = {
   chain: L("Chaîne +X : ajoute X Puissance à cette carte par carte déjà jouée ce tour. Uniquement sur les cartes qui infligent des dégâts ou donnent de l'Armure.", "Chain +X: adds X Power to this card per card already played this turn. Only on cards that deal damage or grant Block."),
   exhaust: L("Épuisable : retirée du combat après usage.", "Exhaust: removed from the combat after use."),
   lifesteal: L("Vol de vie : soigne la moitié des dégâts infligés.", "Lifesteal: heals half the damage dealt."),
-  corrupt: L("Corruption : tous les 10 points, une mutation néfaste.", "Corruption: every 10 points, a harmful mutation."),
+  corrupt: L("Corruption X : ajoute X points de Corruption à ta run. Tous les 10 points, ton vaisseau subit une mutation néfaste.", "Corruption X: adds X Corruption points to your run. Every 10 points, your ship suffers a harmful mutation."),
   decrypt: L("Décrypte : un ennemi Brouillé montre ses intentions jusqu'à la fin du combat. Sans effet sur un ennemi non Brouillé.", "Decrypt: a Jammed enemy shows its intents until the end of combat. No effect on non-Jammed enemies."),
   crystal: L("Cristal : obstacle de 6 PV qui bloque tirs et passages. Les attaques l'abîment, une collision le brise net. En éclatant, il libère une puissance égale à ses PV avant le choc : un cristal de dégâts blesse chaque ennemi adjacent, un cristal de soin te soigne de la moitié, un cristal d'armure te donne autant d'Armure.", "Crystal: a 6 HP obstacle that blocks shots and movement. Attacks damage it, a collision shatters it outright. When it bursts it releases power equal to its HP before the hit: a damage crystal hurts each adjacent enemy, a healing crystal heals you for half, an armor crystal gives you that much Block."),
   shatter: L("Brise tous les Cristaux du plateau : chacun projette ses éclats (4 + le bonus) sur les ennemis adjacents. Un ennemi entouré de plusieurs cristaux est touché plusieurs fois.", "Shatters every Crystal on the board: each sprays its shards (4 + the bonus) on adjacent enemies. An enemy next to several crystals is hit several times."),
-  voidify: L("Trou noir : toute unité sans antigravité qui y tombe meurt.", "Black hole: any unit without antigravity that falls in dies."),
+  voidify: L("Trou noir : crée un trou noir sur une case vide. Un ennemi poussé dedans meurt (un boss se rattrape au bord, l'antigravité protège) ; toi, tu perds 10 PV et restes au bord.", "Black hole: creates a black hole on an empty cell. An enemy pushed in dies (a boss clings to the edge, antigravity protects); you lose 10 HP and stay on the edge."),
   plasma: L("Nappe de plasma : toute unité qui la traverse, s'y arrête, y est poussée ou y finit son tour subit 2 dégâts et Brûlure 2.", "Plasma pool: any unit that crosses it, stops on it, is pushed onto it or ends its turn there takes 2 damage and Burn 2."),
   blockdmg: L("Inflige des dégâts égaux à ton Armure actuelle.", "Deals damage equal to your current Block."),
   swap: L("Échange : tu prends la place de la cible et inversement.", "Swap: you and the target exchange places."),
@@ -659,7 +663,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   nanites: L("Atout Oxyde : chaque point d'Armure que tu retires à un ennemi (coups, Corrosion, Dissolution) te revient en Armure, et tes coups infligent +2 aux ennemis Corrodés.", "Oxide perk: every point of Block you strip from an enemy (hits, Corrode, Dissolve) comes back to you as Block, and your hits deal +2 to Corroded enemies."),
   stealth: L("Atout Frappe furtive : tant que tu es Camouflé, tes attaques infligent +2.", "Silent strike perk: while you are Cloaked, your attacks deal +2."),
   frequency: L("Atout Amplificateur : ta jauge de timing a une case de plus, et chaque fois qu'elle se remplit tu gagnes +1 Énergie et pioches 1 carte.", "Amplifier perk: your timing gauge has one more cell, and every time it fills you gain +1 Energy and draw 1 card."),
-  terraforming: L("Atout Terraformeur : les terrains ne te blessent plus et jouent pour toi. Plasma : tu l'éteins en y entrant et il jaillit autour de toi. Pulsar : son rayon te traverse et repart dans les 6 directions. Étoile : bonus doublés. Sanctuaire : pioche 2 de plus. Trou noir : tu y entres, deviens trou de ver et peux sauter vers n'importe quel autre trou noir. Planète : collisions doublées. Caloporteur : ne te gêne pas, +2 aux ennemis dedans. Bombes : sans effet sur toi.", "Terraformer perk: terrain no longer hurts you and works for you. Plasma: you snuff it out on entry and it bursts around you. Pulsar: its beam passes through you and fires back in all 6 directions. Star: bonuses doubled. Sanctum: draw 2 extra. Black hole: you enter it, become a wormhole and can jump to any other black hole. Planet: collisions doubled. Coolant: never hinders you, +2 to enemies in it. Bombs: no effect on you."),
+  terraforming: L("Atout Terraformeur : les terrains ne te blessent plus et jouent pour toi. Plasma : tu l'éteins en y entrant et il jaillit autour de toi. Pulsar : son rayon te traverse et repart dans les 6 directions. Étoile : 2 Charges par Timeout au lieu de 1, et le plasma qui la touche brûle deux fois plus les ennemis. Sanctuaire : pioche 2 de plus. Trou noir : tu y entres, deviens trou de ver et peux sauter vers n'importe quel autre trou noir. Planète : collisions doublées. Caloporteur : ne te gêne pas, +2 aux ennemis dedans. Bombes : sans effet sur toi.", "Terraformer perk: terrain no longer hurts you and works for you. Plasma: you snuff it out on entry and it bursts around you. Pulsar: its beam passes through you and fires back in all 6 directions. Star: 2 Charges per Timeout instead of 1, and plasma touching it burns enemies twice as hard. Sanctum: draw 2 extra. Black hole: you enter it, become a wormhole and can jump to any other black hole. Planet: collisions doubled. Coolant: never hinders you, +2 to enemies in it. Bombs: no effect on you."),
   quantum: L("Atout Intrication : une fois par tour, une mesure quantique perdue est remesurée. Événements : +20 % de chances d'issue favorable.", "Entanglement perk: once per turn, a lost quantum measurement is measured again. Events: +20% chance of a favorable outcome."),
   ballistics: L("Atout Télémètre : tes coups au-delà de 3 cases infligent +1 par case supplémentaire.", "Rangefinder perk: your hits beyond 3 cells deal +1 per extra cell."),
   matrix: L("Atout Compression : la Convergence ne demande que 3 vecteurs différents.", "Compression perk: Convergence needs only 3 different vectors."),
@@ -982,7 +986,7 @@ export const TERRAIN: Record<Terrain, { name: Loc; desc: Loc }> = {
   void: { name: L("Trou noir", "Black hole"), desc: L("Une unité sans antigravité qui y est poussée meurt. Toi, tu perds 10 PV et restes au bord.", "A unit without antigravity pushed in dies. You lose 10 HP and stay on the edge.") },
   rock: { name: L("Planète", "Planet"), desc: L("Bloque les passages et les tirs. Collision : 2 dégâts.", "Blocks movement and shots. Collision: 2 damage.") },
   crystal: { name: L("Cristal", "Crystal"), desc: L("Bloque les passages et les tirs. Tes attaques peuvent le viser, une collision le brise net. En éclatant, libère ses PV : dégâts aux ennemis adjacents, soin ou Armure selon le cristal.", "Blocks movement and shots. Your attacks can target it, a collision shatters it outright. When it bursts, releases its HP: damage to adjacent enemies, healing or Block depending on the crystal.") },
-  rift: { name: L("Trou de ver", "Wormhole"), desc: L("Y entrer téléporte vers le trou de ver jumeau : même animation au centre, reliés par des pointillés.", "Entering it teleports to the twin wormhole: same animation in the center, linked by a dotted line.") },
+  rift: { name: L("Trou de ver", "Wormhole"), desc: L("Toute unité qui y entre (en marchant, poussée ou attirée) ressort par son jumeau, relié par des pointillés.", "Any unit that enters it (walking, pushed or pulled) comes out of its twin, linked by a dotted line.") },
   plasma: { name: L("Nappe de plasma", "Plasma pool"), desc: L("La traverser, s'y arrêter, y être poussé ou y finir son tour : 2 dégâts et Brûlure 2.", "Crossing it, stopping on it, being pushed onto it or ending a turn there: 2 damage and Burn 2.") },
   coolant: { name: L("Caloporteur", "Coolant"), desc: L("Fluide de refroidissement répandu sur le pont. Une unité dedans subit +1 dégât par coup et dérive d'une case de plus quand on la pousse.", "Cooling fluid spilled on the deck. A unit in it takes +1 damage per hit and drifts one extra cell when pushed.") },
   spore: { name: L("Spore", "Spore"), desc: L("Mûrit à la fin de chacun de tes tours ; au 3e cran, éclot : 4 dégâts autour et te soigne si tu es à côté.", "Matures at the end of each of your turns; at step 3 it hatches: 4 damage around and heals you if adjacent.") },
@@ -1037,10 +1041,10 @@ const TRIG_HELP: Record<string, () => Loc> = {
   contagion: () => L("Contagion : à la fin de chaque tour, un ennemi en feu transmet la moitié de sa Brûlure aux ennemis adjacents.", "Contagion: at the end of every turn, a burning enemy passes half its Burn to adjacent enemies."),
   disintegrate: () => L("Désintégration : un ennemi qui meurt fracturé explose et inflige sa Fracture aux ennemis adjacents.", "Disintegration: an enemy that dies fractured explodes, dealing its Fracture to adjacent enemies."),
   crystalBreak: () => KEYWORDS.crystal,
-  riftUsed: () => TERRAIN.rift.desc,
+  riftUsed: () => L("Chaque fois que toi ou un ennemi entrez dans un trou de ver et ressortez par son jumeau.", "Each time you or an enemy enter a wormhole and come out of its twin."),
   temporalPlayed: () => KEYWORDS.temporal,
-  hijacked: () => KEYWORDS.hijack,
-  illusion: () => TRAIT.mirage.desc,
+  hijacked: () => L("Chaque fois que tu prends le contrôle de la visée d'un ennemi (Piratage).", "Each time you take over an enemy's aim (Hijack)."),
+  illusion: () => L("Chaque fois qu'un de tes coups dissipe la copie illusoire d'un ennemi Mirage.", "Each time one of your hits dispels the illusory copy of a Mirage enemy."),
   exhaust: () => KEYWORDS.exhaust,
   displaced: () => L("Déplacement forcé : un ennemi est poussé, tiré ou échangé de place par tes cartes.", "Forced move: an enemy is pushed, pulled or swapped by your cards."),
   terrainMade: () => L("Terrain : chaque case que tes cartes transforment (plasma, caloporteur, cristal, trou noir, spore…).", "Terrain: every cell your cards transform (plasma, coolant, crystal, black hole, spore…)."),
