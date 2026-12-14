@@ -912,7 +912,7 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
   }
   if (u.hp > 0) {
     const d = dist(from, u.pos)
-    clog(c, "info", (l) => (l === "fr" ? `${unitName(c.cs, u, l)} est ${opts.pull ? "attiré" : "repoussé"} de ${d} case${d > 1 ? "s" : ""}${cellAt(c.cs, u.pos)?.t === "water" ? " (glisse sur l'eau)" : ""}.` : `${unitName(c.cs, u, l)} is ${opts.pull ? "pulled" : "pushed"} ${d} cell${d > 1 ? "s" : ""}${cellAt(c.cs, u.pos)?.t === "water" ? " (slides on water)" : ""}.`))
+    clog(c, "info", (l) => (l === "fr" ? `${unitName(c.cs, u, l)} est ${opts.pull ? "attiré" : "repoussé"} de ${d} case${d > 1 ? "s" : ""}${cellAt(c.cs, u.pos)?.t === "water" ? " (dérive dans le caloporteur)" : ""}.` : `${unitName(c.cs, u, l)} is ${opts.pull ? "pulled" : "pushed"} ${d} cell${d > 1 ? "s" : ""}${cellAt(c.cs, u.pos)?.t === "water" ? " (drifts in coolant)" : ""}.`))
   }
   if (u.side === "enemy" && c.cs.phase === "player") chainHook(c, "displaced")
   if (u.hp > 0 && (u.bleed ?? 0) > 0) {
@@ -978,7 +978,7 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
     u.pos = next
     c.ev.push({ t: "push", id: u.id, from, to: next })
     if (cell.t === "trap") springTrap(c, u)
-    if (cell.t === "water" && !flying && !glided) {
+    if (cell.t === "water" && !glided) {
       glided = true
       n += 1
     }
@@ -1528,7 +1528,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "drown":
         for (const u of alive) {
-          c.fxNote = onWater(cs, u) ? { fr: "×2 Noyade (cible dans l'eau)", en: "×2 Drown (target in water)" } : { fr: "Noyade : cible hors de l'eau, pas de bonus", en: "Drown: target not in water, no bonus" }
+          c.fxNote = onWater(cs, u) ? { fr: "×2 Immersion (cible dans le caloporteur)", en: "×2 Immerse (target in coolant)" } : { fr: "Immersion : cible hors du caloporteur, pas de bonus", en: "Immerse: target not in coolant, no bonus" }
           dealtTotal += damage(c, u, hitN(e.n) * (onWater(cs, u) ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         }
         break
@@ -2779,7 +2779,7 @@ export function reactorPhase(cs: CombatState): number {
 }
 
 function onWater(cs: CombatState, u: Unit): boolean {
-  return cellAt(cs, u.pos)?.t === "water" && !hasTrait(cs, u, "flying")
+  return cellAt(cs, u.pos)?.t === "water"
 }
 
 function stripBlock(c: Ctx, u: Unit): number {
@@ -3152,7 +3152,7 @@ function explodeBomb(c: Ctx, cl: Cell): void {
 }
 
 function plasmaAt(c: Ctx, u: Unit, h: Hex): void {
-  if (u.hp <= 0 || cellAt(c.cs, h)?.t !== "plasma" || hasTrait(c.cs, u, "flying")) return
+  if (u.hp <= 0 || cellAt(c.cs, h)?.t !== "plasma") return
   if (u === c.cs.hero && hasPerk(c.cs, "plasma")) return
   if (u.side === "enemy") chainHook(c, "pyre")
   const k = nearStar(c.cs, h) ? 2 : 1

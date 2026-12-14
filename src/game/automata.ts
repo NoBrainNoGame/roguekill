@@ -132,14 +132,14 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     up: L("touche aussi à 2 cases", "also reaches 2 cells"),
   },
   spring: {
-    name: L("Source", "Spring"),
-    stat: L("vague {n}", "wave {n}"),
-    desc: L("Source : à chaque timeout du timing, inonde le sol autour d'elle et inflige {n} aux ennemis au contact.", "Spring: on each timing timeout, floods the floor around it and deals {n} to adjacent enemies."),
+    name: L("Fuite", "Leak"),
+    stat: L("jet {n}", "jet {n}"),
+    desc: L("Fuite : à chaque timeout du timing, répand du caloporteur autour d'elle et inflige {n} aux ennemis au contact.", "Leak: on each timing timeout, spills coolant around it and deals {n} to adjacent enemies."),
     hp: () => 6,
     base: 3,
     per: 2.2,
     glyph: "drop",
-    up: L("inonde à 2 cases", "floods 2 cells around"),
+    up: L("répand à 2 cases", "spills 2 cells around"),
   },
   coil: {
     name: L("Bobine", "Coil"),

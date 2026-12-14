@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.39.0",
+    "date": "2026-12-14",
+    "fr": [
+      "L'eau devient du caloporteur, un fluide de refroidissement répandu sur le pont : mêmes effets.",
+      "La Noyade devient l'Immersion, l'Inondation devient la Fuite de caloporteur.",
+      "Une unité dans le caloporteur dérive d'une case de plus quand on la pousse.",
+      "L'antigravité ne protège plus que des trous noirs : le plasma et le caloporteur affectent aussi les unités qui lévitent.",
+      "Un nouvel effet visuel montre les unités plongées dans le caloporteur."
+    ],
+    "en": [
+      "Water becomes coolant, a cooling fluid spilled on the deck: same effects.",
+      "Drown becomes Immerse, Flood becomes Coolant spill.",
+      "A unit in coolant drifts one extra cell when pushed.",
+      "Antigravity now only protects from black holes: plasma and coolant also affect hovering units.",
+      "A new visual effect shows units standing in coolant."
+    ]
+  },
+  {
     "version": "0.38.1",
     "date": "2026-12-14",
     "fr": [

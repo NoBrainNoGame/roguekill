@@ -166,11 +166,29 @@ void main(){
     col = mix(col, vec3(0.85, 0.95, 1.0), crack * shock);
     col += vec3(0.2, 0.4, 0.8) * fl * 0.15 * shock * a;
   }
+  float soak = uD.y;
+  if (soak > 0.0) {
+    float line = 0.52 + 0.04 * sin(art.x * 0.5 + t * 2.5);
+    float sub = smoothstep(line - 0.03, line + 0.03, ly);
+    vec3 cool = vec3(0.15, 0.85, 0.8) * (0.4 + 0.7 * L);
+    float ripple = 0.5 + 0.5 * sin(art.x * 0.8 - art.y * 0.3 + t * 4.0);
+    col = mix(col, cool, sub * (0.45 + 0.15 * ripple) * soak);
+    float crest = step(abs(ly - line), 0.025) * a;
+    col = mix(col, vec3(0.75, 1.0, 0.95), crest * (0.5 + 0.5 * ripple) * soak);
+    float sheen = step(0.985, hash(art + floor(t * 5.0))) * a * sub;
+    col = mix(col, vec3(0.9, 1.0, 1.0), sheen * soak);
+    float hb = hash(vec2(art.x, 5.0));
+    float by = fract(t * (0.25 + 0.3 * hb) + hb);
+    float bubbleY = mix(vSize.y * 0.98, vSize.y * line, by);
+    float bubble = step(abs(vPx.y - bubbleY), S * 0.6) * step(0.8, hb) * (1.0 - a) * step(line, ly) * soak;
+    glowCol += vec3(0.5, 1.0, 0.95) * bubble;
+    glowA = max(glowA, bubble * 0.8);
+  }
   float outA = max(a, glowA);
   finalColor = vec4(col * a + glowCol * (1.0 - a), outA);
 }`
 
-export type StatusWeights = { shock: number; burn: number; chill: number; bleed: number; corrode: number; fracture: number; stun: number; snare: number; lockon: number; hijack: number }
+export type StatusWeights = { soak: number; shock: number; burn: number; chill: number; bleed: number; corrode: number; fracture: number; stun: number; snare: number; lockon: number; hijack: number }
 
 export function statusFilter(scale: number): Filter | null {
   try {
@@ -209,4 +227,5 @@ export function setStatus(f: Filter, w: StatusWeights, scale: number, now: numbe
   c[1] = scale
   c[2] = (now / 1000) % 1000
   ;(u.uD as Float32Array)[0] = w.shock
+  ;(u.uD as Float32Array)[1] = w.soak
 }

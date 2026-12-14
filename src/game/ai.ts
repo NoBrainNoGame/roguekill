@@ -263,7 +263,7 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
     if (canAttackNow && path.length === 1) score += 4
     if (primary === "summoner" || primary === "hexer" || primary === "mortar" || primary === "siege") score -= d <= 1 ? 25 : 0
     const cell = cellAt(cs, c)
-    if (cell?.t === "plasma" && !flying) score -= 10
+    if (cell?.t === "plasma") score -= 10
     if (!flying && !hasTrait(cs, u, "heavy")) {
       for (const n of neighbors(c)) if (cellAt(cs, n)?.t === "void") score -= 1.5
     }

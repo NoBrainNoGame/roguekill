@@ -164,8 +164,8 @@ export type WaveCtx = "water" | "trade" | "oracle" | "rift" | "graft" | "corrupt
 
 const WAVE_WORDS: Record<WaveCtx, Record<"fr" | "en", string[]>> = {
   water: {
-    fr: ["Glou glou...", "Tout est flou", "Ça tangue", "Blub", "De l'eau dans les oreilles", "Ça ondule...", "Plouf", "Respire...", "Mal de mer", "Tout flotte"],
-    en: ["Glug glug...", "All blurry", "It sways", "Blub", "Water in my ears", "Rippling...", "Splash", "Breathe...", "Seasick", "Everything floats"],
+    fr: ["Glou glou...", "Tout est flou", "Ça tangue", "Blub", "Du caloporteur dans les capteurs", "Ça ondule...", "Pschhh", "Respire...", "Mal de l'espace", "Tout flotte"],
+    en: ["Glug glug...", "All blurry", "It sways", "Blub", "Coolant in my sensors", "Rippling...", "Pssshh", "Breathe...", "Space-sick", "Everything floats"],
   },
   trade: {
     fr: ["Marché conclu ?", "J'ai vendu quoi ?", "Il sourit trop", "Les pièces fondent", "Ça tourne...", "Signé où ?", "Mon âme... ?"],
