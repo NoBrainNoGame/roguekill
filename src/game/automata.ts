@@ -131,7 +131,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     glyph: "leaf",
     up: L("touche aussi à 2 cases", "also reaches 2 cells"),
   },
-  spring: {
+  leak: {
     name: L("Fuite", "Leak"),
     stat: L("jet {n}", "jet {n}"),
     desc: L("Fuite : à chaque timeout du timing, répand du caloporteur autour d'elle et inflige {n} aux ennemis au contact.", "Leak: on each timing timeout, spills coolant around it and deals {n} to adjacent enemies."),

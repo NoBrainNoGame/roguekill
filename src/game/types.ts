@@ -6,9 +6,9 @@ export interface Loc {
   en: string
 }
 
-export const ALL_ASPECTS = ["gravitics", "plasma", "refraction", "fission", "chrono", "psionics", "predation", "robotics", "hydraulics", "biotech", "hemotech", "ionics", "nanites", "stealth", "frequency", "reactor", "quantum", "ballistics", "matrix", "tectonics", "cryogenics"] as const
+export const ALL_ASPECTS = ["gravitics", "plasma", "refraction", "fission", "chrono", "psionics", "predation", "robotics", "hydraulics", "biotech", "hemotech", "ionics", "nanites", "stealth", "frequency", "terraforming", "quantum", "ballistics", "matrix", "tectonics", "cryogenics"] as const
 
-export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy", "clone", "salamander", "golem", "bramble", "spring", "coil", "shade", "singularity", "totem", "seismic"] as const
+export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy", "clone", "salamander", "golem", "bramble", "leak", "coil", "shade", "singularity", "totem", "seismic"] as const
 export type AutoKind = (typeof AUTO_KINDS)[number]
 export type Aspect = (typeof ALL_ASPECTS)[number]
 
@@ -82,8 +82,8 @@ export type Effect =
   | { k: "irradiate"; n: number }
   | { k: "overclock"; n: number }
   | { k: "meltdown"; x?: number }
-  | { k: "flood" }
-  | { k: "drown"; n: number }
+  | { k: "spill" }
+  | { k: "immerse"; n: number }
   | { k: "siphon"; n: number }
   | { k: "spore" }
   | { k: "catalyze"; n: number }
@@ -105,12 +105,14 @@ export type Effect =
   | { k: "crescendo" }
   | { k: "warp" }
   | { k: "silence" }
-  | { k: "salvo"; n: number }
-  | { k: "pulsewave"; n: number }
+  | { k: "geostrike"; n: number }
+  | { k: "planet"; n: number }
   | { k: "chill"; n: number }
   | { k: "cryolance"; n: number }
-  | { k: "blackout" }
-  | { k: "coldshield"; n: number }
+  | { k: "blackhole" }
+  | { k: "pulsar" }
+  | { k: "sanctify" }
+  | { k: "kindle"; n: number }
   | { k: "bifurcate" }
   | { k: "superpose"; up: SuperposeFx; down: SuperposeFx }
   | { k: "fluctuate" }
@@ -118,7 +120,7 @@ export type Effect =
   | { k: "snipe"; n: number }
   | { k: "recoil"; n: number }
   | { k: "vectorfire"; n: number }
-  | { k: "vectorwater"; n: number }
+  | { k: "vectorcoolant"; n: number }
   | { k: "vectorearth"; n: number }
   | { k: "vectorair"; n: number }
   | { k: "bribe" }
@@ -398,7 +400,7 @@ export interface Unit {
   ghost?: Hex
 }
 
-export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "plasma" | "sanctum" | "water" | "spore" | "trap" | "bomb" | "star" | "pulsar"
+export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "plasma" | "sanctum" | "coolant" | "spore" | "trap" | "bomb" | "star" | "pulsar"
 
 export interface Cell {
   q: number
@@ -464,7 +466,6 @@ export interface CombatState {
   charge?: number
   tempo?: number
   lastCost?: number
-  reactorOff?: number
   cloak?: number
   lastSeen?: Hex
   bloodGuard?: number

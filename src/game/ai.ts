@@ -338,7 +338,7 @@ function lighthouseBeam(cs: CombatState, from: Hex, d0: number): Hex[] {
     if (!cl || SOLID.has(cl.t)) break
     out.push(n)
     h = n
-    if ((cl.t === "crystal" || cl.t === "water") && bounces < 3) {
+    if ((cl.t === "crystal" || cl.t === "coolant") && bounces < 3) {
       d = mod6(d + 1)
       bounces++
     }

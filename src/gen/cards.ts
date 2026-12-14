@@ -32,7 +32,7 @@ type ScalKey =
   | "plunder"
   | "irradiate"
   | "overclock"
-  | "drown"
+  | "immerse"
   | "siphon"
   | "catalyze"
   | "hatch"
@@ -45,15 +45,15 @@ type ScalKey =
   | "ambush"
   | "resonance"
   | "phaseshield"
-  | "salvo"
-  | "pulsewave"
-  | "coldshield"
+  | "geostrike"
+  | "planet"
+  | "kindle"
   | "tremor"
   | "aftershock"
   | "snipe"
   | "recoil"
   | "vectorfire"
-  | "vectorwater"
+  | "vectorcoolant"
   | "vectorearth"
   | "vectorair"
   | "escalate"
@@ -94,7 +94,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65, legendary: 2.1, cosmic: 2.65 }
 
-const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "drown", "bleed", "redline", "discharge", "acid", "dissolve", "snare", "ambush", "resonance", "salvo", "pulsewave", "bifurcate", "snipe", "recoil", "vectorfire", "vectorwater", "vectorair", "bribe", "escalate", "lockon", "tremor", "magnet", "ricochet", "hunt", "impulse", "breach", "arsenal", "hoard"])
+const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "immerse", "bleed", "redline", "discharge", "acid", "dissolve", "snare", "ambush", "resonance", "geostrike", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "tremor", "magnet", "ricochet", "hunt", "impulse", "breach", "arsenal", "hoard"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -152,7 +152,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   plunder: 0.6,
   irradiate: 3.2,
   overclock: 2.6,
-  drown: 1.35,
+  immerse: 1.35,
   siphon: 4,
   catalyze: 2.6,
   hatch: 1.5,
@@ -165,15 +165,15 @@ const UNIT_COST: Record<ScalKey, number> = {
   ambush: 1.3,
   resonance: 1.2,
   phaseshield: 1.15,
-  salvo: 1.4,
-  pulsewave: 2,
-  coldshield: 1.35,
+  geostrike: 1.3,
+  planet: 2.2,
+  kindle: 2.2,
   tremor: 1.5,
   aftershock: 2,
   snipe: 1.0,
   recoil: 1.5,
   vectorfire: 1.5,
-  vectorwater: 1.4,
+  vectorcoolant: 1.4,
   vectorearth: 1.2,
   vectorair: 1.6,
   escalate: 1.0,
@@ -224,7 +224,7 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 3
     case "meltdown":
       return 5.5 * m * ((e.x ?? 2) - 1)
-    case "flood":
+    case "spill":
       return 3
     case "spore":
       return 2.5
@@ -244,8 +244,12 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 1.5
     case "silence":
       return 6
-    case "blackout":
-      return 5
+    case "blackhole":
+      return 3.5
+    case "pulsar":
+      return 3
+    case "sanctify":
+      return 2
     case "fluctuate":
       return 6
     case "observe":
@@ -385,7 +389,7 @@ export const FX_DEFS: FxDef[] = [
   ...(["turret", "drone", "decoy", "grapple", "repulsor", "aegis", "mender", "seismic"] as AutoKind[]).map(
     (a): FxDef => ({ id: `summon:${a}`, aspect: "robotics", kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, a === "grapple" ? 2 : a === "decoy" ? 4 : 1, a === "grapple" ? 3 : undefined)], costs: a === "drone" || a === "decoy" ? [0, 1] : a === "mender" ? [2] : [1, 2] } }),
   ),
-  ...([["clone", "chrono"], ["salamander", "plasma"], ["golem", "refraction"], ["bramble", "biotech"], ["spring", "hydraulics"], ["coil", "ionics"], ["shade", "stealth"], ["singularity", "gravitics"], ["totem", "tectonics"]] as [AutoKind, Aspect][]).map(
+  ...([["clone", "chrono"], ["salamander", "plasma"], ["golem", "refraction"], ["bramble", "biotech"], ["leak", "hydraulics"], ["coil", "ionics"], ["shade", "stealth"], ["singularity", "gravitics"], ["totem", "tectonics"]] as [AutoKind, Aspect][]).map(
     ([a, asp]): FxDef => ({ id: `summon:${a}`, aspect: asp, kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, 1)], costs: a === "golem" || a === "totem" || a === "singularity" ? [2] : [1, 2] } }),
   ),
   { id: "loot", aspect: "predation", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "loot", n: 1 }) } },
@@ -407,8 +411,8 @@ export const FX_DEFS: FxDef[] = [
   { id: "selfdmg", aspect: "predation", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "selfdmg", n: r.int(2, 4) }) } },
   { id: "corrupt", aspect: "predation", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "corrupt", n: r.int(1, 2) }) } },
   { id: "absorb", aspect: "predation", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "absorb" }) } },
-  { id: "flood", aspect: "hydraulics", kind: "skill", main: { targets: ["area"], specs: () => [F({ k: "flood" }), S("dmg", 1, 0)], costs: [1] } },
-  { id: "drown", aspect: "hydraulics", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("drown", 1)] } },
+  { id: "spill", aspect: "hydraulics", kind: "skill", main: { targets: ["area"], specs: () => [F({ k: "spill" }), S("dmg", 1, 0)], costs: [1] } },
+  { id: "immerse", aspect: "hydraulics", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("immerse", 1)] } },
   { id: "siphon", aspect: "hydraulics", kind: "skill", main: { targets: ["self"], specs: () => [S("siphon", 0.6, 1, 2), S("block", 0.4, 0)], costs: [1, 2] } },
   { id: "wave", aspect: "hydraulics", kind: "attack", main: { targets: ["beam"], specs: (r) => [S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] } },
   { id: "spore", aspect: "biotech", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "spore" }), S("block", 1, 0)], costs: [0, 1] } },
@@ -432,10 +436,12 @@ export const FX_DEFS: FxDef[] = [
   { id: "phaseshield", aspect: "frequency", kind: "skill", main: { targets: ["self"], specs: () => [S("phaseshield", 1)] } },
   { id: "crescendo", aspect: "frequency", kind: "skill", rider: { needs: "any", spec: () => F({ k: "crescendo" }) } },
   { id: "silence", aspect: "frequency", kind: "skill", main: { targets: ["nova"], specs: () => [F({ k: "silence" }), S("block", 1, 0)], costs: [1, 2] } },
-  { id: "salvo", aspect: "reactor", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("salvo", 1)] } },
-  { id: "pulsewave", aspect: "reactor", kind: "skill", main: { targets: ["ranged", "line", "arc"], specs: () => [S("pulsewave", 0.5, 1, 2), S("dmg", 0.5, 0)] } },
-  { id: "blackout", aspect: "reactor", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "blackout" }), S("block", 1, 0)], costs: [1, 2], minRarity: "rare" } },
-  { id: "coldshield", aspect: "reactor", kind: "skill", main: { targets: ["self"], specs: () => [S("coldshield", 1)] } },
+  { id: "geostrike", aspect: "terraforming", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("geostrike", 1)] } },
+  { id: "planet", aspect: "terraforming", kind: "attack", main: { targets: ["empty", "portal"], specs: () => [S("planet", 1, 1)], costs: [1, 2] } },
+  { id: "blackhole", aspect: "terraforming", kind: "skill", main: { targets: ["empty", "portal"], specs: () => [F({ k: "blackhole" }), S("draw", 1, 0, 1)], costs: [1, 2] } },
+  { id: "kindle", aspect: "terraforming", kind: "skill", main: { targets: ["empty", "portal"], specs: () => [S("kindle", 1, 1)], costs: [1] } },
+  { id: "sanctify", aspect: "terraforming", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "sanctify" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "pulsar", aspect: "terraforming", kind: "skill", main: { targets: ["portal"], specs: () => [F({ k: "pulsar" })], costs: [1, 2], minRarity: "rare" } },
   { id: "bifurcate", aspect: "quantum", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("dmg", 0.8), F({ k: "bifurcate" })] }, rider: { needs: "dmg", spec: () => F({ k: "bifurcate" }) } },
   { id: "superpose", aspect: "quantum", kind: "skill", main: { targets: ["self"], specs: (rng) => [F(rng.pick(SUPERPOSITIONS))] } },
   { id: "fluctuate", aspect: "quantum", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "fluctuate" })], costs: [1] } },
@@ -444,7 +450,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "pierce", aspect: "ballistics", kind: "attack", main: { targets: ["beam"], specs: () => [S("dmg", 1)] } },
   { id: "recoil", aspect: "ballistics", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("recoil", 1)] } },
   { id: "vectorfire", aspect: "matrix", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("vectorfire", 1)] } },
-  { id: "vectorwater", aspect: "matrix", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("vectorwater", 1)] } },
+  { id: "vectorcoolant", aspect: "matrix", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("vectorcoolant", 1)] } },
   { id: "vectorearth", aspect: "matrix", kind: "skill", main: { targets: ["self"], specs: () => [S("vectorearth", 1)], costs: [0, 1] } },
   { id: "vectorair", aspect: "matrix", kind: "attack", main: { targets: ["adjacent", "line"], specs: () => [S("vectorair", 1)] } },
   { id: "bribe", aspect: "predation", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "bribe" }), S("draw", 1, 0, 1)], costs: [0, 1] } },

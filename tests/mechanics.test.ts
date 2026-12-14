@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
-import { cardCost, createCombat, endTurn, freeMove, playCard, resetTurn } from "../src/game/combat"
+import { cardCost, createCombat, endTurn, freeMove, playCard, pulsarRays, resetTurn } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
@@ -195,10 +195,10 @@ describe("spikes", () => {
 })
 
 describe("new lineages", () => {
-  it("tide: water adds damage and makes pushes slide further", () => {
+  it("tide: coolant adds damage and makes pushes slide further", () => {
     const run = setup()
     const cs = run.combat!
-    cs.cells[key({ q: 1, r: 1 })].t = "water"
+    cs.cells[key({ q: 1, r: 1 })].t = "coolant"
     playCard(cs, run, card([{ k: "dmg", n: 5 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].hp).toBe(14)
     playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
@@ -227,7 +227,7 @@ describe("new lineages", () => {
     expect(cs.enemies[0].corrode).toBe(2)
   })
 
-  it("thunder, choir and moon resources", () => {
+  it("thunder and choir resources", () => {
     const run = setup()
     const cs = run.combat!
     const zap: Card = { ...card([{ k: "zap", n: 3 }], { kind: "ranged", range: 4, needsEnemy: true }), aspect: "ionics" }
@@ -235,10 +235,6 @@ describe("new lineages", () => {
     expect(cs.charge).toBe(1)
     playCard(cs, run, card([{ k: "discharge", n: 2 }], { kind: "ranged", range: 4, needsEnemy: true }), { q: 1, r: 1 })
     expect(cs.charge).toBe(0)
-    cs.reactorOff = (((2 - cs.turn) % 4) + 4) % 4
-    const before = cs.enemies[0].hp
-    playCard(cs, run, card([{ k: "salvo", n: 3 }]), { q: 1, r: 1 })
-    expect(before - cs.enemies[0].hp).toBe(6)
   })
 
   it("shadow: veiled hero is targeted at the last known position", () => {
@@ -281,7 +277,7 @@ describe("merged lineage effects", () => {
     cs.enemies[0].pos = { q: 1, r: 1 }
     playCard(cs, run, card([{ k: "vectorearth", n: 1 }], { kind: "self" }), null)
     playCard(cs, run, card([{ k: "vectorfire", n: 1 }]), { q: 1, r: 1 })
-    playCard(cs, run, card([{ k: "vectorwater", n: 1 }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "vectorcoolant", n: 1 }]), { q: 1, r: 1 })
     playCard(cs, run, card([{ k: "vectorair", n: 1 }]), { q: 1, r: 1 })
     expect(cs.vectors).toEqual([])
     expect(cs.enemies[0].hp).toBeLessThanOrEqual(hp - 3 - 5)
@@ -507,8 +503,8 @@ describe("cross-lineage hooks", () => {
   it("runes mark the battlefield", () => {
     const run = setup()
     const cs = run.combat!
-    playCard(cs, run, card([{ k: "vectorwater", n: 1 }]), { q: 1, r: 1 })
-    expect(cs.cells[key({ q: 1, r: 1 })].t).toBe("water")
+    playCard(cs, run, card([{ k: "vectorcoolant", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.cells[key({ q: 1, r: 1 })].t).toBe("coolant")
     cs.enemies = [enemy("e1", 1, 0)]
     playCard(cs, run, card([{ k: "vectorfire", n: 1 }]), { q: 1, r: 0 })
     expect(cs.cells[key({ q: 1, r: 0 })].t).toBe("plasma")
@@ -553,7 +549,7 @@ describe("summons, breach and multi-lineage cards", () => {
   })
 
   it("every new summon acts without crashing", () => {
-    for (const auto of ["clone", "salamander", "golem", "bramble", "spring", "coil", "shade", "singularity", "totem"] as const) {
+    for (const auto of ["clone", "salamander", "golem", "bramble", "leak", "coil", "shade", "singularity", "totem"] as const) {
       const run = setup()
       const cs = run.combat!
       cs.enemies = [enemy("e1", 3, 1), enemy("e2", 5, 1)]
@@ -699,10 +695,10 @@ describe("puzzle bosses", () => {
 })
 
 describe("synergy dimension", () => {
-  it("electrocution stuns every enemy in connected water and is discovered", () => {
+  it("electrocution stuns every enemy in connected coolant and is discovered", () => {
     const run = setup()
     const cs = run.combat!
-    for (const q of [1, 2, 3]) cs.cells[key({ q, r: 1 })].t = "water"
+    for (const q of [1, 2, 3]) cs.cells[key({ q, r: 1 })].t = "coolant"
     cs.enemies.push(enemy("e2", 3, 1))
     cs.charge = 3
     playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
@@ -714,7 +710,7 @@ describe("synergy dimension", () => {
     const run = setup()
     const cs = run.combat!
     cs.cells[key({ q: 2, r: 1 })].t = "plasma"
-    playCard(cs, run, card([{ k: "flood" }], { kind: "cell", range: 3, radius: 1 }), { q: 2, r: 1 })
+    playCard(cs, run, card([{ k: "spill" }], { kind: "cell", range: 3, radius: 1 }), { q: 2, r: 1 })
     expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
     expect(cs.cloak).toBe(1)
     cs.enemies[0].hp = 20
@@ -731,7 +727,7 @@ describe("synergy dimension", () => {
     playCard(cs, run, card([{ k: "acid", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].corrode).toBe(99)
     expect(cs.enemies[0].fracture).toBe(3)
-    cs.cells[key({ q: 1, r: 1 })].t = "water"
+    cs.cells[key({ q: 1, r: 1 })].t = "coolant"
     playCard(cs, run, card([{ k: "snare" }]), { q: 1, r: 1 })
     expect(cs.enemies[0].snare).toBe(2)
     cs.cells[key({ q: 3, r: 1 })].t = "trap"
@@ -1016,5 +1012,97 @@ describe("timing gauge re-aim", () => {
     retarget(cs, boss)
     expect(boss.intents.some((i) => i.k === "zone")).toBe(true)
     expect(cs.turn).toBe(3)
+  })
+})
+
+describe("terraforming", () => {
+  const cell = (range = 3): Card["target"] => ({ kind: "cell", range, needsEmpty: true })
+
+  it("telluric strike gains +2 per special terrain around the target", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 2, r: 1 })].t = "rock"
+    cs.cells[key({ q: 1, r: 0 })].t = "void"
+    playCard(cs, run, card([{ k: "geostrike", n: 3 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(20 - 7)
+  })
+
+  it("a planet lands with a seismic wave that hurts and pushes adjacent enemies", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].pos = { q: 3, r: 1 }
+    playCard(cs, run, card([{ k: "planet", n: 3 }], cell()), { q: 2, r: 1 })
+    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("rock")
+    expect(cs.enemies[0].hp).toBe(17)
+    expect(cs.enemies[0].pos).toEqual({ q: 4, r: 1 })
+  })
+
+  it("places black holes, sanctums, stars and pulsars on empty cells", () => {
+    const run = setup()
+    const cs = run.combat!
+    playCard(cs, run, card([{ k: "blackhole" }], cell()), { q: 2, r: 0 })
+    playCard(cs, run, card([{ k: "sanctify" }], cell()), { q: 2, r: 2 })
+    playCard(cs, run, card([{ k: "kindle", n: 2 }], cell()), { q: 2, r: 1 })
+    playCard(cs, run, card([{ k: "pulsar" }], cell()), { q: 3, r: 0 })
+    expect([[2, 0], [2, 2], [2, 1], [3, 0]].map(([q, r]) => cs.cells[key({ q, r })].t)).toEqual(["void", "sanctum", "star", "pulsar"])
+    expect(cs.enemies[0].burn).toBe(2)
+  })
+
+  it("perk: entering plasma snuffs it out and spreads it around", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.perks = ["terraforming"]
+    cs.cells[key({ q: 1, r: 0 })].t = "plasma"
+    cs.freeMoves = 1
+    freeMove(cs, run, { q: 1, r: 0 })
+    expect(cs.hero.hp).toBe(40)
+    expect(cs.cells[key({ q: 1, r: 0 })].t).toBe("floor")
+    expect(cs.cells[key({ q: 2, r: 0 })].t).toBe("plasma")
+    expect(cs.enemies[0].hp).toBeLessThan(20)
+  })
+
+  it("perk: black holes become wormholes you can jump between", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.perks = ["terraforming"]
+    cs.cells[key({ q: 0, r: 0 })].t = "void"
+    cs.cells[key({ q: 5, r: 1 })].t = "void"
+    cs.freeMoves = 2
+    freeMove(cs, run, { q: 0, r: 0 })
+    expect(cs.hero.pos).toEqual({ q: 0, r: 0 })
+    expect(cs.hero.hp).toBe(40)
+    freeMove(cs, run, { q: 5, r: 1 })
+    expect(cs.hero.pos).toEqual({ q: 5, r: 1 })
+  })
+
+  it("perk: a pulsar beam through you is fired back in all directions", () => {
+    for (const perk of [true, false]) {
+      const run = setup()
+      const cs = run.combat!
+      cs.perks = perk ? ["terraforming"] : []
+      let found = false
+      for (const cl of Object.values(cs.cells)) {
+        if ((cl.q === 0 && cl.r === 1) || (cl.q === 1 && cl.r === 1)) continue
+        for (const g of [1, 3, 5]) {
+          const p = { ...cl, t: "pulsar" as const, g }
+          const rays = pulsarRays(cs, p)
+          if (rays.some((h) => h.q === 0 && h.r === 1) && !rays.some((h) => h.q === 1 && h.r === 1)) {
+            cs.cells[key(cl)] = p
+            found = true
+            break
+          }
+        }
+        if (found) break
+      }
+      expect(found).toBe(true)
+      endTurn(cs, run)
+      if (perk) {
+        expect(cs.hero.hp).toBe(40)
+        expect(cs.enemies[0].hp).toBe(16)
+      } else {
+        expect(cs.hero.hp).toBe(36)
+        expect(cs.enemies[0].hp).toBe(20)
+      }
+    }
   })
 })

@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.40.0",
+    "date": "2026-12-14",
+    "fr": [
+      "Nouvelle lignée Terraformation, qui remplace le Réacteur : tu façonnes le champ de bataille au lieu d'attaquer.",
+      "Ses cartes posent des trous noirs, des planètes (onde sismique à l'atterrissage), des étoiles, des pulsars et des sanctuaires ; la Frappe tellurique cogne plus fort au milieu des terrains.",
+      "Atout Terraformeur : les terrains ne te blessent plus. Le plasma s'éteint sous toi et jaillit autour, les rayons des pulsars repartent dans les 6 directions, les bonus des étoiles et des sanctuaires doublent.",
+      "Avec l'atout, entrer dans un trou noir fait de toi un trou de ver : tu peux sauter vers n'importe quel autre trou noir.",
+      "Les cartes et sauvegardes du Réacteur sont converties automatiquement."
+    ],
+    "en": [
+      "New Terraforming lineage, replacing the Reactor: you reshape the battlefield instead of attacking.",
+      "Its cards place black holes, planets (seismic wave on landing), stars, pulsars and sanctums; Telluric strike hits harder amid terrain.",
+      "Terraformer perk: terrain no longer hurts you. Plasma is snuffed under you and bursts around, pulsar beams fire back in all 6 directions, star and sanctum bonuses double.",
+      "With the perk, entering a black hole turns you into a wormhole: you can jump to any other black hole.",
+      "Reactor cards and saves are converted automatically."
+    ]
+  },
+  {
     "version": "0.39.0",
     "date": "2026-12-14",
     "fr": [

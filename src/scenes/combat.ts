@@ -32,7 +32,6 @@ import {
   unitAt,
   useConsumable,
   validTargets,
-  reactorPhase,
   mirrorReflecting,
   focusThreshold,
   surgeReady,
@@ -640,7 +639,6 @@ export class CombatScene extends Scene {
       if (cs.cloak) mid.push(["veiled", 1, true])
       if (cs.vectors?.length) mid.push(["crystal", cs.vectors.length, true])
       if (cs.observed) mid.push(["gold", 1, true])
-      if (cs.reactorOff !== undefined) mid.push(["moon", reactorPhase(cs), true])
     }
     if (mid.length) {
       const band = statBand(mid, 0.8)
@@ -1040,7 +1038,7 @@ export class CombatScene extends Scene {
       if (v.c.destroyed || v.skin.destroyed) continue
       const u = id === "hero" ? cs.hero : cs.enemies.find((x) => x.id === id) ?? cs.allies?.find((x) => x.id === id)
       const on = (n?: number) => (u && u.hp > 0 && (n ?? 0) > 0 ? 1 : 0)
-      const target: StatusWeights = { soak: u && u.hp > 0 && cellAt(cs, u.pos)?.t === "water" ? 1 : 0, shock: id === "hero" && u && u.hp > 0 ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
+      const target: StatusWeights = { soak: u && u.hp > 0 && cellAt(cs, u.pos)?.t === "coolant" ? 1 : 0, shock: id === "hero" && u && u.hp > 0 ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
       const w = (v.fxW ??= { soak: 0, shock: 0, burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, snare: 0, lockon: 0, hijack: 0 })
       let any = false
       for (const k of Object.keys(w) as (keyof StatusWeights)[]) {
@@ -2170,7 +2168,7 @@ export class CombatScene extends Scene {
     this.drawHand()
     this.drawBar()
     this.drawHud()
-    if (card.effects.some((e) => e.k === "flood" || e.k === "drown" || e.k === "siphon")) wavePulse("water", 1300, "water")
+    if (card.effects.some((e) => e.k === "spill" || e.k === "immerse" || e.k === "siphon")) wavePulse("coolant", 1300, "coolant")
     else if (card.effects.some((e) => e.k === "corrupt")) wavePulse("trip", 1800, "corrupt")
     await this.animate(ev, "play")
   }
@@ -3254,7 +3252,6 @@ export class CombatScene extends Scene {
     if (cs.vectors?.length) res.push(fr ? `Vecteurs ${cs.vectors.length}/${run.aspects.includes("matrix") ? 3 : 4} : vecteur(s) différent(s) chargé(s) ce tour.` : `Vectors ${cs.vectors.length}/${run.aspects.includes("matrix") ? 3 : 4}: different vectors charged this turn.`)
     if (cs.observed) res.push(fr ? "Observation : prochaine mesure quantique sur Haut." : "Observe: next quantum measurement lands Up.")
     if (cs.cloak) res.push(fr ? "Camouflé : les ennemis visent ta dernière position connue." : "Cloaked: enemies aim at your last known position.")
-    if (cs.reactorOff !== undefined) res.push((fr ? ["Réacteur : Veille", "Réacteur : Montée", "Réacteur : Pic", "Réacteur : Déclin"] : ["Reactor: Idle", "Reactor: Rising", "Reactor: Peak", "Reactor: Falling"])[reactorPhase(cs)])
     chipRow(fr ? "Ressources :" : "Resources:", res)
 
     const next: string[] = []

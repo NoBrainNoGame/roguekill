@@ -1512,9 +1512,9 @@ export class EventScene extends MapScene {
             audio.play("gulp")
           }
           const waveCtx: Record<string, WaveCtx> = { "merchant:sell": "trade", "oracle:ask": "oracle", "oracle:stare": "oracle", "rift:enter": "rift", "rift:reach": "rift", "statue:graft": "graft" }
-          if (k === "pool:drink") wavePulse("water", 3500)
+          if (k === "pool:drink") wavePulse("coolant", 3500)
           else if (k === "pool:bathe") {
-            wavePulse("water", 3500, "water")
+            wavePulse("coolant", 3500, "coolant")
             mutationRevealAt = performance.now() + 3300
           }
           else if (k === "nest:eat") wavePulse("trip", 4000)

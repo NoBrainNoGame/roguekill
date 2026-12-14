@@ -1,6 +1,6 @@
 import type { Card, Passive } from "./types"
 
-export type Need = "crystal" | "burn" | "fracture" | "ally" | "push" | "terrain" | "stun" | "hijack" | "temporal" | "exhaust" | "move" | "zero" | "spore" | "cloak" | "water"
+export type Need = "crystal" | "burn" | "fracture" | "ally" | "push" | "terrain" | "stun" | "hijack" | "temporal" | "exhaust" | "move" | "zero" | "spore" | "cloak" | "coolant"
 
 export function cardNeeds(card: Card): Need[] {
   const out = new Set<Need>()
@@ -11,7 +11,8 @@ export function cardNeeds(card: Card): Need[] {
     if (e.k === "activate" || e.k === "repair") out.add("ally")
     if (e.k === "catalyze" || e.k === "hatch") out.add("spore")
     if (e.k === "ambush") out.add("cloak")
-    if (e.k === "drown") out.add("water")
+    if (e.k === "immerse") out.add("coolant")
+    if (e.k === "geostrike") out.add("terrain")
   }
   return [...out]
 }
@@ -26,11 +27,12 @@ export function cardProvides(card: Card): Need[] {
     if (e.k === "summon") out.add("ally")
     if (e.k === "spore") out.add("spore").add("terrain")
     if (e.k === "cloak") out.add("cloak")
-    if (e.k === "flood") out.add("water").add("terrain")
-    if (e.k === "trap" || e.k === "bomb") out.add("terrain")
-    if (e.k === "push" || e.k === "pull" || e.k === "impulse" || e.k === "magnet" || e.k === "centrifuge" || e.k === "vectorair" || e.k === "siphon" || e.k === "pulsewave") out.add("push")
+    if (e.k === "spill") out.add("coolant").add("terrain")
+    if (["trap", "bomb", "blackhole", "planet", "sanctify", "kindle", "pulsar"].includes(e.k)) out.add("terrain")
+    if (e.k === "kindle") out.add("burn")
+    if (e.k === "push" || e.k === "pull" || e.k === "impulse" || e.k === "magnet" || e.k === "centrifuge" || e.k === "vectorair" || e.k === "siphon" || e.k === "planet") out.add("push")
     if (e.k === "vectorfire") out.add("burn").add("terrain")
-    if (e.k === "vectorwater") out.add("water").add("terrain")
+    if (e.k === "vectorcoolant") out.add("coolant").add("terrain")
     if (e.k === "stun") out.add("stun")
     if (e.k === "hijack") out.add("hijack")
     if (e.k === "echo" || e.k === "replay") out.add("temporal").add("exhaust").add("zero")

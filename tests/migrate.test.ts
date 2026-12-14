@@ -33,9 +33,9 @@ describe("save migration to the new ids", () => {
     }
     migrateDeep(run)
     const r = run as unknown as Record<string, any>
-    expect(r.aspects).toEqual(["reactor", "quantum"])
-    expect(r.archetypes).toEqual(["reactor"])
-    expect(r.deck[0]).toMatchObject({ tpl: "salvo", aspect: "reactor", temporal: true, effects: [{ k: "salvo", n: 2 }] })
+    expect(r.aspects).toEqual(["terraforming", "quantum"])
+    expect(r.archetypes).toEqual(["terraforming"])
+    expect(r.deck[0]).toMatchObject({ tpl: "geostrike", aspect: "terraforming", temporal: true, effects: [{ k: "geostrike", n: 2 }] })
     expect(r.deck[0].ghost).toBeUndefined()
     expect(r.deck[1].effects[0].k).toBe("impulse")
     expect(r.deck[2].effects[0]).toEqual({ k: "superpose", up: { k: "block", n: 3 }, down: { k: "draw", n: 1 } })
@@ -45,9 +45,9 @@ describe("save migration to the new ids", () => {
     expect(r.reward).toMatchObject({ passives: [{ trigger: "hijacked" }], passiveTaken: true })
     expect(r.shop[0]).toMatchObject({ kind: "passive", passive: { family: "psionics" } })
     expect(r.event.choices.map((c: { id: string }) => c.id)).toEqual(["passive", "stoke"])
-    expect(r.cardTpls[0]).toEqual({ id: "reactor-1-42", aspect: "reactor", fx: [{ s: "coldshield", w: 1 }, { fixed: { k: "blackout" } }] })
+    expect(r.cardTpls[0]).toEqual({ id: "terraforming-1-42", aspect: "terraforming", fx: [{ s: "block", w: 1 }] })
     expect(r.bestiary[0].species[0].traits).toEqual(["jammed", "swift"])
-    expect(r.unlocked).toEqual(["aspect:reactor", "fx:salvo", "passive:temporalPlayed", "terrain:plasma", "trait:jammed", "card:phasestep", "fx:summon:grapple"])
+    expect(r.unlocked).toEqual(["aspect:terraforming", "fx:geostrike", "passive:temporalPlayed", "terrain:plasma", "trait:jammed", "card:phasestep", "fx:summon:grapple"])
     expect(r.newUnlocks).toEqual(["fx:vectorfire"])
     const cs = r.combat
     expect(cs.cells["1,0"].t).toBe("plasma")
@@ -55,8 +55,8 @@ describe("save migration to the new ids", () => {
     expect(cs.hero.ghost).toEqual({ q: 1, r: 1 })
     expect(cs.units[0]).toMatchObject({ lockon: 2, hijack: 1, decrypted: true, intent: { k: "rewind", n: 2 } })
     expect(cs.hand[0]).toMatchObject({ temporal: true, tpl: "lockon", effects: [{ k: "lockon", n: 2 }] })
-    expect(cs).toMatchObject({ reactorOff: 1, cloak: 2, observed: true, vectors: ["fire"], absorb: 3, synergies: ["reactor+quantum"] })
-    expect(cs).toMatchObject({ perks: ["reactor", "quantum"], tyrant: "plasma", aspectCounts: { reactor: 2 }, turnAspects: { quantum: 1 } })
+    expect(cs).toMatchObject({ cloak: 2, observed: true, vectors: ["fire"], absorb: 3, synergies: ["terraforming+quantum"] })
+    expect(cs).toMatchObject({ perks: ["terraforming", "quantum"], tyrant: "plasma", aspectCounts: { terraforming: 2 }, turnAspects: { quantum: 1 } })
     expect(cs.passiveCounters).toEqual({ r1: 2 })
     expect(cs.stolen.passive.trigger).toBe("hijacked")
     const snap = JSON.parse(cs.snapshot).cs
@@ -82,6 +82,35 @@ describe("save migration to the new ids", () => {
     expect(m.nextReveal).toBe("fx:dephase")
     expect(m.nextTrophy).toBe("passive:temporalPlayed")
     expect(m.pantheon[0]).toMatchObject({ aspects: ["cryogenics", "ballistics"], deck: [{ tpl: "cryolance", effects: [{ k: "cryolance", n: 2 }] }], passives: [{ trigger: "hijacked" }] })
+  })
+
+  it("migrates coolant ids and the old reactor lineage", () => {
+    const card = (effects: object[]) => ({ uid: "c", tpl: "x", aspect: "reactor", cost: 1, rarity: "common", kind: "skill", target: { kind: "self" }, effects, icon: 1 })
+    const run = {
+      aspects: ["reactor"],
+      deck: [card([{ k: "salvo", n: 3 }]), card([{ k: "blackout" }, { k: "block", n: 2 }]), card([{ k: "blackout" }]), card([{ k: "coldshield", n: 4 }]), card([{ k: "drown", n: 2 }, { k: "flood" }, { k: "vectorwater", n: 1 }]), card([{ k: "summon", auto: "spring", n: 1 }])],
+      cardTpls: [{ id: "summon:spring", aspect: "hydraulics", fx: [{ s: "summon", w: 1, auto: "spring" }] }],
+      unlocked: ["aspect:reactor", "fx:blackout", "fx:summon:spring", "terrain:water", "fx:drown"],
+      combat: { cells: { "0,0": { q: 0, r: 0, t: "water", deco: 0 } }, hero: { id: "h", pos: { q: 0, r: 0 }, hp: 5 }, allies: [{ id: "a", pos: { q: 1, r: 0 }, hp: 3, auto: "spring" }], reactorOff: 2, vectors: ["water", "fire"], perks: ["reactor"] },
+    }
+    migrateDeep(run)
+    const r = run as unknown as Record<string, any>
+    expect(r.aspects).toEqual(["terraforming"])
+    expect(r.deck.map((c: { effects: unknown[] }) => c.effects)).toEqual([
+      [{ k: "geostrike", n: 3 }],
+      [{ k: "block", n: 2 }],
+      [{ k: "block", n: 4 }],
+      [{ k: "block", n: 4 }],
+      [{ k: "immerse", n: 2 }, { k: "spill" }, { k: "vectorcoolant", n: 1 }],
+      [{ k: "summon", auto: "leak", n: 1 }],
+    ])
+    expect(r.cardTpls[0]).toEqual({ id: "summon:leak", aspect: "hydraulics", fx: [{ s: "summon", w: 1, auto: "leak" }] })
+    expect(r.unlocked).toEqual(["aspect:terraforming", "fx:pulsar", "fx:summon:leak", "terrain:coolant", "fx:immerse"])
+    expect(r.combat.cells["0,0"].t).toBe("coolant")
+    expect(r.combat.allies[0].auto).toBe("leak")
+    expect(r.combat.reactorOff).toBeUndefined()
+    expect(r.combat.vectors).toEqual(["coolant", "fire"])
+    expect(r.combat.perks).toEqual(["terraforming"])
   })
 
   it("maps every old unlock namespace", () => {

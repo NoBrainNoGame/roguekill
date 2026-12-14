@@ -841,7 +841,7 @@ const BOON_OF: Record<string, Boon> = {
   hemotech: "vigor", predation: "vigor", chrono: "vigor",
   biotech: "regen", hydraulics: "regen", frequency: "regen",
   robotics: "aegis", refraction: "aegis", nanites: "aegis", tectonics: "aegis", plasma: "aegis",
-  gravitics: "veil", stealth: "veil", reactor: "veil",
+  gravitics: "veil", stealth: "veil", terraforming: "veil",
   quantum: "dodge", ballistics: "dodge", ionics: "dodge",
   cryogenics: "slow", fission: "slow",
   psionics: "time", matrix: "time",

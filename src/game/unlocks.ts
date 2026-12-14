@@ -16,7 +16,7 @@ export const ADV_FX = new Set([
   "hijack",
   "absorb", "execute", "corrupt",
   "weaken", "spikes", "plunder", "irradiate", "overclock", "meltdown",
-  "siphon", "hatch", "transfuse", "discharge", "dissolve", "ambush", "silence", "blackout",
+  "siphon", "hatch", "transfuse", "discharge", "dissolve", "ambush", "silence", "pulsar",
   "observe", "recoil", "vectorair", "bribe", "escalate", "nanoheal", "lockon", "trap", "bomb", "persist", "aftershock", "cryolance",
 ])
 
@@ -78,7 +78,7 @@ export const REVEALS: Unlockable[] = [
   { id: "fx:dissolve", aspect: "nanites" },
   { id: "fx:ambush", aspect: "stealth" },
   { id: "fx:silence", aspect: "frequency" },
-  { id: "fx:blackout", aspect: "reactor" },
+  { id: "fx:pulsar", aspect: "terraforming" },
   { id: "fx:observe", aspect: "quantum" },
   { id: "fx:recoil", aspect: "ballistics" },
   { id: "fx:vectorair", aspect: "matrix" },
@@ -147,7 +147,7 @@ const LEGACY_PACKS: Record<string, string[]> = {
   "p-rust2": ["fx:dissolve"],
   "p-shadow2": ["fx:ambush"],
   "p-choir2": ["fx:silence"],
-  "p-moon2": ["fx:blackout"],
+  "p-moon2": ["fx:pulsar"],
   "p-chance2": ["fx:observe"],
   "p-aim2": ["fx:recoil"],
   "p-rune2": ["fx:vectorair"],
@@ -179,7 +179,7 @@ const LEGACY_PACKS: Record<string, string[]> = {
 }
 
 export const BASE_ASPECT_LIST: Aspect[] = []
-export const ASPECT_ORDER: Aspect[] = ["gravitics", "plasma", "refraction", "fission", "robotics", "chrono", "psionics", "predation", "hydraulics", "biotech", "hemotech", "ionics", "nanites", "stealth", "frequency", "reactor", "quantum", "ballistics", "matrix", "tectonics", "cryogenics"]
+export const ASPECT_ORDER: Aspect[] = ["gravitics", "plasma", "refraction", "fission", "robotics", "chrono", "psionics", "predation", "hydraulics", "biotech", "hemotech", "ionics", "nanites", "stealth", "frequency", "terraforming", "quantum", "ballistics", "matrix", "tectonics", "cryogenics"]
 
 export function aspectKillThreshold(i: number): number {
   return Math.round(5 * Math.pow(i + 1, 1.45))

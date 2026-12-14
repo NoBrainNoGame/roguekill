@@ -3,11 +3,11 @@ import { neighbors } from "../engine/hex"
 import { affectedCells, cellAt, surgeReady, unitAt } from "./combat"
 import type { Card, CombatState, ReactionId } from "./types"
 
-export type Element = "shock" | "water" | "fire" | "spore" | "crystal" | "bleed" | "fracture" | "corrode" | "lockon" | "cloak" | "snare" | "trap" | "bomb"
+export type Element = "shock" | "coolant" | "fire" | "spore" | "crystal" | "bleed" | "fracture" | "corrode" | "lockon" | "cloak" | "snare" | "trap" | "bomb"
 
 const FX_ELEMENTS: Record<string, Element[]> = {
   zap: ["shock"], static: ["shock"], overload: ["shock"], discharge: ["shock"], magnet: ["shock"],
-  flood: ["water"], drown: ["water"], siphon: ["water"], vectorwater: ["water"],
+  spill: ["coolant"], immerse: ["coolant"], siphon: ["coolant"], vectorcoolant: ["coolant"],
   burn: ["fire"], plasma: ["fire"], combust: ["fire"], overheat: ["fire"], meltdown: ["fire"], vectorfire: ["fire"],
   spore: ["spore"], catalyze: ["spore"], hatch: ["spore"],
   crystal: ["crystal"], shatter: ["crystal"],
@@ -20,18 +20,18 @@ const FX_ELEMENTS: Record<string, Element[]> = {
   trap: ["trap"], bomb: ["bomb"],
 }
 
-const AUTO_ELEMENTS: Record<string, Element[]> = { coil: ["shock"], spring: ["water"], salamander: ["fire"], bramble: ["snare"], golem: ["crystal"] }
+const AUTO_ELEMENTS: Record<string, Element[]> = { coil: ["shock"], spring: ["coolant"], salamander: ["fire"], bramble: ["snare"], golem: ["crystal"] }
 
 export const REACTION_PAIRS: [Element, Element, ReactionId][] = [
-  ["shock", "water", "electrocute"],
-  ["fire", "water", "steam"],
+  ["shock", "coolant", "electrocute"],
+  ["fire", "coolant", "steam"],
   ["fire", "spore", "sporeflare"],
   ["shock", "crystal", "prism"],
   ["fire", "bleed", "cauterize"],
   ["fracture", "corrode", "collapse"],
   ["trap", "bomb", "mine"],
   ["crystal", "fire", "moltenglass"],
-  ["snare", "water", "quagmire"],
+  ["snare", "coolant", "quagmire"],
   ["cloak", "lockon", "stalker"],
 ]
 
@@ -71,15 +71,15 @@ export function predictReactions(cs: CombatState, card: Card, tgt: Hex | null): 
     const cl = cellAt(cs, h)
     const u = unitAt(cs, h)
     const enemy = u && cs.enemies.includes(u) ? u : undefined
-    if (els.has("shock") && enemy && cl?.t === "water") out.add("electrocute")
+    if (els.has("shock") && enemy && cl?.t === "coolant") out.add("electrocute")
     if (els.has("shock") && enemy && neighbors(h).some((n) => cellAt(cs, n)?.t === "crystal")) out.add("prism")
-    if (els.has("water") && cl?.t === "plasma") out.add("steam")
-    if (els.has("fire") && cl?.t === "water") out.add("steam")
+    if (els.has("coolant") && cl?.t === "plasma") out.add("steam")
+    if (els.has("fire") && cl?.t === "coolant") out.add("steam")
     if (els.has("fire") && enemy && (enemy.bleed ?? 0) > 0) out.add("cauterize")
     if (els.has("bleed") && enemy && enemy.burn > 0) out.add("cauterize")
     if (els.has("fracture") && enemy && (enemy.corrode ?? 0) > 0 && !enemy.collapsed) out.add("collapse")
     if (els.has("corrode") && enemy && enemy.fracture > 0 && !enemy.collapsed) out.add("collapse")
-    if (els.has("snare") && enemy && cl?.t === "water") out.add("quagmire")
+    if (els.has("snare") && enemy && cl?.t === "coolant") out.add("quagmire")
     if (els.has("lockon") && enemy && (cs.cloak ?? 0) > 0) out.add("stalker")
     if (els.has("cloak") && enemy && enemy.lockon) out.add("stalker")
   }

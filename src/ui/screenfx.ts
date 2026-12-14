@@ -143,10 +143,10 @@ void main(){
   vec2 ctr = uInputSize.xy * 0.5;
   vec2 d = px - ctr;
   float r = length(d);
-  vec2 water = vec2(sin(px.y * 0.045 + t * 3.0) * 7.0 + sin(px.y * 0.013 - t * 1.4) * 4.0, sin(px.x * 0.03 + t * 2.2) * 2.5);
+  vec2 coolant = vec2(sin(px.y * 0.045 + t * 3.0) * 7.0 + sin(px.y * 0.013 - t * 1.4) * 4.0, sin(px.x * 0.03 + t * 2.2) * 2.5);
   float ang = sin(t * 0.9) * 0.0009 * r;
   vec2 swirl = vec2(cos(ang) * d.x - sin(ang) * d.y, sin(ang) * d.x + cos(ang) * d.y) - d + vec2(sin(px.y * 0.02 + t * 1.7), cos(px.x * 0.02 + t * 1.3)) * 6.0;
-  vec2 off = mix(water, swirl, uKind) * s;
+  vec2 off = mix(coolant, swirl, uKind) * s;
   vec2 uv = (px + off) * uInputSize.zw;
   vec4 c = texture(uTexture, uv);
   vec2 ghost = vec2(sin(t * 1.1), cos(t * 0.8)) * 9.0 * s * uKind;
@@ -160,10 +160,10 @@ void main(){
   finalColor = vec4(col, c.a);
 }`
 
-export type WaveCtx = "water" | "trade" | "oracle" | "rift" | "graft" | "corrupt"
+export type WaveCtx = "coolant" | "trade" | "oracle" | "rift" | "graft" | "corrupt"
 
 const WAVE_WORDS: Record<WaveCtx, Record<"fr" | "en", string[]>> = {
-  water: {
+  coolant: {
     fr: ["Glou glou...", "Tout est flou", "Ça tangue", "Blub", "Du caloporteur dans les capteurs", "Ça ondule...", "Pschhh", "Respire...", "Mal de l'espace", "Tout flotte"],
     en: ["Glug glug...", "All blurry", "It sways", "Blub", "Coolant in my sensors", "Rippling...", "Pssshh", "Breathe...", "Space-sick", "Everything floats"],
   },
@@ -189,7 +189,7 @@ const WAVE_WORDS: Record<WaveCtx, Record<"fr" | "en", string[]>> = {
   },
 }
 
-export function wavePulse(kind: "water" | "trip", ms: number, ctx?: WaveCtx): void {
+export function wavePulse(kind: "coolant" | "trip", ms: number, ctx?: WaveCtx): void {
   fxLayer()
   audio.confusion(kind, ms)
   if (ctx) floatWords(WAVE_WORDS[ctx][getLang() === "fr" ? "fr" : "en"], ms, Math.max(3, Math.min(6, Math.round(ms / 700))))

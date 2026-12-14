@@ -6,7 +6,7 @@ import { terrainUnlocked } from "../game/unlocks"
 export const COLS = 7
 export const ROWS = 9
 
-export const WALKABLE: ReadonlySet<Terrain> = new Set(["floor", "plasma", "rift", "sanctum", "water", "spore", "trap", "bomb"])
+export const WALKABLE: ReadonlySet<Terrain> = new Set(["floor", "plasma", "rift", "sanctum", "coolant", "spore", "trap", "bomb"])
 
 export const SOLID: ReadonlySet<Terrain> = new Set(["rock", "star", "pulsar"])
 

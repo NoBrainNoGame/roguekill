@@ -14,7 +14,7 @@ const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legen
 const STARTER_RARITIES: Rarity[] = ["common", "rare", "rare", "rare", "epic"]
 const STARTER_ROLES: Role[] = ["atk", "atk", "def", "def", "free"]
 const ATK_KEYS = new Set(["dmg", "blockdmg"])
-const DEF_KEYS = new Set(["block", "spikes", "heal", "nanoheal", "coldshield", "persist", "cloak"])
+const DEF_KEYS = new Set(["block", "spikes", "heal", "nanoheal", "persist", "cloak"])
 
 const specKey = (x: FxSpec) => ("fixed" in x ? x.fixed.k : x.s)
 const tplFits = (d: TplDesc, role: Role) => role === "free" || d.fx.some((x) => (role === "atk" ? ATK_KEYS : DEF_KEYS).has(specKey(x)))
