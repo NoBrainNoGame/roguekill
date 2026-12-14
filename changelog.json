@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.36.4",
+    "date": "2026-12-14",
+    "fr": [
+      "Les vaisseaux et les ennemis restent parfaitement symétriques : lumière en haut, ombre en bas.",
+      "Le contour des sprites n'oublie plus de pixels sur le côté droit."
+    ],
+    "en": [
+      "Ships and enemies stay perfectly symmetrical: light on top, shadow below.",
+      "Sprite outlines no longer miss pixels on the right side."
+    ]
+  },
+  {
     "version": "0.36.3",
     "date": "2026-12-14",
     "fr": [

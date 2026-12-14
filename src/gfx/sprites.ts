@@ -105,9 +105,8 @@ export function heroPix(seed: number, aspects: string[]): Pix {
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       if (g[y][x] !== C.ACC) continue
-      if (x >= 8 && !get(x + 1, y)) g[y][x] = C.DIM
-      else if (x >= 8 && !get(x, y + 1)) g[y][x] = C.DIM
-      else if (x <= 7 && !get(x - 1, y) && !get(x, y - 1)) g[y][x] = C.PAPER
+      if (!get(x, y + 1)) g[y][x] = C.DIM
+      else if (!get(x, y - 1)) g[y][x] = C.PAPER
     }
   const eyeY = noseTop + 2 + (taper > 1 ? 1 : 0)
   const eyes = () => {
@@ -974,8 +973,8 @@ export function aspectIconTexture(aspect: string): Texture {
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         if (!m[y][x]) continue
-        const lit = !on(x, y - 1) || !on(x - 1, y)
-        const shade = !on(x, y + 1) || !on(x + 1, y)
+        const lit = !on(x, y - 1)
+        const shade = !on(x, y + 1)
         p.set(x, y, lit && !shade ? C.PAPER : shade && !lit ? C.DIM : C.ACC)
       }
     return outline(p)

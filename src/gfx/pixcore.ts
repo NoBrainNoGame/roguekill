@@ -25,11 +25,14 @@ export class Pix {
 export function outline(src: Pix, color: Col = C.INK): Pix {
   const out = new Pix(src.w + 2, src.h + 2)
   for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) if (src.get(x, y)) out.set(x + 1, y + 1, src.get(x, y))
+  const body = (x: number, y: number) => {
+    const c = src.get(x - 1, y - 1)
+    return x >= 1 && y >= 1 && x <= src.w && y <= src.h && !!c && c !== color
+  }
   for (let y = 0; y < out.h; y++)
     for (let x = 0; x < out.w; x++) {
       if (out.get(x, y)) continue
-      const n = out.get(x - 1, y) || out.get(x + 1, y) || out.get(x, y - 1) || out.get(x, y + 1)
-      if (n && n !== color) out.set(x, y, color)
+      if (body(x - 1, y) || body(x + 1, y) || body(x, y - 1) || body(x, y + 1)) out.set(x, y, color)
     }
   return out
 }
@@ -395,7 +398,7 @@ export function creatureSprite(o: CreatureSpec): Pix {
     const shade: [number, number][] = []
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (p.get(x, y) !== fill) continue
-      if ((x >= mid && !solid(x + 1, y)) || (y > midY && !solid(x, y + 1)) || (x >= mid + 1 && y > midY + 1 && !solid(x + 1, y + 1))) shade.push([x, y])
+      if (!solid(x, y + 1) || (y > midY + 1 && (!solid(x + 1, y) || !solid(x - 1, y)))) shade.push([x, y])
     }
     for (const [x, y] of shade) p.set(x, y, C.TER)
   }
