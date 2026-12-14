@@ -163,6 +163,39 @@ export function migrateHolder(h: { aspects: string[]; deck: object[]; relics: ob
   }
 }
 
+function fixTplSpecs(fx: Record<string, unknown>[]): void {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const sp = fx[i]
+    const fixed = sp.fixed as { k?: string; n?: number } | undefined
+    if (sp.s === "fortune" || fixed?.k === "fortune") fx[i] = { fixed: { k: "flip", heads: { k: "block", n: 6 }, tails: { k: "draw", n: 2 } } }
+    else if (sp.s === "coin") {
+      fx[i] = { fixed: { k: "coin" } }
+      if (!fx.some((x) => x.s === "dmg")) fx.splice(i, 0, { s: "dmg", w: 0.8 })
+    }
+  }
+}
+
+export function migrateDeep(o: unknown, seen = new Set<object>()): void {
+  if (!o || typeof o !== "object" || seen.has(o)) return
+  seen.add(o)
+  if (Array.isArray(o)) {
+    for (const x of o) migrateDeep(x, seen)
+    return
+  }
+  const rec = o as Record<string, unknown>
+  if (Array.isArray(rec.effects)) {
+    const c = rec as { effects?: { k: string; n?: number }[] }
+    fixBreach(c)
+    fixCoin(c)
+    fixFortune(c)
+  }
+  if (Array.isArray(rec.fx) && rec.fx.every((x) => x && typeof x === "object" && ("s" in x || "fixed" in x))) {
+    fixTplSpecs(rec.fx as Record<string, unknown>[])
+    if (rec.id === "fortune") rec.id = "flip"
+  }
+  for (const v of Object.values(rec)) migrateDeep(v, seen)
+}
+
 export async function loadRun(): Promise<RunState | null> {
   let r = read<RunState>(K_RUN)
   if (!r) {
@@ -173,7 +206,10 @@ export async function loadRun(): Promise<RunState | null> {
       r = null
     }
   }
-  if (r) migrateHolder(r as unknown as Parameters<typeof migrateHolder>[0])
+  if (r) {
+    migrateHolder(r as unknown as Parameters<typeof migrateHolder>[0])
+    migrateDeep(r)
+  }
   return r
 }
 export function saveRun(r: RunState | null): void {
