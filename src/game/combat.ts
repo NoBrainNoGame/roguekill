@@ -15,6 +15,7 @@ import type { Aspect, BossMech, ReactionId, AutoKind, Card, CombatLogEntry, Comb
 
 export type GameEvent =
   | { t: "move"; id: string; path: Hex[] }
+  | { t: "face"; id: string; dir: number }
   | { t: "charge"; id: string; path: Hex[]; dir: number }
   | { t: "teleport"; id: string; from: Hex; to: Hex }
   | { t: "push"; id: string; from: Hex; to: Hex }
@@ -1255,7 +1256,7 @@ function fillGaugeOnce(c: Ctx): void {
   for (const u of cs.enemies) {
     if (u.hp <= 0 || u.stun > 0) continue
     const before = JSON.stringify(u.intents)
-    retarget(cs, u)
+    reaim(c, u)
     if (JSON.stringify(u.intents) !== before) {
       n++
       c.ev.push({ t: "text", at: u.pos, text: { fr: "Réajuste", en: "Re-aims" } })
@@ -1913,7 +1914,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           u.hijack = Math.max(u.hijack ?? 0, e.n)
           c.ev.push({ t: "text", at: u.pos, text: TXT.hijacked })
           clog(c, "good", (l) => (l === "fr" ? `${unitName(cs, u, l)} est piraté.` : `${unitName(cs, u, l)} is hijacked.`))
-          retarget(cs, u)
+          reaim(c, u)
           triggerPassives(c, "hijacked")
         }
         break
@@ -2539,7 +2540,7 @@ function breakFocus(c: Ctx, boss: Unit, dealt: number): void {
   boss.stun = Math.max(boss.stun, 1)
   c.ev.push({ t: "text", at: boss.pos, text: { fr: "Concentration brisée !", en: "Focus broken!" } })
   clog(c, "good", (l) => (l === "fr" ? "Tu brises sa concentration : le Cataclysme repart de zéro et il est étourdi." : "You break its focus: the Cataclysm resets and it is stunned."))
-  retarget(cs, boss)
+  reaim(c, boss)
 }
 
 function coreBroken(c: Ctx): void {
@@ -2551,7 +2552,7 @@ function coreBroken(c: Ctx): void {
   c.ev.push({ t: "text", at: boss.pos, text: left ? { fr: `Noyau brisé (${left} restant${left > 1 ? "s" : ""})`, en: `Core broken (${left} left)` } : { fr: "Plus aucun noyau !", en: "No cores left!" } })
   clog(c, "good", (l) => (l === "fr" ? `Un Noyau éclate : le gardien chancelle et perd ${Math.ceil(boss.maxHp * 0.15)} PV.` : `A Core bursts: the guardian staggers and loses ${Math.ceil(boss.maxHp * 0.15)} HP.`))
   damage(c, boss, Math.ceil(boss.maxHp * 0.15), { kind: "normal", indirect: true, pierce: true, bypass: true, label: { fr: "Noyau", en: "Core" } })
-  retarget(cs, boss)
+  reaim(c, boss)
 }
 
 const CORE_SPECIES = (act: number): Species => ({ id: "core", name: { fr: "Noyau", en: "Core" }, behaviors: [], traits: ["heavy"], hp: 8 + act * 5, dmg: 0, range: 0, move: 0, tier: "minion", sprite: 7177, body: 3 })
@@ -3284,7 +3285,7 @@ function planAndMove(c: Ctx, u: Unit): void {
   if (u.snare && u.snare > 0) {
     u.snare -= 1
     u.planTurn = c.cs.turn
-    retarget(c.cs, u)
+    reaim(c, u)
     c.ev.push({ t: "text", at: u.pos, text: { fr: "Englué", en: "Snared" } })
     return
   }
@@ -3322,6 +3323,13 @@ function planAndMove(c: Ctx, u: Unit): void {
   }
   u.intents = plan.intents
   u.facing = plan.facing
+  if (!u.ghost) c.ev.push({ t: "face", id: u.id, dir: u.facing })
+}
+
+function reaim(c: Ctx, u: Unit): void {
+  const before = u.facing
+  retarget(c.cs, u)
+  if (u.facing !== before && !u.ghost) c.ev.push({ t: "face", id: u.id, dir: u.facing })
 }
 
 function startPlayerTurn(c: Ctx): void {

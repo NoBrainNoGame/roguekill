@@ -3017,6 +3017,8 @@ export class CombatScene extends Scene {
           }),
         ])
       }
+      case "face":
+        return this.turnChip(e.id, () => this.dirPoint(e.id, e.dir))
       case "attack": {
         const v = this.views.get(e.id)
         if (!v) return null

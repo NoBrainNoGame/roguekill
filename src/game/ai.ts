@@ -292,7 +292,7 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
       intents = [{ k: "strike", dir: facing, dmg: sp.dmg + rageBonus(cs.turn + 1, cs.depth, bossFight(cs)) }]
     }
   }
-  return { path: best, intents, facing }
+  return { path: best, intents, facing: intentFacing(intents, facing) }
 }
 
 function intentsFrom(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit): Intent[] {
@@ -400,6 +400,11 @@ function bossIntent(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Unit
   return null
 }
 
+export function intentFacing(intents: Intent[], fallback: number): number {
+  const it = intents.find((x) => "dir" in x && typeof x.dir === "number")
+  return it && "dir" in it ? it.dir : fallback
+}
+
 export function retarget(cs: CombatState, u: Unit): void {
   if (u.mine) {
     u.intents = [{ k: "idle" }]
@@ -415,5 +420,5 @@ export function retarget(cs: CombatState, u: Unit): void {
   } finally {
     cs.turn = now
   }
-  if (!eq(u.pos, target.pos)) u.facing = dirTo(u.pos, target.pos)
+  u.facing = intentFacing(u.intents, eq(u.pos, target.pos) ? u.facing : dirTo(u.pos, target.pos))
 }

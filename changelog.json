@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.38.1",
+    "date": "2026-12-14",
+    "fr": [
+      "Les ennemis avancent en regardant devant eux, puis se tournent aussitôt vers la direction qu'ils visent, sans attendre de tirer."
+    ],
+    "en": [
+      "Enemies move facing forward, then turn right away toward the direction they aim, without waiting to fire."
+    ]
+  },
+  {
     "version": "0.38.0",
     "date": "2026-12-14",
     "fr": [
