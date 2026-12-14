@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.36.2",
+    "date": "2026-12-14",
+    "fr": [
+      "L'effet Pile ou face s'affiche sur deux lignes lisibles sur les cartes."
+    ],
+    "en": [
+      "Heads or tails effect now shows on two readable lines on cards."
+    ]
+  },
+  {
     "version": "0.36.1",
     "date": "2026-12-14",
     "fr": [

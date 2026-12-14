@@ -262,6 +262,11 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
   }
 }
 
+function flipLines(e: Extract<Effect, { k: "flip" }>, lang: Lang, mods?: Mods): string[] {
+  const fr = lang === "fr"
+  return [`${fr ? "Pile :" : "Heads:"} ${effectText(e.heads, lang, mods)}`, `${fr ? "Face :" : "Tails:"} ${effectText(e.tails, lang, mods)}`]
+}
+
 function breachLine(e: Extract<Effect, { k: "dmg" }>, lang: Lang, mods?: Mods): string {
   const n = e.n + (mods?.attackBonus ?? 0)
   return e.hits ? tr(FX.breachhits, lang, { n, h: e.hits }) : tr(FX.breachdmg, lang, { n })
@@ -270,7 +275,7 @@ function breachLine(e: Extract<Effect, { k: "dmg" }>, lang: Lang, mods?: Mods): 
 export function cardLines(card: Card, lang: Lang, mods?: Mods): string[] {
   const breach = hasBreach(card) && card.effects.some((e) => e.k === "dmg")
   const effects = breach ? card.effects.filter((e) => e.k !== "breach") : card.effects
-  const parts = effects.map((e) => (breach && e.k === "dmg" ? breachLine(e, lang, mods) : e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, { v: crystalSuffix(e.v, lang) }) : effectText(e, lang, mods)))
+  const parts = effects.flatMap((e) => (breach && e.k === "dmg" ? breachLine(e, lang, mods) : e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, { v: crystalSuffix(e.v, lang) }) : e.k === "flip" ? flipLines(e, lang, mods) : effectText(e, lang, mods)))
 
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
   if (card.ghost) parts.push(tr(FX.ghost, lang))
