@@ -455,7 +455,7 @@ export const KEYWORDS: Record<string, Loc> = {
   coin: L("Quitte ou double : après l'attaque, lance une pièce. Pile : l'attaque frappe une seconde fois. Face : la carte te rend son coût en Énergie.", "Double or nothing: after the attack, flip a coin. Heads: the attack strikes a second time. Tails: the card refunds its Energy cost."),
   flip: L("Pile ou face : lance une pièce. Pile déclenche le premier effet, face le second.", "Heads or tails: flip a coin. Heads triggers the first effect, tails the second."),
   wheel: L("Roue de fortune : au hasard, +2 Énergie, pioche 2, +10 Armure ou 8 dégâts à un ennemi.", "Wheel of fortune: at random, +2 Energy, draw 2, +10 Block or 8 damage to an enemy."),
-  loaded: L("Pièce truquée : ton prochain pile ou face tombe forcément sur pile.", "Loaded coin: your next coin flip is guaranteed heads."),
+  loaded: L("Pièce truquée : ton prochain lancer de pièce (Pile ou face, Quitte ou double…) tombe forcément sur pile.", "Loaded coin: your next coin flip (Heads or tails, Double or nothing…) is guaranteed heads."),
   snipe: L("Tir précis X : X dégâts, +1 par case de distance.", "Snipe X: X damage, +1 per cell of distance."),
   recoil: L("Tir de recul X : X dégâts et +1 déplacement.", "Recoil shot X: X damage and +1 move."),
   runefire: L("Runes : chaque carte Rune grave son élément (feu, eau, terre, air). Les 4 éléments dans un tour déclenchent une Quintessence : 5 dégâts à tous les ennemis et pioche 1. Rune de feu : dégâts, Brûlure 2 et embrase le sol sous la cible.", "Runes: every Rune card engraves its element (fire, water, earth, air). All 4 in one turn trigger a Quintessence: 5 damage to every enemy and draw 1. Fire rune: damage, Burn 2 and sets the ground under the target ablaze."),

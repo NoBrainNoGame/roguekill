@@ -36,6 +36,23 @@ export function missile(m: MissileSpec): Shape {
   }
 }
 
+export function miniRocket(ox: number, top: number): Shape {
+  return (x0, y) => {
+    const x = Math.abs(x0 - ox)
+    if (y >= top && y <= top + 2) return x < 0.6
+    if (y === top + 3) return x < 1.6
+    return false
+  }
+}
+
+const swarm = (rockets: [number, number][]): Shape => {
+  const parts = rockets.map(([ox, top]) => miniRocket(ox, top))
+  return (x, y) => parts.some((f) => f(x, y))
+}
+
+const NOVA_SWARM = swarm([[0, 0], [0, 5], [0, 9], [3.5, 2], [3.5, 7], [6.5, 4], [6.5, 9]])
+const ARC_SWARM = swarm([[0, 4], [3.5, 1], [3.5, 7]])
+
 const rangeMax = (r?: number | [number, number]) => (Array.isArray(r) ? r[1] : r ?? 0)
 
 export function missileFor(kind?: string, range?: number | [number, number], radius = 0, twin = false): Shape {
@@ -46,14 +63,10 @@ export function missileFor(kind?: string, range?: number | [number, number], rad
     const b = missile({ top: top + 2, body: 1, nose: 2, fin: 1, ox: 5 })
     return (x, y) => a(x, y) || b(x, y)
   }
-  if (kind === "nova") {
-    const side = missile({ top: 5, body: 1, nose: 2, fin: 1, ox: 4 })
-    const mid = missile({ top: 1, body: 1, nose: 3, fin: 2, warhead: 0.8 + radius * 0.4 })
-    return (x, y) => mid(x, y) || side(x, y)
-  }
+  if (kind === "nova") return NOVA_SWARM
+  if (kind === "arc") return ARC_SWARM
   if (radius > 0 || kind === "cell") return missile({ top: Math.max(0, 3 - Math.round(r / 2)), body: 1.6, nose: 4, fin: 3, warhead: 1 + radius })
   if (kind === "adjacent") return missile({ top: 5, body: 2.2, nose: 2, fin: 2 })
-  if (kind === "arc") return missile({ top: 4, body: 1.6, nose: 2, fin: 3, warhead: 2.4 })
   if (kind === "line" || kind === "beam") return missile({ top: Math.max(0, 4 - r), body: 1, nose: 4, fin: 2 })
   if (kind === "ranged") return missile({ top: Math.max(0, 6 - r), body: 1.6, nose: 3, fin: 3 })
   return missile({ top: 3, body: 1.6, nose: 3, fin: 3 })

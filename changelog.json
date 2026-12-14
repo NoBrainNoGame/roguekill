@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.36.0",
+    "date": "2026-12-14",
+    "fr": [
+      "Les vaisseaux pivotent avant de se déplacer, et les ennemis se tournent vers leur destination ou leur cible.",
+      "Les attaques autour du vaisseau s'affichent comme une nuée de mini-roquettes.",
+      "La Pièce truquée fonctionne aussi sur Quitte ou double."
+    ],
+    "en": [
+      "Ships now turn before moving, and enemies face where they go or shoot.",
+      "Attacks around the ship now show a swarm of mini rockets.",
+      "Loaded coin now also works on Double or nothing."
+    ]
+  },
+  {
     "version": "0.35.0",
     "date": "2026-12-14",
     "fr": [

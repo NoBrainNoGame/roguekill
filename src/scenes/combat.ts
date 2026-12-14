@@ -1,5 +1,5 @@
 import { cardAspects } from "../game/types"
-import { type Chip, Parallel, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@ghom/booyah"
+import { type Chip, Functional, Parallel, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@ghom/booyah"
 import { Container, type FederatedPointerEvent, type Filter, Graphics, Rectangle, Sprite, type Text, type Texture } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
 import { buzz } from "../engine/haptics"
@@ -96,6 +96,7 @@ interface UnitView {
 }
 
 const STEP_MS = 95
+const DIR_ANG = [0, -60, -120, 180, 120, 60].map((d) => (d * Math.PI) / 180)
 
 export class CombatScene extends Scene {
   private lastHitSfx = 0
@@ -547,6 +548,7 @@ export class CombatScene extends Scene {
     body.anchor.set(0.5, 0.5)
     body.scale.set(2)
     body.position.set(0, boss ? -4 : -2)
+    if (u.side === "enemy") body.rotation = DIR_ANG[u.facing] + Math.PI / 2
     const skin = new Container()
     skin.addChild(body)
     c.addChild(skin)
@@ -960,14 +962,61 @@ export class CombatScene extends Scene {
     G.app.ticker.add(tick)
   }
 
-  private heroLast: { x: number; y: number } | null = null
   private heroAngle = 0
+  private turning = new Set<string>()
+
+  private turnChip(id: string, to: () => { x: number; y: number } | null): Chip {
+    let from = 0
+    let delta = 0
+    let dur = 0
+    let t0 = 0
+    let v: UnitView | undefined
+    const end = () => {
+      this.turning.delete(id)
+      if (v && !v.body.destroyed && dur) v.body.rotation = from + delta
+    }
+    return new Functional({
+      activate: () => {
+        dur = 0
+        t0 = performance.now()
+        v = this.views.get(id)
+        const p = to()
+        if (!v || v.body.destroyed || !p) return
+        const dx = p.x - v.c.x
+        const dy = p.y - v.c.y
+        if (Math.hypot(dx, dy) < 2) return
+        const goal = Math.atan2(dy, dx) + Math.PI / 2
+        from = v.body.rotation
+        delta = Math.atan2(Math.sin(goal - from), Math.cos(goal - from))
+        if (id === "hero") this.heroAngle = goal
+        if (Math.abs(delta) < 0.05) return
+        dur = 80 + (Math.abs(delta) / Math.PI) * 180
+        this.turning.add(id)
+      },
+      tick: () => {
+        if (!dur || !v || v.body.destroyed) return
+        const k = Math.min(1, (performance.now() - t0) / dur)
+        v.body.rotation = from + delta * easeOutQuad(k)
+      },
+      terminate: end,
+      shouldTerminate: () => !dur || !v || v.body.destroyed || performance.now() - t0 >= dur,
+    })
+  }
+
+  private dirPoint(id: string, dir: number): { x: number; y: number } | null {
+    const v = this.views.get(id)
+    if (!v) return null
+    return { x: v.c.x + Math.cos(DIR_ANG[dir]) * 20, y: v.c.y + Math.sin(DIR_ANG[dir]) * 20 }
+  }
+
+  private shooterAt(h: Hex): string | null {
+    for (const [id, v] of this.views) if (eq(v.pos, h) && !v.c.destroyed) return id
+    return null
+  }
 
   private tickHeroFacing(): void {
     const v = this.views.get("hero")
     if (!v || v.c.destroyed || v.body.destroyed) return
-    const last = this.heroLast
-    this.heroLast = { x: v.c.x, y: v.c.y }
     let goal: number | null = null
     if (this.preview && (this.selected || this.selectedCons)) {
       const p = this.px(this.preview)
@@ -975,11 +1024,7 @@ export class CombatScene extends Scene {
       const dy = p.y - v.c.y
       if (Math.hypot(dx, dy) > 4) goal = Math.atan2(dy, dx) + Math.PI / 2
     }
-    if (goal === null && last) {
-      const dx = v.c.x - last.x
-      const dy = v.c.y - last.y
-      if (Math.hypot(dx, dy) > 0.3) goal = Math.atan2(dy, dx) + Math.PI / 2
-    }
+    if (this.turning.has("hero")) return
     if (goal !== null) this.heroAngle = goal
     let d = this.heroAngle - v.body.rotation
     d = Math.atan2(Math.sin(d), Math.cos(d))
@@ -2758,6 +2803,7 @@ export class CombatScene extends Scene {
         for (let i = 1; i < e.path.length; i++) {
           const a = this.px(e.path[i - 1])
           const b = this.px(e.path[i])
+          steps.push(this.turnChip(e.id, () => b))
           steps.push(this.sfx("move"))
           steps.push(
             tween(STEP_MS + 15, (k) => {
@@ -2779,6 +2825,7 @@ export class CombatScene extends Scene {
         const ghosts: Sprite[] = []
         const n = pts.length - 1
         return new Sequence([
+          this.turnChip(e.id, () => b),
           safeLambda(() => {
             audio.play("windup")
             v.body.tint = palette.accent
@@ -2977,6 +3024,7 @@ export class CombatScene extends Scene {
         let bx = 0
         let by = 0
         return new Sequence([
+          this.turnChip(e.id, () => this.dirPoint(e.id, e.dir)),
           safeLambda(() => {
             bx = v.c.x
             by = v.c.y
@@ -3003,7 +3051,9 @@ export class CombatScene extends Scene {
         const b = this.px(e.to)
         const g = new Graphics()
         g.rect(-3, -3, 6, 6).fill({ color: e.enemy ? PAPER : MECH })
+        const who = this.shooterAt(e.from)
         return new Sequence([
+          ...(who && (e.enemy || who === "hero") ? [this.turnChip(who, () => b)] : []),
           safeLambda(() => {
             audio.play("shoot")
             this.fx.addChild(g)
@@ -3017,7 +3067,9 @@ export class CombatScene extends Scene {
         const b = this.px(e.to)
         const g = new Graphics()
         g.rect(-4, -4, 8, 8).fill({ color: PAPER })
+        const who = this.shooterAt(e.from)
         return new Sequence([
+          ...(who ? [this.turnChip(who, () => b)] : []),
           safeLambda(() => {
             audio.play("lob")
             this.fx.addChild(g)
