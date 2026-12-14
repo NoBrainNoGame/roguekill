@@ -28,6 +28,7 @@ import java.util.Set;
 public class PlayGamesBridge extends CustomTabsCallback {
     private static final String TAG = "RKPlayGames";
     private static final String PLACEHOLDER_APP_ID = "000000000000";
+    private static PlayGamesBridge active;
 
     private final Activity activity;
     private final Uri origin;
@@ -44,6 +45,14 @@ public class PlayGamesBridge extends CustomTabsCallback {
     public PlayGamesBridge(Activity activity, Uri origin) {
         this.activity = activity;
         this.origin = origin;
+        active = this;
+    }
+
+    public static void notifyAuth(boolean auth) {
+        PlayGamesBridge b = active;
+        if (b == null) return;
+        b.authenticated = auth;
+        b.send(b.state());
     }
 
     public static boolean isConfigured(Context ctx) {
@@ -61,6 +70,10 @@ public class PlayGamesBridge extends CustomTabsCallback {
         validated = false;
         validations = 0;
         validate();
+    }
+
+    public void onWarmedUp() {
+        if (!validated) validate();
     }
 
     private void validate() {

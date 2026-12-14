@@ -15,12 +15,16 @@
  */
 package fr.nobrainnogame.roguekill;
 
+import android.content.ComponentName;
 import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 
+import androidx.annotation.NonNull;
 import androidx.browser.customtabs.CustomTabsCallback;
+import androidx.browser.customtabs.CustomTabsClient;
+import androidx.browser.customtabs.CustomTabsServiceConnection;
 import androidx.browser.customtabs.CustomTabsSession;
 import androidx.browser.trusted.TrustedWebActivityIntent;
 
@@ -33,6 +37,7 @@ import java.lang.reflect.Field;
 public class LauncherActivity
         extends com.google.androidbrowserhelper.trusted.LauncherActivity {
     private PlayGamesBridge bridge;
+    private CustomTabsServiceConnection warmupConn;
 
     private PlayGamesBridge bridge() {
         if (bridge == null) {
@@ -53,6 +58,25 @@ public class LauncherActivity
             @Override
             protected TrustedWebActivityIntent onPrepareIntent(TrustedWebActivityIntent intent) {
                 try {
+                    // TwaLauncher skips client.warmup(0) on modern Chrome, which makes
+                    // validateRelationship(RELATION_USE_AS_ORIGIN) fail immediately.
+                    String pkg = getProviderPackage();
+                    if (pkg != null && warmupConn == null) {
+                        warmupConn = new CustomTabsServiceConnection() {
+                            @Override
+                            public void onCustomTabsServiceConnected(@NonNull ComponentName name, @NonNull CustomTabsClient client) {
+                                client.warmup(0);
+                                bridge().onWarmedUp();
+                                try {
+                                    getApplicationContext().unbindService(this);
+                                } catch (Exception ignored) {}
+                            }
+
+                            @Override
+                            public void onServiceDisconnected(ComponentName name) {}
+                        };
+                        CustomTabsClient.bindCustomTabsService(getApplicationContext(), pkg, warmupConn);
+                    }
                     // Look the field up by type: R8 renames it in release builds.
                     for (Field f : TwaLauncher.class.getDeclaredFields()) {
                         if (f.getType() != CustomTabsSession.class) continue;

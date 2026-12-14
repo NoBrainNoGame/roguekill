@@ -42,6 +42,10 @@ export function syncAchievements(): void {
   send({ t: "unlock", ids: G.meta?.unlocked ?? [] })
 }
 
+const openUi = (path: "achievements" | "signin"): void => {
+  location.href = `intent://playgames/${path}#Intent;scheme=roguekill;package=fr.nobrainnogame.roguekill;end`
+}
+
 export const playGames = {
   get available(): boolean {
     return !!port && state.available
@@ -49,8 +53,8 @@ export const playGames = {
   get signedIn(): boolean {
     return state.auth
   },
-  signIn: () => send({ t: "signin" }),
-  showAchievements: () => send({ t: "show" }),
+  signIn: () => openUi("signin"),
+  showAchievements: () => openUi("achievements"),
   onChange(f: () => void): () => void {
     listeners.add(f)
     return () => listeners.delete(f)

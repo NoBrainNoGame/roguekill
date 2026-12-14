@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.40.1",
+    "date": "2026-12-14",
+    "store": 4,
+    "fr": [
+      "Les succès Google Play Jeux se synchronisent désormais dès le lancement et le bouton Succès ouvre directement la fenêtre Play Jeux sur Android."
+    ],
+    "en": [
+      "Google Play Games achievements now sync on launch and the Achievements button opens the Play Games overlay directly on Android."
+    ]
+  },
+  {
     "version": "0.40.0",
     "date": "2026-12-14",
     "fr": [
