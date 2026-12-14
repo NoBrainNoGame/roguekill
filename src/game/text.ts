@@ -263,8 +263,7 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
 }
 
 function flipLines(e: Extract<Effect, { k: "flip" }>, lang: Lang, mods?: Mods): string[] {
-  const fr = lang === "fr"
-  return [`${fr ? "Pile :" : "Heads:"} ${effectText(e.heads, lang, mods)}`, `${fr ? "Face :" : "Tails:"} ${effectText(e.tails, lang, mods)}`]
+  return [tr(FX_NAME.flip, lang), `• ${effectText(e.heads, lang, mods)}`, `• ${effectText(e.tails, lang, mods)}`]
 }
 
 function breachLine(e: Extract<Effect, { k: "dmg" }>, lang: Lang, mods?: Mods): string {
