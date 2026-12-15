@@ -20,7 +20,7 @@ it("boss bench", () => {
           const tel = newTelemetry()
           let res
           try {
-            res = playRun(a, s * 104729 + act * 31, tel, act, mech)
+            res = playRun([a], s * 104729 + act * 31, tel, act, mech)
           } catch {
             continue
           }
@@ -29,7 +29,7 @@ it("boss bench", () => {
           const hpIn = run.combat.hero.hp
           try {
             while (run.combat.phase === "player" && run.combat.turn <= 40) {
-              playTurn(run, tel, a, true)
+              playTurn(run, tel, [a], true)
               if (run.combat.phase === "player") endTurnSafe(run)
             }
           } catch {

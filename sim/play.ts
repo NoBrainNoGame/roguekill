@@ -26,7 +26,7 @@ const cell = (s: string): Hex => {
 }
 const off = (h: Hex) => axialToOffset(h).join(",")
 
-const T: Record<string, string> = { floor: ".", void: " ", rock: "#", crystal: "*", rift: "@", ember: "^", sanctum: "S", water: "~", seed: "s", trap: "x", bomb: "b", star: "+", pulsar: "P" }
+const T: Record<string, string> = { floor: ".", void: " ", rock: "#", crystal: "*", rift: "@", plasma: "^", sanctum: "S", coolant: "~", spore: "s", trap: "x", bomb: "b", star: "+", pulsar: "P" }
 
 function fx(c: Card): string {
   return c.effects.map((e) => Object.entries(e).map(([k, v]) => (k === "k" ? v : `${k}=${JSON.stringify(v)}`)).join(" ")).join(" | ")
@@ -45,7 +45,7 @@ function show(run: RunState) {
   const out: string[] = []
   const danger = dangerMap(cs)
   const glyph = (u: Unit, i: number) => (u === cs.hero ? "H" : u.side === "ally" ? "a" : u.mine ? "m" : u.core ? "C" : cs.species[u.species!]?.tier === "boss" ? "B" : String.fromCharCode(97 + i))
-  out.push(`turn ${cs.turn} phase ${cs.phase} energy ${cs.energy} freeMoves ${cs.freeMoves} hp ${cs.hero.hp}/${cs.hero.maxHp} block ${cs.hero.block} burn ${cs.hero.burn} veil ${cs.veil ?? 0} mirrorReflect ${mirrorReflecting(cs)} TIMING ${timing(cs)}/3`)
+  out.push(`turn ${cs.turn} phase ${cs.phase} energy ${cs.energy} freeMoves ${cs.freeMoves} hp ${cs.hero.hp}/${cs.hero.maxHp} block ${cs.hero.block} burn ${cs.hero.burn} charge ${cs.charge ?? 0} mirrorReflect ${mirrorReflecting(cs)} TIMING ${timing(cs)}/3`)
   out.push("     " + Array.from({ length: COLS }, (_, c) => `  ${c} `).join(""))
   for (let r = 0; r < ROWS; r++) {
     let line = (r & 1 ? "  " : "") + `${r}  `.padStart(5)
@@ -74,7 +74,7 @@ function show(run: RunState) {
   out.push(`hand (draw ${cs.draw.length} discard ${cs.discard.length}):`)
   cs.hand.forEach((c, i) => out.push(`  [${i}] ${c.name?.fr ?? c.tpl} cost ${cardCost(cs, run, c)} ${c.target.kind}${c.target.range ? ` r${c.target.range}` : ""}${c.exhaust ? " EXH" : ""} :: ${fx(c)}`))
   if (run.consumables.length) out.push("items: " + run.consumables.map((k, i) => `[i${i}] ${k.card.name?.fr} ${k.card.target.kind} :: ${fx(k.card)}`).join("  "))
-  out.push("relics: " + run.relics.map((r) => r.name?.fr).join(", "))
+  out.push("passives: " + run.passives.map((r) => r.name?.fr).join(", "))
   out.push("moves: " + freeMoveTargets(cs).map(off).join(" "))
   console.log(out.join("\n"))
 }
@@ -85,7 +85,7 @@ function cmd(args: string[]) {
     const [a, seed, act] = rest
     process.env.SIM_PURE = "1"
     process.env.SIM_ASSIST = "1"
-    const r = playRun(a as Aspect, Number(seed), newTelemetry(), Number(act ?? 1))
+    const r = playRun(a.split("+") as Aspect[], Number(seed), newTelemetry(), Number(act ?? 1))
     if (!r.run || r.run.screen !== "combat") return console.log("no boss reached", r.deathAt)
     const h = r.run.combat!.hero
     if (process.env.PLAY_HEAL) h.hp = Math.max(h.hp, Math.ceil(h.maxHp * Number(process.env.PLAY_HEAL)))
