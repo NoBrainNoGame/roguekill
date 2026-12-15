@@ -111,7 +111,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   hemotech: {
     name: L("Hémorragie", "Hemorrhage"),
-    goal: 6,
+    goal: 5,
     counter: "damaged",
     need: L("Sois touché {g} fois", "Get hit {g} times"),
     target: SELF,

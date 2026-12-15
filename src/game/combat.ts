@@ -795,8 +795,8 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   if (target.side === "enemy" && dealt > 0 && !c.enemyTurn) target.struck = c.cs.turn
   if (dealt > 0 && target.side === "enemy" && !c.enemyTurn && speciesOf(c.cs, target)?.mech === "cataclysm") breakFocus(c, target, dealt)
   if (blocked > 0 && target.side === "enemy" && src.unit === c.cs.hero && hasPerk(c.cs, "nanites")) gainBlock(c, c.cs.hero, blocked)
-  if (target === c.cs.hero && dealt > 0 && !c.enemyTurn && hasPerk(c.cs, "hemotech") && (c.cs.bloodGuard ?? 0) < 10) {
-    const g = Math.min(dealt, 10 - (c.cs.bloodGuard ?? 0))
+  if (target === c.cs.hero && dealt > 0 && !c.enemyTurn && hasPerk(c.cs, "hemotech") && (c.cs.bloodGuard ?? 0) < 15) {
+    const g = Math.min(dealt, 15 - (c.cs.bloodGuard ?? 0))
     c.cs.bloodGuard = (c.cs.bloodGuard ?? 0) + g
     target.block += g
     c.ev.push({ t: "block", id: target.id, amount: g })
@@ -1374,7 +1374,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   const units = cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u && u !== hero)
   if (hasPerk(cs, "tectonics") && isAreaCard(card)) {
     const k = units.filter((u) => cs.enemies.includes(u)).length
-    zone = k > 0 ? k + 1 : 0
+    zone = k > 0 ? k + 2 : 0
     if (zone && card.tpl !== "ulti") ultiCount(c, "epicenter")
   }
   const pushDir = new Map<Unit, number>()
@@ -3906,6 +3906,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   const c = ctxOf(cs, run)
   const mods = c.mods
   if (hasPerk(cs, "ionics")) cs.charge = 1
+  if (hasPerk(cs, "predation")) cs.absorb = (cs.absorb ?? 0) + 1
   if (mods.corruptionPerCombat) addCorruption(run, mods.corruptionPerCombat)
   setupBossMech(c, rng)
   for (const u of [...cs.enemies]) planAndMove(c, u)

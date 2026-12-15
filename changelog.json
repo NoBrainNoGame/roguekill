@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.41.3",
+    "date": "2026-12-15",
+    "fr": [
+      "Prédation : tu commences chaque combat avec 1 Absorption.",
+      "Tectonique : l'Épicentre ajoute +2 dégâts de base (au lieu de +1) en plus de +1 par ennemi dans la zone.",
+      "Hémotech : la Coagulation donne jusqu'à 15 Armure par tour (au lieu de 10), et l'ulti demande 5 coups subis (au lieu de 6)."
+    ],
+    "en": [
+      "Predation: you start every combat with 1 Absorb.",
+      "Tectonics: Epicenter adds +2 base damage (instead of +1) on top of +1 per enemy in the area.",
+      "Hemotech: Clotting grants up to 15 Block per turn (instead of 10), and the ulti needs 5 hits taken (instead of 6)."
+    ]
+  },
+  {
     "version": "0.41.2",
     "date": "2026-12-15",
     "fr": [
