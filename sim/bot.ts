@@ -74,8 +74,17 @@ export function lineageValue(cs: CombatState): number {
   }
   for (const a of cs.allies ?? []) if (a.hp > 0) s += (4 + a.hp * 0.4) * (has(cs, "robotics") ? 1.5 : 1)
   for (const p of ultiProgress(cs)) s += (p.n / p.goal) * 14
-  if (cs.hand.some((c) => c.tpl === "ulti")) s += 18
+  if (cs.hand.some((c) => c.tpl === "ulti")) s += ultiReserve(cs)
   return s
+}
+
+export function ultiReserve(cs: CombatState): number {
+  const boss = cs.enemies.some((e) => cs.species[e.species ?? ""]?.tier === "boss")
+  const low = cs.hero.hp < cs.hero.maxHp * 0.35
+  const foes = cs.enemies.filter((e) => !e.illusion && !e.mine && e.hp > 0).length
+  if (low) return 4
+  if (boss) return 8
+  return foes >= 3 ? 10 : 16
 }
 
 export function evaluate(cs: CombatState): number {
@@ -190,13 +199,21 @@ export function playTurn(run: RunState, tel: Telemetry, aspects: readonly string
       if (sim.combat!.phase === "player" && !inWormhole(sim.combat!)) endTurn(sim.combat!, sim)
       return evaluate(sim.combat!) - penalty(a)
     }
-    const stop = worm ? -Infinity : LOOK ? deep(null) : evaluate(cs) + 0.05
-    let best: { a: Action; v: number } | null = null
-    for (const q of quick.slice(0, Math.max(1, LOOK))) {
-      const v = q.v >= 1e5 || !LOOK ? q.v : deep(q.a)
-      if (!best || v > best.v) best = { a: q.a, v }
+    const now = evaluate(cs)
+    const stop = worm ? -Infinity : now + 0.05
+    const good = quick.filter((q) => q.v > stop)
+    if (!good.length) break
+    let best: { a: Action; v: number } = good[0]
+    if (LOOK && good[0].v < 1e5) {
+      let bestDeep = -Infinity
+      for (const q of good.slice(0, LOOK)) {
+        const v = deep(q.a)
+        if (v > bestDeep) {
+          bestDeep = v
+          best = q
+        }
+      }
     }
-    if (!best || best.v <= stop + 0.05) break
     const a = best.a
     if (a.kind === "card") {
       const card = cs.hand.find((c) => c.uid === a.uid)!
