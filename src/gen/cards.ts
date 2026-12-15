@@ -145,7 +145,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   combust: 4,
   overheat: 2.2,
   impact: 1.5,
-  execute: 0.9,
+  execute: 0.6,
   move: 3,
   weaken: 1.3,
   spikes: 0.9,
@@ -168,15 +168,15 @@ const UNIT_COST: Record<ScalKey, number> = {
   geostrike: 1.3,
   planet: 2.2,
   kindle: 2.2,
-  tremor: 1.5,
-  aftershock: 2,
+  tremor: 1.2,
+  aftershock: 1.6,
   snipe: 1.0,
   recoil: 1.5,
   vectorfire: 1.5,
   vectorcoolant: 1.4,
   vectorearth: 1.2,
   vectorair: 1.6,
-  escalate: 1.0,
+  escalate: 0.85,
   nanoheal: 1.9,
   lockon: 2.2,
   centrifuge: 1.5,
@@ -213,7 +213,7 @@ function fixedCost(e: Effect, t: Targeting): number {
     case "plasma":
       return t.kind === "arc" ? 4 : 2.5
     case "selfdmg":
-      return -1.2 * e.n
+      return -1.5 * e.n
     case "corrupt":
       return -2 * e.n
     case "blockdmg":
@@ -421,7 +421,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "snare", aspect: "biotech", kind: "skill", main: { targets: ["ranged", "adjacent"], specs: () => [F({ k: "snare" }), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => F({ k: "snare" }) } },
   { id: "bloodlet", aspect: "hemotech", kind: "attack", main: { targets: ["adjacent", "arc", "dash"], specs: (r) => [S("dmg", 1), F({ k: "selfdmg", n: r.int(2, 4) })] } },
   { id: "bleed", aspect: "hemotech", kind: "skill", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("bleed", 1, 1)] }, rider: { needs: "unit", spec: () => S("bleed", 0.4, 1) } },
-  { id: "transfuse", aspect: "hemotech", kind: "skill", main: { targets: ["self"], specs: () => [S("block", 1), F({ k: "transfuse" })], costs: [1, 2] } },
+  { id: "transfuse", aspect: "hemotech", kind: "skill", main: { targets: ["self"], specs: () => [S("block", 1), F({ k: "transfuse" })], costs: [0, 1] } },
   { id: "redline", aspect: "hemotech", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("redline", 1)] } },
   { id: "zap", aspect: "ionics", kind: "attack", main: { targets: ["ranged", "line", "adjacent"], specs: (r) => [S("dmg", 1), F({ k: "zap", n: r.int(1, 2) })] }, rider: { needs: "dmg", spec: (r) => F({ k: "zap", n: r.int(1, 2) }) } },
   { id: "static", aspect: "ionics", kind: "skill", rider: { needs: "any", spec: () => F({ k: "static" }) } },
@@ -460,7 +460,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "trap", aspect: "stealth", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "trap" }), S("block", 1, 0)], costs: [0, 1] } },
   { id: "bomb", aspect: "plasma", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "bomb" }), S("burn", 1, 0)], costs: [1] } },
   { id: "persist", aspect: "refraction", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "persist" }), S("block", 1, 2)], costs: [1, 2] } },
-  { id: "seism", aspect: "tectonics", kind: "attack", main: { targets: ["nova", "area"], specs: () => [S("dmg", 0.8), F({ k: "push", n: 1 })] } },
+  { id: "seism", aspect: "tectonics", kind: "attack", main: { targets: ["nova", "area"], specs: () => [S("dmg", 1), F({ k: "push", n: 1 })] } },
   { id: "shockwave", aspect: "tectonics", kind: "attack", main: { targets: ["beam", "arc"], specs: () => [S("dmg", 1)] } },
   { id: "tremor", aspect: "tectonics", kind: "attack", main: { targets: ["arc", "nova", "area"], specs: () => [S("tremor", 1)] } },
   { id: "aftershock", aspect: "tectonics", kind: "attack", rider: { needs: "dmg", spec: () => S("aftershock", 0.35, 1, 4) } },
