@@ -781,8 +781,8 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     }
   }
   if (target.side === "enemy" && (target.corrode ?? 0) > 0 && src.unit === c.cs.hero && hasPerk(c.cs, "nanites")) {
-    n += 2
-    P("+2 Oxyde (Corrodé)", "+2 Oxide (Corroded)")
+    n += 3
+    P("+3 Oxyde (Corrodé)", "+3 Oxide (Corroded)")
   }
   if (src.pierce) P("perce l'Armure et les boucliers", "pierces Block and shields")
   let blocked = 0
@@ -879,7 +879,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     if (hasPerk(c.cs, "predation") && !u.illusion) {
       c.cs.absorb = (c.cs.absorb ?? 0) + 1
       c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: "Absorption +1", en: "Absorb +1" } })
-      heal(c, c.cs.hero, 2)
+      heal(c, c.cs.hero, 3)
     }
     if (u.fracture > 0) {
       const cells = neighbors(u.pos).filter((h) => cellAt(c.cs, h))
@@ -3905,7 +3905,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   }
   const c = ctxOf(cs, run)
   const mods = c.mods
-  if (hasPerk(cs, "ionics")) cs.charge = 2
+  if (hasPerk(cs, "ionics")) cs.charge = 1
   if (mods.corruptionPerCombat) addCorruption(run, mods.corruptionPerCombat)
   setupBossMech(c, rng)
   for (const u of [...cs.enemies]) planAndMove(c, u)

@@ -21,7 +21,7 @@ const U = (a: Aspect, n: number): Effect => ({ k: "ulti", a, n })
 export const ULTI: Record<Aspect, UltiDef> = {
   gravitics: {
     name: L("Singularité", "Singularity"),
-    goal: 10,
+    goal: 6,
     counter: "displaced",
     need: L("Déplace des ennemis de force {g} fois", "Forcibly move enemies {g} times"),
     target: SELF,
@@ -57,7 +57,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   chrono: {
     name: L("Arrêt du temps", "Time stop"),
-    goal: 5,
+    goal: 6,
     counter: "temporalPlayed",
     need: L("Joue {g} cartes Temporelles", "Play {g} Temporal cards"),
     target: SELF,
@@ -66,7 +66,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   psionics: {
     name: L("Domination", "Domination"),
-    goal: 4,
+    goal: 3,
     counter: "stunned",
     need: L("Étourdis {g} fois un ennemi", "Stun an enemy {g} times"),
     target: SELF,
@@ -93,7 +93,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   hydraulics: {
     name: L("Raz-de-marée", "Tidal wave"),
-    goal: 5,
+    goal: 4,
     counter: "bump",
     need: L("Provoque {g} collisions", "Cause {g} collisions"),
     target: SELF,
@@ -102,7 +102,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   biotech: {
     name: L("Floraison", "Bloom"),
-    goal: 5,
+    goal: 4,
     counter: "healed",
     need: L("Sois soigné {g} fois", "Get healed {g} times"),
     target: SELF,
@@ -120,7 +120,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   ionics: {
     name: L("Tempête ionique", "Ion storm"),
-    goal: 10,
+    goal: 14,
     counter: "charge",
     need: L("Gagne {g} Charges", "Gain {g} Charges"),
     target: SELF,
@@ -138,7 +138,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   stealth: {
     name: L("Assassinat", "Assassination"),
-    goal: 7,
+    goal: 9,
     counter: "aspectPlayed",
     need: L("Joue {g} cartes Furtivité", "Play {g} Stealth cards"),
     target: { kind: "ranged", range: 6, needsEnemy: true },
@@ -156,7 +156,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   terraforming: {
     name: L("Cataclysme planétaire", "Planetary cataclysm"),
-    goal: 5,
+    goal: 4,
     counter: "terrainKinds",
     need: L("Pose {g} terrains différents", "Place {g} different terrains"),
     target: SELF,
@@ -183,9 +183,9 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   matrix: {
     name: L("Singularité vectorielle", "Vector singularity"),
-    goal: 2,
+    goal: 1,
     counter: "convergence",
-    need: L("Déclenche {g} Convergences", "Trigger {g} Convergences"),
+    need: L("Déclenche une Convergence", "Trigger a Convergence"),
     target: SELF,
     effects: [U("matrix", 20)],
     fx: L("Tous les vecteurs à la fois : {n} dégâts, Brûlure 3, Givre 2 et repousse de 1 tous les ennemis", "Every vector at once: {n} damage, Burn 3, Frost 2 and push every enemy 1"),

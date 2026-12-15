@@ -100,7 +100,7 @@ export function evaluate(cs: CombatState): number {
   const live = cs.enemies.filter((e) => !e.illusion && !e.mine && e.hp > 0)
   if (live.length) {
     const near = Math.min(...live.map((e) => dist(e.pos, cs.hero.pos)))
-    const ideal = SMART && has(cs, "ballistics") ? 4 : 1
+    const ideal = SMART && has(cs, "ballistics") ? Number(process.env.SIM_BALLI ?? 1) : 1
     s -= Math.abs(near - ideal) * NEAR
   }
   return s
