@@ -120,7 +120,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   ionics: {
     name: L("Tempête ionique", "Ion storm"),
-    goal: 14,
+    goal: 18,
     counter: "charge",
     need: L("Gagne {g} Charges", "Gain {g} Charges"),
     target: SELF,
