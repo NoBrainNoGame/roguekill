@@ -3906,7 +3906,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   const c = ctxOf(cs, run)
   const mods = c.mods
   if (hasPerk(cs, "ionics")) cs.charge = 1
-  if (hasPerk(cs, "predation")) cs.absorb = (cs.absorb ?? 0) + 1
+  if (hasPerk(cs, "predation")) cs.absorb = (cs.absorb ?? 0) + 2
   if (mods.corruptionPerCombat) addCorruption(run, mods.corruptionPerCombat)
   setupBossMech(c, rng)
   for (const u of [...cs.enemies]) planAndMove(c, u)

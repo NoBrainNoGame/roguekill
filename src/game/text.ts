@@ -632,6 +632,7 @@ export const FX_NAME: Record<string, Loc> = {
   hoard: L("Magot", "Hoard"),
   aftershock: L("Contrecoup", "Aftershock"),
   seism: L("Onde de choc", "Shockwave"),
+  bulwark: L("Rempart sismique", "Seismic bulwark"),
   cryoray: L("Rayon cryo", "Cryo ray"),
   blizzard: L("Blizzard", "Blizzard"),
   shockwave: L("Rayon sismique", "Seismic beam"),
@@ -669,7 +670,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   matrix: L("Atout Compression : la Convergence ne demande que 3 vecteurs différents.", "Compression perk: Convergence needs only 3 different vectors."),
   tectonics: L("Atout Épicentre : tes cartes de zone (arc, nova, rayon, explosion) infligent +1 dégât par ennemi dans la zone, +2. Une carte de zone qui n'inflige pas de dégâts te donne autant de Puissance.", "Epicenter perk: your area cards (arc, nova, beam, blast) deal +1 damage per enemy in the area, +2. An area card that deals no damage grants that much Power instead."),
   cryogenics: L("Atout Zéro absolu : 2 Givre suffisent pour geler, et un ennemi gelé subit 4 dégâts perçants.", "Absolute zero perk: 2 Frost are enough to freeze, and a frozen enemy takes 4 piercing damage."),
-  predation: L("Atout Recycleur : tu commences chaque combat avec 1 Absorption, et chaque ennemi détruit te donne +1 Absorption (+1 dégât à toutes tes attaques ce combat) et te soigne de 3. Tout ce qui se paie en éclats coûte 30 % de moins.", "Recycler perk: you start every combat with 1 Absorb, and each enemy destroyed grants +1 Absorb (+1 damage to all your attacks this combat) and heals you for 3. Everything paid in shards costs 30% less."),
+  predation: L("Atout Recycleur : tu commences chaque combat avec 2 Absorption, et chaque ennemi détruit te donne +1 Absorption (+1 dégât à toutes tes attaques ce combat) et te soigne de 3. Tout ce qui se paie en éclats coûte 30 % de moins.", "Recycler perk: you start every combat with 2 Absorb, and each enemy destroyed grants +1 Absorb (+1 damage to all your attacks this combat) and heals you for 3. Everything paid in shards costs 30% less."),
 }
 
 export const ASPECT_DESC: Record<string, Loc> = {

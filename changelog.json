@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.41.4",
+    "date": "2026-12-15",
+    "fr": [
+      "Tectonique : nouvelle carte défensive, le Rempart sismique (Affaiblit et donne de l'Armure, en nova ou en arc).",
+      "Tectonique : Secousse et Contrecoup plus puissants, Onde de choc inflige plus de dégâts.",
+      "Prédation : tu commences chaque combat avec 2 Absorption, et Exécution tue à un seuil de PV plus élevé.",
+      "Hémotech : Transfusion coûte 1 de moins, et Escalade frappe plus fort.",
+      "Les cartes qui te coûtent des PV donnent davantage en échange."
+    ],
+    "en": [
+      "Tectonics: new defensive card, Seismic bulwark (Weakens and grants Block, as a nova or arc).",
+      "Tectonics: Tremor and Aftershock are stronger, Shockwave deals more damage.",
+      "Predation: you start every combat with 2 Absorb, and Execute kills at a higher HP threshold.",
+      "Hemotech: Transfuse costs 1 less, and Escalate hits harder.",
+      "Cards that cost you HP give more in return."
+    ]
+  },
+  {
     "version": "0.41.3",
     "date": "2026-12-15",
     "fr": [

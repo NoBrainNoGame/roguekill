@@ -463,6 +463,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "seism", aspect: "tectonics", kind: "attack", main: { targets: ["nova", "area"], specs: () => [S("dmg", 1), F({ k: "push", n: 1 })] } },
   { id: "shockwave", aspect: "tectonics", kind: "attack", main: { targets: ["beam", "arc"], specs: () => [S("dmg", 1)] } },
   { id: "tremor", aspect: "tectonics", kind: "attack", main: { targets: ["arc", "nova", "area"], specs: () => [S("tremor", 1)] } },
+  { id: "bulwark", aspect: "tectonics", kind: "skill", main: { targets: ["nova", "arc"], specs: () => [S("weaken", 0.55, 1), S("block", 0.45, 0)] } },
   { id: "aftershock", aspect: "tectonics", kind: "attack", rider: { needs: "dmg", spec: () => S("aftershock", 0.35, 1, 4) } },
   { id: "cryoray", aspect: "cryogenics", kind: "attack", main: { targets: ["ranged", "arc", "line"], specs: () => [S("dmg", 0.6), S("chill", 0.4, 1, 2)] }, rider: { needs: "unit", spec: () => S("chill", 0.35, 1, 1) } },
   { id: "blizzard", aspect: "cryogenics", kind: "skill", main: { targets: ["nova", "area"], specs: () => [S("chill", 1, 1, 2), S("block", 1, 0)], costs: [1, 2] } },
