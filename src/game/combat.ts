@@ -9,7 +9,7 @@ import { cardHasTag } from "./tags"
 import { MAX_ALLIES, MAX_AUTO_LEVEL, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
 import { aspectName as aspectNameOf, cardText, passiveEffectShort, REACTION } from "./text"
-import { hybridPerks, type Affliction } from "./hybrid"
+import { clauseText, pairSynergies, SYN_TRIGGER, type Affliction, type SynClause } from "./synergies"
 import { ULTI, ULTI_COST, type UltiCounter } from "./ulti"
 import { dropFor, inventory, RESOURCE_IDS, RESOURCES, type ResourceId } from "./inventory"
 import type { Aspect, BossMech, ReactionId, AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Passive, RunState, Scale, Species, Terrain, Trigger, Unit, Cell } from "./types"
@@ -80,6 +80,7 @@ export interface Ctx {
   ev: GameEvent[]
   rng: Rng
   depth: number
+  synDepth?: number
   enemyTurn?: boolean
   cause?: Loc
   reacting?: boolean
@@ -461,7 +462,7 @@ function condOk(c: Ctx, r: Passive): boolean {
   return true
 }
 
-function triggerPassives(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty } = {}): void {
+function triggerPassives(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; qty?: Qty; subject?: Unit; at?: Hex } = {}): void {
   if (c.cs.phase === "lost") return
   if (trig === "terrainMade") {
     const last = [...c.ev].reverse().find((e): e is Extract<GameEvent, { t: "terrain" }> => e.t === "terrain")
@@ -474,6 +475,7 @@ function triggerPassives(c: Ctx, trig: Trigger, info: { aspect?: string; source?
       }
     }
   } else ultiCount(c, trig, 1, info.aspect)
+  synergyHook(c, trig, info)
   if (c.depth > 6) return
   c.depth += 1
   try {
@@ -742,6 +744,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     const d = dist(target.pos, c.cs.hero.pos) - 3
     n += d
     ultiCount(c, "longshot")
+    synergyFire(c, "ballistics", target)
     P(`+${d} Œil de lynx`, `+${d} Hawkeye`)
   }
   if (src.kind === "normal" && inCoolant(c.cs, target) && !(target === c.cs.hero && (hasPerk(c.cs, "hydraulics") || hasPerk(c.cs, "terraforming")))) {
@@ -875,7 +878,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     }
     if (src.kind === "bump") c.run.stats.bumpKills += 1
     if (src.unit && src.unit.side === "enemy") c.run.stats.friendlyKills += 1
-    triggerPassives(c, "kill")
+    triggerPassives(c, "kill", { subject: u, at: { ...u.pos } })
     if (hasPerk(c.cs, "predation") && !u.illusion) {
       c.cs.absorb = (c.cs.absorb ?? 0) + 1
       c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: "Absorption +1", en: "Absorb +1" } })
@@ -885,7 +888,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
       const cells = neighbors(u.pos).filter((h) => cellAt(c.cs, h))
       c.ev.push({ t: "text", at: u.pos, text: TXT.disintegrate })
       c.ev.push({ t: "blast", cells })
-      triggerPassives(c, "disintegrate")
+      triggerPassives(c, "disintegrate", { at: { ...u.pos } })
       chainHook(c, "disintegrate")
       grouped(c, () => {
         for (const h of cells) {
@@ -940,7 +943,6 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
     chainHook(c, "bleed")
   }
   if (u.hp > 0 && u.side === "enemy" && opts.byHero) {
-    for (const h of hybridPerks(c.cs.perks ?? [])) if (h.kind === "elan") afflict(c, u, h.status, 1)
     triggerPassives(c, "displaced", { source: u })
   }
   enteredCoolant(c, u)
@@ -1376,6 +1378,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     const k = units.filter((u) => cs.enemies.includes(u)).length
     zone = k > 0 ? k + 2 : 0
     if (zone && card.tpl !== "ulti") ultiCount(c, "epicenter")
+    if (zone && card.tpl !== "ulti") synergyFire(c, "tectonics", undefined, tgt ?? undefined)
   }
   const pushDir = new Map<Unit, number>()
   const center = tgt && card.target.kind === "cell" && card.target.radius ? tgt : null
@@ -1463,7 +1466,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) {
           addStatus(c, u, "stun", 1)
           if (hasPerk(cs, "psionics")) u.stun = Math.max(u.stun, 2)
-          triggerPassives(c, "stunned")
+          triggerPassives(c, "stunned", { subject: u })
         }
         break
       case "empower":
@@ -2959,16 +2962,6 @@ function lineageRhythm(c: Ctx, card: Card): void {
     clog(c, "good", (l) => (l === "fr" ? "Dévotion : 3 cartes d'une même lignée, +2 Puissance." : "Devotion: 3 cards of one lineage, +2 Power."))
     gainPower(c, 2)
   }
-  for (const h of hybridPerks(cs.perks ?? [])) {
-    if (h.kind !== "synergy") continue
-    const id = h.a + "+" + h.b
-    cs.synergies ??= []
-    if (cs.synergies.includes(id) || !cs.turnAspects[h.a] || !cs.turnAspects[h.b]) continue
-    cs.synergies.push(id)
-    clog(c, "good", (l) => (l === "fr" ? "Synergie : +4 Armure et +1 Puissance." : "Synergy: +4 Block and +1 Power."))
-    gainBlock(c, cs.hero, 4)
-    gainPower(c, 1)
-  }
 }
 
 function afflict(c: Ctx, u: Unit, s: Affliction, n: number, chained = false): void {
@@ -2986,6 +2979,7 @@ function afflict(c: Ctx, u: Unit, s: Affliction, n: number, chained = false): vo
       u.stun = Math.max(u.stun, 1)
       c.ev.push({ t: "text", at: u.pos, text: { fr: "Gelé !", en: "Frozen!" } })
       if (u.side === "enemy") ultiCount(c, "freeze")
+      if (u.side === "enemy") synergyFire(c, "cryogenics", u)
       if (hasPerk(c.cs, "cryogenics") && u.side === "enemy") damage(c, u, 4, { kind: "normal", pierce: true, label: { fr: "Éclat de glace", en: "Ice shatter" } })
       clog(c, toneFor(c.cs, u, false), (l) => (l === "fr" ? `${unitName(c.cs, u, l)} est gelé et passera son tour.` : `${unitName(c.cs, u, l)} is frozen and will skip its turn.`))
     }
@@ -3018,7 +3012,6 @@ function afterAffliction(c: Ctx, u: Unit, s: Affliction, chained = false): void 
       u.corrode = 99
       u.fracture += 2
     }
-    if (!chained) for (const h of hybridPerks(c.cs.perks ?? [])) if (h.kind === "alloy" && h.from === s) afflict(c, u, h.to, 1, true)
   } finally {
     c.reacting = false
   }
@@ -3152,6 +3145,7 @@ function addCharge(c: Ctx, n: number, fromStar = false): void {
   c.cs.charge = (c.cs.charge ?? 0) + n
   c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: `Charge ${c.cs.charge}`, en: `Charge ${c.cs.charge}` } })
   if (n > 0) ultiCount(c, "charge", n)
+  if (n > 0) synergyFire(c, "ionics", undefined, undefined, n)
 }
 
 function ultiCount(c: Ctx, counter: UltiCounter, n = 1, aspect?: string): void {
@@ -3392,6 +3386,7 @@ function measure(c: Ctx, heads: Loc = { fr: "Haut !", en: "Up!" }, tails: Loc = 
   }
   c.ev.push({ t: "text", at: cs.hero.pos, text: win ? heads : tails })
   ultiCount(c, "measure")
+  synergyFire(c, "quantum")
   return win
 }
 
@@ -3403,6 +3398,7 @@ function addVector(c: Ctx, el: string): void {
   if (vecs.size >= (hasPerk(cs, "matrix") ? 3 : 4)) {
     cs.vectors = []
     ultiCount(c, "convergence")
+    synergyFire(c, "matrix")
     clog(c, "good", (l) => (l === "fr" ? `Convergence : ${BALANCE.convergence} dégâts à tous les ennemis, pioche 1.` : `Convergence: ${BALANCE.convergence} damage to every enemy, draw 1.`))
     c.ev.push({ t: "blast", cells: cs.enemies.map((u) => u.pos) })
     for (const u of [...cs.enemies]) damage(c, u, BALANCE.convergence, { kind: "normal", unit: cs.hero, indirect: true, label: { fr: "Convergence", en: "Convergence" } })
@@ -3529,7 +3525,7 @@ function tickStatuses(c: Ctx, u: Unit): void {
     const n = u.burn
     u.burn -= 1
     damage(c, u, n + (u.side === "enemy" && hasPerk(c.cs, "plasma") ? 1 : 0), { kind: "burn" })
-    if (u.side === "enemy") triggerPassives(c, "burnTick")
+    if (u.side === "enemy") triggerPassives(c, "burnTick", { subject: u })
   }
   if (u.fracture > 0 && !(u.side === "enemy" && hasPerk(c.cs, "fission"))) u.fracture -= 1
   c.ev.push({ t: "sync", id: u.id })
@@ -3700,7 +3696,7 @@ function startPlayerTurn(c: Ctx): void {
   cs.turnAspects = {}
   cs.harmony = false
   cs.devotion = false
-  cs.synergies = []
+  cs.synTurn = {}
   cs.lastPlayed = undefined
   cs.lastCost = undefined
   cs.bloodGuard = 0
@@ -4188,4 +4184,254 @@ function allyStep(c: Ctx, a: Unit, to: Hex, steps: number): Hex[] {
     c.ev.push({ t: "move", id: a.id, path })
   }
   return path
+}
+
+function synTarget(c: Ctx, subject?: Unit, at?: Hex): Unit | undefined {
+  const cs = c.cs
+  if (subject && subject.hp > 0 && cs.enemies.includes(subject)) return subject
+  const from = at ?? subject?.pos ?? cs.hero.pos
+  const alive = cs.enemies.filter((u) => u.hp > 0 && !u.illusion)
+  if (!alive.length) return undefined
+  return alive.reduce((best, u) => (dist(u.pos, from) < dist(best.pos, from) ? u : best))
+}
+
+function freeCellNear(cs: CombatState, h: Hex): Hex | undefined {
+  return neighbors(h).find((x) => cellAt(cs, x)?.t === "floor" && !unitAt(cs, x))
+}
+
+function synergyFire(c: Ctx, on: Aspect, subject?: Unit, at?: Hex, qty = 1): void {
+  const cs = c.cs
+  if (cs.phase === "lost" || cs.phase === "won" || (c.synDepth ?? 0) > 2) return
+  const perks = cs.perks ?? []
+  if (perks.length < 2 || !perks.includes(on)) return
+  for (const s of pairSynergies(perks)) {
+    s.clauses.forEach((cl, i) => {
+      if (cl.on !== on) return
+      const key = `${s.id}:${i}`
+      const every = SYN_TRIGGER[on].every ?? 1
+      let times = qty
+      if (every > 1) {
+        const acc = ((cs.synAcc ??= {})[key] ?? 0) + qty
+        times = Math.floor(acc / every)
+        cs.synAcc[key] = acc % every
+      }
+      for (let k = 0; k < times; k++) {
+        const used = (cs.synTurn ??= {})[key] ?? 0
+        if (used >= cl.cap) return
+        const target = cl.targeted ? synTarget(c, subject, at) : undefined
+        if (cl.targeted && !target) return
+        cs.synTurn[key] = used + 1
+        c.synDepth = (c.synDepth ?? 0) + 1
+        try {
+          c.ev.push({ t: "text", at: cs.hero.pos, text: s.name })
+          clog(c, "good", (l) => `${l === "fr" ? "Synergie" : "Synergy"} ${s.name[l]} : ${clauseText(cl, l)}`)
+          synergyAct(c, cl, s.name, target)
+        } finally {
+          c.synDepth! -= 1
+        }
+      }
+    })
+  }
+}
+
+function synergyAct(c: Ctx, cl: SynClause, name: Loc, u?: Unit): void {
+  const cs = c.cs
+  const hero = cs.hero
+  const n = cl.n
+  const foes = () => cs.enemies.filter((e) => e.hp > 0)
+  const hit = (v: Unit, k: number) => damage(c, v, k, { kind: "normal", unit: hero, indirect: true, label: name })
+  const touching = () => foes().filter((e) => dist(e.pos, hero.pos) === 1)
+  switch (cl.act) {
+    case "pull":
+      if (u && dist(u.pos, hero.pos) > 1) pushUnit(c, u, dirTo(u.pos, hero.pos), 1, { pull: true, byHero: true })
+      break
+    case "repel":
+      if (u) pushUnit(c, u, dirTo(hero.pos, u.pos), 2, { byHero: true })
+      break
+    case "collapse":
+      for (const e of foes().sort((x, y) => dist(x.pos, hero.pos) - dist(y.pos, hero.pos))) if (e.hp > 0 && dist(e.pos, hero.pos) > 1) pushUnit(c, e, dirTo(e.pos, hero.pos), 1, { pull: true, byHero: true })
+      break
+    case "burn":
+      if (u) afflict(c, u, "burn", n)
+      break
+    case "pool":
+      if (u) setTerrainUnder(c, u.pos, "plasma")
+      break
+    case "wildfire":
+      for (const e of foes()) afflict(c, e, "burn", n)
+      break
+    case "crystal": {
+      const h = u && freeCellNear(cs, u.pos)
+      const cell = h && cellAt(cs, h)
+      if (h && cell) {
+        cell.t = "crystal"
+        cell.hp = BALANCE.crystalHp
+        cell.ck = "dmg"
+        c.ev.push({ t: "terrain", at: { ...h }, terrain: "crystal" })
+        triggerPassives(c, "terrainMade")
+      }
+      break
+    }
+    case "prism": {
+      const near = foes().filter((e) => neighbors(e.pos).some((h) => cellAt(cs, h)?.t === "crystal"))
+      grouped(c, () => near.forEach((e) => hit(e, n)), near.length > 1)
+      break
+    }
+    case "fracture":
+      if (u) afflict(c, u, "fracture", n)
+      break
+    case "split":
+      if (u) {
+        const group = [u, ...foes().filter((e) => e !== u && dist(e.pos, u.pos) === 1)]
+        grouped(c, () => group.forEach((e) => hit(e, n)), group.length > 1)
+      }
+      break
+    case "rewind":
+      for (let i = 0; i < n && cs.discard.length && cs.hand.length < 10; i++) {
+        const card = cs.discard.splice(c.rng.int(0, cs.discard.length - 1), 1)[0]
+        cs.hand.push(card)
+      }
+      break
+    case "haste":
+      cs.freeMoves += n
+      break
+    case "stun":
+      if (u) addStatus(c, u, "stun", 1)
+      break
+    case "hijack":
+      if (u && speciesOf(cs, u)?.tier !== "boss") {
+        u.hijack = Math.max(u.hijack ?? 0, 1)
+        c.ev.push({ t: "text", at: u.pos, text: TXT.hijacked })
+        reaim(c, u)
+      }
+      break
+    case "absorb":
+      cs.absorb = (cs.absorb ?? 0) + n
+      break
+    case "devour":
+      heal(c, hero, n)
+      break
+    case "turret": {
+      const h = freeCellNear(cs, hero.pos)
+      if (h && canStand(cs, h)) spawnAlly(c, "turret", 3, { ...h })
+      break
+    }
+    case "overclock":
+      if ((cs.allies ?? []).some((a) => a.hp > 0)) alliesAct(c)
+      break
+    case "repair":
+      for (const a of cs.allies ?? []) if (a.hp > 0) heal(c, a, n)
+      break
+    case "coolant":
+      if (u) setTerrainUnder(c, u.pos, "coolant")
+      break
+    case "wave":
+      for (const e of touching()) if (e.hp > 0) pushUnit(c, e, dirTo(hero.pos, e.pos), 1, { byHero: true })
+      break
+    case "spore": {
+      const h = u && freeCellNear(cs, u.pos)
+      const cell = h && cellAt(cs, h)
+      if (h && cell) {
+        cell.t = "spore"
+        cell.g = hasPerk(cs, "biotech") ? 1 : 0
+        c.ev.push({ t: "terrain", at: { ...h }, terrain: "spore" })
+        triggerPassives(c, "terrainMade")
+      }
+      break
+    }
+    case "bloom":
+      growSpores(c, n)
+      break
+    case "bleed":
+      if (u) afflict(c, u, "bleed", n)
+      break
+    case "rupture":
+      if (u && (u.bleed ?? 0) > 0) damage(c, u, u.bleed!, { kind: "burn", label: name })
+      else if (u) afflict(c, u, "bleed", n)
+      break
+    case "charge":
+      addCharge(c, n)
+      break
+    case "zap":
+      if (u) chainStrike(c, surgeChain(cs, [u]), n, { kind: "normal", unit: hero, indirect: true, label: name })
+      break
+    case "corrode":
+      if (u) afflict(c, u, "corrode", n)
+      break
+    case "plating":
+      gainBlock(c, hero, n)
+      break
+    case "cloak":
+      cs.cloak = 1
+      c.ev.push({ t: "text", at: hero.pos, text: { fr: "Camouflé", en: "Cloaked" } })
+      break
+    case "shadow":
+      if (u) hit(u, (cs.cloak ?? 0) > 0 ? n * 2 : n)
+      break
+    case "gauge":
+      if (cs.phase === "player") fillGaugeOnce(c)
+      break
+    case "timeout":
+      if (cs.phase === "player") fillGauge(c, Math.max(1, retargetEvery(cs) - (cs.moveCount ?? 0)))
+      break
+    case "bomb":
+    case "planet":
+      if (u) placeTerrain(c, freeCellNear(cs, u.pos) ?? null, cl.act === "bomb" ? "bomb" : "rock")
+      break
+    case "sanctum":
+    case "star":
+      placeTerrain(c, freeCellNear(cs, hero.pos) ?? null, cl.act)
+      break
+    case "measure":
+      if (u) {
+        if (measure(c)) hit(u, n)
+        else gainBlock(c, hero, n)
+      }
+      break
+    case "observe":
+      cs.observed = true
+      break
+    case "snipe": {
+      const far = foes().sort((x, y) => dist(y.pos, hero.pos) - dist(x.pos, hero.pos))[0]
+      if (far) hit(far, n)
+      break
+    }
+    case "volley": {
+      const far = foes().filter((e) => dist(e.pos, hero.pos) > 3)
+      grouped(c, () => far.forEach((e) => hit(e, n)), far.length > 1)
+      break
+    }
+    case "vector":
+      addVector(c, cl.vector!)
+      break
+    case "quake": {
+      const near = touching()
+      grouped(c, () => near.forEach((e) => hit(e, n)), near.length > 1)
+      break
+    }
+    case "frost":
+      if (u) afflict(c, u, "chill", n)
+      break
+    case "chillAura":
+      for (const e of touching()) afflict(c, e, "chill", 1)
+      break
+  }
+}
+
+const SYN_HOOK: Partial<Record<Trigger, Aspect>> = { displaced: "gravitics", burnTick: "plasma", crystalBreak: "refraction", disintegrate: "fission", temporalPlayed: "chrono", stunned: "psionics", kill: "predation", summoned: "robotics", bump: "hydraulics", healed: "biotech", damaged: "hemotech", pulse: "frequency", terrainMade: "terraforming" }
+
+function synergyHook(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; subject?: Unit; at?: Hex }): void {
+  if (trig === "aspectPlayed") {
+    if (info.aspect === "nanites" || info.aspect === "stealth") synergyFire(c, info.aspect)
+    return
+  }
+  const on = SYN_HOOK[trig]
+  if (!on) return
+  if (trig === "terrainMade") {
+    const last = [...c.ev].reverse().find((e): e is Extract<GameEvent, { t: "terrain" }> => e.t === "terrain")
+    if (!last || last.terrain === "floor") return
+    return synergyFire(c, on, undefined, last.at)
+  }
+  if (trig === "kill" && info.subject?.side !== "enemy") return
+  synergyFire(c, on, info.subject ?? info.source, info.at)
 }

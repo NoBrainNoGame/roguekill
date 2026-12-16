@@ -751,7 +751,7 @@ describe("synergy dimension", () => {
     expect(cs.empower).toBe(1)
   })
 
-  it("harmony, devotion and dual perks", () => {
+  it("harmony and devotion", () => {
     const run = setup()
     const cs = run.combat!
     const of = (a: Card["aspect"]) => ({ ...card([{ k: "block", n: 1 }], { kind: "self" }), aspect: a })
@@ -762,10 +762,6 @@ describe("synergy dimension", () => {
     playCard(cs, run, of("biotech"), null)
     playCard(cs, run, of("biotech"), null)
     expect(cs.devotion).toBe(true)
-    cs.perks = ["gravitics", "hemotech"]
-    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
-    expect(cs.enemies[0].bleed).toBe(1)
-    expect(cs.enemies[0].pos).toEqual({ q: 3, r: 1 })
   })
 })
 

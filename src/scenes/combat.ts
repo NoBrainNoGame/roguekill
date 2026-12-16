@@ -50,7 +50,7 @@ import {
 import { BALANCE, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
-import { hybridPerks, hybridText } from "../game/hybrid"
+import { pairSynergies, synergyText } from "../game/synergies"
 import { KEYS } from "../game/inventory"
 import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
@@ -3339,8 +3339,8 @@ export class CombatScene extends Scene {
 
     if (run.aspects.length) {
       lines.push({ text: fr ? "Lignées :" : "Lineages:", color: palette.accent, size: 15, chips: run.aspects.map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) })
-      const hy = hybridPerks(run.aspects)
-      if (hy.length) lines.push({ text: fr ? "Hybrides :" : "Hybrids:", color: palette.accent, size: 15, chips: hy.map((h) => tip(hybridText(h, (a) => aspectName(a, lang), lang))) })
+      const hy = pairSynergies(run.aspects)
+      if (hy.length) lines.push({ text: fr ? "Synergies :" : "Synergies:", color: palette.accent, size: 15, chips: hy.map((s) => ({ label: s.name[lang], act: () => inspect(s.name[lang], synergyText(s, (a) => aspectName(a, lang), lang).split("\n"), { stack: true }) })) })
     }
 
     if (run.mutations?.length) lines.push({ text: "Mutations :", color: palette.accent, size: 15, chips: run.mutations.map((m) => ({ label: m.name[lang], act: () => inspect(m.name[lang], mutationText(m, lang), { stack: true }) })) })

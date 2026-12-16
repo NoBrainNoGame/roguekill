@@ -8,7 +8,7 @@ import type { Mods } from "../game/mods"
 import { AUTO, autoDesc } from "../game/automata"
 import { gaugeSteps } from "../game/combat"
 import { cardReactions } from "../game/reactions"
-import { hybridPerks, hybridText } from "../game/hybrid"
+import { pairSynergies, synergyText } from "../game/synergies"
 import { ASPECT_DESC, ASPECT_PERK, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace } from "../game/text"
 import type { Aspect, Card, Rarity } from "../game/types"
 import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
@@ -653,11 +653,7 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
   const owned = G.run?.aspects ?? []
   const as = cardAspects(card).filter((a): a is Aspect => a !== "neutral")
   if (as.length >= 2 && as.every((a) => owned.includes(a)))
-    for (const h of hybridPerks(as)) {
-      const text = hybridText(h, (a) => aspectName(a, lang), lang)
-      const name = text.split(" — ")[1]?.split(" :")[0].split(":")[0] ?? text
-      reacts.push({ label: name, act: () => inspect(name, [text], { stack: true }) })
-    }
+    for (const s of pairSynergies(as)) reacts.push({ label: s.name[lang], act: () => inspect(s.name[lang], synergyText(s, (a) => aspectName(a, lang), lang).split("\n"), { stack: true }) })
   if (reacts.length) lines.push({ text: lang === "fr" ? "Réaction :" : "Reaction:", color: 0xa9a59b, size: 15, chips: reacts })
   lines.push(...extra)
   inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { view: cardView(card, { big: true, mods }) })

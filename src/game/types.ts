@@ -500,7 +500,8 @@ export interface CombatState {
   turnAspects?: Record<string, number>
   harmony?: boolean
   devotion?: boolean
-  synergies?: string[]
+  synTurn?: Record<string, number>
+  synAcc?: Record<string, number>
   log?: CombatLogEntry[]
   lastHit?: string
   portals?: string[]

@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.42.0",
+    "date": "2026-12-16",
+    "fr": [
+      "Refonte des synergies : chaque paire de lignées (210 au total) a désormais sa propre synergie, avec un nom unique.",
+      "Chaque synergie relie le geste signature d'une lignée à un effet de l'autre, dans les deux sens (ex. Comète : déplacer un ennemi fait jaillir du plasma sous lui, et sa Brûlure le ramène vers toi).",
+      "Un héros à 3 lignées profite de 3 synergies.",
+      "« Atout d'ingénieur » s'appelle maintenant « Synergie ». Touche une synergie dans la fiche du héros pour lire son effet."
+    ],
+    "en": [
+      "Synergy overhaul: every lineage pair (210 in total) now has its own synergy, with a unique name.",
+      "Each synergy links one lineage's signature move to an effect of the other, both ways (e.g. Comet: moving an enemy bursts plasma under it, and its Burn pulls it back to you).",
+      "A hero with 3 lineages benefits from 3 synergies.",
+      "\"Engineer perk\" is now called \"Synergy\". Tap a synergy in the hero sheet to read its effect."
+    ]
+  },
+  {
     "version": "0.41.4",
     "date": "2026-12-15",
     "fr": [

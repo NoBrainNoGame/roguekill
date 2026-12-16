@@ -274,19 +274,21 @@ describe("aspect perks", () => {
   it("each lineage perk pushes its own synergy", () => {
     const run = setup()
     const cs = run.combat!
-    cs.perks = ["plasma", "predation", "fission", "gravitics"]
+    cs.perks = ["gravitics"]
     cs.enemies[0].hp = 30
     cs.enemies[0].maxHp = 30
     playCard(cs, run, card([{ k: "fracture", n: 2 }]), { q: 1, r: 1 })
     playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].pos).toEqual({ q: 3, r: 1 })
+    cs.perks = ["fission", "plasma"]
     cs.enemies[0].burn = 3
     cs.enemies[0].intents = [{ k: "idle" }]
     const hpBefore = cs.enemies[0].hp
     const fractureBefore = cs.enemies[0].fracture
     endTurn(cs, run)
-    expect(cs.enemies[0].fracture).toBe(fractureBefore)
+    expect(cs.enemies[0].fracture).toBe(fractureBefore + 1)
     expect(hpBefore - cs.enemies[0].hp).toBe(4)
+    cs.perks = ["predation"]
     cs.enemies[0].hp = 1
     cs.enemies[0].pos = { q: 1, r: 1 }
     cs.hero.pos = { q: 0, r: 1 }
