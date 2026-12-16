@@ -23,7 +23,7 @@ import { advance, goBack, rewardPassiveTaken, takeRewardMutation,
   takeRewardCard,
   takeRewardConsumable,
   takeRewardPassive, discardConsumable } from "../game/run"
-import { aspectName, cardArchetype, cardDiff, cardText, FX_NAME, mainValue, mutationText, passiveText } from "../game/text"
+import { aspectName, cardArchetype, cardDiff, cardKeywords, cardText, FX_NAME, KEYWORDS, mainValue, mutationText, passiveText, targetingText } from "../game/text"
 import type { Aspect, AutoKind, Card, Consumable, Loc, Mutation, PickPurpose, Passive, RunState } from "../game/types"
 import { cardAspects } from "../game/types"
 import { upgradeCard } from "../gen/cards"
@@ -170,7 +170,27 @@ function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabl
   const kw = txt(t(card.rarity) + (card.upgraded ? " · " + t("upgraded") : ""), { size: 18, ax: 0.5, color: 0xa9a59b })
   kw.position.set(W / 2, 50 + BIG_H)
   layer.addChild(kw)
-  void lang
+  {
+    const fr = lang === "fr"
+    let yy = kw.y + kw.height + 6
+    const limit = G.H - 140
+    const add = (s: string, color: number, size = 15) => {
+      const l = txt(s, { size, wrap: W - 40, color, lineHeight: size - 1 })
+      if (yy + l.height > limit) {
+        l.destroy()
+        return false
+      }
+      l.position.set(20, yy)
+      layer.addChild(l)
+      yy += l.height + 4
+      return true
+    }
+    add(`${fr ? `Coût : ${card.cost} énergie` : `Cost: ${card.cost} energy`} · ${targetingText(card.target, lang)}`, PAPER, 16)
+    for (const k of cardKeywords(card)) {
+      const d = KEYWORDS[k]
+      if (d && !add(`◆ ${d[lang]}`, 0xa9a59b)) break
+    }
+  }
   const close = () => {
     if (!layer.destroyed) layer.destroy({ children: true })
   }

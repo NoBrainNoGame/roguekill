@@ -59,19 +59,19 @@ export function itemLabel(id0: string, lang: Lang): string {
       const id = id0.slice(3)
       if (id.startsWith("summon:")) {
         const auto = AUTO[id.slice(7) as AutoKind]
-        return `${fr ? "Automate" : "Automaton"} : ${auto?.name[lang] ?? id.slice(7)}`
+        return `${fr ? "Automate :" : "Automaton:"} ${auto?.name[lang] ?? id.slice(7)}`
       }
-      return `${fr ? "Effet de carte" : "Card effect"} : ${FX_NAME[id]?.[lang] ?? id}`
+      return `${fr ? "Effet de carte :" : "Card effect:"} ${FX_NAME[id]?.[lang] ?? id}`
     }
     case "passive":
       if (v === "scale") return fr ? "Passifs de conversion" : "Conversion passives"
       return fr ? `Passifs : « ${TRIG[v]?.[lang] ?? v} »` : `Passives: "${TRIG[v]?.[lang] ?? v}"`
     case "enemy":
-      return `${fr ? "Ennemi" : "Enemy"} : ${splitDesc(BEHAVIOR[v as Behavior][lang])[0]}`
+      return `${fr ? "Ennemi :" : "Enemy:"} ${splitDesc(BEHAVIOR[v as Behavior][lang])[0]}`
     case "trait":
-      return `${fr ? "Trait ennemi" : "Enemy trait"} : ${TRAIT[v as Trait].name[lang]}`
+      return `${fr ? "Trait ennemi :" : "Enemy trait:"} ${TRAIT[v as Trait].name[lang]}`
     case "terrain":
-      return `${fr ? "Terrain" : "Terrain"} : ${TERRAIN[v as Terrain].name[lang]}`
+      return `${fr ? "Terrain :" : "Terrain:"} ${TERRAIN[v as Terrain].name[lang]}`
   }
   return id0
 }

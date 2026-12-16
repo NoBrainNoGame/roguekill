@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.43.0",
+    "date": "2026-12-16",
+    "fr": [
+      "Mini-jeux d'arcade : compte à rebours 3-2-1 avant le départ, chrono visible et flash quand tu perds un cœur.",
+      "Combat : nouvelle rangée de jauges sous la barre du haut (menace, ultis, charges, vecteurs, puissance, chaîne, rage du vide…), toutes touchables.",
+      "Les chiffres de dégâts grossissent avec leur valeur et un TOTAL s'affiche quand une attaque touche plusieurs fois.",
+      "Les grosses attaques ennemies sont mises en évidence au-dessus de l'ennemi.",
+      "Une action impossible explique pourquoi (hors de portée, ligne bloquée, vide…) et les cartes grisées indiquent la raison.",
+      "Les synergies déclenchées s'affichent dans un bandeau avec les deux lignées.",
+      "Icônes distinctes : énergie (cœur de réacteur), charges de Surcharge (batterie), lignée Ionique (éclair).",
+      "Une Surcharge sans ennemi à portée garde tes 3 charges.",
+      "Aperçu des poussées : une flèche montre où l'ennemi va atterrir.",
+      "Valeurs boostées en vert sur les cartes ; mention « Contact » sur les cartes au corps à corps.",
+      "Fin de combat : récapitulatif (tours, dégâts, synergies) et Joker expliqué ; plus de textes superposés.",
+      "Hors combat : éclats qui volent vers le compteur, soins, achats, améliorations et butin animés.",
+      "Événements : tirage réussite/échec mis en scène, gains réels affichés, mutations étiquetées.",
+      "Écran de fin : cause de la mort et statistiques de l'expédition. Choix du vaisseau : synergie de la paire visible."
+    ],
+    "en": [
+      "Arcade mini-games: 3-2-1 countdown before the start, visible clock and a flash when you lose a heart.",
+      "Combat: new gauge row under the top bar (threat, ultis, charges, vectors, power, chain, void rage…), all tappable.",
+      "Damage numbers grow with their value and a TOTAL shows when an attack hits several times.",
+      "Big enemy attacks are highlighted above the enemy.",
+      "An impossible action explains why (out of range, blocked line, void…) and greyed cards show the reason.",
+      "Triggered synergies show in a banner with both lineages.",
+      "Distinct icons: energy (reactor core), Overcharge charges (battery), Ionics lineage (bolt).",
+      "An Overcharge with no enemy in reach keeps your 3 charges.",
+      "Push preview: an arrow shows where the enemy will land.",
+      "Boosted values in green on cards; \"Melee\" tag on close-range cards.",
+      "End of fight: recap (turns, damage, synergies) and the Joker explained; no more overlapping texts.",
+      "Out of combat: shards fly to the counter; heals, purchases, upgrades and loot are animated.",
+      "Events: success/failure roll staged, real gains shown, mutations labelled.",
+      "End screen: cause of death and run stats. Ship select: the pair's synergy is shown."
+    ]
+  },
+  {
     "version": "0.42.2",
     "date": "2026-12-16",
     "fr": [

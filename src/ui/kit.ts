@@ -363,6 +363,8 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const sf = summonFace(card, getLang(), o.mods)
   const mv = sf ? null : mainValue(card, o.mods)
   const room = footTop - top - areaH
+  const mvBase = sf || !o.mods ? mv : mainValue(card)
+  const baseLines = sf || !o.mods || card.tpl === "ulti" ? null : cardLines(card, getLang()).slice(mv ? 1 : 0)
   const lines = sf ? sf.lines : card.tpl === "ulti" && card.name ? [card.name[getLang()], ...(card.effects.some((e) => e.k === "dmg") ? [] : [getLang() === "fr" ? "Touche pour lire" : "Tap to read"])] : cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
   const tfr = targetFooter(card.target).range
   const kw0 = targetKeyword(card, getLang())
@@ -378,13 +380,15 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
       kw.push(`${fr ? "Po." : "Rng"} ${tfr} · ${short}`)
     }
   } else if (kw0) kw.push(kw0)
+  else if (card.target.kind === "adjacent") kw.push(fr ? "Contact" : "Melee")
   const title = (sf ? sf.title : cardArchetype(card, getLang())).toUpperCase()
   let size = o.big ? 22 : o.tall ? 15 : 14
-  let desc = linesBlock(lines, size, w - 6, playable, kw, title, mv)
+  const hot = { lines: baseLines ? lines.map((l, i) => baseLines[i] !== undefined && baseLines[i] !== l) : [], value: !!mv && mv !== mvBase }
+  let desc = linesBlock(lines, size, w - 6, playable, kw, title, mv, hot)
   while (desc.height > room && size > 10) {
     desc.destroy({ children: true })
     size -= 1
-    desc = linesBlock(lines, size, w - 6, playable, kw, title, mv)
+    desc = linesBlock(lines, size, w - 6, playable, kw, title, mv, hot)
   }
   if (desc.height > room) desc.scale.set(room / desc.height)
   desc.position.set(Math.round(w / 2 - desc.width / 2), top)
@@ -393,7 +397,9 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   return c
 }
 
-function linesBlock(lines: string[], size: number, maxW: number, playable: boolean, keyword: string[] = [], title: string | null = null, value: string | null = null): Container {
+const BOOSTED = 0x7ee08a
+
+function linesBlock(lines: string[], size: number, maxW: number, playable: boolean, keyword: string[] = [], title: string | null = null, value: string | null = null, hot: { lines: boolean[]; value: boolean } = { lines: [], value: false }): Container {
   const block = new Container()
   const lh = Math.round(size * 0.92)
   let y = 0
@@ -403,7 +409,7 @@ function linesBlock(lines: string[], size: number, maxW: number, playable: boole
     const tt = txt(title, { size, color: playable ? palette.accent : SHADOW })
     row.addChild(tt)
     if (value) {
-      const vt = txt(value, { size, color: playable ? PAPER : 0x8a877f })
+      const vt = txt(value, { size, color: playable ? (hot.value ? BOOSTED : PAPER) : 0x8a877f })
       vt.x = tt.width + Math.round(size * 0.3)
       row.addChild(vt)
     }
@@ -411,7 +417,7 @@ function linesBlock(lines: string[], size: number, maxW: number, playable: boole
     parts.push({ c: row, gap: 0 })
   }
   for (const k of keyword) parts.push({ c: fitLine(k, size, maxW, playable ? palette.accent : 0x8a877f, playable), gap: 0 })
-  for (const l of lines) parts.push({ c: fitLine(l, size, maxW, playable ? PAPER : 0x8a877f, playable), gap: 0 })
+  lines.forEach((l, i) => parts.push({ c: fitLine(l, size, maxW, playable ? (hot.lines[i] ? BOOSTED : PAPER) : 0x8a877f, playable), gap: 0 }))
   if (!parts.length) return block
   const bw = Math.max(...parts.map((p) => p.c.width))
   for (const p of parts) {

@@ -124,7 +124,7 @@ function logShownText(cs: CombatState, it: GameEvent, enemyTurn: boolean): void 
   const recent = cs.log.slice(-8)
   if (recent.some((e) => norm(e.text.fr).includes(key))) return
   const u = unitAt(cs, it.at)
-  const who = (l: Lang) => (u ? unitName(cs, u, l) + " : " : "")
+  const who = (l: Lang) => (u ? unitName(cs, u, l) + (l === "fr" ? " : " : ": ") : "")
   cs.log.push({ turn: cs.turn, enemy: enemyTurn, tone: "info", text: { fr: `${who("fr")}« ${it.text.fr} »`, en: `${who("en")}“${it.text.en}”` } })
   if (cs.log.length > MAX_CLOG) cs.log.splice(0, cs.log.length - MAX_CLOG)
 }
@@ -159,7 +159,7 @@ const youFr = (s: string): string =>
 function clog(c: Ctx, tone: CombatLogEntry["tone"], f: (l: Lang) => string): void {
   const cs = c.cs
   cs.log ??= []
-  cs.log.push({ turn: cs.turn, enemy: !!c.enemyTurn, tone, text: { fr: youFr(f("fr")), en: youEn(f("en")) } })
+  cs.log.push({ turn: cs.turn, enemy: !!c.enemyTurn, tone, text: { fr: youFr(f("fr")), en: youEn(f("en")).replace(/ : /g, ": ").replace(/ ([!?;])/g, "$1") } })
   if (cs.log.length > MAX_CLOG) cs.log.splice(0, cs.log.length - MAX_CLOG)
 }
 
@@ -2089,9 +2089,13 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     cs.cardsThisTurn += 1
     cs.lastCost = cost
     if (cardHasAspect(card, "ionics")) addCharge(c, 1)
-    if ((cs.charge ?? 0) >= 3 && dealtTotal > 0) {
+    const surgeChainNow = (cs.charge ?? 0) >= 3 && dealtTotal > 0 ? surgeChain(cs, units, arcReach(card)) : null
+    if (surgeChainNow && !surgeChainNow.length) {
+      c.ev.push({ t: "text", at: hero.pos, text: { fr: "Surcharge en attente", en: "Overcharge held" } })
+      clog(c, "info", (l) => (l === "fr" ? "Surcharge en attente : aucun ennemi en vie à portée de la Chaîne d'éclairs. Tes 3 Charges sont conservées." : "Overcharge held: no living enemy in Chain lightning reach. Your 3 Charges are kept."))
+    } else if (surgeChainNow) {
       cs.charge! -= 3
-      const chain = surgeChain(cs, units, arcReach(card))
+      const chain = surgeChainNow
       const victims = chain.map((x) => x.u)
       const reach = arcReach(card)
       clog(c, "good", (l) => (l === "fr" ? `Surcharge (3 Charges consommées) : Chaîne d'éclairs depuis la cible et toi, propagée d'ennemi en ennemi (bonds de ${reach} case${reach > 1 ? "s" : ""}${reach > 1 ? ", Arc électrique" : ""}) : ${BALANCE.surge} dégâts à chacun, tous en même temps — ${victims.length} touché${victims.length > 1 ? "s" : ""}.` : `Overcharge (3 Charges spent): Chain lightning from the target and you, spreading enemy to enemy (${reach}-cell hops${reach > 1 ? ", Arc" : ""}): ${BALANCE.surge} damage each, all at once — ${victims.length} hit.`))
@@ -3157,7 +3161,8 @@ function centrifuge(c: Ctx): void {
 function addCharge(c: Ctx, n: number, fromStar = false): void {
   if (n > 0 && !fromStar && nearStar(c.cs, c.cs.hero.pos)) n *= 2
   c.cs.charge = (c.cs.charge ?? 0) + n
-  c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: `Charge ${c.cs.charge}`, en: `Charge ${c.cs.charge}` } })
+  const ch = c.cs.charge
+  if (n > 0) c.ev.push({ t: "text", at: c.cs.hero.pos, text: { fr: `+${n} charge${n > 1 ? "s" : ""} · ${Math.min(ch, 3)}/3`, en: `+${n} charge${n > 1 ? "s" : ""} · ${Math.min(ch, 3)}/3` } })
   if (n > 0) ultiCount(c, "charge", n)
   if (n > 0) synergyFire(c, "ionics", undefined, undefined, n)
 }

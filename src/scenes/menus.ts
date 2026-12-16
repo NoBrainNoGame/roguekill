@@ -1726,7 +1726,7 @@ export class EndScene extends Scene {
     }
     const finalLog = run.combat?.log ?? (won ? run.lastCombatLog : undefined)
     if (finalLog?.length) {
-      const cb = button(won ? t("lastCombatLog") : t("combatLog"), 220, 42, () => showCombatLog(finalLog, won ? t("lastCombatLog") : t("combatLog")), { icon: "deck" })
+      const cb = button(t("lastCombatLog"), 220, 42, () => showCombatLog(finalLog, t("lastCombatLog")), { icon: "deck" })
       cb.position.set(W / 2 - 110, G.H - 172)
       this.root.addChild(cb)
     }
@@ -1851,7 +1851,7 @@ export class RevealScene extends Scene {
       for (const id of items) {
         const card = new Container()
         const pool = (isTrophy(id) ? TROPHIES : REVEALS).map((x) => x.id)
-        const label = (i: string) => `${t("revealNew")}\n${itemLabel(i, lang)}`
+        const label = (i: string) => `${i.startsWith("enemy:") || i.startsWith("trait:") ? (lang === "fr" ? "Nouvelle menace" : "New threat") : t("revealNew")}\n${itemLabel(i, lang)}`
         const head = txt(label(id), { size: 19, color: palette.accent, wrap: W - 48 })
         head.position.set(10, 8)
         card.addChild(head)

@@ -181,7 +181,7 @@ const UI = {
   reward: { fr: "Butin", en: "Spoils" },
   takeCard: { fr: "Prends une carte", en: "Take a card" },
   journal: { fr: "Journal", en: "Log" },
-  combatLog: { fr: "Détail du dernier combat", en: "Last fight details" },
+  combatLog: { fr: "Journal du combat", en: "Combat log" },
   lastCombatLog: { fr: "Détail du dernier combat", en: "Last fight details" },
   combatLogHint: { fr: "Touche pour tout lire", en: "Tap to read it all" },
   journalEmpty: { fr: "Rien n'est encore écrit.", en: "Nothing written yet." },

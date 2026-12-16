@@ -1218,7 +1218,7 @@ export class CombatScene extends Scene {
     }
     for (const [k, d] of danger) {
       const [q, r] = k.split(",").map(Number)
-      put({ q, r }, d.tracking ? "track" : "danger", 0.9)
+      put({ q, r }, d.tracking ? "track" : "danger", cs.cells[k]?.t === "void" ? 0.35 : 0.9)
     }
     for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl)) put(h, "danger", 0.9)
     if (cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1) for (const h of pulseCells(cs)) put(h, "fall", 0.9)
@@ -1235,6 +1235,7 @@ export class CombatScene extends Scene {
           for (const h of cells) put(h, "affect")
           if (surgeReady(cs, card)) for (const v of surgeVictims(cs, cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u), arcReach(card))) put(v.pos, "affect")
           put(this.preview, "select")
+          this.drawPushPreview(card, this.preview)
         } else if (card.target.kind === "nova" || card.target.kind === "self") {
           for (const h of affectedCells(cs, card, null)) put(h, "affect")
           put(cs.hero.pos, "select")
@@ -1242,6 +1243,46 @@ export class CombatScene extends Scene {
       }
     } else if (cs.phase === "player") {
       for (const h of freeMoveTargets(cs)) put(h, "move")
+    }
+  }
+
+  private pushCache: { k: string; moves: { from: Hex; to: Hex; fell: boolean }[] } | null = null
+
+  private drawPushPreview(card: Card, at: Hex): void {
+    if (!card.effects.some((e) => e.k === "push" || e.k === "pull" || e.k === "swap")) return
+    const k = `${card.uid}:${key(at)}:${this.cs.turn}:${this.cs.energy}:${this.cs.enemies.map((u) => `${u.id}@${key(u.pos)}`).join("|")}`
+    if (this.pushCache?.k !== k) {
+      let moves: { from: Hex; to: Hex; fell: boolean }[] = []
+      try {
+        const run2 = JSON.parse(JSON.stringify(this.run)) as RunState
+        const cs2 = run2.combat!
+        const c2 = cs2.hand.find((x) => x.uid === card.uid)
+        if (c2) {
+          playCard(cs2, run2, c2, at)
+          moves = this.cs.enemies.flatMap((u) => {
+            const v = cs2.enemies.find((x) => x.id === u.id)
+            if (!v) return []
+            if (eq(v.pos, u.pos)) return []
+            return [{ from: u.pos, to: v.pos, fell: v.hp <= 0 }]
+          })
+        }
+      } catch {
+        moves = []
+      }
+      this.pushCache = { k, moves }
+    }
+    for (const m of this.pushCache.moves) {
+      const a = this.px(m.from)
+      const b = this.px(m.to)
+      const g = new Graphics()
+      const ang = Math.atan2(b.y - a.y, b.x - a.x)
+      const col = m.fell ? palette.accent : PAPER
+      g.moveTo(a.x, a.y).lineTo(b.x - Math.cos(ang) * 6, b.y - Math.sin(ang) * 6).stroke({ color: INK, width: 5, alpha: 0.8 })
+      g.moveTo(a.x, a.y).lineTo(b.x - Math.cos(ang) * 6, b.y - Math.sin(ang) * 6).stroke({ color: col, width: 2 })
+      g.poly([b.x, b.y, b.x - Math.cos(ang - 0.5) * 10, b.y - Math.sin(ang - 0.5) * 10, b.x - Math.cos(ang + 0.5) * 10, b.y - Math.sin(ang + 0.5) * 10]).fill({ color: col })
+      g.circle(b.x, b.y, 9).stroke({ color: col, width: 2, alpha: 0.8 })
+      g.eventMode = "none"
+      this.overlays.addChild(g)
     }
   }
 
@@ -1622,11 +1663,13 @@ export class CombatScene extends Scene {
     const c = this.px(at)
     const cx = this.board.x + c.x
     const cy = this.board.y + c.y
+    const boardBottom = this.infoY - 4
+    const below = this.barY - 2 - boardBottom >= bh
     const off = CW / 2 + 4
     const right = cx + off
     const left = cx - off - bw
-    const x = right + bw <= W - 4 ? right : left >= 4 ? left : Math.max(4, Math.min(W - 4 - bw, cx - bw / 2))
-    const yy = Math.max(4, Math.min(this.barY - bh - 2, cy - bh / 2))
+    const x = below ? (cx > W / 2 ? 8 : W - 8 - bw) : right + bw <= W - 4 ? right : left >= 4 ? left : Math.max(4, Math.min(W - 4 - bw, cx - bw / 2))
+    const yy = below ? this.barY - bh - 2 : Math.max(4, Math.min(this.barY - bh - 2, cy - bh / 2))
     tip.position.set(Math.round(x), Math.round(yy))
     press(tip, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
     this.info.addChild(tip)
@@ -2273,7 +2316,18 @@ export class CombatScene extends Scene {
       return
     }
     const u = seenUnitAt(cs, h)
-    if (u) this.inspectHex(h)
+    if (u) return this.inspectHex(h)
+    const tc = cs.cells[key(h)]?.t
+    if (tc && tc !== "floor" && !(tc === "void" && dist(cs.hero.pos, h) === 1)) return this.inspectHex(h)
+    if (cs.phase === "player" && dist(cs.hero.pos, h) === 1) {
+      const fr = getLang() === "fr"
+      const t0 = cs.cells[key(h)]?.t
+      const why = t0 === "void" ? (fr ? "Vide : on ne peut pas s'y déplacer." : "Void: you cannot move there.") : t0 === "rock" || t0 === "crystal" ? (fr ? "Case bloquée par un obstacle." : "Cell blocked by an obstacle.") : cs.freeMoves <= 0 ? (fr ? "Plus de déplacement libre ce tour." : "No free move left this turn.") : null
+      if (why) {
+        audio.play("error")
+        toast(why)
+      }
+    }
   }
 
   private whyInvalid(card: Card, h: Hex): string {
