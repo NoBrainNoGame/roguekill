@@ -63,7 +63,7 @@ import { ULTI } from "../game/ulti"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
 import { aspectIconTexture, automatonTexture, glyphTexture, itemTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc, MAX_AUTO_LEVEL } from "../game/automata"
-import { passiveStrip, showDeck } from "../ui/hud"
+import { passiveStrip, showDeck, stripRows } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, tip, toast, txt, type InspectChip, type InspectLine, inspectAspect } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
@@ -131,6 +131,7 @@ export class CombatScene extends Scene {
   private selectedCons: Consumable | null = null
   private preview: Hex | null = null
   private boardY = 0
+  private hudExtra = 0
   private handY = 0
   private barY = 0
   private ghost: Container | null = null
@@ -163,8 +164,14 @@ export class CombatScene extends Scene {
     this.cardH = this.tall ? TALL_H : CARD_H
     this.handY = G.H - this.cardH - 8
     this.barY = this.handY - 50
-    const top = 66 + GAUGE_H
     const boardH = 8 * RS + CH
+    {
+      const nc = this.run.consumables.length
+      const wantRows = Math.max(stripRows(this.run, W - 110), Math.ceil(nc / 3))
+      const room = Math.max(0, Math.floor((this.barY - (66 + GAUGE_H) - boardH - 64) / 26))
+      this.hudExtra = Math.min(wantRows - 1, room)
+    }
+    const top = 66 + GAUGE_H + this.hudExtra * 26
     const slack = this.barY - top - boardH
     this.boardY = top + (slack > 70 ? Math.min(14, Math.floor((slack - 60) / 2)) : Math.max(0, Math.floor(slack / 2)))
     this.infoY = this.boardY + boardH + 4
@@ -1389,13 +1396,16 @@ export class CombatScene extends Scene {
     const hv = this.views.get("hero")
     this.drawTopBar(hv && !hv.c.destroyed ? Math.max(0, hv.hpVal) : cs.hero.hp, hv && !hv.c.destroyed ? hv.blockVal : cs.hero.block)
     this.drawGauges()
-    const strip = passiveStrip(this.run, W - 110)
+    const nc = this.run.consumables.length
+    const consCols = this.hudExtra > 0 || nc <= 3 ? Math.min(3, nc) : nc
+    const consStep = consCols > 3 ? 22 : 26
+    const strip = passiveStrip(this.run, W - 24 - Math.max(3, consCols) * consStep, undefined, 1 + this.hudExtra)
     strip.position.set(8, 34)
     this.hud.addChild(strip)
     const fed = new Set((this.activeCard() ? passivesFedBy(cs, this.run, this.activeCard()!) : []).map((r) => r.uid))
     this.run.passives.forEach((r, i) => {
       const s = strip.children[i] as Sprite
-      if (!s) return
+      if (!s || s.label === "more") return
       this.passiveSprites.set(r.uid, s)
       const cx = strip.x + s.x + s.width / 2
       if (fed.has(r.uid)) {
@@ -1411,10 +1421,10 @@ export class CombatScene extends Scene {
         this.hud.addChild(tt)
       }
     })
-    const x0 = W - 8 - Math.min(3, this.run.consumables.length) * 26
+    const x0 = W - 8 - consCols * consStep
     this.run.consumables.forEach((k, i) => {
-      const x = x0 + (i % 3) * 26
-      const y = 34 + Math.floor(i / 3) * 26
+      const x = x0 + (i % consCols) * consStep
+      const y = 34 + Math.floor(i / consCols) * 26
       const sel = this.selectedCons?.uid === k.uid
       const s = sprite(potionTex(k), 2, 0, 0)
       s.position.set(x, y)
@@ -1544,7 +1554,7 @@ export class CombatScene extends Scene {
     }
     const room = W - 16
     if (x - 4 > room) row.scale.set(room / (x - 4))
-    row.position.set(8, GAUGE_Y)
+    row.position.set(8, GAUGE_Y + this.hudExtra * 26)
     this.hud.addChild(row)
   }
 
@@ -1988,6 +1998,15 @@ export class CombatScene extends Scene {
   private passiveFx(uid: string, n: number): void {
     const s = this.passiveSprites.get(uid)
     const r = this.run.passives.find((x) => x.uid === uid)
+    if (r && !s) {
+      const more = this.hud.getChildByLabel("more", true)
+      if (more && !more.destroyed) {
+        audio.play(r.effect.k === "gold" ? "coin" : "passive")
+        this.spawn(tween(360, (k) => !more.destroyed && more.scale.set(1 + Math.sin(Math.PI * k) * 0.35)))
+        this.floatText(this.root.toLocal(more.toGlobal({ x: 11, y: 30 })), r.name[getLang()], palette.accent, 14)
+      }
+      return
+    }
     if (!s || s.destroyed || !r) return
     const sx = s.x
     const sy = s.y

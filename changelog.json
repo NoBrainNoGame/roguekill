@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.43.2",
+    "date": "2026-12-16",
+    "fr": [
+      "Combat : les passifs sur plusieurs lignes repoussent les jauges et le plateau si l'écran a la place.",
+      "Sinon, une case « +N » ouvre la liste complète, et elle pulse quand un passif caché se déclenche."
+    ],
+    "en": [
+      "Combat: multi-row passives push the gauges and board down when the screen has room.",
+      "Otherwise a \"+N\" slot opens the full list, and it pulses when a hidden passive triggers."
+    ]
+  },
+  {
     "version": "0.43.1",
     "date": "2026-12-16",
     "fr": [

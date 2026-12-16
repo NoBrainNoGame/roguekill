@@ -31,34 +31,47 @@ export function inspectPassive(r: RunState["passives"][number]): void {
   inspect(r.name[lang], lines, { icon: passiveTex(r), iconScale: 3 })
 }
 
-export function passiveStrip(run: RunState, maxW: number, onPassive?: () => void): Container {
+export function stripRows(run: RunState, maxW: number): number {
+  const perRow = Math.max(1, Math.floor((maxW - 24) / 26) + 1)
+  return Math.max(1, Math.ceil((run.passives.length + run.mutations.length) / perRow))
+}
+
+export function passiveStrip(run: RunState, maxW: number, onMore?: () => void, maxRows = Infinity): Container {
   const c = new Container()
-  let x = 0
-  let y = 0
-  for (const r of run.passives) {
-    const s = sprite(passiveTex(r), 2, 0, 0)
-    s.position.set(x, y)
-    press(s, { tap: () => inspectPassive(r), long: () => inspectPassive(r) })
+  const perRow = Math.max(1, Math.floor((maxW - 24) / 26) + 1)
+  const total = run.passives.length + run.mutations.length
+  const cap = Number.isFinite(maxRows) ? perRow * Math.max(1, maxRows) : Infinity
+  const shown = total > cap ? cap - 1 : total
+  let i = 0
+  const place = (s: Container) => {
+    s.position.set((i % perRow) * 26, Math.floor(i / perRow) * 26)
     c.addChild(s)
-    x += 26
-    if (x > maxW - 24) {
-      x = 0
-      y += 26
-    }
+    i++
+  }
+  for (const r of run.passives) {
+    if (i >= shown) break
+    const s = sprite(passiveTex(r), 2, 0, 0)
+    press(s, { tap: () => inspectPassive(r), long: () => inspectPassive(r) })
+    place(s)
   }
   for (const m of run.mutations) {
+    if (i >= shown) break
     const s = sprite(mutationTexture(m.icon), 2, 0, 0)
-    s.position.set(x, y)
     const show = () => inspect(m.name[getLang()], [...mutationText(m, getLang()), { text: t("mutations"), color: 0xa9a59b, size: 15 }], { icon: mutationTexture(m.icon) })
     press(s, { tap: show, long: show })
-    c.addChild(s)
-    x += 24
-    if (x > maxW - 24) {
-      x = 0
-      y += 26
-    }
+    place(s)
   }
-  void onPassive
+  if (shown < total) {
+    const more = new Container()
+    const tt = txt(`+${total - shown}`, { size: 15, ax: 0.5, ay: 0.5, color: palette.accent })
+    const bg = new Graphics().rect(0, 0, 22, 22).fill({ color: INK }).stroke({ color: palette.accent, width: 2, alignment: 1 })
+    tt.position.set(11, 11)
+    more.addChild(bg, tt)
+    more.label = "more"
+    const open = onMore ?? (() => showVessel("passives"))
+    press(more, { tap: open, long: open })
+    place(more)
+  }
   return c
 }
 
