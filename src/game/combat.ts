@@ -81,6 +81,7 @@ export interface Ctx {
   rng: Rng
   depth: number
   synDepth?: number
+  synActive?: Set<string>
   enemyTurn?: boolean
   cause?: Loc
   reacting?: boolean
@@ -4186,10 +4187,10 @@ function allyStep(c: Ctx, a: Unit, to: Hex, steps: number): Hex[] {
   return path
 }
 
-function synTarget(c: Ctx, subject?: Unit, at?: Hex): Unit | undefined {
+function synTarget(c: Ctx, subject?: Unit): Unit | undefined {
   const cs = c.cs
   if (subject && subject.hp > 0 && cs.enemies.includes(subject)) return subject
-  const from = at ?? subject?.pos ?? cs.hero.pos
+  const from = cs.hero.pos
   const alive = cs.enemies.filter((u) => u.hp > 0 && !u.illusion)
   if (!alive.length) return undefined
   return alive.reduce((best, u) => (dist(u.pos, from) < dist(best.pos, from) ? u : best))
@@ -4217,17 +4218,19 @@ function synergyFire(c: Ctx, on: Aspect, subject?: Unit, at?: Hex, qty = 1): voi
       }
       for (let k = 0; k < times; k++) {
         const used = (cs.synTurn ??= {})[key] ?? 0
-        if (used >= cl.cap) return
-        const target = cl.targeted ? synTarget(c, subject, at) : undefined
+        if (used >= cl.cap || c.synActive?.has(key)) return
+        const target = cl.targeted ? synTarget(c, subject) : undefined
         if (cl.targeted && !target) return
         cs.synTurn[key] = used + 1
         c.synDepth = (c.synDepth ?? 0) + 1
+        ;(c.synActive ??= new Set()).add(key)
         try {
           c.ev.push({ t: "text", at: cs.hero.pos, text: s.name })
           clog(c, "good", (l) => `${l === "fr" ? "Synergie" : "Synergy"} ${s.name[l]} : ${clauseText(cl, l)}`)
           synergyAct(c, cl, s.name, target)
         } finally {
           c.synDepth! -= 1
+          c.synActive!.delete(key)
         }
       }
     })
@@ -4297,6 +4300,9 @@ function synergyAct(c: Ctx, cl: SynClause, name: Loc, u?: Unit): void {
       break
     case "stun":
       if (u) addStatus(c, u, "stun", 1)
+      break
+    case "lockon":
+      if (u) afflict(c, u, "lockon", n)
       break
     case "hijack":
       if (u && speciesOf(cs, u)?.tier !== "boss") {
@@ -4369,7 +4375,7 @@ function synergyAct(c: Ctx, cl: SynClause, name: Loc, u?: Unit): void {
       if (u) hit(u, (cs.cloak ?? 0) > 0 ? n * 2 : n)
       break
     case "gauge":
-      if (cs.phase === "player") fillGaugeOnce(c)
+      fillGaugeOnce(c)
       break
     case "timeout":
       if (cs.phase === "player") fillGauge(c, Math.max(1, retargetEvery(cs) - (cs.moveCount ?? 0)))

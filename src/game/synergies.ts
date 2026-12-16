@@ -10,7 +10,7 @@ export type SynAct =
   | "crystal" | "prism"
   | "fracture" | "split"
   | "rewind" | "haste"
-  | "stun" | "hijack"
+  | "stun" | "hijack" | "lockon"
   | "absorb" | "devour"
   | "turret" | "overclock" | "repair"
   | "coolant" | "wave"
@@ -52,6 +52,7 @@ const ACTS: Record<string, ActDef> = {
   C1: A("chrono", "rewind", (_t, n) => L(`reprends ${n} carte${n > 1 ? "s" : ""} de ta défausse en main`, `return ${n} card${n > 1 ? "s" : ""} from your discard to your hand`), { n: 1, cap: 1 }),
   C2: A("chrono", "haste", (_t, n) => L(`+${n} déplacement gratuit`, `+${n} free move`), { n: 1 }),
   Y1: A("psionics", "stun", (t) => L(`étourdit ${t.fr}`, `stun ${t.en}`), { cap: 1, targeted: true }),
+  Y3: A("psionics", "lockon", (t, n) => L(`Verrouillage ${n} sur ${t.fr}`, `Lock-on ${n} on ${t.en}`), { n: 1, targeted: true }),
   Y2: A("psionics", "hijack", (t) => L(`pirate ${t.fr} pendant 1 tour`, `hijack ${t.en} for 1 turn`), { cap: 1, targeted: true }),
   D1: A("predation", "absorb", (_t, n) => L(`+${n} Absorption`, `+${n} Absorb`), { n: 1 }),
   D2: A("predation", "devour", (_t, n) => L(`tu te soignes de ${n}`, `heal ${n}`), { n: 2 }),
@@ -245,7 +246,7 @@ const ROWS: Row[] = [
   ["psionics", "ballistics", L("Tir de suppression", "Suppressing fire"), "L1", "Y1"],
   ["psionics", "matrix", L("Vecteur psychique", "Psychic vector"), "X:earth", "Y2"],
   ["psionics", "tectonics", L("Commotion", "Concussion"), "K1", "Y1"],
-  ["psionics", "cryogenics", L("Cryostase mentale", "Mental cryostasis"), "Z1", "Y2"],
+  ["psionics", "cryogenics", L("Cryostase mentale", "Mental cryostasis"), "Z2", "Y3"],
   ["predation", "robotics", L("Recyclage", "Recycling"), "B1", "D1"],
   ["predation", "hydraulics", L("Requin", "Shark"), "H2", "D2"],
   ["predation", "biotech", L("Compost", "Compost"), "T1", "D1"],
@@ -386,7 +387,7 @@ export function pairSynergies(aspects: readonly string[]): Synergy[] {
 
 export function clauseText(cl: SynClause, lang: Lang): string {
   const tr = SYN_TRIGGER[cl.on]
-  const t = tr.unit ? L("cet ennemi", "that enemy") : L("l'ennemi le plus proche", "the nearest enemy")
+  const t = tr.unit ? L("cet ennemi", "that enemy") : L("l'ennemi le plus proche de toi", "the enemy nearest to you")
   const body = cl.act === "vector" ? L(`tu gagnes le vecteur ${VECTOR_NAME[cl.vector!].fr}`, `gain the ${VECTOR_NAME[cl.vector!].en} vector`) : ACTS[CODE_OF.get(cl.act)!].text(t, cl.n)
   const cap = cl.cap === 1 ? L(" (1 fois par tour)", " (once per turn)") : L(` (${cl.cap} fois par tour)`, ` (${cl.cap} times per turn)`)
   return `${tr[lang]} : ${body[lang]}${cap[lang]}.`
