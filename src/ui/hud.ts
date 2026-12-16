@@ -91,6 +91,7 @@ export function topBar(run: RunState, onMenu: () => void, hp = run.hp, maxHp = r
   gold.position.set(gx, 16)
   c.addChild(gold)
   const gT = txt(String(run.gold), { size: 18 })
+  gT.label = "goldCount"
   gT.position.set(gx + 14, 5)
   c.addChild(gT)
   if (run.corruption > 0) {

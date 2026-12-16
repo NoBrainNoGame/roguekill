@@ -41,6 +41,7 @@ export type GameEvent =
   | { t: "decrypt"; id: string }
   | { t: "text"; at: Hex; text: Loc }
   | { t: "synergy"; a: Aspect; b: Aspect; name: Loc; desc: Loc }
+  | { t: "loot"; at: Hex; res: ResourceId; n: number; name: Loc }
   | { t: "passive"; uid: string; n: number }
   | { t: "draw"; n: number }
   | { t: "phase"; side: "enemy" | "player" }
@@ -825,6 +826,11 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     c.cs.lastHit = src.unit?.species ?? (src.unit?.auto ? "normal" : src.kind)
     c.cs.damageTaken += dealt
     c.run.stats.damageTaken += dealt
+  }
+  if (target.side === "enemy" && dealt > 0 && !target.illusion) {
+    const real = Math.max(0, dealt + Math.min(0, target.hp))
+    c.cs.damageDealt = (c.cs.damageDealt ?? 0) + real
+    c.run.stats.damageDealt = (c.run.stats.damageDealt ?? 0) + real
   }
   if (target.illusion && n > 0) target.hp = 0
   if (target === c.cs.hero && src.unit && src.unit !== target && dealt + blocked > 0 && src.kind === "normal") triggerPassives(c, "damaged", { source: src.unit })
@@ -3101,7 +3107,7 @@ function gainLoot(c: Ctx, r: ResourceId, n: number, at: Hex): void {
   const cs = c.cs
   cs.loot ??= {}
   cs.loot[r] = (cs.loot[r] ?? 0) + n
-  c.ev.push({ t: "text", at, text: { fr: `+${n} ${RESOURCES[r].name.fr}`, en: `+${n} ${RESOURCES[r].name.en}` } })
+  c.ev.push({ t: "loot", at, res: r, n, name: RESOURCES[r].name })
 }
 
 function dropLoot(c: Ctx, u: Unit): void {

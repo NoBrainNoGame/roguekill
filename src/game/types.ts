@@ -464,6 +464,7 @@ export interface CombatState {
   passiveCounters: Record<string, number>
   uid: number
   damageTaken: number
+  damageDealt?: number
   empower?: number
   spikes?: number
   charge?: number
@@ -554,6 +555,8 @@ export interface EventState {
   result?: Loc
   resultCards?: [Card, Card]
   resultMutation?: string
+  roll?: { p: number; ok: boolean }
+  delta?: { hp: number; maxHp: number; gold: number; corruption: number }
   sell?: boolean
   sold?: number
 }
@@ -617,6 +620,8 @@ export interface RunStats {
   elitesKilled?: number
   bossMechs?: string[]
   damageTaken: number
+  damageDealt?: number
+  combatsWon?: number
   turns: number
 }
 
@@ -668,6 +673,7 @@ export interface RunState {
   hue: number
   startedAt: number
   ended?: boolean
+  deathCause?: Loc
   log?: import("./journal").LogEntry[]
   lastCombatLog?: CombatLogEntry[]
   depth?: number

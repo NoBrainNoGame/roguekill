@@ -61,7 +61,7 @@ import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrai
 import { veilFilter, setVeilTime } from "../gfx/veil"
 import { ULTI } from "../game/ulti"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
-import { aspectIconTexture, automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
+import { aspectIconTexture, automatonTexture, glyphTexture, itemTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc, MAX_AUTO_LEVEL } from "../game/automata"
 import { passiveStrip, showDeck } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
@@ -2800,7 +2800,8 @@ export class CombatScene extends Scene {
       : lang === "fr"
         ? `Tes PV tombent à 0 au tour ${cs0.turn}.`
         : `Your HP drops to 0 on turn ${cs0.turn}.`
-    this.quipText(quip(won ? (boss ? "bossWin" : "win") : "lose", lang), won ? 1100 : 1500, true, why)
+    const endQuip = quip(won ? (boss ? "bossWin" : "win") : "lose", lang)
+    this.sceneLog(`✦ « ${endQuip} »`, "good")
     this.shake(won ? (boss ? 9 : 5) : 8)
     if (focus) this.spawn(this.zoomTo(() => focus, won ? 1.25 : 1.35, 220, won ? 900 : 1300, 400))
     if (won) {
@@ -2808,7 +2809,16 @@ export class CombatScene extends Scene {
       this.victory = true
     }
     const canRetry = !won && cs0.resetAvailable && !!cs0.snapshot
-    const held = this.heldBanner(won ? t("victoryCombat") : t("gameOver"), canRetry)
+    const fr = lang === "fr"
+    const nSyn = Object.values(cs0.synFired ?? {}).reduce((a, b) => a + b, 0)
+    const recap = [
+      fr ? `${cs0.turn} tour${cs0.turn > 1 ? "s" : ""}` : `${cs0.turn} turn${cs0.turn > 1 ? "s" : ""}`,
+      fr ? `${cs0.damageDealt ?? 0} dégâts infligés` : `${cs0.damageDealt ?? 0} damage dealt`,
+      fr ? `${cs0.damageTaken} subis` : `${cs0.damageTaken} taken`,
+      ...(nSyn ? [fr ? `${nSyn} synergie${nSyn > 1 ? "s" : ""}` : `${nSyn} synerg${nSyn > 1 ? "ies" : "y"}`] : []),
+    ].join(" · ")
+    const jokerNote = canRetry ? (fr ? "Joker : 1 par combat. Revient au début de ce tour, gratuitement." : "Joker: 1 per fight. Rewinds to the start of this turn, for free.") : ""
+    const held = this.heldBanner(won ? t("victoryCombat") : t("gameOver"), canRetry, [`« ${endQuip} »`, won ? recap : why, ...(won ? [] : [recap]), ...(jokerNote ? [jokerNote] : [])])
     this.sceneLog(`✦ ${won ? t("victoryCombat") : t("gameOver")} — ${why}`, won ? "good" : "bad")
     audio.setDoom(false)
     audio.combatEnd(won)
@@ -2907,7 +2917,7 @@ export class CombatScene extends Scene {
     G.overlay.addChild(o)
   }
 
-  private heldBanner(text: string, retry = false): () => Promise<boolean> {
+  private heldBanner(text: string, retry = false, subs: string[] = []): () => Promise<boolean> {
     const layer = new Container()
     const dim = new Graphics().rect(0, 0, W, G.H).fill({ color: INK })
     dim.eventMode = "none"
@@ -2924,6 +2934,18 @@ export class CombatScene extends Scene {
     c.position.set(W / 2, this.boardY + 160)
     c.scale.y = 0
     layer.addChild(c)
+    let sy = c.y + 34
+    subs.forEach((line, i) => {
+      const st = txt(line, { size: i === 0 ? 20 : 15, title: i === 0, ax: 0.5, align: "center", wrap: W - 40, color: i === 0 ? palette.accent : PAPER })
+      const pad = new Graphics().rect(-st.width / 2 - 8, -3, st.width + 16, st.height + 6).fill({ color: INK, alpha: 0.8 })
+      const row = new Container()
+      row.addChild(pad, st)
+      row.position.set(W / 2, sy)
+      row.alpha = 0
+      layer.addChild(row)
+      sy += st.height + 8
+      this.spawn(new Sequence([new Wait(260 + i * 160), tween(220, (k) => !row.destroyed && (row.alpha = k))]))
+    })
     G.overlay.addChild(layer)
     this.spawn(tween(160, (k) => !c.destroyed && (c.scale.y = k)))
     return () =>
@@ -2966,6 +2988,12 @@ export class CombatScene extends Scene {
         }, { allowWhenLocked: true, size: 16 })
         peek.position.set(W / 2 - 80, (retry ? G.H - 160 : G.H - 96) - 64)
         btns.push(peek)
+        const bandTop = Math.min(...btns.map((b) => b.y)) - 16
+        const band = new Graphics().rect(0, bandTop, W, G.H - bandTop).fill({ color: INK, alpha: 0.9 })
+        band.rect(0, bandTop, W, 2).fill({ color: palette.accent, alpha: 0.6 })
+        band.alpha = 0
+        layer.addChild(band)
+        this.spawn(tween(220, (k) => !band.destroyed && (band.alpha = k)))
         for (const b of btns) {
           const y0 = b.y
           b.alpha = 0
@@ -2995,6 +3023,34 @@ export class CombatScene extends Scene {
         new Wait(hold),
         tween(200, (k) => !c.destroyed && (c.alpha = 1 - k)),
         safeLambda(() => !c.destroyed && c.destroy({ children: true })),
+      ]),
+    )
+  }
+
+  private lootFly(at: Hex, res: string, n: number, name: string): void {
+    const p = this.px(at)
+    const s = sprite(itemTexture(res), 2, 0.5, 0.5)
+    s.position.set(p.x, p.y)
+    s.eventMode = "none"
+    G.overlay.addChild(s)
+    this.floatText({ x: p.x, y: p.y - 10 }, `+${n} ${name}`, PAPER, 15, { hold: 300 })
+    const to = { x: W - 24, y: 20 }
+    this.spawn(
+      new Sequence([
+        tween(160, (k) => !s.destroyed && s.scale.set(2 + k * 1.2), easeOutQuad),
+        new Wait(220),
+        tween(520, (k) => {
+          if (s.destroyed) return
+          const q = k * k
+          s.x = p.x + (to.x - p.x) * q
+          s.y = p.y + (to.y - p.y) * q - Math.sin(Math.PI * k) * 50
+          s.scale.set(3.2 - 1.8 * k)
+          s.alpha = 1 - Math.max(0, k - 0.8) * 5
+        }),
+        safeLambda(() => {
+          if (!s.destroyed) s.destroy()
+          audio.play("coin")
+        }),
       ]),
     )
   }
@@ -3460,6 +3516,8 @@ export class CombatScene extends Scene {
         return new Sequence([safeLambda(() => this.passiveFx(e.uid, e.n)), new Wait(140)])
       case "synergy":
         return new Sequence([safeLambda(() => this.synergyBanner(e.a, e.b, e.name[lang], e.desc[lang])), new Wait(220)])
+      case "loot":
+        return new Sequence([safeLambda(() => this.lootFly(e.at, e.res, e.n, e.name[lang])), new Wait(120)])
       case "draw":
       case "played":
         return null

@@ -234,6 +234,7 @@ export function winCombat(run: RunState): void {
   const hpBefore = run.hp
   run.hp = Math.max(0, cs.hero.hp)
   if (cs.damageTaken === 0) run.stats.flawless += 1
+  run.stats.combatsWon = (run.stats.combatsWon ?? 0) + 1
   {
     const lost = Math.max(0, hpBefore - run.hp)
     const kind = cs.kind
@@ -295,6 +296,7 @@ export function winCombat(run: RunState): void {
 export function loseCombat(run: RunState): void {
   const cs = run.combat
   if (cs) journal(run, "skull", "bad", (l) => (l === "fr" ? `Meurt au tour ${cs.turn}, emporté par ${killerName(cs, l)}.` : `Dies on turn ${cs.turn}, taken by ${killerName(cs, l)}.`))
+  if (cs) run.deathCause = { fr: killerName(cs, "fr"), en: killerName(cs, "en") }
   run.hp = 0
   run.screen = "gameover"
 }
@@ -455,12 +457,17 @@ function advanceInner(run: RunState): void {
   run.screen = "doors"
 }
 
-export function restHeal(run: RunState): void {
-  const n = Math.round(run.maxHp * ((run.depth ?? 0) >= 2 ? 0.15 : BALANCE.restHeal)) + computeMods(run).healBonus
+export function restHealAmount(run: RunState): number {
+  return Math.round(run.maxHp * ((run.depth ?? 0) >= 2 ? 0.15 : BALANCE.restHeal)) + computeMods(run).healBonus
+}
+
+export function restHeal(run: RunState): number {
+  const n = restHealAmount(run)
   const before = run.hp
   run.hp = Math.min(run.maxHp, run.hp + n)
   journal(run, "heart", "good", (l) => (l === "fr" ? `Se repose : +${run.hp - before} PV (${run.hp}/${run.maxHp}).` : `Rests: +${run.hp - before} HP (${run.hp}/${run.maxHp}).`))
   advance(run)
+  return run.hp - before
 }
 
 export function applyPick(run: RunState, uid: string | null): void {
@@ -627,10 +634,21 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
   if (!e) return null
   const rng = new Rng(seedFrom(e.seed, choiceId))
   const res = (fr: string, en: string): Loc => ({ fr, en })
-  const good = (p: number) => rng.chance(luckOdds(run, p, true))
-  const bad = (p: number) => rng.chance(luckOdds(run, p, false))
+  const good = (p: number) => {
+    const q = luckOdds(run, p, true)
+    const ok = rng.chance(q)
+    e.roll = { p: q, ok }
+    return ok
+  }
+  const bad = (p: number) => {
+    const q = luckOdds(run, p, false)
+    const hit = rng.chance(q)
+    e.roll = { p: 1 - q, ok: !hit }
+    return hit
+  }
   let out: Loc | null = null
   const mutsBefore = new Set(run.mutations.map((m) => m.uid))
+  const before = { hp: run.hp, maxHp: run.maxHp, gold: run.gold, corruption: run.corruption }
   switch (`${e.tpl}:${choiceId}`) {
     case "altar:card": {
       run.hp -= 7
@@ -1159,6 +1177,15 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
   if (!e.resultMutation) {
     const fresh = run.mutations.filter((m) => !mutsBefore.has(m.uid))
     if (fresh.length) e.resultMutation = fresh[fresh.length - 1].uid
+  }
+  e.delta = { hp: Math.max(0, run.hp) - before.hp, maxHp: run.maxHp - before.maxHp, gold: run.gold - before.gold, corruption: run.corruption - before.corruption }
+  if (out && e.delta.hp > 0) {
+    const fix = (s: string, unit: string) => {
+      const re = new RegExp(`\\+(\\d+) ${unit}`, "g")
+      const m = s.match(re)
+      return m && m.length === 1 ? s.replace(re, `+${e.delta!.hp} ${unit}`) : s
+    }
+    out = { fr: fix(out.fr, "PV"), en: fix(out.en, "HP") }
   }
   e.result = out
   e.choices = []

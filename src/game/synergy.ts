@@ -1,4 +1,5 @@
 import type { Card, Passive } from "./types"
+import { deckReactions } from "./reactions"
 
 export type Need = "crystal" | "burn" | "fracture" | "ally" | "push" | "terrain" | "stun" | "hijack" | "temporal" | "exhaust" | "move" | "zero" | "spore" | "cloak" | "coolant"
 
@@ -82,6 +83,7 @@ export function passiveNeeds(r: Passive): Need | null {
 }
 
 export function passiveSupported(r: Passive, deck: Card[]): boolean {
+  if (r.trigger === "reaction" && !deck.some((c) => deckReactions(c, deck).length)) return false
   const n = passiveNeeds(r)
   return !n || deckProvides(deck).has(n)
 }

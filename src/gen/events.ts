@@ -430,8 +430,8 @@ const ARCADE_INFO: Record<string, { title: (n: string) => Loc; text: (n: string)
   bomber: {
     title: (n) => ({ fr: `L'Arène de ${n}`, en: `The Arena of ${n}` }),
     text: (n) => ({
-      fr: `Des piliers fendus, des carcasses de conteneurs, et des xénos qui tournent en rond. Du plasma gronde dans tes paumes : assez pour faire sauter l'arène de ${n} bloc par bloc.`,
-      en: `Cracked pillars, husks of containers, and xenos pacing in circles. Plasma rumbles in your palms: enough to blow ${n}'s arena apart block by block.`,
+      fr: `Des piliers fendus, des carcasses de conteneurs, et des xénos qui tournent en rond. Tes soutes débordent de charges explosives : assez pour faire sauter l'arène de ${n} bloc par bloc.`,
+      en: `Cracked pillars, husks of containers, and xenos pacing in circles. Your holds are full of demolition charges: enough to blow ${n}'s arena apart block by block.`,
     }),
     act: { fr: "Faire place nette", en: "Clear the arena" },
     hint: { fr: "Plus tu en abats, plus le butin est riche. Chaque blessure : une mutation néfaste.", en: "The more you slay, the richer the spoils. Each wound: a harmful mutation." },

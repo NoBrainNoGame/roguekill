@@ -1672,15 +1672,53 @@ export class EndScene extends Scene {
     hs.position.set(W / 2, G.H * 0.36)
     if (!won) hs.alpha = 0.35
     this.root.addChild(hs)
-    const lines = [loc(run.heroName), t("reachedAct", { n: run.act }), t("kills", { n: run.stats.kills }), t("seed", { n: run.seed })]
-    let y = G.H * 0.36 + 50
-    for (const l of lines) {
-      const tl = txt(l, { size: 18, ax: 0.5, align: "center", wrap: W - 30 })
-      tl.position.set(W / 2, y)
-      this.root.addChild(tl)
-      y += tl.height + 4
+    const fr = getLang() === "fr"
+    let y = G.H * 0.36 + 46
+    const name = txt(loc(run.heroName), { size: 20, ax: 0.5, align: "center", wrap: W - 30, color: won ? palette.accent : PAPER })
+    name.position.set(W / 2, y)
+    this.root.addChild(name)
+    y += name.height + 4
+    if (!won && run.deathCause) {
+      const dc = txt(fr ? `Détruit par ${loc(run.deathCause)} · acte ${run.act}` : `Destroyed by ${loc(run.deathCause)} · act ${run.act}`, { size: 17, ax: 0.5, align: "center", wrap: W - 30, color: palette.accent })
+      dc.position.set(W / 2, y)
+      this.root.addChild(dc)
+      y += dc.height + 6
+    } else {
+      const ra = txt(t("reachedAct", { n: run.act }), { size: 17, ax: 0.5, color: 0xa9a59b })
+      ra.position.set(W / 2, y)
+      this.root.addChild(ra)
+      y += ra.height + 6
     }
-    void y
+    const st = run.stats
+    const cells: [string, string | number][] = [
+      [fr ? "Combats gagnés" : "Fights won", st.combatsWon ?? 0],
+      [fr ? "Ennemis tués" : "Enemies killed", st.kills],
+      [fr ? "Tours joués" : "Turns played", st.turns],
+      [fr ? "Dégâts infligés" : "Damage dealt", st.damageDealt ?? 0],
+      [fr ? "Dégâts subis" : "Damage taken", st.damageTaken],
+      [fr ? "Cartes · passifs" : "Cards · passives", `${run.deck.length} · ${run.passives.length}`],
+    ]
+    const cw = Math.min(180, (W - 30) / 2)
+    const x0 = W / 2 - cw
+    const bottomLimit = G.H - 186
+    const rowH = 38
+    cells.forEach(([label, val], i) => {
+      const cx = x0 + (i % 2) * cw
+      const cy = y + Math.floor(i / 2) * rowH
+      if (cy + rowH > bottomLimit) return
+      const v = txt(String(val), { size: 19, ax: 0.5, color: PAPER })
+      v.position.set(cx + cw / 2, cy)
+      const l = txt(label, { size: 13, ax: 0.5, color: 0x8a867c })
+      l.position.set(cx + cw / 2, cy + 20)
+      this.root.addChild(v, l)
+    })
+    y += Math.ceil(cells.length / 2) * rowH + 4
+    const nu = run.newUnlocks?.length ?? 0
+    if (y + 20 < bottomLimit) {
+      const sd = txt(`${nu ? (fr ? `${nu} nouveauté${nu > 1 ? "s" : ""} débloquée${nu > 1 ? "s" : ""} · ` : `${nu} new unlock${nu > 1 ? "s" : ""} · `) : ""}${t("seed", { n: run.seed })}`, { size: 14, ax: 0.5, color: nu ? palette.accent : 0x77746c })
+      sd.position.set(W / 2, y)
+      this.root.addChild(sd)
+    }
     if (run.log?.length) {
       const jb = button(t("showJournal"), 220, 42, () => showVessel("journal"), { icon: "book" })
       jb.position.set(W / 2 - 110, G.H - 120)

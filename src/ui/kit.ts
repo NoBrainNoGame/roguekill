@@ -91,11 +91,17 @@ export interface ButtonOpts {
 export function button(label: string, w: number, h: number, onTap: () => void, o: ButtonOpts = {}): Container {
   const c = new Container()
   const color = o.disabled ? SHADOW : o.accent ? palette.accent : PAPER
-  const bg = box(w, h, { border: color, fill: o.accent && !o.disabled ? palette.accentDim : INK, alpha: o.bgAlpha })
-  c.addChild(bg)
   const pad = o.icon ? 26 : 0
   const label1 = txt(label, { size: o.size ?? 20, color: o.disabled ? SHADOW : o.accent ? PAPER : PAPER, ax: 0.5, ay: 0.5, align: "center", wrap: w - 12 - pad })
-  label1.position.set(w / 2 + pad / 2, o.sub ? h / 2 - 8 : h / 2)
+  const s = o.sub ? txt(o.sub, { size: 14, color: o.disabled ? SHADOW : 0xa9a59b, ax: 0.5, ay: 0.5, align: "center", wrap: w - 12, lineHeight: 13 }) : null
+  if (s) h = Math.max(h, Math.ceil(label1.height + s.height + 8))
+  const bg = box(w, h, { border: color, fill: o.accent && !o.disabled ? palette.accentDim : INK, alpha: o.bgAlpha })
+  c.addChild(bg)
+  if (s) {
+    const gap = (h - label1.height - s.height) / 3
+    label1.position.set(w / 2 + pad / 2, gap + label1.height / 2)
+    s.position.set(w / 2, gap * 2 + label1.height + s.height / 2)
+  } else label1.position.set(w / 2 + pad / 2, h / 2)
   c.addChild(label1)
   if (o.icon) {
     const ic = new Sprite(glyphTexture(o.icon, o.disabled ? "ink" : o.accent ? "paper" : "accent"))
@@ -105,11 +111,7 @@ export function button(label: string, w: number, h: number, onTap: () => void, o
     if (o.disabled) ic.alpha = 0.4
     c.addChild(ic)
   }
-  if (o.sub) {
-    const s = txt(o.sub, { size: 14, color: o.disabled ? SHADOW : 0xa9a59b, ax: 0.5, ay: 0.5, align: "center", wrap: w - 12 })
-    s.position.set(w / 2, h / 2 + 10)
-    c.addChild(s)
-  }
+  if (s) c.addChild(s)
   press(c, {
     tap: () => {
       if (o.disabled) {
@@ -677,6 +679,85 @@ export function toast(s: string, y = G.H / 2): void {
     if (e > 1200) {
       G.app.ticker.remove(tick)
       c.destroy({ children: true })
+    }
+  }
+  G.app.ticker.add(tick)
+}
+
+export function gainFx(s: string, color: number = palette.accent, y = G.H * 0.3, sub?: string): void {
+  const c = new Container()
+  const tt = txt(s, { size: 34, title: true, ax: 0.5, ay: 0.5, align: "center", wrap: W - 40, color })
+  const sh = txt(s, { size: 34, title: true, ax: 0.5, ay: 0.5, align: "center", wrap: W - 40, color: INK })
+  sh.position.set(3, 3)
+  c.addChild(sh, tt)
+  if (sub) {
+    const st = txt(sub, { size: 17, ax: 0.5, ay: 0, align: "center", wrap: W - 40, color: PAPER })
+    st.position.set(0, tt.height / 2 + 4)
+    const bg = new Graphics().rect(-st.width / 2 - 8, st.y - 3, st.width + 16, st.height + 6).fill({ color: INK, alpha: 0.8 })
+    c.addChild(bg, st)
+  }
+  c.position.set(W / 2, y)
+  c.eventMode = "none"
+  G.overlay.addChild(c)
+  const start = performance.now()
+  const tick = () => {
+    const e = performance.now() - start
+    if (c.destroyed) return G.app.ticker.remove(tick)
+    const k = Math.min(1, e / 180)
+    c.scale.set(e < 180 ? 0.4 + k * 0.8 : Math.max(1, 1.2 - (e - 180) / 600))
+    c.y = y - Math.max(0, e - 900) * 0.04
+    c.alpha = e < 1100 ? 1 : Math.max(0, 1 - (e - 1100) / 400)
+    if (e > 1500) {
+      G.app.ticker.remove(tick)
+      c.destroy({ children: true })
+    }
+  }
+  G.app.ticker.add(tick)
+}
+
+export function shardFly(n: number, from: { x: number; y: number }, before: number): void {
+  const to = { x: 160, y: 16 }
+  const count = Math.max(3, Math.min(12, Math.round(n / 5)))
+  const start = performance.now()
+  const bits = Array.from({ length: count }, (_, i) => {
+    const s = glyph("gold", "paper", 2)
+    s.position.set(from.x + (Math.random() - 0.5) * 60, from.y + (Math.random() - 0.5) * 20)
+    s.eventMode = "none"
+    G.overlay.addChild(s)
+    return { s, x0: s.x, y0: s.y, d: i * 45, arc: 40 + Math.random() * 60 }
+  })
+  const plus = txt(`+${n}`, { size: 22, title: true, ax: 0, ay: 0.5, color: palette.accent })
+  plus.position.set(to.x + 46, to.y + 2)
+  plus.alpha = 0
+  plus.eventMode = "none"
+  G.overlay.addChild(plus)
+  const DUR = 520
+  const total = DUR + count * 45
+  let ticked = 0
+  const tick = () => {
+    const e = performance.now() - start
+    for (const b of bits) {
+      if (b.s.destroyed) continue
+      const k = Math.max(0, Math.min(1, (e - b.d) / DUR))
+      const q = k * k * (3 - 2 * k)
+      b.s.x = b.x0 + (to.x - b.x0) * q
+      b.s.y = b.y0 + (to.y - b.y0) * q - Math.sin(Math.PI * q) * b.arc
+      b.s.scale.set(2 * (1 - 0.4 * q))
+      if (k >= 1) {
+        b.s.destroy()
+        ticked++
+        if (ticked % 2 === 1) audio.play("coin")
+      }
+    }
+    const gT = (G.scene as { root?: Container } | null)?.root?.getChildByLabel("goldCount", true) as Text | null
+    const kk = Math.max(0, Math.min(1, (e - DUR * 0.6) / (total - DUR * 0.6)))
+    if (gT && !gT.destroyed) gT.text = String(Math.round(before + n * kk))
+    plus.alpha = e < DUR * 0.6 ? 0 : e < total + 500 ? 1 : Math.max(0, 1 - (e - total - 500) / 300)
+    if (e > total + 800) {
+      G.app.ticker.remove(tick)
+      for (const b of bits) if (!b.s.destroyed) b.s.destroy()
+      if (gT && !gT.destroyed) gT.text = String(before + n)
+      plus.destroy()
     }
   }
   G.app.ticker.add(tick)

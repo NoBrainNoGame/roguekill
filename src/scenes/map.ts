@@ -1,4 +1,4 @@
-import { BALANCE, passiveCount, threatHpMult, threatTraits } from "../game/balance"
+import { passiveCount, threatHpMult, threatTraits } from "../game/balance"
 import type { Roulette } from "../engine/roulette"
 import { Fakes } from "./fakes"
 import { showVessel } from "../ui/vessel"
@@ -16,6 +16,7 @@ import { advance, goBack, rewardPassiveTaken, takeRewardMutation,
   MIN_DECK,
   resolveEvent,
   restHeal,
+  restHealAmount,
   freeRewardsLeft,
   takeAllFree,
   takeGold,
@@ -40,9 +41,9 @@ import { canSell, finishEngraving, MAX_SALES, salesLeft, sellItem, sellPrice, ty
 import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
-import { BIG_H, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, closeInspector, glyph, inspect, inspectCard, type InspectLine, rarityColor, rarityFx, rarityThick, sprite, toast, txt } from "../ui/kit"
+import { BIG_H, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, closeInspector, gainFx, glyph, shardFly, inspect, inspectCard, type InspectLine, rarityColor, rarityFx, rarityThick, sprite, toast, txt } from "../ui/kit"
 import { applyRunAccent } from "./menus"
-import { grossWords, rainbowPulse, screenFlash, type WaveCtx, wavePulse } from "../ui/screenfx"
+import { grossWords, healFx, rainbowPulse, screenFlash, type WaveCtx, wavePulse } from "../ui/screenfx"
 
 abstract class MapScene extends Scene {
   protected craftReady = false
@@ -369,6 +370,7 @@ export class DoorsScene extends MapScene {
           buzz(20)
           triggerGlitch(0.5, 180)
           enterDoor(run, i)
+          if (d.veiled) gainFx(run.event ? loc(run.event.title) : t(DOOR_LABEL[d.type]), palette.accent, G.H * 0.35, getLang() === "fr" ? "Derrière le voile…" : "Behind the veil…")
           this.go()
         },
         long: () =>
@@ -398,13 +400,19 @@ export class DoorsScene extends MapScene {
     deckB.position.set(backable ? W / 2 + 6 : W / 2 - 75, G.H - 56)
     this.root.addChild(deckB)
     if (backable) {
-      const backB = button(t("back"), 130, 40, () => {
+      const bs = run.back!.screen
+      const fr = getLang() === "fr"
+      const where = bs === "shop" ? (fr ? "au bazar" : "to the bazaar") : bs === "event" ? (fr ? "à l'événement" : "to the event") : bs === "rest" ? (fr ? "au repos" : "to the rest") : fr ? "aux récompenses" : "to the rewards"
+      const backB = button(`◂ ${t("back")}`, 130, 40, () => {
         if (!goBack(run)) return
         persist()
         this.go()
       })
       backB.position.set(W / 2 - 136, G.H - 56)
       this.root.addChild(backB)
+      const bt = txt(fr ? `Revenir ${where}` : `Go back ${where}`, { size: 13, ax: 0.5, ay: 1, color: 0x8a877f })
+      bt.position.set(W / 2 - 71, G.H - 58)
+      this.root.addChild(bt)
     }
   }
 }
@@ -1204,13 +1212,14 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
   }
   if (r.gold > 0) {
     const taken = !!r.goldTaken
+    const gy = y
     row(glyphTexture("gold"), t("gold", { n: r.gold }), taken ? "" : t("tapToTake"), taken, () => {
+      const before = run.gold
       if (!takeGold(run)) return
-      audio.play("coin")
       buzz(20)
       persist()
       scene.rebuild()
-      toast(`+${r.gold}`, 70)
+      shardFly(r.gold, { x: 60, y: gy + 20 }, before)
     }, undefined, () => [glyphTexture("gold"), t("gold", { n: fakes.number(5, 70) }), ""])
   }
   if (r.passives.length >= 2 && !r.passivesAll) {
@@ -1293,15 +1302,23 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
     const gap = (W - n * CARD_W) / (n + 1)
     const mods = computeMods(run)
     r.cards.forEach((card, i) => {
-      const cv = cardView(card, { mods, playable: !r.cardTaken })
+      const mine = r.cardTaken && run.deck.some((d) => d.uid === card.uid)
+      const cv = cardView(card, { mods, playable: !r.cardTaken || mine })
       cv.position.set(gap + i * (CARD_W + gap), y)
+      if (mine) {
+        const tag = txt(t("taken"), { size: 15, ax: 0.5, ay: 1, color: palette.accent })
+        tag.position.set(CARD_W / 2, -2)
+        cv.addChild(tag)
+      } else if (r.cardTaken) cv.alpha = 0.45
       press(cv, {
         tap: () => {
           if (r.cardTaken) return inspectCard(card, mods)
           cardOffer(card, () => {
             audio.play("card")
+            const n0 = run.deck.length
             takeRewardCard(run, card.uid)
             persist()
+            if (run.deck.length > n0) gainFx(getLang() === "fr" ? "Ajoutée au deck" : "Added to deck", palette.accent, G.H * 0.3, card.name?.[getLang()] ?? cardText(card, getLang()))
             scene.go()
           })
         },
@@ -1317,12 +1334,13 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
   if (freeRewardsLeft(run) > 0) {
     const all = button(t("takeAll"), 200, 42, () => {
       const gold = r.goldTaken ? 0 : r.gold
+      const before = run.gold
       if (!takeAllFree(run)) return
       audio.play(gold ? "coin" : "reward")
       buzz(25)
       persist()
       scene.rebuild()
-      if (gold) toast(`+${gold}`, 70)
+      if (gold) shardFly(gold, { x: W / 2, y: G.H - 130 }, before)
     })
     all.position.set(W / 2 - 100, G.H - 112)
     all.label = "fixed"
@@ -1353,11 +1371,16 @@ export class RestScene extends MapScene {
       this.root.addChild(b)
       y += 68
     }
-    add(t("restHeal"), `${t("restHealHint")} (+${Math.round(run.maxHp * BALANCE.restHeal) + computeMods(run).healBonus})`, () => {
+    const full = run.hp >= run.maxHp
+    const fr = getLang() === "fr"
+    const gain = Math.min(restHealAmount(run), run.maxHp - run.hp)
+    add(t("restHeal"), full ? (fr ? "PV déjà au maximum" : "HP already full") : `${t("restHealHint")} (+${gain})`, () => {
       audio.play("heal")
-      restHeal(run)
+      const healed = restHeal(run)
+      healFx(healed)
+      gainFx(`+${healed} ${fr ? "PV" : "HP"}`, 0x3cff78, G.H * 0.32, `${run.hp}/${run.maxHp}`)
       this.go()
-    })
+    }, full)
     add(t("restUpgrade"), t("restUpgradeHint"), () => {
       run.pick = { purpose: "upgrade", then: "rest" }
       this.go()
@@ -1470,9 +1493,14 @@ export class ShopScene extends MapScene {
 
   private buy(i: number): void {
     const run = G.run!
+    const it = run.shop?.[i]
+    const gold0 = run.gold
     if (buyShopItem(run, i)) {
       audio.play("reward")
       buzz(20)
+      const lang = getLang()
+      const what = it?.card ? (it.card.name?.[lang] ?? cardText(it.card, lang)) : it?.passive ? it.passive.name[lang] : it?.consumable ? it.consumable.name[lang] : ""
+      gainFx(`−${gold0 - run.gold}`, palette.accent, G.H * 0.3, what ? (lang === "fr" ? `Acquis : ${what}` : `Bought: ${what}`) : undefined)
       persist()
       this.go()
     } else audio.play("error")
@@ -1535,15 +1563,67 @@ export class EventScene extends MapScene {
         }, { sub: loc(ch.hint), disabled: ch.disabled })
         b.position.set(30, y)
         this.root.addChild(b)
-        y += 64
+        y += b.height + 8
       }
       return
+    }
+    const fresh = eventShownSeed !== e.seed
+    eventShownSeed = e.seed
+    if (e.roll) {
+      const fr = getLang() === "fr"
+      const pct = Math.round(e.roll.p * 100)
+      const rt = txt(e.roll.ok ? (fr ? `RÉUSSITE · ${pct} %` : `SUCCESS · ${pct}%`) : fr ? `ÉCHEC · ${pct} % de réussite` : `FAILURE · ${pct}% to succeed`, { size: 24, title: true, ax: 0.5, ay: 0.5, color: e.roll.ok ? 0x6fd08a : 0xd06a6a })
+      rt.position.set(W / 2, y + 14)
+      this.root.addChild(rt)
+      if (fresh) {
+        const ok = e.roll.ok
+        const start = performance.now()
+        const tick = () => {
+          if (rt.destroyed) return G.app.ticker.remove(tick)
+          const k = Math.min(1, (performance.now() - start) / 700)
+          rt.scale.set(k < 0.6 ? 0.5 + k : 1.1 - (k - 0.6) * 0.25)
+          rt.alpha = Math.min(1, k * 2)
+          if (k >= 1) {
+            G.app.ticker.remove(tick)
+            rt.scale.set(1)
+            audio.play(ok ? "reward" : "error")
+            if (ok) rainbowPulse(700)
+            else screenFlash(0xd06a6a, 0.2)
+          }
+        }
+        G.app.ticker.add(tick)
+      }
+      y += 36
     }
     if (e.result) {
       const res = txt(loc(e.result), { size: 20, align: "center", ax: 0.5, wrap: W - 40, color: palette.accent })
       res.position.set(W / 2, y)
       this.root.addChild(res)
-      y += res.height + 14
+      y += res.height + 10
+    }
+    const d = e.delta
+    if (d) {
+      const fr = getLang() === "fr"
+      const sg = (n: number) => (n > 0 ? `+${n}` : `−${-n}`)
+      const parts: [string, number][] = []
+      if (d.hp) parts.push([`${fr ? "PV" : "HP"} ${sg(d.hp)}`, d.hp > 0 ? 0x6fd08a : 0xd06a6a])
+      if (d.maxHp) parts.push([`${fr ? "PV max" : "Max HP"} ${sg(d.maxHp)}`, d.maxHp > 0 ? 0x6fd08a : 0xd06a6a])
+      if (d.gold) parts.push([`${fr ? "Éclats" : "Shards"} ${sg(d.gold)}`, d.gold > 0 ? 0x6fd08a : 0xd06a6a])
+      if (d.corruption) parts.push([`Corruption ${sg(d.corruption)}`, d.corruption > 0 ? 0xd06a6a : 0x6fd08a])
+      if (parts.length) {
+        const row = new Container()
+        let x = 0
+        for (const [label, col] of parts) {
+          const pt = txt(label, { size: 18, color: col })
+          pt.position.set(x, 0)
+          row.addChild(pt)
+          x += pt.width + 16
+        }
+        row.position.set(W / 2 - (x - 16) / 2, y)
+        this.root.addChild(row)
+        y += row.height + 14
+        if (fresh && d.hp > 0) healFx(d.hp)
+      }
     }
     if (e.sell) y = this.sellList(run, y)
     if (e.resultCards) {
@@ -1646,9 +1726,13 @@ export class EventScene extends MapScene {
     const c = new Container()
     const ic = sprite(mutationTexture(m.icon), 6, 0.5, 0)
     ic.position.set(0, 0)
+    const fr = lang === "fr"
+    const kind = m.boon && m.bane ? (fr ? "MUTATION · bonus et malus" : "MUTATION · boon and bane") : m.boon ? (fr ? "MUTATION · bonus" : "MUTATION · boon") : fr ? "MUTATION · malus" : "MUTATION · bane"
+    const tag = txt(kind, { size: 15, ax: 0.5, color: m.bane && !m.boon ? 0xd06a6a : m.boon && !m.bane ? 0x6fd08a : 0xa9a59b })
+    tag.position.set(0, ic.height + 4)
     const name = txt(m.name[lang], { size: 26, ax: 0.5, color: palette.accent, align: "center", wrap: W - 40 })
-    name.position.set(0, ic.height + 8)
-    c.addChild(ic, name)
+    name.position.set(0, tag.y + tag.height + 2)
+    c.addChild(ic, tag, name)
     let h = name.y + name.height + 6
     for (const line of mutationText(m, lang)) {
       const l = txt(line, { size: 18, ax: 0.5, align: "center", wrap: W - 50 })
@@ -1682,6 +1766,7 @@ export class EventScene extends MapScene {
 }
 
 let mutationRevealAt = 0
+let eventShownSeed = -1
 
 function pickPreview(purpose: PickPurpose, card: Card, payload: Card | undefined, onConfirm: () => void, onCancel: () => void): void {
   closeInspector()
@@ -1771,8 +1856,14 @@ export class PickScene extends Scene {
           p.payload,
           () => {
             audio.play(p.purpose === "remove" ? "death" : "reward")
+            const purpose = p.purpose
             applyPick(run, card.uid)
             persist()
+            const fr = getLang() === "fr"
+            const nm = card.name?.[getLang()] ?? cardText(card, getLang())
+            const head = purpose === "upgrade" ? (fr ? "Carte améliorée" : "Card upgraded") : purpose === "remove" ? (fr ? "Carte retirée" : "Card removed") : purpose === "duplicate" ? (fr ? "Carte dupliquée" : "Card duplicated") : fr ? "Carte remplacée" : "Card replaced"
+            gainFx(head, purpose === "remove" ? PAPER : palette.accent, G.H * 0.3, nm)
+            if (purpose === "upgrade") rainbowPulse(600)
             this.go()
           },
           () => this.rebuild(),

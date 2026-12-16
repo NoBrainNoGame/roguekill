@@ -1,4 +1,4 @@
-import { Container } from "pixi.js"
+import { ColorMatrixFilter, Container } from "pixi.js"
 import { audio } from "./audio"
 import { buzz } from "./haptics"
 import { G } from "./services"
@@ -58,7 +58,10 @@ export class Roulette {
     const spin = () => {
       for (const ch of layer.removeChildren()) ch.destroy({ children: true })
       const f = fake()
-      f.alpha = 0.55
+      f.alpha = 0.4
+      const gray = new ColorMatrixFilter()
+      gray.desaturate()
+      f.filters = [gray]
       layer.addChild(f)
     }
     spin()
