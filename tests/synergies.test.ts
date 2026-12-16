@@ -87,7 +87,7 @@ describe("lineage pair synergies", () => {
     playCard(cs, run, card([{ k: "static" }], { kind: "self" }), null)
     expect(cs.enemies[0].burn).toBe(0)
     playCard(cs, run, card([{ k: "static" }], { kind: "self" }), null)
-    expect(cs.enemies[0].burn).toBe(2)
+    expect(cs.enemies[0].burn).toBe(1)
   })
 
   it("Biotech + Predation: destroying an enemy plants a spore next to the nearest enemy", () => {

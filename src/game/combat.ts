@@ -3395,11 +3395,11 @@ function addVector(c: Ctx, el: string): void {
   const cs = c.cs
   const vecs = new Set([...(cs.vectors ?? []), el])
   cs.vectors = [...vecs]
+  synergyFire(c, "matrix")
   c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `Vecteurs ${vecs.size}/${hasPerk(cs, "matrix") ? 3 : 4}`, en: `Vectors ${vecs.size}/${hasPerk(cs, "matrix") ? 3 : 4}` } })
   if (vecs.size >= (hasPerk(cs, "matrix") ? 3 : 4)) {
     cs.vectors = []
     ultiCount(c, "convergence")
-    synergyFire(c, "matrix")
     clog(c, "good", (l) => (l === "fr" ? `Convergence : ${BALANCE.convergence} dégâts à tous les ennemis, pioche 1.` : `Convergence: ${BALANCE.convergence} damage to every enemy, draw 1.`))
     c.ev.push({ t: "blast", cells: cs.enemies.map((u) => u.pos) })
     for (const u of [...cs.enemies]) damage(c, u, BALANCE.convergence, { kind: "normal", unit: cs.hero, indirect: true, label: { fr: "Convergence", en: "Convergence" } })

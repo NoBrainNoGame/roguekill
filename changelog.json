@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.42.1",
+    "date": "2026-12-16",
+    "fr": [
+      "Les synergies Matrice se déclenchent maintenant quand tu gagnes un vecteur (au lieu de chaque Convergence).",
+      "Les synergies Plasma, Ionique et Terraformation se déclenchent au plus 1 fois par tour, et ajoutent moins de Brûlure.",
+      "Les synergies Nanites, Fréquence et Tectonique sont plus puissantes."
+    ],
+    "en": [
+      "Matrix synergies now trigger when you gain a vector (instead of on each Convergence).",
+      "Plasma, Ionics and Terraforming synergies trigger at most once per turn, and add less Burn.",
+      "Nanites, Frequency and Tectonics synergies are stronger."
+    ]
+  },
+  {
     "version": "0.42.0",
     "date": "2026-12-16",
     "fr": [

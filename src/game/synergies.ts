@@ -42,9 +42,9 @@ const ACTS: Record<string, ActDef> = {
   G1: A("gravitics", "pull", (t) => L(`attire ${t.fr} d'1 case vers toi`, `pull ${t.en} 1 cell toward you`), { targeted: true }),
   G2: A("gravitics", "repel", (t) => L(`repousse ${t.fr} de 2 cases`, `push ${t.en} 2 cells away`), { targeted: true }),
   G3: A("gravitics", "collapse", () => L("attire tous les ennemis d'1 case vers toi", "pull every enemy 1 cell toward you")),
-  P1: A("plasma", "burn", (t, n) => L(`Brûlure ${n} sur ${t.fr}`, `Burn ${n} on ${t.en}`), { n: 2, targeted: true }),
+  P1: A("plasma", "burn", (t, n) => L(`Brûlure ${n} sur ${t.fr}`, `Burn ${n} on ${t.en}`), { n: 1, targeted: true }),
   P2: A("plasma", "pool", (t) => L(`une nappe de plasma jaillit sous ${t.fr}`, `a plasma pool bursts under ${t.en}`), { targeted: true }),
-  P3: A("plasma", "wildfire", (_t, n) => L(`Brûlure ${n} sur tous les ennemis`, `Burn ${n} on every enemy`), { n: 2 }),
+  P3: A("plasma", "wildfire", (_t, n) => L(`Brûlure ${n} sur tous les ennemis`, `Burn ${n} on every enemy`), { n: 1, cap: 1 }),
   R1: A("refraction", "crystal", (t) => L(`un cristal pousse à côté de ${t.fr}`, `a crystal grows next to ${t.en}`), { targeted: true }),
   R2: A("refraction", "prism", (_t, n) => L(`${n} dégâts à chaque ennemi au contact d'un cristal`, `${n} damage to every enemy touching a crystal`), { n: 3 }),
   F1: A("fission", "fracture", (t, n) => L(`Fracture ${n} sur ${t.fr}`, `Fracture ${n} on ${t.en}`), { n: 1, targeted: true }),
@@ -89,6 +89,7 @@ const ACTS: Record<string, ActDef> = {
 const VECTOR_NAME: Record<string, Loc> = { fire: L("Feu", "Fire"), coolant: L("Caloporteur", "Coolant"), earth: L("Terre", "Earth"), air: L("Air", "Air") }
 
 interface TrigDef {
+  cap?: number
   fr: string
   en: string
   unit: boolean
@@ -98,7 +99,7 @@ interface TrigDef {
 
 export const SYN_TRIGGER: Record<Aspect, TrigDef> = {
   gravitics: { fr: "Quand tu déplaces un ennemi de force", en: "When you forcibly move an enemy", unit: true, mult: 1 },
-  plasma: { fr: "Quand un ennemi subit sa Brûlure", en: "When an enemy takes its Burn", unit: true, mult: 1 },
+  plasma: { fr: "Quand un ennemi subit sa Brûlure", en: "When an enemy takes its Burn", unit: true, mult: 1, cap: 1 },
   refraction: { fr: "Quand un cristal se brise", en: "When a crystal shatters", unit: false, mult: 2 },
   fission: { fr: "Quand un ennemi se désintègre", en: "When an enemy disintegrates", unit: false, mult: 2 },
   chrono: { fr: "Quand tu joues une carte Temporelle", en: "When you play a Temporal card", unit: false, mult: 1.5 },
@@ -108,15 +109,15 @@ export const SYN_TRIGGER: Record<Aspect, TrigDef> = {
   hydraulics: { fr: "Quand tu provoques une collision", en: "When you cause a collision", unit: true, mult: 1 },
   biotech: { fr: "Quand tu es soigné", en: "When you are healed", unit: false, mult: 1 },
   hemotech: { fr: "Quand un ennemi te touche", en: "When an enemy hits you", unit: true, mult: 1 },
-  ionics: { fr: "Toutes les 2 Charges gagnées", en: "Every 2 Charges you gain", unit: false, mult: 1, every: 2 },
-  nanites: { fr: "Quand tu joues une carte Nanites", en: "When you play a Nanites card", unit: false, mult: 1 },
+  ionics: { fr: "Toutes les 2 Charges gagnées", en: "Every 2 Charges you gain", unit: false, mult: 1, every: 2, cap: 1 },
+  nanites: { fr: "Quand tu joues une carte Nanites", en: "When you play a Nanites card", unit: false, mult: 1.5 },
   stealth: { fr: "Quand tu joues une carte Furtivité", en: "When you play a Stealth card", unit: false, mult: 1 },
-  frequency: { fr: "À chaque Timeout", en: "On every Timeout", unit: false, mult: 2 },
-  terraforming: { fr: "Quand tu poses un terrain", en: "When you place a terrain", unit: false, mult: 1 },
+  frequency: { fr: "À chaque Timeout", en: "On every Timeout", unit: false, mult: 3 },
+  terraforming: { fr: "Quand tu poses un terrain", en: "When you place a terrain", unit: false, mult: 1, cap: 1 },
   quantum: { fr: "À chaque mesure quantique", en: "On every quantum measurement", unit: false, mult: 1 },
   ballistics: { fr: "Quand tu touches un ennemi à plus de 3 cases", en: "When you hit an enemy beyond 3 cells", unit: true, mult: 1 },
-  matrix: { fr: "À chaque Convergence", en: "On every Convergence", unit: false, mult: 3 },
-  tectonics: { fr: "À chaque Épicentre", en: "On every Epicenter", unit: false, mult: 1.5 },
+  matrix: { fr: "Quand tu gagnes un vecteur", en: "When you gain a vector", unit: false, mult: 1 },
+  tectonics: { fr: "À chaque Épicentre", en: "On every Epicenter", unit: false, mult: 2 },
   cryogenics: { fr: "Quand tu gèles un ennemi", en: "When you freeze an enemy", unit: true, mult: 2 },
 }
 
@@ -359,11 +360,11 @@ function clause(on: Aspect, code: string, owner: Aspect): SynClause {
   const d = k === "X" ? undefined : ACTS[k]
   if (k === "X") {
     if (owner !== "matrix" || !v || !VECTOR_NAME[v]) throw new Error(`bad vector ${code}`)
-    return { on, act: "vector", n: 1, cap: SYN_CAP, vector: v, targeted: false }
+    return { on, act: "vector", n: 1, cap: SYN_TRIGGER[on].cap ?? SYN_CAP, vector: v, targeted: false }
   }
   if (!d || d.lineage !== owner) throw new Error(`bad synergy action ${code} for ${owner}`)
   const n = d.n ? Math.ceil(d.n * SYN_TRIGGER[on].mult) : 1
-  return { on, act: d.act, n, cap: d.cap ?? SYN_CAP, targeted: !!d.targeted }
+  return { on, act: d.act, n, cap: Math.min(d.cap ?? SYN_CAP, SYN_TRIGGER[on].cap ?? SYN_CAP), targeted: !!d.targeted }
 }
 
 export const SYNERGIES: Synergy[] = ROWS.map(([a, b, name, x, y]) => ({ id: `${a}+${b}`, a, b, name, clauses: [clause(a, x, b), clause(b, y, a)] }))

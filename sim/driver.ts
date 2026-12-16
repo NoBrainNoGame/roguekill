@@ -8,6 +8,9 @@ import { REVEALS, TROPHIES } from "../src/game/unlocks"
 import { generateHero } from "../src/gen/heroes"
 import { ALL_ASPECTS, type Aspect, type Card, type Passive, type RunState } from "../src/game/types"
 import { newTelemetry, playTurn, type Telemetry } from "./bot"
+import { SYNERGIES } from "../src/game/synergies"
+
+if (process.env.SIM_NOSYN) for (const sy of SYNERGIES) for (const cl of sy.clauses) cl.cap = 0
 
 const ASSIST = process.env.SIM_ASSIST === "1"
 const SMART = process.env.SIM_DUMB !== "1"
