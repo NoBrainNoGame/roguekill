@@ -4222,6 +4222,7 @@ function synergyFire(c: Ctx, on: Aspect, subject?: Unit, at?: Hex, qty = 1): voi
         const target = cl.targeted ? synTarget(c, subject) : undefined
         if (cl.targeted && !target) return
         cs.synTurn[key] = used + 1
+        ;(cs.synFired ??= {})[key] = (cs.synFired[key] ?? 0) + 1
         c.synDepth = (c.synDepth ?? 0) + 1
         ;(c.synActive ??= new Set()).add(key)
         try {

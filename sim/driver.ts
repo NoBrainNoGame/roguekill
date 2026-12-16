@@ -156,6 +156,7 @@ export function playRun(as: Aspect[], seed: number, tel: Telemetry = newTelemetr
         if (c3.phase === "won" || c3.phase === "lost" || c3.turn > 40) {
           const won = c3.phase === "won"
           if (c3.ultiGiven) tel.ultiGiven++
+          for (const [k, v] of Object.entries(c3.synFired ?? {})) tel.syn[k] = (tel.syn[k] ?? 0) + v
           if (doorType === "boss") res.bosses.push({ act: run.act, won, turns: c3.turn, hpIn, hpOut: Math.max(0, c3.hero.hp), mech: Object.values(c3.species).find((s) => s.tier === "boss" && s.mech)?.mech })
           if (doorType === "elite") res.elites.push({ won })
           if (!won) res.deathAt = `${run.act}-${run.step}:${doorType}${c3.turn > 40 ? ":stall" : ""}`

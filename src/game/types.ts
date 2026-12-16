@@ -502,6 +502,7 @@ export interface CombatState {
   devotion?: boolean
   synTurn?: Record<string, number>
   synAcc?: Record<string, number>
+  synFired?: Record<string, number>
   log?: CombatLogEntry[]
   lastHit?: string
   portals?: string[]

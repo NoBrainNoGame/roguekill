@@ -26,9 +26,10 @@ export interface Telemetry {
   ultiGiven: number
   ultiPlayed: number
   combats: number
+  syn: Record<string, number>
 }
 
-export const newTelemetry = (): Telemetry => ({ fx: {}, needs: {}, plays: 0, ownPlays: 0, turns: 0, candidates: 0, ultiGiven: 0, ultiPlayed: 0, combats: 0 })
+export const newTelemetry = (): Telemetry => ({ fx: {}, needs: {}, plays: 0, ownPlays: 0, turns: 0, candidates: 0, ultiGiven: 0, ultiPlayed: 0, combats: 0, syn: {} })
 
 const STATUS_W: [keyof Unit, number][] = [["burn", 1.3], ["bleed", 1.1], ["corrode", 1.0], ["fracture", 0.9], ["lockon", 0.8], ["chill", 1.2], ["snare", 1.0]]
 
