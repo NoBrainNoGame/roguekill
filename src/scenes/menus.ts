@@ -26,6 +26,7 @@ import { abandonRun, inspectPassive, showDeck, showMenu } from "../ui/hud"
 import { enterQuickBattle, showQuickBattle } from "../ui/quick"
 import { aspectChip, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
+import { pairSynergies, synergyText } from "../game/synergies"
 import { setRainbow } from "../ui/screenfx"
 
 export function applyRunAccent(): void {
@@ -1129,6 +1130,29 @@ export class HeroSelectScene extends Scene {
     const consSlot = slot(10, y, 1550, (c) => c.addChild(consRow(pick(), true)), (c) => c.addChild(consRow(hero, false)))
     press(consSlot, { tap: () => (this.spinning ? this.skip() : hero.consumable && inspectConsumable(hero.consumable)), long: () => hero.consumable && inspectConsumable(hero.consumable) })
     y += consH + 2 + gap
+
+    const synLine = (h: HeroDef) => {
+      const ss = pairSynergies(h.aspects)
+      return ss.length ? `${t("synergyHead")} ${ss.map((s) => s.name[lang]).join(" · ")}` : ""
+    }
+    if (synLine(hero)) {
+      const synRow = (h: HeroDef, dim: boolean) => {
+        const tt = txt(synLine(h), { size: 15, color: dim ? 0x77746c : palette.accent })
+        if (tt.width > W - 28) tt.scale.set((W - 28) / tt.width)
+        tt.position.set(14, 0)
+        return tt
+      }
+      const synSlot = slot(0, y, 1650, (c) => c.addChild(synRow(pick(), true)), (c) => c.addChild(synRow(hero, false)))
+      const showSyn = () => {
+        const ss = pairSynergies(hero.aspects)
+        inspect(
+          t("synergyTitle"),
+          ss.flatMap((s) => ["", ...synergyText(s, (a) => aspectName(a, lang), lang).split("\n")]).slice(1),
+        )
+      }
+      press(synSlot, { tap: () => (this.spinning ? this.skip() : showSyn()), long: showSyn })
+      y += 18 + gap
+    }
 
     const groups = groupDeck(hero.deck)
     slot(

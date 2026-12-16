@@ -96,6 +96,10 @@ export const SHAPES: Record<string, Shape> = {
   crystal: (x, y) => x + Math.abs(y - 7) * 0.55 < 4.6 && !(x < 0.6 && between(y, 4, 10)),
   eye: (x, y) => Math.abs(y - 6.5) < 3.4 - x * 0.55 && !(Math.hypot(x, y - 6.5) < 1.3),
   bolt: (x, y) => (between(y, 1, 2) && x < 1.6) || (between(y, 3, 12) && x < 3.6 && !(x < 2.4 && between(y, 4, 11))) || (between(y, 6, 9) && x < 1.2 && (y === 6 || y === 8)),
+  core: (x, y) => {
+    const d = Math.hypot(x, y - 6.5)
+    return (d < 5.6 && d > 3.9) || d < 1.9 || (Math.abs(y - 6.5) < 0.6 && x < 5.6)
+  },
   spikes: (x, y) => (between(y, 9, 12) && x < 5.6) || [0.5, 3.2, 5.6].some((px) => between(y, 2, 9) && Math.abs(x - px) < (y - 2) * 0.2 + 0.4),
   coin: (x, y) => {
     const d = Math.hypot(x, y - 6.5)
@@ -144,7 +148,7 @@ const EFFECT_SHAPE: Record<string, string> = {
   draw: "book",
   tutor: "book",
   move: "wing",
-  energy: "bolt",
+  energy: "core",
   empower: "hand",
   summon: "gear",
   activate: "gear",
@@ -260,6 +264,7 @@ const MINI: Record<string, string[]> = {
   leaf: [".##", "##.", "#.."],
   moon: ["##.", "#..", "##."],
   orb: [".#.", "###", "###"],
+  core: ["#.#", "###", "#.#"],
   note: [".##", ".#.", "##."],
 }
 
@@ -412,15 +417,15 @@ export function passiveFrame(trigger: string): Shape {
 
 export function passivePayloadShape(k: string, stat?: string): string {
   if (k === "stat") {
-    const m: Record<string, string> = { maxEnergy: "bolt", handSize: "book", freeMoves: "wing", hasteMoves: "wing", attackBonus: "blade", blockBonus: "shield", goldBonus: "coin", burnBonus: "flame", startBlock: "shield", backstabBonus: "blade", healBonus: "heart", lootBonus: "coin", doorChoices: "veiled" }
+    const m: Record<string, string> = { maxEnergy: "core", handSize: "book", freeMoves: "wing", hasteMoves: "wing", attackBonus: "blade", blockBonus: "shield", goldBonus: "coin", burnBonus: "flame", startBlock: "shield", backstabBonus: "blade", healBonus: "heart", lootBonus: "coin", doorChoices: "veiled" }
     return m[stat ?? ""] ?? "star"
   }
   const m: Record<string, string> = {
     block: "shield",
     draw: "book",
     nextDraw: "book",
-    energy: "bolt",
-    storeEnergy: "bolt",
+    energy: "core",
+    storeEnergy: "core",
     dmgAdjacent: "burst",
     dmgRandom: "blade",
     burnRandom: "flame",

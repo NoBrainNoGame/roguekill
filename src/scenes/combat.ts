@@ -46,8 +46,10 @@ import {
   pulsarRays,
   gaugeSteps,
   willTimeout,
+  hasPerk,
+  lineOfSight,
 } from "../game/combat"
-import { BALANCE, retargetEvery } from "../game/balance"
+import { BALANCE, rageBonus, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
 import { loseCombat, winCombat } from "../game/run"
 import { pairSynergies, synergyText } from "../game/synergies"
@@ -59,7 +61,7 @@ import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrai
 import { veilFilter, setVeilTime } from "../gfx/veil"
 import { ULTI } from "../game/ulti"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
-import { automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
+import { aspectIconTexture, automatonTexture, glyphTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
 import { AUTO, autoDesc, MAX_AUTO_LEVEL } from "../game/automata"
 import { passiveStrip, showDeck } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
@@ -76,6 +78,8 @@ const CW = 44
 const RS = 36
 const CH = 48
 const BOARD_W = 7 * CW + CW / 2
+const GAUGE_Y = 64
+const GAUGE_H = 26
 
 interface UnitView {
   c: Container
@@ -155,11 +159,11 @@ export class CombatScene extends Scene {
     this.selected = null
     this.selectedCons = null
     this.preview = null
-    this.tall = G.H - (66 + 8 * RS + CH + 50 + CARD_H + 8) > 64
+    this.tall = G.H - (66 + GAUGE_H + 8 * RS + CH + 50 + CARD_H + 8) > 64
     this.cardH = this.tall ? TALL_H : CARD_H
     this.handY = G.H - this.cardH - 8
     this.barY = this.handY - 50
-    const top = 66
+    const top = 66 + GAUGE_H
     const boardH = 8 * RS + CH
     const slack = this.barY - top - boardH
     this.boardY = top + (slack > 70 ? Math.min(14, Math.floor((slack - 60) / 2)) : Math.max(0, Math.floor(slack / 2)))
@@ -638,29 +642,10 @@ export class CombatScene extends Scene {
     if (u.snare) mid.push(["leaf", u.snare, foe])
     if (u.lockon) mid.push(["eye", u.lockon, foe])
     if (u.chill) mid.push(["crystal", u.chill, foe])
-    if (u.side === "hero") {
-      const cs = this.cs
-      if (cs.charge) mid.push(["spark", cs.charge, true])
-      if (cs.cloak) mid.push(["veiled", 1, true])
-      if (cs.vectors?.length) mid.push(["crystal", cs.vectors.length, true])
-      if (cs.observed) mid.push(["gold", 1, true])
-    }
     if (mid.length) {
       const band = statBand(mid, 0.8)
       band.y = 22
       v.extras.addChild(band)
-    }
-    if (u.side === "hero") {
-      const top: [string, number, boolean][] = []
-      if (this.cs.empower) top.push(["power", this.cs.empower, true])
-      if (this.cs.absorb) top.push(["fang", this.cs.absorb, true])
-      if (this.cs.storedEnergy) top.push(["energy", this.cs.storedEnergy, false])
-      if (this.cs.bonusDraw) top.push(["deck", this.cs.bonusDraw, false])
-      if (top.length) {
-        const band = statBand(top)
-        band.y = -25
-        v.extras.addChild(band)
-      }
     }
     v.shield.clear()
     const ang = [0, -60, -120, 180, 120, 60][u.facing] * (Math.PI / 180)
@@ -1290,13 +1275,15 @@ export class CombatScene extends Scene {
       let x = 0
       const g = new Graphics()
       c.addChild(g)
-      const addIcon = (name: string, n?: number, color: "paper" = "paper") => {
+      const bigHit = Math.max(8, Math.round(this.cs.hero.maxHp * 0.2))
+      let big = false
+      const addIcon = (name: string, n?: number, color: "paper" | "accent" = "paper") => {
         const s = sprite(glyphTexture(name, color), 1, 0, 0.5)
         s.position.set(x + 2, 0)
         c.addChild(s)
         x += s.width + 3
         if (n !== undefined) {
-          const tt = txt(String(n), { size: 13, ay: 0.5, color: PAPER })
+          const tt = txt(String(n), { size: 13, ay: 0.5, color: color === "accent" ? palette.accent : PAPER })
           tt.position.set(x, -1)
           c.addChild(tt)
           x += tt.width + 3
@@ -1315,7 +1302,11 @@ export class CombatScene extends Scene {
           const ICON: Record<string, string> = { strike: "strike", shoot: "shoot", lob: "lob", charge: "charge", curse: "curse", summon: "summon", guard: "guard", explode: "boom", hook: "hook", shove: "pushg", drain: "fang", blink: "blink", firebomb: "fire", heal: "heart", idle: "idle", zone: "boom", cataclysm: "skull", devour: "skull", rewind: "reset", wind: "lob" }
           const name = ICON[it.k] ?? "idle"
           addIcon(name)
-          if ("dmg" in it) addIcon("dmg", it.dmg, "paper")
+          if ("dmg" in it) {
+            const hot = it.dmg >= bigHit
+            if (hot) big = true
+            addIcon("dmg", it.dmg, hot ? "accent" : "paper")
+          }
           else if (it.k === "guard") addIcon("block", it.n, "paper")
           else if (it.k === "heal") addIcon("heart", it.n, "paper")
           if (it.k === "firebomb") addIcon("burn", it.burn, "paper")
@@ -1329,7 +1320,7 @@ export class CombatScene extends Scene {
       c.addChild(ord)
       x += ord.width + 3
       g.rect(0, -6, x, 12).fill({ color: INK, alpha: 0.85 })
-      g.rect(0, -6, x, 12).stroke({ color: SHADOW, width: 1 })
+      g.rect(0, -6, x, 12).stroke({ color: big ? palette.accent : SHADOW, width: big ? 2 : 1 })
       if (x > BAND_W) c.scale.set(BAND_W / x)
       c.position.set(v.c.x - (x * c.scale.x) / 2, v.c.y - 25)
       this.intents.addChild(c)
@@ -1356,6 +1347,7 @@ export class CombatScene extends Scene {
     this.topBar = undefined
     const hv = this.views.get("hero")
     this.drawTopBar(hv && !hv.c.destroyed ? Math.max(0, hv.hpVal) : cs.hero.hp, hv && !hv.c.destroyed ? hv.blockVal : cs.hero.block)
+    this.drawGauges()
     const strip = passiveStrip(this.run, W - 110)
     strip.position.set(8, 34)
     this.hud.addChild(strip)
@@ -1396,27 +1388,123 @@ export class CombatScene extends Scene {
     })
   }
 
-  private ultiLabel(): Container | null {
+  private gaugeChip(icon: Texture, pips: { n: number; of: number } | null, label: string, hot: boolean, onTap: () => void): Container {
+    const c = new Container()
+    const ic = sprite(icon, 2, 0, 0.5)
+    ic.position.set(4, 11)
+    c.addChild(ic)
+    let x = 4 + ic.width + 3
+    if (pips && pips.of <= 6) {
+      for (let i = 0; i < pips.of; i++) {
+        const g = new Graphics()
+        g.rect(0, 0, 5, 10).fill({ color: i < pips.n ? (hot ? palette.accent : PAPER) : SHADOW })
+        g.position.set(x, 6)
+        c.addChild(g)
+        x += 7
+      }
+      x += 1
+    } else if (pips) {
+      const bw = 34
+      const g = new Graphics()
+      g.rect(0, 0, bw, 6).fill({ color: SHADOW })
+      g.rect(0, 0, Math.round((bw * Math.min(pips.n, pips.of)) / Math.max(1, pips.of)), 6).fill({ color: hot ? palette.accent : PAPER })
+      g.position.set(x, 8)
+      c.addChild(g)
+      x += bw + 3
+    }
+    if (label) {
+      const tt = txt(label, { size: 15, ay: 0.5, color: hot ? palette.accent : PAPER })
+      tt.position.set(x, 10)
+      c.addChild(tt)
+      x += tt.width + 3
+    }
+    const bg = box(x + 2, 22, { border: hot ? palette.accent : SHADOW, fill: INK })
+    c.addChildAt(bg, 0)
+    press(c, { tap: onTap, long: onTap })
+    return c
+  }
+
+  private drawGauges(): void {
     const cs = this.cs
-    const prog = ultiProgress(cs)
-    if (!prog.length) return null
+    const run = this.run
     const lang = getLang()
-    const used = cs.ultiGiven
-    const label = used
-      ? `ULTI ✓ ${ULTI[used].name[lang]}`
-      : `ULTI ${prog.map((p) => `${p.n}/${p.goal}`).join(" · ")}`
-    const tt = txt(label, { size: 13, color: used ? 0x8a877f : palette.accent })
-    press(tt, {
-      tap: () =>
-        inspect(
-          "ULTI",
-          [
-            lang === "fr" ? "Un seul ulti par combat : le premier objectif rempli ajoute sa carte cosmique (coût 3) à ta main. Ne la gâche pas !" : "One ulti per combat: the first goal you complete adds its cosmic card (cost 3) to your hand. Don't waste it!",
-            ...prog.map((p) => `${aspectName(p.a, lang)} — ${ULTI[p.a].name[lang]} : ${ULTI[p.a].need[lang].replace("{g}", String(p.goal))} (${p.n}/${p.goal})`),
-          ],
+    const fr = lang === "fr"
+    const chips: Container[] = []
+    const threat = cs.phase === "player" ? (dangerMap(cs).get(key(cs.hero.pos))?.dmg ?? 0) : 0
+    if (threat > 0) {
+      const net = Math.max(0, threat - cs.hero.block)
+      chips.push(
+        this.gaugeChip(glyphTexture("dmg", "accent"), null, net < threat ? `-${net} (${threat})` : `-${threat}`, net >= Math.max(6, cs.hero.maxHp * 0.2), () =>
+          inspect(fr ? "Menace" : "Threat", [
+            fr ? `Si tu restes sur cette case, les ennemis t'infligeront ${threat} dégâts au prochain tour ennemi${cs.hero.block ? `, ${net} après ton Armure (${cs.hero.block})` : ""}.` : `If you stay on this cell, enemies will deal ${threat} damage on their next turn${cs.hero.block ? `, ${net} after your Block (${cs.hero.block})` : ""}.`,
+            fr ? "Les intentions encadrées en couleur sont les gros coups." : "Intents framed in colour are the big hits.",
+          ]),
         ),
-    })
-    return tt
+      )
+    }
+    const prog = ultiProgress(cs)
+    const ultiTip = () =>
+      inspect("ULTI", [
+        fr ? "Un seul ulti par combat : le premier objectif rempli ajoute sa carte cosmique (coût 3) à ta main." : "One ulti per combat: the first goal you complete adds its cosmic card (cost 3) to your hand.",
+        ...prog.map((p) => `${aspectName(p.a, lang)} — ${ULTI[p.a].name[lang]} : ${ULTI[p.a].need[lang].replace("{g}", String(p.goal))} (${p.n}/${p.goal})`),
+      ])
+    if (cs.ultiGiven) chips.push(this.gaugeChip(aspectIconTexture(cs.ultiGiven), null, `ULTI ✓`, false, ultiTip))
+    else for (const p of prog) chips.push(this.gaugeChip(aspectIconTexture(p.a), { n: p.n, of: p.goal }, `${p.n}/${p.goal}`, p.n >= p.goal - 1, ultiTip))
+    if (hasPerk(cs, "ionics") || cs.charge)
+      chips.push(
+        this.gaugeChip(glyphTexture("cell"), { n: Math.min(3, cs.charge ?? 0), of: 3 }, "", (cs.charge ?? 0) >= 3, () =>
+          inspect(fr ? "Charges" : "Charges", [fr ? `Charges ${cs.charge ?? 0}/3 : chaque carte Ionique en ajoute 1. À 3, ta prochaine attaque qui touche déclenche une Surcharge : Chaîne d'éclairs de ${BALANCE.surge} dégâts qui saute d'ennemi en ennemi collé.` : `Charges ${cs.charge ?? 0}/3: every Ionics card adds 1. At 3, your next attack that hits triggers an Overcharge: a ${BALANCE.surge}-damage chain lightning hopping between touching enemies.`]),
+        ),
+      )
+    const vMax = run.aspects.includes("matrix") ? 3 : 4
+    if (hasPerk(cs, "matrix") || cs.vectors?.length)
+      chips.push(
+        this.gaugeChip(glyphTexture("crystal"), { n: Math.min(vMax, cs.vectors?.length ?? 0), of: vMax }, "", (cs.vectors?.length ?? 0) >= vMax - 1, () =>
+          inspect(fr ? "Vecteurs" : "Vectors", [fr ? `Vecteurs ${cs.vectors?.length ?? 0}/${vMax} : chaque carte « vecteur » d'un élément différent (feu, eau, terre…) charge un vecteur ce tour. Les vecteurs chargés renforcent tes effets ; la jauge se vide à chaque tour.` : `Vectors ${cs.vectors?.length ?? 0}/${vMax}: each "vector" card of a different element (fire, coolant, earth…) charges one vector this turn. Charged vectors empower your effects; the gauge empties every turn.`]),
+        ),
+      )
+    if (cs.empower) chips.push(this.gaugeChip(glyphTexture("power"), null, `+${cs.empower}`, true, () => inspect(fr ? "Puissance" : "Power", [fr ? `Puissance ${cs.empower} : +${cs.empower} sur ta prochaine carte de dégâts ou d'Armure.` : `Power ${cs.empower}: +${cs.empower} on your next damage or Block card.`])))
+    if (cs.absorb) chips.push(this.gaugeChip(glyphTexture("fang"), null, `+${cs.absorb}`, true, () => inspect(fr ? "Absorption" : "Absorb", [fr ? `Absorption ${cs.absorb} : +${cs.absorb} dégâts sur toutes tes attaques ce combat.` : `Absorb ${cs.absorb}: +${cs.absorb} damage on all your attacks this combat.`])))
+    if (cs.cloak) chips.push(this.gaugeChip(glyphTexture("veiled"), null, fr ? "Camouflé" : "Cloaked", true, () => inspect(fr ? "Camouflé" : "Cloaked", [fr ? "Les ennemis visent ta dernière position connue." : "Enemies aim at your last known position."])))
+    if (cs.observed) chips.push(this.gaugeChip(glyphTexture("gold"), null, fr ? "Observé" : "Observed", true, () => inspect(fr ? "Observation" : "Observe", [fr ? "Prochaine mesure quantique sur Haut." : "Next quantum measurement lands Up."])))
+    if (cs.spikes) chips.push(this.gaugeChip(glyphTexture("fang"), null, `${fr ? "Épines" : "Spikes"} ${cs.spikes}`, false, () => inspect(fr ? "Épines" : "Spikes", [fr ? `Chaque ennemi qui te frappe subit ${cs.spikes}, puis -1 par tour.` : `Every enemy that hits you takes ${cs.spikes}, then -1 per turn.`])))
+    if (cs.storedEnergy || cs.bonusDraw || cs.storedMoves)
+      chips.push(
+        this.gaugeChip(glyphTexture("calendar"), null, fr ? "Prochain tour" : "Next turn", false, () =>
+          inspect(fr ? "Prochain tour" : "Next turn", [
+            [cs.storedEnergy ? (fr ? `+${cs.storedEnergy} Énergie` : `+${cs.storedEnergy} Energy`) : "", cs.bonusDraw ? (fr ? `pioche +${cs.bonusDraw}` : `draw +${cs.bonusDraw}`) : "", cs.storedMoves ? (fr ? `+${cs.storedMoves} déplacement(s)` : `+${cs.storedMoves} move(s)`) : ""].filter(Boolean).join(", "),
+          ]),
+        ),
+      )
+    const chainN = cs.chainSet?.length ?? 0
+    chips.push(
+      this.gaugeChip(glyphTexture("link"), null, `×${chainN}`, chainN >= 2, () =>
+        inspect(fr ? "Chaîne de réactions" : "Reaction chain", [fr ? `Chaîne ×${chainN} : chaque type de réaction différent déclenché ce tour compte. 3 : +1 Puissance · 5 : pioche 1 · 7 : +1 Énergie.` : `Chain ×${chainN}: every different kind of reaction triggered this turn counts. 3: +1 Power · 5: draw 1 · 7: +1 Energy.`]),
+      ),
+    )
+    const boss = cs.enemies.some((e) => cs.species[e.species!]?.tier === "boss")
+    const rage = rageBonus(cs.turn, cs.depth, boss)
+    let wait = 0
+    while (wait < 4 && rageBonus(cs.turn + wait, cs.depth, boss) <= 0) wait++
+    if (cs.enemies.length && (rage > 0 || wait <= 3))
+      chips.push(
+        this.gaugeChip(glyphTexture("skull"), null, rage > 0 ? `+${rage}` : fr ? `dans ${wait}` : `in ${wait}`, rage > 0, () =>
+          inspect(fr ? "Rage du vide" : "Void rage", [
+            rage > 0 ? (fr ? `Toutes les attaques ennemies infligent +${rage}. La rage augmente de 1 à chaque tour.` : `All enemy attacks deal +${rage}. Rage grows by 1 every turn.`) : fr ? `Dans ${wait} tour(s), toutes les attaques ennemies gagnent +1, puis +1 de plus à chaque tour. Ne traîne pas.` : `In ${wait} turn(s), all enemy attacks gain +1, then +1 more every turn. Don't dawdle.`,
+          ]),
+        ),
+      )
+    const row = new Container()
+    let x = 0
+    for (const ch of chips) {
+      ch.position.set(x, 0)
+      row.addChild(ch)
+      x += ch.width + 4
+    }
+    const room = W - 16
+    if (x - 4 > room) row.scale.set(room / (x - 4))
+    row.position.set(8, GAUGE_Y)
+    this.hud.addChild(row)
   }
 
   private drawLogFeed(): void {
@@ -1429,11 +1517,6 @@ export class CombatScene extends Scene {
     const head = txt(t("combatLog"), { size: 13, color: SHADOW + 0x404040, ax: 1 })
     head.position.set(W - 14, this.infoY + 2)
     this.info.addChild(head)
-    const ulti = this.ultiLabel()
-    if (ulti) {
-      ulti.position.set(14, this.infoY + 2)
-      this.info.addChild(ulti)
-    }
     const rows = Math.max(1, Math.floor((this.infoH - 18) / 15))
     const last = log.slice(-rows)
     let y = this.infoY + this.infoH - 4
@@ -1441,7 +1524,18 @@ export class CombatScene extends Scene {
       const e = last[i]
       const fresh = i >= last.length - 2
       const tt = txt(e.text[lang], { size: 14, color: e.tone === "info" ? 0x8a877f : e.tone === "good" ? palette.accent : PAPER, ay: 1, wrap: 9999 })
-      if (tt.width > W - 40) tt.scale.set((W - 40) / tt.width)
+      if (tt.width > W - 40) {
+        const full = tt.text
+        let lo = 0
+        let hi = full.length
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2)
+          tt.text = full.slice(0, mid) + "…"
+          if (tt.width <= W - 40) lo = mid
+          else hi = mid - 1
+        }
+        tt.text = full.slice(0, lo).trimEnd() + "…"
+      }
       tt.position.set(16, y)
       tt.alpha = fresh ? 1 : 0.7
       this.info.addChild(tt)
@@ -1461,7 +1555,7 @@ export class CombatScene extends Scene {
     const panel = box(W - 16, this.infoH, { border: palette.accent })
     panel.position.set(8, this.infoY)
     this.info.addChild(panel)
-    const name = aspectChip(card.aspect, cardAspects(card).map((a) => aspectName(a, lang)).join(" + ") + (card.upgraded ? " +" : ""), 16)
+    const name = aspectChip(card.aspect, `${cardArchetype(card, lang)} · ` + cardAspects(card).map((a) => aspectName(a, lang)).join(" + ") + (card.upgraded ? " +" : ""), 16)
     name.position.set(14, this.infoY + 4)
     this.info.addChild(name)
     const tl = targetIcons(card.target, 16, 2, 0xa9a59b)
@@ -1477,8 +1571,8 @@ export class CombatScene extends Scene {
     const chargeLine = !thunder && !surgeReady(this.cs, card)
       ? ""
       : surgeReady(this.cs, card)
-        ? lang === "fr" ? `⚡ Surcharge : Chaîne d'éclairs, ${BALANCE.surge} à chacun` : `⚡ Overcharge: Chain lightning, ${BALANCE.surge} each`
-        : lang === "fr" ? `⚡ Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Surcharge à 3)` : `⚡ Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Overcharge at 3)`
+        ? lang === "fr" ? `Surcharge : Chaîne d'éclairs, ${BALANCE.surge} à chacun` : `Overcharge: Chain lightning, ${BALANCE.surge} each`
+        : lang === "fr" ? `Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Surcharge à 3)` : `Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Overcharge at 3)`
     const hintText = reacts.length ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !" : chargeLine && affordable && valid.length ? chargeLine : hint
     const h = txt(hintText, { size: 15, color: reacts.length || (chargeLine && hintText === chargeLine) ? palette.accent : affordable && valid.length ? PAPER : 0x9a6a6a, ay: 1 })
     h.position.set(16, this.infoY + this.infoH - 3)
@@ -1503,9 +1597,9 @@ export class CombatScene extends Scene {
     const extra = reacts.length
       ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !"
       : surge
-        ? lang === "fr" ? `⚡ Surcharge : ${BALANCE.surge} à chacun` : `⚡ Overcharge: ${BALANCE.surge} each`
+        ? lang === "fr" ? `Surcharge : ${BALANCE.surge} à chacun` : `Overcharge: ${BALANCE.surge} each`
         : cardHasAspect(card, "ionics")
-          ? `⚡ ${ch} → ${Math.min(3, ch + 1)}/3`
+          ? `Charges ${ch} → ${Math.min(3, ch + 1)}/3`
           : ""
     const tw = 136
     const pad = 6
@@ -1753,7 +1847,20 @@ export class CombatScene extends Scene {
     cs.hand.forEach((card, i) => {
       const cost = cardCost(cs, this.run, card)
       const sel = this.selected?.uid === card.uid
-      const cv = cardView(card, { cost, mods, playable: cs.hero.hp > 0 && cs.phase !== "lost" && cost <= cs.energy && validTargets(cs, card).length > 0, tall: this.tall })
+      const broke = cost > cs.energy
+      const blind = !validTargets(cs, card).length
+      const cv = cardView(card, { cost, mods, playable: cs.hero.hp > 0 && cs.phase !== "lost" && !broke && !blind, tall: this.tall })
+      if (cs.phase === "player" && cs.hero.hp > 0 && (broke || blind)) {
+        const fr = getLang() === "fr"
+        const why = txt(broke ? (fr ? `Énergie -${cost - cs.energy}` : `Energy -${cost - cs.energy}`) : fr ? "Aucune cible" : "No target", { size: 12, ax: 0.5, ay: 0.5, color: palette.accent })
+        const bg = new Graphics()
+        bg.rect(-why.width / 2 - 3, -7, why.width + 6, 14).fill({ color: INK, alpha: 0.9 })
+        const tag = new Container()
+        tag.addChild(bg, why)
+        tag.position.set(CARD_W / 2, this.cardH - 14)
+        if (tag.width > CARD_W - 2) tag.scale.set((CARD_W - 2) / tag.width)
+        cv.addChild(tag)
+      }
       cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
       this.shownCards.set(card.uid, { card, x: x0 + i * spacing, y: this.handY })
       this.cardViews.set(card.uid, cv)
@@ -2138,7 +2245,14 @@ export class CombatScene extends Scene {
       }
       const valid = validTargets(cs, card)
       if (!valid.some((v) => eq(v, h))) {
+        const u = seenUnitAt(cs, h)
+        if (u && u.side !== "hero") {
+          audio.play("error")
+          toast(this.whyInvalid(card, h), this.barY - 30)
+          return
+        }
         this.deselect()
+        toast(getLang() === "fr" ? "Carte reposée" : "Card put back", this.barY - 30)
         return
       }
       if (this.preview && eq(this.preview, h)) {
@@ -2160,6 +2274,21 @@ export class CombatScene extends Scene {
     }
     const u = seenUnitAt(cs, h)
     if (u) this.inspectHex(h)
+  }
+
+  private whyInvalid(card: Card, h: Hex): string {
+    const cs = this.cs
+    const fr = getLang() === "fr"
+    const hero = cs.hero.pos
+    const d = dist(hero, h)
+    const range = card.target.range ?? 1
+    const kind = card.target.kind
+    if (!validTargets(cs, card).length) return t("noTarget")
+    if ((kind === "adjacent" || kind === "arc") && d > 1) return fr ? "Contact : la cible doit être collée à toi." : "Contact: the target must be next to you."
+    if (d > range) return fr ? `Hors de portée : portée ${range}, cible à ${d} cases.` : `Out of range: range ${range}, target ${d} cells away.`
+    if ((kind === "ranged" || kind === "line" || kind === "beam") && !lineOfSight(cs, hero, h)) return fr ? "Ligne de tir bloquée : un obstacle ou une unité est sur le chemin." : "Line of fire blocked: an obstacle or a unit is in the way."
+    if (kind === "line" || kind === "beam") return fr ? "Tir en ligne droite : la cible doit être alignée avec toi." : "Straight shot: the target must be in line with you."
+    return fr ? "Cette carte ne peut pas viser cette unité." : "This card can't target that unit."
   }
 
   onInventoryChanged(): void {
@@ -2578,8 +2707,43 @@ export class CombatScene extends Scene {
     ])
   }
 
+  private tallyState = { foe: 0, foeHits: 0, hero: 0, heroHits: 0, pts: [] as { x: number; y: number }[] }
+
+  private tally(id: string, amount: number): void {
+    if (amount <= 0) return
+    const ts = this.tallyState
+    const v = this.views.get(id)
+    if (id === "hero") {
+      ts.hero += amount
+      ts.heroHits++
+      return
+    }
+    const u = this.cs.enemies.find((x) => x.id === id)
+    if (!u) return
+    ts.foe += amount
+    ts.foeHits++
+    if (v) ts.pts.push({ x: v.c.x, y: v.c.y })
+  }
+
+  private totalChip(src: "play" | "enemy" | "other"): Chip {
+    return safeLambda(() => {
+      const ts = this.tallyState
+      if (src !== "enemy" && ts.foeHits > 1 && ts.pts.length) {
+        const cx = ts.pts.reduce((a, p) => a + p.x, 0) / ts.pts.length
+        const cy = Math.min(...ts.pts.map((p) => p.y))
+        const x = Math.max(60, Math.min(W - 60, cx))
+        this.floatText({ x, y: cy - 34 }, `TOTAL ${ts.foe}`, palette.accent, Math.max(24, this.dmgSize(ts.foe)), { pop: true, hold: 500, slot: false })
+      }
+      if (ts.heroHits > 1) {
+        const v = this.views.get("hero")
+        if (v && !v.c.destroyed) this.floatText({ x: Math.max(60, Math.min(W - 60, v.c.x)), y: v.c.y - 34 }, `TOTAL -${ts.hero}`, palette.accent, Math.max(24, this.dmgSize(ts.hero)), { pop: true, hold: 500, slot: false })
+      }
+    })
+  }
+
   private async animate(ev: GameEvent[], src: "play" | "enemy" | "other" = "other"): Promise<void> {
     this.passiveCombo = 0
+    this.tallyState = { foe: 0, foeHits: 0, hero: 0, heroHits: 0, pts: [] }
     const chips: Chip[] = []
     const drama = this.planDrama(ev, src)
     ev.forEach((e, i) => {
@@ -2596,7 +2760,10 @@ export class CombatScene extends Scene {
         )
       }
     })
-    if (chips.length) await this.play(new Sequence(chips))
+    if (chips.length) {
+      chips.push(this.totalChip(src))
+      await this.play(new Sequence(chips))
+    }
     this.syncUnits()
     this.refresh()
     if (this.cs.phase !== "player") await this.finish()
@@ -2832,22 +2999,86 @@ export class CombatScene extends Scene {
     )
   }
 
-  private floatText(at: { x: number; y: number }, text: string, color = PAPER, size = 16): void {
-    const tt = txt(text, { size, ax: 0.5, ay: 0.5, color })
-    const bg = new Graphics()
-    bg.rect(-tt.width / 2 - 2, -tt.height / 2, tt.width + 4, tt.height).fill({ color: INK, alpha: 0.7 })
+  private synSlots = 0
+
+  private synergyBanner(a: string, b: string, name: string, desc: string): void {
+    const fr = getLang() === "fr"
     const c = new Container()
-    c.addChild(bg, tt)
-    c.position.set(at.x, at.y - 14)
-    this.fx.addChild(c)
-    const y0 = c.y
+    const ia = sprite(aspectIconTexture(a), 2, 0, 0.5)
+    const plus = txt("+", { size: 18, ay: 0.5, color: palette.accent })
+    const ib = sprite(aspectIconTexture(b), 2, 0, 0.5)
+    const head = txt(`${fr ? "SYNERGIE" : "SYNERGY"} · ${name}`, { size: 17, ay: 0, color: palette.accent })
+    const body = txt(desc, { size: 14, ay: 0, color: PAPER, wrap: W - 96, lineHeight: 13 })
+    const iconsW = ia.width + plus.width + ib.width + 8
+    ia.position.set(10, 20)
+    plus.position.set(10 + ia.width + 2, 19)
+    ib.position.set(plus.x + plus.width + 2, 20)
+    head.position.set(14 + iconsW, 4)
+    body.position.set(14 + iconsW, 4 + head.height)
+    if (body.height > 28) {
+      body.style.wordWrap = false
+      const full = body.text
+      body.text = full.length > 70 ? full.slice(0, 68).trimEnd() + "…" : full
+      if (body.width > W - 30 - body.x) body.scale.set((W - 30 - body.x) / body.width)
+    }
+    const h = Math.max(40, body.y + body.height + 5)
+    const bg = box(W - 16, h, { border: palette.accent, fill: INK })
+    bg.alpha = 0.95
+    c.addChild(bg, ia, plus, ib, head, body)
+    const slot = this.synSlots++
+    const y = this.boardY + 4 + slot * (h + 4)
+    c.position.set(8, y)
+    this.root.addChild(c)
+    audio.play("charge")
     this.spawn(
       new Sequence([
-        tween(600, (k) => {
-          if (c.destroyed) return
-          c.y = y0 - k * 18
-          c.alpha = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1
+        tween(160, (k) => !c.destroyed && (c.x = 8 - (1 - k) * (W * 0.6))),
+        new Wait(1100),
+        tween(220, (k) => !c.destroyed && (c.alpha = 1 - k)),
+        safeLambda(() => {
+          if (!c.destroyed) c.destroy({ children: true })
+          this.synSlots = Math.max(0, this.synSlots - 1)
         }),
+      ]),
+    )
+  }
+
+  private floatStack = new Map<string, { t: number; n: number }>()
+
+  private floatSlot(at: { x: number; y: number }): number {
+    const k = `${Math.round(at.x / 12)},${Math.round(at.y / 12)}`
+    const now = performance.now()
+    const s = this.floatStack.get(k)
+    const n = s && now - s.t < 520 ? s.n + 1 : 0
+    this.floatStack.set(k, { t: now, n })
+    return n
+  }
+
+  private dmgSize(amount: number): number {
+    return Math.min(46, Math.round(12 + 5 * Math.sqrt(Math.max(1, amount))))
+  }
+
+  private floatText(at: { x: number; y: number }, text: string, color = PAPER, size = 16, o: { pop?: boolean; hold?: number; slot?: boolean } = {}): void {
+    const tt = txt(text, { size, ax: 0.5, ay: 0.5, color })
+    const bg = new Graphics()
+    bg.rect(-tt.width / 2 - 3, -tt.height / 2, tt.width + 6, tt.height).fill({ color: INK, alpha: 0.75 })
+    const c = new Container()
+    c.addChild(bg, tt)
+    const n = o.slot === false ? 0 : this.floatSlot(at)
+    const dx = n ? (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 16 : 0
+    c.position.set(at.x + dx, at.y - 14 - n * 13)
+    this.fx.addChild(c)
+    const y0 = c.y
+    const life = (o.hold ?? 0) + (size >= 26 ? 900 : 650)
+    this.spawn(
+      new Sequence([
+        tween(life, (k) => {
+          if (c.destroyed) return
+          const ms = k * life
+          if (o.pop) c.scale.set(ms < 140 ? 0.4 + (ms / 140) * 0.9 : ms < 240 ? 1.3 - ((ms - 140) / 100) * 0.3 : 1)
+          c.y = y0 - k * 18
+          c.alpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1
+        }, linear),
         safeLambda(() => !c.destroyed && c.destroy({ children: true })),
       ]),
     )
@@ -3001,8 +3232,9 @@ export class CombatScene extends Scene {
               this.shake(e.amount >= 6 ? 5 : 3)
             }
             const p = { x: v.c.x, y: v.c.y }
-            if (e.amount > 0) this.floatText(p, `-${e.amount}`, hero ? palette.accent : PAPER, 18)
+            if (e.amount > 0) this.floatText(p, `-${e.amount}`, hero ? palette.accent : PAPER, this.dmgSize(e.amount), { pop: true })
             if (e.blocked > 0) this.floatText({ x: p.x + 14, y: p.y + 8 }, `◆${e.blocked}`, 0xa9a59b, 13)
+            this.tally(e.id, e.amount)
             v.hpVal -= e.amount
             v.blockVal = Math.max(0, v.blockVal - e.blocked)
             this.showLive(e.id, v, e.snap)
@@ -3025,7 +3257,7 @@ export class CombatScene extends Scene {
           v.hpVal += e.amount
           this.showLive(e.id, v, e.snap)
           if (e.id === "hero") healFx(e.amount)
-          this.floatText({ x: v.c.x, y: v.c.y }, `+${e.amount}`, palette.accent)
+          this.floatText({ x: v.c.x, y: v.c.y }, `+${e.amount}`, palette.accent, this.dmgSize(e.amount), { pop: true })
         })
       }
       case "block": {
@@ -3068,6 +3300,9 @@ export class CombatScene extends Scene {
           safeLambda(() => {
             if (e.id !== "hero") buzz(15)
             if (e.id !== "hero") this.lastDeath = { x: v.c.x, y: v.c.y }
+            for (const ch of this.intents.children) {
+              if (Math.abs(ch.y - (v.c.y - 25)) < 4 && ch.x <= v.c.x && ch.x + ch.width >= v.c.x) ch.visible = false
+            }
             if (e.id !== "hero") this.explosionFx(v)
           }),
           tween(320, (k) => {
@@ -3223,6 +3458,8 @@ export class CombatScene extends Scene {
         }), new Wait(120)])
       case "passive":
         return new Sequence([safeLambda(() => this.passiveFx(e.uid, e.n)), new Wait(140)])
+      case "synergy":
+        return new Sequence([safeLambda(() => this.synergyBanner(e.a, e.b, e.name[lang], e.desc[lang])), new Wait(220)])
       case "draw":
       case "played":
         return null
@@ -3232,7 +3469,7 @@ export class CombatScene extends Scene {
         return new Sequence([
           safeLambda(() => {
             audio.play("hit")
-            this.floatText(p, `-${e.amount}`, PAPER, 18)
+            this.floatText(p, `-${e.amount}`, PAPER, this.dmgSize(e.amount), { pop: true })
           }),
           tween(160, (k) => {
             if (s && !s.destroyed) s.x = p.x + Math.sin(k * Math.PI * 4) * 3 * (1 - k)
@@ -3293,7 +3530,7 @@ export class CombatScene extends Scene {
     const row = (t2: string, color = PAPER, size = 16) => lines.push({ text: t2, color, size })
 
     const maxE = 3 + mods.maxEnergy
-    row(`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆ ${u.block}` : ""} · ⚡ ${cs.energy}/${maxE} · ${fr ? "Déplacements" : "Moves"} ${cs.freeMoves}${run.corruption ? ` · ${fr ? "Corruption" : "Corruption"} ${run.corruption}` : ""}`, PAPER, 17)
+    row(`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆ ${u.block}` : ""} · ${fr ? "Énergie" : "Energy"} ${cs.energy}/${maxE} · ${fr ? "Déplacements" : "Moves"} ${cs.freeMoves}${run.corruption ? ` · ${fr ? "Corruption" : "Corruption"} ${run.corruption}` : ""}`, PAPER, 17)
 
     const status: string[] = []
     if (u.burn) status.push(fr ? `Brûlure ${u.burn} : ${u.burn} dégâts à la fin de ton tour, puis -1.` : `Burn ${u.burn}: ${u.burn} damage at the end of your turn, then -1.`)

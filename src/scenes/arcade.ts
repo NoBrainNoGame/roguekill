@@ -2,7 +2,7 @@ import { Container, Graphics, Sprite, type FederatedPointerEvent, type Texture }
 import { audio } from "../engine/audio"
 import { buzz } from "../engine/haptics"
 import { getLang, t, type UiKey } from "../engine/i18n"
-import { Scene } from "../engine/pixi"
+import { Scene, tween } from "../engine/pixi"
 import { Rng, seedFrom } from "../engine/rng"
 import { G, W, exitQuickBattle, persist } from "../engine/services"
 import { GEAR, hasKey, KEYS, takeKey } from "../game/inventory"
@@ -859,7 +859,7 @@ const BOON_TEXT: Record<Boon, L> = {
 
 export class ArcadeScene extends Scene {
   private game: Mini | null = null
-  private phase: "intro" | "play" | "end" = "intro"
+  private phase: "intro" | "count" | "play" | "end" = "intro"
   private lives = 3
   private maxLives = 3
   private boons = new Set<Boon>()
@@ -872,7 +872,7 @@ export class ArcadeScene extends Scene {
   private last = 0
   private shake = 0
   private play_!: Container
-  private hud!: { score: ReturnType<typeof txt>; hearts: Sprite[]; bar: Graphics; barW: number }
+  private hud!: { score: ReturnType<typeof txt>; hearts: Sprite[]; bar: Graphics; barW: number; clock: ReturnType<typeof txt> }
   private parts: { g: Graphics; vx: number; vy: number; life: number }[] = []
 
   build(): void {
@@ -916,7 +916,10 @@ export class ArcadeScene extends Scene {
     }
     const bar = new Graphics()
     this.root.addChild(bar)
-    this.hud = { score, hearts, bar, barW: w }
+    const clock = txt("", { size: 22, ax: 0.5, color: PAPER })
+    clock.position.set(W / 2, 38)
+    this.root.addChild(clock)
+    this.hud = { score, hearts, bar, barW: w, clock }
     this.play_ = new Container()
     const mask = new Graphics().rect(x0, y0, w, h).fill(0xffffff)
     this.root.addChild(this.play_, mask)
@@ -1043,9 +1046,8 @@ export class ArcadeScene extends Scene {
       }
       if (run.quick) audio.setCombat(true)
       persist()
-      this.phase = "play"
-      this.last = performance.now()
       audio.play("door")
+      this.countdown()
     })
     if (G.run!.quick) {
       const back = button(t("backToTitle"), 200, 40, () => {
@@ -1069,6 +1071,38 @@ export class ArcadeScene extends Scene {
     blink()
   }
 
+  private countdown(): void {
+    this.phase = "count"
+    const lang = getLang()
+    const steps = ["3", "2", "1", lang === "fr" ? "GO !" : "GO!"]
+    const veil = new Graphics().rect(0, 0, W, G.H).fill({ color: INK, alpha: 0.45 })
+    this.root.addChild(veil)
+    const show = (i: number) => {
+      if (this.root.destroyed) return
+      const go = i === steps.length - 1
+      const n = txt(steps[i], { size: go ? 56 : 72, title: true, ax: 0.5, ay: 0.5, color: go ? palette.accent : PAPER })
+      n.position.set(W / 2, G.H / 2)
+      this.root.addChild(n)
+      audio.play(go ? "door" : "ui")
+      this.spawn(
+        tween(go ? 500 : 800, (k) => {
+          if (n.destroyed) return
+          n.scale.set(1.6 - 0.6 * Math.min(1, k * 3))
+          n.alpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3
+        }),
+      )
+      window.setTimeout(() => {
+        if (!n.destroyed) n.destroy()
+        if (go) veil.destroy()
+        if (go) {
+          this.phase = "play"
+          this.last = performance.now()
+        } else show(i + 1)
+      }, go ? 450 : 800)
+    }
+    show(0)
+  }
+
   private hurt(): boolean {
     if (this.inv > 0 || this.phase !== "play") return false
     if (this.aegis || (this.boons.has("dodge") && this.game!.rngHit())) {
@@ -1081,11 +1115,25 @@ export class ArcadeScene extends Scene {
     this.regenT = 0
     this.inv = this.boons.has("veil") ? 2.8 : 1.6
     this.shake = 0.3
+    this.hitFlash()
     audio.play("heroHit")
     buzz([30, 40, 30])
     this.refreshHud()
     if (this.lives <= 0) this.finish()
     return true
+  }
+
+  private hitFlash(): void {
+    const f = new Graphics().rect(0, 0, W, G.H).fill({ color: palette.accent, alpha: 0.35 })
+    this.root.addChild(f)
+    const heart = this.hud.hearts[this.lives]
+    this.spawn(
+      tween(450, (k) => {
+        if (!f.destroyed) f.alpha = 1 - k
+        if (heart && !heart.destroyed) heart.scale.set(2 * (1 + 0.8 * Math.sin(k * Math.PI)))
+        if (k >= 1 && !f.destroyed) f.destroy()
+      }),
+    )
   }
 
   private burst(x: number, y: number, color: number, n: number): void {
@@ -1108,6 +1156,9 @@ export class ArcadeScene extends Scene {
     this.hud.bar.clear()
     this.hud.bar.rect(10, 66, this.hud.barW, 4).fill(SHADOW)
     this.hud.bar.rect(10, 66, this.hud.barW * left, 4).fill(left < 0.2 ? palette.accent : PAPER)
+    const secs = Math.ceil(Math.max(0, g.duration - this.elapsed))
+    this.hud.clock.text = `${secs}s`
+    this.hud.clock.style.fill = left < 0.2 ? palette.accent : PAPER
   }
 
   protected _onTick(): void {

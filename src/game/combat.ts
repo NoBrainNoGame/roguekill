@@ -8,7 +8,7 @@ import { BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery } from ".
 import { cardHasTag } from "./tags"
 import { MAX_ALLIES, MAX_AUTO_LEVEL, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
-import { aspectName as aspectNameOf, cardText, passiveEffectShort, REACTION } from "./text"
+import { aspectName as aspectNameOf, cardArchetype, cardText, passiveEffectShort, REACTION } from "./text"
 import { clauseText, pairSynergies, SYN_TRIGGER, type Affliction, type SynClause } from "./synergies"
 import { ULTI, ULTI_COST, type UltiCounter } from "./ulti"
 import { dropFor, inventory, RESOURCE_IDS, RESOURCES, type ResourceId } from "./inventory"
@@ -40,6 +40,7 @@ export type GameEvent =
   | { t: "curse"; id: string; to: string }
   | { t: "decrypt"; id: string }
   | { t: "text"; at: Hex; text: Loc }
+  | { t: "synergy"; a: Aspect; b: Aspect; name: Loc; desc: Loc }
   | { t: "passive"; uid: string; n: number }
   | { t: "draw"; n: number }
   | { t: "phase"; side: "enemy" | "player" }
@@ -148,10 +149,16 @@ function ctxOf(cs: CombatState, run: RunState, ev: GameEvent[] = []): Ctx {
 
 const MAX_CLOG = 300
 
+const youEn = (s: string): string =>
+  s.replace(/(^|[.:] )You (is|does|has|takes|gains|loses|drops|skips|falls)\b/g, (_m, p: string, v: string) => `${p}You ${({ is: "are", does: "do", has: "have", takes: "take", gains: "gain", loses: "lose", drops: "drop", skips: "skip", falls: "fall" } as Record<string, string>)[v]}`)
+
+const youFr = (s: string): string =>
+  s.replace(/(^|[.:] )Toi (est|ne bouge|subit|gagne|perd|tombe|passe)\b/g, (_m, p: string, v: string) => `${p}Tu ${({ est: "es", "ne bouge": "ne bouges", subit: "subis", gagne: "gagnes", perd: "perds", tombe: "tombes", passe: "passes" } as Record<string, string>)[v]}`)
+
 function clog(c: Ctx, tone: CombatLogEntry["tone"], f: (l: Lang) => string): void {
   const cs = c.cs
   cs.log ??= []
-  cs.log.push({ turn: cs.turn, enemy: !!c.enemyTurn, tone, text: { fr: f("fr"), en: f("en") } })
+  cs.log.push({ turn: cs.turn, enemy: !!c.enemyTurn, tone, text: { fr: youFr(f("fr")), en: youEn(f("en")) } })
   if (cs.log.length > MAX_CLOG) cs.log.splice(0, cs.log.length - MAX_CLOG)
 }
 
@@ -1322,7 +1329,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   if (tgt && !valid.some((h) => eq(h, tgt))) return []
   if (!tgt && card.target.kind !== "self" && card.target.kind !== "nova") return []
   c.ev.push({ t: "played", uid: card.uid })
-  clog(c, "info", (l) => (fromConsumable ? (l === "fr" ? "Tu utilises un consommable : " : "You use a consumable: ") : l === "fr" ? "Tu joues : " : "You play: ") + `« ${cardText(card, l).replace(/\.$/, "")} »`)
+  clog(c, "info", (l) => (fromConsumable ? (l === "fr" ? "Tu utilises un consommable : " : "You use a consumable: ") : l === "fr" ? "Tu joues : " : "You play: ") + `${cardArchetype(card, l)} « ${cardText(card, l).replace(/\.$/, "")} »`)
   cs.energy -= cost
   if (!fromConsumable) {
     const idx = cs.hand.findIndex((h) => h.uid === card.uid)
@@ -4226,7 +4233,7 @@ function synergyFire(c: Ctx, on: Aspect, subject?: Unit, at?: Hex, qty = 1): voi
         c.synDepth = (c.synDepth ?? 0) + 1
         ;(c.synActive ??= new Set()).add(key)
         try {
-          c.ev.push({ t: "text", at: cs.hero.pos, text: s.name })
+          c.ev.push({ t: "synergy", a: s.a, b: s.b, name: s.name, desc: { fr: clauseText(cl, "fr"), en: clauseText(cl, "en") } })
           clog(c, "good", (l) => `${l === "fr" ? "Synergie" : "Synergy"} ${s.name[l]} : ${clauseText(cl, l)}`)
           synergyAct(c, cl, s.name, target)
         } finally {

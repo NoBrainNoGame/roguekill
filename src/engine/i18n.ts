@@ -111,6 +111,8 @@ const UI = {
   toggleStats: { fr: "Afficher les stats", en: "Show stats" },
   toggleStatsHint: { fr: "Affiche ou masque les PV, l'Armure, les statuts et les intentions dessinés par-dessus les personnages. Les zones de danger restent visibles. L'appui long sur une unité donne toujours le détail.", en: "Shows or hides the HP, Block, statuses and intents drawn over characters. Danger zones stay visible. Long-press a unit for full details anytime." },
   noConsumable: { fr: "Aucun consommable", en: "No consumable" },
+  synergyHead: { fr: "Synergie :", en: "Synergy:" },
+  synergyTitle: { fr: "Synergies de lignées", en: "Lineage synergies" },
   vessel: { fr: "Inventaire", en: "Inventory" },
   heroTab: { fr: "Vaisseau", en: "Ship" },
   consumables: { fr: "Consommables", en: "Consumables" },
