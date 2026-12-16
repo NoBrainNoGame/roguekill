@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.42.2",
+    "date": "2026-12-16",
+    "fr": [
+      "La fiche du vaisseau affiche maintenant toutes ses synergies, avec leur effet complet.",
+      "Le détail d'une carte multi-lignées montre ses synergies à part, sous « Synergie ».",
+      "Le codex explique les synergies de lignées à côté des combos (Chaîne, Harmonie, Dévotion)."
+    ],
+    "en": [
+      "The ship sheet now lists all its synergies, with their full effect.",
+      "A multi-lineage card's details show its synergies separately, under \"Synergy\".",
+      "The codex explains lineage synergies next to the combos (Chain, Harmony, Devotion)."
+    ]
+  },
+  {
     "version": "0.42.1",
     "date": "2026-12-16",
     "fr": [

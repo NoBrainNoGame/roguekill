@@ -453,7 +453,8 @@ function glossaryTab(c: Container): number {
     const ok = found.includes(id)
     y = entry(c, y, ok, ok ? REACTION[id].name[lang] : "???", ok ? REACTION[id].desc[lang] : lang === "fr" ? "Mélange les mécaniques de plusieurs lignées pour la découvrir." : "Mix the mechanics of several lineages to discover it.")
   }
-  y = section(c, y + 4, lang === "fr" ? "Synergies" : "Synergies")
+  y = section(c, y + 4, lang === "fr" ? "Synergies et combos" : "Synergies and combos")
+  y = entry(c, y, true, lang === "fr" ? "Synergies" : "Synergies", lang === "fr" ? "Chaque paire de lignées de ton vaisseau donne une synergie : le geste signature de chaque lignée déclenche un effet de l'autre. 2 lignées : 1 synergie, 3 lignées : 3 synergies. Consulte-les dans la fiche du vaisseau." : "Each pair of lineages on your ship grants a synergy: each lineage's signature move triggers an effect of the other. 2 lineages: 1 synergy, 3 lineages: 3 synergies. Read them in the ship sheet.")
   for (const r of SYNERGY_RULES) {
     const [name, ...rest] = r[lang].split(":")
     y = entry(c, y, true, name, rest.join(":").trim())

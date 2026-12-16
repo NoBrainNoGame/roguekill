@@ -652,9 +652,11 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
   const reacts: InspectChip[] = cardReactions(card).map((id) => ({ label: REACTION[id].name[lang], act: () => inspect(REACTION[id].name[lang], [REACTION[id].desc[lang]], { stack: true }) }))
   const owned = G.run?.aspects ?? []
   const as = cardAspects(card).filter((a): a is Aspect => a !== "neutral")
-  if (as.length >= 2 && as.every((a) => owned.includes(a)))
-    for (const s of pairSynergies(as)) reacts.push({ label: s.name[lang], act: () => inspect(s.name[lang], synergyText(s, (a) => aspectName(a, lang), lang).split("\n"), { stack: true }) })
   if (reacts.length) lines.push({ text: lang === "fr" ? "Réaction :" : "Reaction:", color: 0xa9a59b, size: 15, chips: reacts })
+  if (as.length >= 2 && as.every((a) => owned.includes(a))) {
+    const syn = pairSynergies(as).map((s) => ({ label: s.name[lang], act: () => inspect(s.name[lang], synergyText(s, (a) => aspectName(a, lang), lang).split("\n"), { stack: true }) }))
+    if (syn.length) lines.push({ text: lang === "fr" ? "Synergie :" : "Synergy:", color: 0xa9a59b, size: 15, chips: syn })
+  }
   lines.push(...extra)
   inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { view: cardView(card, { big: true, mods }) })
 }

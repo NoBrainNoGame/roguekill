@@ -391,7 +391,7 @@ export function clauseText(cl: SynClause, lang: Lang): string {
   const t = tr.unit ? L("cet ennemi", "that enemy") : L("l'ennemi le plus proche de toi", "the enemy nearest to you")
   const body = cl.act === "vector" ? L(`tu gagnes le vecteur ${VECTOR_NAME[cl.vector!].fr}`, `gain the ${VECTOR_NAME[cl.vector!].en} vector`) : ACTS[CODE_OF.get(cl.act)!].text(t, cl.n)
   const cap = cl.cap === 1 ? L(" (1 fois par tour)", " (once per turn)") : L(` (${cl.cap} fois par tour)`, ` (${cl.cap} times per turn)`)
-  return `${tr[lang]} : ${body[lang]}${cap[lang]}.`
+  return `${tr[lang]}${lang === "fr" ? " :" : ":"} ${body[lang]}${cap[lang]}.`
 }
 
 export function synergyText(s: Synergy, name: (a: Aspect) => string, lang: Lang): string {

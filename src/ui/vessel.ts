@@ -7,6 +7,7 @@ import { G, W } from "../engine/services"
 import { computeMods } from "../game/mods"
 import { MAX_CONSUMABLES, MAX_DECK, STEPS_PER_ACT } from "../game/run"
 import { ASPECT_PERK, aspectName, cardText, mutationText, passiveText } from "../game/text"
+import { pairSynergies, synergyText } from "../game/synergies"
 import { ALL_ASPECTS, type Card, type CombatLogEntry, type RunState } from "../game/types"
 import { INK, PAPER, SHADOW, palette } from "../gfx/palette"
 import { glyphTexture, heroTexture, itemTexture, mutationTexture, potionTexture, passiveTexture } from "../gfx/sprites"
@@ -145,6 +146,17 @@ function vesselTab(run: RunState, c: Container): number {
   y += 26
   for (const a of run.aspects) y = para(c, y, ASPECT_PERK[a][lang], { color: palette.accent, size: 15 })
   y = para(c, y, t("aspectHint2"), { color: GREY, size: 14 })
+
+  const syns = pairSynergies(run.aspects)
+  if (syns.length) {
+    y = section(c, y, lang === "fr" ? "Synergies" : "Synergies")
+    for (const sy of syns) {
+      const [head, ...clauses] = synergyText(sy, (a) => aspectName(a, lang), lang).split("\n")
+      y = para(c, y, head, { color: palette.accent, size: 16 })
+      for (const l of clauses) y = para(c, y, "• " + l, { size: 15, x: 20 })
+      y += 4
+    }
+  }
 
   const passive = run.passives[0]
   if (passive) {
