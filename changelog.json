@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.43.1",
+    "date": "2026-12-16",
+    "fr": [
+      "Le coût des cartes utilise aussi l'icône d'énergie (cœur de réacteur) au lieu de l'éclair."
+    ],
+    "en": [
+      "Card costs also use the energy icon (reactor core) instead of the bolt."
+    ]
+  },
+  {
     "version": "0.43.0",
     "date": "2026-12-16",
     "fr": [
