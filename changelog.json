@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.54.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Sismique : nouvel effet Onde X, qui frappe tout autour de toi puis continue d'avancer en perdant la moitié de sa puissance à chaque case.",
+      "Sismique : nouvel Obus sismique, une Onde qui part de la case visée.",
+      "Les cases touchées par une onde s'affichent plus pâles à mesure qu'elle faiblit.",
+      "Les attaques tout autour du vaisseau s'appellent désormais Onde proche."
+    ],
+    "en": [
+      "Tectonics: new Wave X effect, hitting all around you then spreading outward at half power per cell.",
+      "Tectonics: new Seismic shell, a Wave starting from the targeted cell.",
+      "Cells hit by a wave fade as it weakens.",
+      "Attacks all around the ship are now called Close wave."
+    ]
+  },
+  {
     "version": "0.53.0",
     "date": "2026-12-18",
     "fr": [

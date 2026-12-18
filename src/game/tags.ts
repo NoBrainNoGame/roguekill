@@ -74,7 +74,7 @@ const ARCH_GROUP: Record<string, string> = {
   superpose: "defense", vectorearth: "defense", persist: "defense", protect: "defense",
   lockon: "status", bribe: "control",
   trap: "terrain", bomb: "terrain", blackhole: "terrain", sanctify: "terrain", kindle: "terrain",
-  tremor: "attack",
+  tremor: "attack", ripple: "attack", quakeshell: "attack",
   chill: "status", cryolance: "attack",
   centrifuge: "control", magnet: "control", impulse: "control",
   ricochet: "attack", hunt: "attack", breach: "attack",

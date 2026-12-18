@@ -1,5 +1,5 @@
 import { cardAspects, cardHasAspect } from "./types"
-import { type Hex, axisDir, dirTo, dist, eq, key, line, mod6, neighbor, neighbors, rayCells, rayDir, spiral } from "../engine/hex"
+import { type Hex, axisDir, dirTo, dist, eq, key, line, mod6, neighbor, neighbors, rayCells, rayDir, ring, spiral } from "../engine/hex"
 import { Rng } from "../engine/rng"
 import { eliteOf, threatOf, withExtraTraits } from "../gen/enemies"
 import { generateArena, SOLID, WALKABLE } from "../gen/terrain"
@@ -269,12 +269,12 @@ function rayTrace(cs: CombatState, from: Hex, d12: number, range: number, stopAt
 
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
-const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "tremor", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "escalate", "vectorearth", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
+const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "tremor", "ripple", "quakeshell", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "escalate", "vectorearth", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
 const isTargetAt = (cs: CombatState, card: Card, h: Hex) => (isEnemyAt(cs, h) && !unitAt(cs, h)?.ghost) || cs.enemies.some((e) => e.ghost && eq(e.ghost, h)) || (hurtsCrystals(card) && isCrystalAt(cs, h))
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
-const hasUnitEffect = (card: Card) => card.effects.some((e) => ["chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "weaken", "meltdown"].includes(e.k))
+const hasUnitEffect = (card: Card) => card.effects.some((e) => ["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "weaken", "meltdown"].includes(e.k))
 
-const ENEMY_FX = new Set(["chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "aftershock", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "weaken", "meltdown", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "absorb", "lifesteal", "chain"])
+const ENEMY_FX = new Set(["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "aftershock", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "weaken", "meltdown", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "absorb", "lifesteal", "chain"])
 const COST_FX = new Set(["selfdmg", "corrupt"])
 
 export function needsEnemyInArea(card: Card): boolean {
@@ -384,7 +384,34 @@ export function directionFor(cs: CombatState, card: Card, target: Hex): number {
   return ax ?? dirTo(cs.hero.pos, target)
 }
 
+export function waveRings(cs: CombatState, center: Hex, n: number, fromShip: boolean): { h: Hex; n: number }[] {
+  const out: { h: Hex; n: number }[] = []
+  const reach = Object.keys(cs.cells).length
+  for (let d = fromShip ? 1 : 0; d <= reach; d++) {
+    const p = Math.floor(n / 2 ** Math.max(0, d - 1))
+    if (p < 1) break
+    const cells = ring(center, d).filter((h) => cellAt(cs, h))
+    if (d > 0 && !ring(center, d).some((h) => cellAt(cs, h)) && !spiral(center, d + 2).some((h) => dist(h, center) > d && cellAt(cs, h))) break
+    for (const h of cells) out.push({ h, n: p })
+  }
+  return out
+}
+
+const waveFx = (card: Card) => card.effects.find((e): e is Extract<Effect, { k: "ripple" | "quakeshell" }> => e.k === "ripple" || e.k === "quakeshell")
+
+export function waveCells(cs: CombatState, card: Card, target: Hex | null): { h: Hex; n: number }[] | null {
+  const wv = waveFx(card)
+  if (!wv) return null
+  const center = wv.k === "ripple" ? cs.hero.pos : target
+  return center ? waveRings(cs, center, wv.n, wv.k === "ripple") : []
+}
+
 export function affectedCells(cs: CombatState, card: Card, target: Hex | null): Hex[] {
+  const wv = waveFx(card)
+  if (wv) {
+    const center = wv.k === "ripple" ? cs.hero.pos : target
+    return center ? waveRings(cs, center, wv.n, wv.k === "ripple").map((w) => w.h) : []
+  }
   const t = card.target
   const hero = cs.hero.pos
   switch (t.kind) {
@@ -1391,7 +1418,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   }
   const hero = cs.hero
   const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
-  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "phaseshield", "coldshield", "cloak", "centrifuge", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
+  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "phaseshield", "coldshield", "cloak", "centrifuge", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard", "ripple", "quakeshell"].includes(e.k))
   const power = usesPower ? (cs.empower ?? 0) : 0
   if (power) cs.empower = 0
   const bonus = usesPower && chain ? chain.n * cs.cardsThisTurn : 0
@@ -1989,6 +2016,17 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         plasmaAt(c, hero, hero.pos)
         enterRift(c, hero)
         heroMoved(c)
+        break
+      }
+      case "ripple":
+      case "quakeshell": {
+        const center = e.k === "ripple" ? hero.pos : tgt
+        if (!center) break
+        for (const w of waveRings(cs, center, hitN(e.n), e.k === "ripple")) {
+          const u = unitAt(cs, w.h)
+          if (u && u.hp > 0 && cs.enemies.includes(u)) dealtTotal += damage(c, u, w.n, { kind: "normal", from: center, unit: hero, indirect: true })
+          else if (isCrystalAt(cs, w.h) && !u) damageCrystal(c, w.h, w.n)
+        }
         break
       }
       case "tremor":
@@ -2982,7 +3020,7 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   return u
 }
 
-const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "escalate", "tremor", "aftershock", "centrifuge", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
+const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "escalate", "tremor", "ripple", "quakeshell", "aftershock", "centrifuge", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
 
 export function isAreaCard(card: Card): boolean {
   const k = card.target.kind

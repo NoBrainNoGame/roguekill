@@ -118,7 +118,7 @@ function attackTitle(card: Card, lang: Lang): string | null {
   if (t.kind === "cell" && t.radius) return fr ? "Obus" : "Shell"
   if (t.kind === "line") return fr ? "Tir" : "Shot"
   if (t.kind === "arc") return "Arc"
-  if (t.kind === "nova") return fr ? "Onde offensive" : "Offensive wave"
+  if (t.kind === "nova") return fr ? "Onde proche" : "Close wave"
   return null
 }
 
@@ -268,6 +268,8 @@ const FX: Dict = {
   persist: L("Rémanence", "Persistence"),
   protect: L("Protection {n}", "Protection {n}"),
   tremor: L("Secousse {n}", "Tremor {n}"),
+  ripple: L("Onde {n}", "Wave {n}"),
+  quakeshell: L("Obus sismique {n}", "Seismic shell {n}"),
   centrifuge: L("Centrifugeuse {n}", "Centrifuge {n}"),
   magnet: L("Aimant {n}", "Magnet {n}"),
   ricochet: L("Ricochet {n}", "Ricochet {n}"),
@@ -559,6 +561,8 @@ export const KEYWORDS: Record<string, Loc> = {
   trap: L("Piège : invisible pour les ennemis. Un ennemi qui y passe ou y est poussé subit 6 dégâts et reste englué un tour.", "Trap: invisible to enemies. An enemy that walks or is pushed onto it takes 6 damage and is snared for a turn."),
   bomb: L("Bombe : explose à la fin de ton 2e tour : 6 dégâts à toutes les unités autour, toi compris.", "Bomb: explodes at the end of your 2nd turn: 6 damage to every unit around, you included."),
   tremor: L("Secousse X : X dégâts et Fracture 1 à chaque ennemi touché.", "Tremor X: X damage and Fracture 1 to every enemy hit."),
+  ripple: L("Onde X : X dégâts sur toutes les cases autour de toi, puis l'onde continue d'avancer en perdant la moitié de sa puissance à chaque case. Elle s'arrête sous 1.", "Wave X: X damage to every cell around you, then the wave keeps spreading, losing half its power each cell. It stops below 1."),
+  quakeshell: L("Obus sismique X : une Onde X qui part de la case visée (X dégâts sur la case et autour, puis moitié à chaque case plus loin).", "Seismic shell X: a Wave X starting from the targeted cell (X damage on it and around it, then half for each further cell)."),
   centrifuge: L("Centrifugeuse X : les ennemis autour de toi tournent d'une case autour de toi (ils peuvent percuter un obstacle ou tomber), puis subissent X dégâts, +2 par case remplie de ta jauge de timing.", "Centrifuge X: enemies around you spin one cell around you (they may collide or fall), then take X damage, +2 per filled cell of your timing gauge."),
   magnet: L("Aimant X : attire d'une case vers le point visé les ennemis à 2 ou 3 cases, puis inflige X dégâts à tout ce qui est au point visé et juste autour.", "Magnet X: pulls enemies 2 or 3 cells away one cell toward the target point, then deals X damage to everything on and right around it."),
   ricochet: L("Ricochet X : X dégâts. Haut : rebondit sur l'ennemi le plus proche (2 cases) et recommence, jusqu'à 4 rebonds.", "Ricochet X: X damage. Up: bounces to the nearest enemy (2 cells) and repeats, up to 4 bounces."),
@@ -700,6 +704,8 @@ export const FX_NAME: Record<string, Loc> = {
   persist: L("Rémanence", "Persistence"),
   protect: L("Protection", "Protection"),
   tremor: L("Secousse", "Tremor"),
+  ripple: L("Onde", "Wave"),
+  quakeshell: L("Obus sismique", "Seismic shell"),
   centrifuge: L("Centrifugeuse", "Centrifuge"),
   magnet: L("Aimant", "Magnet"),
   ricochet: L("Ricochet", "Ricochet"),

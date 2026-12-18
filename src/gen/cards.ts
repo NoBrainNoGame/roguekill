@@ -49,6 +49,8 @@ type ScalKey =
   | "planet"
   | "kindle"
   | "tremor"
+  | "ripple"
+  | "quakeshell"
   | "aftershock"
   | "snipe"
   | "recoil"
@@ -95,7 +97,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65, legendary: 2.1, cosmic: 2.65 }
 
-const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "immerse", "bleed", "redline", "discharge", "acid", "dissolve", "snare", "ambush", "resonance", "geostrike", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "tremor", "magnet", "ricochet", "hunt", "impulse", "breach", "arsenal", "hoard"])
+const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "immerse", "bleed", "redline", "discharge", "acid", "dissolve", "snare", "ambush", "resonance", "geostrike", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "tremor", "ripple", "quakeshell", "magnet", "ricochet", "hunt", "impulse", "breach", "arsenal", "hoard"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -170,6 +172,8 @@ const UNIT_COST: Record<ScalKey, number> = {
   planet: 2.2,
   kindle: 2.2,
   tremor: 1.2,
+  ripple: 1.5,
+  quakeshell: 2.8,
   aftershock: 1.6,
   snipe: 1.0,
   recoil: 1.5,
@@ -310,7 +314,7 @@ export const TEMPLATES: Tpl[] = [
   { id: "step", aspect: "neutral", kind: "move", costs: [0, 1], target: (r) => ({ kind: "blink", range: r.int(2, 3) }), fx: (r) => (r.chance(0.5) ? [S("block", 1)] : [S("draw", 1, 1, 1)]) },
 ]
 
-type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal" | "snipe" | "phase"
+type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal" | "snipe" | "phase" | "shell"
 
 export interface TargetSpec {
   kind: Targeting["kind"]
@@ -335,8 +339,9 @@ const TK_SPEC: Record<TK, TargetSpec> = {
   portal: { kind: "cell", range: [3, 5], needsEmpty: true },
   snipe: { kind: "cell", range: [4, 6], needsEnemy: true },
   phase: { kind: "blink", range: [0, 0] },
+  shell: { kind: "cell", range: [3, 4] },
 }
-const UNIT_TK = new Set<TK>(["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash", "snipe"])
+const UNIT_TK = new Set<TK>(["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash", "snipe", "shell"])
 
 export interface FxDef {
   id: string
@@ -467,6 +472,8 @@ export const FX_DEFS: FxDef[] = [
   { id: "persist", aspect: "refraction", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "persist" }), S("block", 1, 2)], costs: [1, 2] } },
   { id: "seism", aspect: "tectonics", kind: "attack", main: { targets: ["nova", "area"], specs: () => [S("dmg", 1), F({ k: "push", n: 1 })] } },
   { id: "shockwave", aspect: "tectonics", kind: "attack", main: { targets: ["beam", "arc"], specs: () => [S("dmg", 1)] } },
+  { id: "ripple", aspect: "tectonics", kind: "attack", main: { targets: ["nova"], specs: () => [S("ripple", 1)] } },
+  { id: "quakeshell", aspect: "tectonics", kind: "attack", main: { targets: ["shell"], specs: () => [S("quakeshell", 1)] } },
   { id: "tremor", aspect: "tectonics", kind: "attack", main: { targets: ["arc", "nova", "area"], specs: () => [S("tremor", 1)] } },
   { id: "bulwark", aspect: "tectonics", kind: "skill", main: { targets: ["nova", "arc"], specs: () => [S("weaken", 0.55, 1), S("block", 0.45, 0)] } },
   { id: "aftershock", aspect: "tectonics", kind: "attack", rider: { needs: "dmg", spec: () => S("aftershock", 0.35, 1, 4) } },

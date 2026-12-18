@@ -132,6 +132,8 @@ export type Effect =
   | { k: "persist" }
   | { k: "protect"; n: number }
   | { k: "tremor"; n: number }
+  | { k: "ripple"; n: number }
+  | { k: "quakeshell"; n: number }
   | { k: "aftershock"; n: number }
   | { k: "centrifuge"; n: number }
   | { k: "magnet"; n: number }

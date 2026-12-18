@@ -10,6 +10,7 @@ import { G, W, exitQuickBattle, persist } from "../engine/services"
 import {
   type GameEvent,
   affectedCells,
+  waveCells,
   attackBonusNow,
   cardCost,
   cellAt,
@@ -1267,12 +1268,16 @@ export class CombatScene extends Scene {
         for (const h of valid) put(h, "target")
         if (this.preview) {
           const cells = affectedCells(cs, card, this.preview)
-          for (const h of cells) put(h, "affect")
+          const wave = waveCells(cs, card, this.preview)
+          if (wave) for (const w of wave) put(w.h, "affect", Math.max(0.2, w.n / wave[0].n))
+          else for (const h of cells) put(h, "affect")
           if (surgeReady(cs, card)) for (const v of surgeVictims(cs, cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u), arcReach(card))) put(v.pos, "affect")
           put(this.preview, "select")
           this.drawPushPreview(card, this.preview)
         } else if (card.target.kind === "nova" || card.target.kind === "self") {
-          for (const h of affectedCells(cs, card, null)) put(h, "affect")
+          const wave = waveCells(cs, card, null)
+          if (wave) for (const w of wave) put(w.h, "affect", Math.max(0.2, w.n / wave[0].n))
+          else for (const h of affectedCells(cs, card, null)) put(h, "affect")
           put(cs.hero.pos, "select")
         }
       }

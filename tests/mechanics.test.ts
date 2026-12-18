@@ -566,6 +566,19 @@ describe("summons, breach and multi-lineage cards", () => {
     expect(cardLines(spell, "fr")).toEqual(["Attire 1", "Brèche 3"])
   })
 
+  it("ripple and seismic shell lose half their power per cell", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies.push(enemy("e2", 2, 1), enemy("e3", 3, 1), enemy("e4", 5, 1))
+    playCard(cs, run, card([{ k: "ripple", n: 4 }], { kind: "nova" }), null)
+    expect(cs.enemies.map((e) => e.hp)).toEqual([16, 18, 19, 20])
+    const run2 = setup()
+    const cs2 = run2.combat!
+    cs2.enemies.push(enemy("e2", 4, 1), enemy("e3", 5, 1), enemy("e4", 6, 1))
+    playCard(cs2, run2, card([{ k: "quakeshell", n: 4 }], { kind: "cell", range: 4 }), { q: 4, r: 1 })
+    expect(cs2.enemies.map((e) => e.hp)).toEqual([19, 16, 16, 18])
+  })
+
   it("the main keyword titles the card and carries its value", async () => {
     const { cardArchetype, mainValue, skipLead } = await import("../src/game/text")
     const dis = card([{ k: "dissolve", n: 5 }])
@@ -577,7 +590,7 @@ describe("summons, breach and multi-lineage cards", () => {
     const arc = card([{ k: "dmg", n: 6 }], { kind: "arc" })
     expect(cardArchetype(arc, "fr")).toBe("Arc")
     const nova = card([{ k: "dmg", n: 4 }], { kind: "nova" })
-    expect(cardArchetype(nova, "fr")).toBe("Onde offensive")
+    expect(cardArchetype(nova, "fr")).toBe("Onde proche")
     expect(cardArchetype(card([{ k: "block", n: 5 }]), "fr")).toBe("Défense")
   })
 

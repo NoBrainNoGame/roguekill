@@ -219,6 +219,8 @@ const EFFECT_SHAPE: Record<string, string> = {
   persist: "shield",
   protect: "shield",
   tremor: "crack",
+  ripple: "crack",
+  quakeshell: "boom",
   centrifuge: "pushArrows",
   magnet: "pullArrows",
   ricochet: "coin",
