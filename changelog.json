@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.53.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Notifications push : active-les dans les réglages pour être prévenu des nouvelles versions.",
+      "Plus de 70 nouveaux succès à débloquer.",
+      "Le titre d'une carte est désormais son mot-clé principal (Dissolution, Corrosion, Arc, Onde offensive…).",
+      "Dissolution X : retire l'Armure puis inflige X dégâts, doublés seulement sur un ennemi Corrodé.",
+      "Déphasage ne vide plus la jauge de timing et affiche bien les cases de saut.",
+      "Les anciennes cartes Défense avec Déphasage deviennent de vraies cartes Déphasage."
+    ],
+    "en": [
+      "Push notifications: turn them on in settings to hear about new versions.",
+      "Over 70 new achievements to unlock.",
+      "A card's title is now its main keyword (Dissolve, Corrode, Arc, Offensive wave…).",
+      "Dissolve X: strips Block, then deals X damage, doubled only on a Corroded enemy.",
+      "Dephase no longer empties the timing gauge and properly shows the jump cells.",
+      "Old Defense cards carrying Dephase become real Dephase cards."
+    ],
+    "push": {
+      "fr": "L'acte IV est arrivé : un nouveau gardien t'attend au bout du voyage.",
+      "en": "Act IV has arrived: a new guardian awaits at the end of the journey."
+    }
+  },
+  {
     "version": "0.52.2",
     "date": "2026-12-18",
     "fr": [

@@ -6,6 +6,7 @@ import "@fontsource/vt323"
 import "@fontsource/silkscreen"
 import { Runner, StateMachine } from "@ghom/booyah"
 import { registerSW } from "virtual:pwa-register"
+import { pushBoot } from "./engine/push"
 import { audio } from "./engine/audio"
 import { setHaptics } from "./engine/haptics"
 import { detectLang, setLang } from "./engine/i18n"
@@ -22,7 +23,7 @@ import * as fx from "./ui/screenfx"
 import { showColors, showDeck, showMenu } from "./ui/hud"
 import { showScales } from "./ui/scales"
 import { showVersions } from "./ui/versions"
-import { showVersionTag, watchUpdates } from "./engine/version"
+import { showVersionTag, VERSION, watchUpdates } from "./engine/version"
 
 async function boot(): Promise<void> {
   await Promise.all([document.fonts.load("16px VT323"), document.fonts.load("16px Silkscreen")]).catch(() => undefined)
@@ -113,4 +114,5 @@ async function boot(): Promise<void> {
 registerSW({ immediate: true })
 showVersionTag()
 watchUpdates(() => showVersions(true))
+void pushBoot(VERSION)
 void boot()

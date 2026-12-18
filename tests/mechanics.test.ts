@@ -230,13 +230,17 @@ describe("new lineages", () => {
     expect(cs.enemies[0].hp).toBe(15)
   })
 
-  it("rust: corroded enemies cannot gain block; dissolve turns block into damage", () => {
+  it("rust: corroded enemies cannot gain block; dissolve doubles only on corroded targets", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies[0].block = 4
-    playCard(cs, run, card([{ k: "dissolve" }]), { q: 1, r: 1 })
+    playCard(cs, run, card([{ k: "dissolve", n: 2 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].block).toBe(0)
-    expect(cs.enemies[0].hp).toBe(12)
+    expect(cs.enemies[0].hp).toBe(18)
+    cs.enemies[0].corrode = 1
+    playCard(cs, run, card([{ k: "dissolve", n: 2 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(14)
+    cs.enemies[0].corrode = 0
     playCard(cs, run, card([{ k: "acid", n: 2 }]), { q: 1, r: 1 })
     expect(cs.enemies[0].corrode).toBe(2)
   })
@@ -562,6 +566,21 @@ describe("summons, breach and multi-lineage cards", () => {
     expect(cardLines(spell, "fr")).toEqual(["Attire 1", "Brèche 3"])
   })
 
+  it("the main keyword titles the card and carries its value", async () => {
+    const { cardArchetype, mainValue, skipLead } = await import("../src/game/text")
+    const dis = card([{ k: "dissolve", n: 5 }])
+    expect(cardArchetype(dis, "fr")).toBe("Dissolution")
+    expect(mainValue(dis)).toBe("5")
+    expect(skipLead(dis)).toBe(true)
+    const acid = card([{ k: "acid", n: 2 }, { k: "dmg", n: 3 }])
+    expect(cardArchetype(acid, "fr")).toBe("Corrosion")
+    const arc = card([{ k: "dmg", n: 6 }], { kind: "arc" })
+    expect(cardArchetype(arc, "fr")).toBe("Arc")
+    const nova = card([{ k: "dmg", n: 4 }], { kind: "nova" })
+    expect(cardArchetype(nova, "fr")).toBe("Onde offensive")
+    expect(cardArchetype(card([{ k: "block", n: 5 }]), "fr")).toBe("Défense")
+  })
+
   it("every new summon acts without crashing", () => {
     for (const auto of ["clone", "salamander", "golem", "bramble", "leak", "coil", "shade", "singularity", "totem"] as const) {
       const run = setup()
@@ -780,7 +799,7 @@ describe("synergy dimension", () => {
 })
 
 describe("tempo lineage", () => {
-  it("resonance grows with the timing gauge, crescendo fills it, syncopation empties it", () => {
+  it("resonance grows with the timing gauge, crescendo fills it, dephase keeps it", () => {
     const run = setup()
     const cs = run.combat!
     cs.moveCount = 2
@@ -794,7 +813,7 @@ describe("tempo lineage", () => {
     expect(validTargets(cs, ph).some((h) => h.q === 2 && h.r === 1)).toBe(true)
     playCard(cs, run, ph, { q: 2, r: 1 })
     expect(cs.hero.pos).toEqual({ q: 2, r: 1 })
-    expect(cs.moveCount).toBe(0)
+    expect(cs.moveCount).toBe(2)
   })
 
   it("protection cancels whole damage instances", () => {

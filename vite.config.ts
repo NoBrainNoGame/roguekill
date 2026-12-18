@@ -47,7 +47,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,woff,woff2,svg}"],
-        navigateFallbackDenylist: [/^\/legal\//, /^\/\.well-known\//],
+        globIgnores: ["push/**"],
+        navigateFallbackDenylist: [/^\/legal\//, /^\/\.well-known\//, /^\/api\//, /^\/push\//],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),

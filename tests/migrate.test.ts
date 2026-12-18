@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { migrateDeep } from "../src/engine/save"
-import { renameUnlock } from "../src/engine/migrate"
+import { renameIds, renameUnlock } from "../src/engine/migrate"
 
 const oldCard = (k: string, extra: object = {}) => ({ uid: "c" + k, tpl: k, aspect: "moon", cost: 1, rarity: "common", kind: "skill", target: { kind: "self" }, effects: [{ k, n: 2 }], icon: 1, ...extra })
 const oldRelic = { uid: "r1", name: { fr: "x", en: "x" }, rarity: "rare", icon: 1, family: "eye", aspect: "eye", trigger: "charmed", effect: { k: "afflict", status: "mark", n: 2 } }
@@ -118,5 +118,23 @@ describe("save migration to the new ids", () => {
     expect(renameUnlock("card:quake")).toBe("card:seism")
     expect(renameUnlock("aspect:void")).toBe("aspect:gravitics")
     expect(renameUnlock("hero:triple")).toBe("hero:triple")
+  })
+})
+
+describe("dephase cards", () => {
+  it("a defense card carrying dephase becomes a dephase jump", () => {
+    const c = { uid: "x", tpl: "t", kind: "skill", target: { kind: "self" }, effects: [{ k: "block", n: 5 }, { k: "syncopate" }] }
+    renameIds({ deck: [c] })
+    expect(c.target).toEqual({ kind: "blink", range: 0 })
+    expect(c.effects[0]).toEqual({ k: "dephase" })
+    expect(c.kind).toBe("move")
+  })
+})
+
+describe("dissolve cards", () => {
+  it("merges the old dissolve + damage pair into Dissolve X", () => {
+    const c = { uid: "y", tpl: "t", kind: "attack", target: { kind: "adjacent" }, effects: [{ k: "dissolve" }, { k: "dmg", n: 5 }] as { k: string; n?: number }[] }
+    renameIds({ deck: [c] })
+    expect(c.effects).toEqual([{ k: "dissolve", n: 5 }])
   })
 })

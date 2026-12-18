@@ -12,6 +12,7 @@ import { Scene, press, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { buzz } from "../engine/haptics"
 import { Rng, seedFrom } from "../engine/rng"
 import { G, W, exitQuickBattle, persist } from "../engine/services"
+import { enablePush, markAsked, pushAsked, pushState, pushSupported } from "../engine/push"
 import { chosenLineages, maxLineages, recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/meta"
 import { breedHero, DEFAULT_GENES, defaultGenes, type Gene, GENE_SOURCES, GENES, type GeneSrc, type Parent, pantheonParent } from "../game/genesis"
 import { nextUid } from "../game/mods"
@@ -24,7 +25,7 @@ import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/pale
 import { glyphTexture, heroTexture, potionTex, passiveTex, speciesTexture } from "../gfx/sprites"
 import { abandonRun, inspectPassive, showDeck, showMenu } from "../ui/hud"
 import { enterQuickBattle, showQuickBattle } from "../ui/quick"
-import { aspectChip, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, closeInspector, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
 import { pairSynergies, synergyText } from "../game/synergies"
 import { setRainbow } from "../ui/screenfx"
@@ -247,6 +248,28 @@ export class TitleScene extends Scene {
     this.front.eventMode = "none"
     this.front.filters = [this.fgBlur, this.fgSolid]
     this.root.addChild(this.front)
+    if (G.meta.runs >= 1 && pushSupported() && !pushAsked()) {
+      const root = this.root
+      window.setTimeout(() => {
+        if (root.destroyed || pushAsked()) return
+        void pushState().then((st) => {
+          if (st !== "off" || root.destroyed) return
+          markAsked()
+          const fr = getLang() === "fr"
+          inspect(fr ? "Nouveautés" : "What's new", [
+            fr ? "L'acte IV est arrivé : refinis l'acte III avec une lignée déjà victorieuse pour l'ouvrir." : "Act IV is here: finish act III again with a lineage that already did to open it.",
+            fr ? "Veux-tu être prévenu des prochaines grandes mises à jour ? (Désactivable dans Paramètres › Jeu.)" : "Want to hear about the next big updates? (Can be turned off in Settings › Game.)",
+            {
+              text: "",
+              chips: [
+                { label: fr ? "Activer les notifications" : "Turn on notifications", act: () => { closeInspector(); void enablePush() } },
+                { label: fr ? "Plus tard" : "Later", act: () => closeInspector() },
+              ],
+            },
+          ])
+        })
+      }, 1500)
+    }
   }
 
   private buildParallaxStars(root: Container): void {

@@ -1193,7 +1193,8 @@ export function timing(cs: CombatState): number {
 
 export function gaugeSteps(card: Card): number {
   const k = card.target.kind
-  return (k === "blink" || k === "dash" ? 1 : 0) + card.effects.filter((e) => e.k === "crescendo" || e.k === "swap" || e.k === "recall").length
+  const dephase = card.effects.some((e) => e.k === "dephase")
+  return ((k === "blink" && !dephase) || k === "dash" ? 1 : 0) + card.effects.filter((e) => e.k === "crescendo" || e.k === "swap" || e.k === "recall").length
 }
 
 const NO_OVERDRIVE = new Set(["selfdmg", "chain", "summon", "tutor", "protect", "recoil"])
@@ -1710,8 +1711,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "dissolve":
         for (const u of alive) {
-          const b = stripBlock(c, u)
-          if (b > 0) dealtTotal += damage(c, u, b * 2, { kind: "normal", unit: hero, indirect: true })
+          const rusted = (u.corrode ?? 0) > 0
+          if (rusted) c.fxNote = { fr: "×2 sur un ennemi Corrodé", en: "×2 on a Corroded enemy" }
+          stripBlock(c, u)
+          dealtTotal += damage(c, u, hitN(e.n) * (rusted ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
         }
         break
       case "cloak":
@@ -1907,13 +1910,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         cs.keepBlock = true
         c.ev.push({ t: "text", at: hero.pos, text: { fr: "Rémanence : Armure conservée", en: "Persistence: Block kept" } })
         break
-      case "dephase": {
-        const g = timing(cs)
-        if (g > 0) c.ev.push({ t: "timeout" })
-        cs.moveCount = 0
-        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Déphasage (${g})`, en: `Dephase (${g})` } })
+      case "dephase":
+        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Déphasage (${timing(cs)})`, en: `Dephase (${timing(cs)})` } })
         break
-      }
       case "centrifuge": {
         centrifuge(c)
         c.fxNote = { fr: `+${2 * timing(cs)} jauge de timing`, en: `+${2 * timing(cs)} timing gauge` }

@@ -9,7 +9,7 @@ import { AUTO, autoDesc } from "../game/automata"
 import { gaugeSteps } from "../game/combat"
 import { cardReactions } from "../game/reactions"
 import { pairSynergies, synergyText } from "../game/synergies"
-import { ASPECT_DESC, ASPECT_PERK, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, absorbedKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, absorbedKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace, keywordLed, skipLead } from "../game/text"
 import type { Aspect, Card, Rarity } from "../game/types"
 import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
 import { aspectIconTexture, aspectTexture, cardIcon, glyphTexture } from "../gfx/sprites"
@@ -364,8 +364,8 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const mv = sf ? null : mainValue(card, o.mods)
   const room = footTop - top - areaH
   const mvBase = sf || !o.mods ? mv : mainValue(card)
-  const baseLines = sf || !o.mods || card.tpl === "ulti" ? null : cardLines(card, getLang()).slice(mv ? 1 : 0)
-  const lines = sf ? sf.lines : card.tpl === "ulti" && card.name ? [card.name[getLang()], ...(card.effects.some((e) => e.k === "dmg") ? [] : [getLang() === "fr" ? "Touche pour lire" : "Tap to read"])] : cardLines(card, getLang(), o.mods).slice(mv ? 1 : 0)
+  const baseLines = sf || !o.mods || card.tpl === "ulti" ? null : cardLines(card, getLang()).slice(skipLead(card) ? 1 : 0)
+  const lines = sf ? sf.lines : card.tpl === "ulti" && card.name ? [card.name[getLang()], ...(card.effects.some((e) => e.k === "dmg") ? [] : [getLang() === "fr" ? "Touche pour lire" : "Tap to read"])] : cardLines(card, getLang(), o.mods).slice(skipLead(card, o.mods) ? 1 : 0)
   const tfr = targetFooter(card.target).range
   const kw0 = targetKeyword(card, getLang())
   const fr = getLang() === "fr"
@@ -373,8 +373,7 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   if (o.hide?.target) kw.length = 0
   else if (card.target.kind === "self") kw.push(fr ? "Cible : moi" : "Target: me")
   else {
-    if (card.target.kind === "blink" && card.target.range === 0) kw.push(fr ? "Saut : timing" : "Jump: timing")
-    else if (tfr !== null && tfr !== "1") kw.push(fr ? `Portée ${tfr}` : `Range ${tfr}`)
+    if (!(card.target.kind === "blink" && card.target.range === 0) && tfr !== null && tfr !== "1") kw.push(fr ? `Portée ${tfr}` : `Range ${tfr}`)
     if (kw0 && !absorbedKeyword(card)) kw.push(kw0)
   }
   const title = (sf ? sf.title : cardArchetype(card, getLang())).toUpperCase()
@@ -395,6 +394,14 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
 
 const BOOSTED = 0x7ee08a
 
+export function shortTitle(title: string): string {
+  const words = title.split(" ")
+  if (words.length < 2) return title
+  const i = words.reduce((b, w, j) => (w.length > words[b].length ? j : b), 0)
+  if (words[i].length <= 4) return title
+  return words.map((w, j) => (j === i ? w.slice(0, 3) + "." : w)).join(" ")
+}
+
 function linesBlock(lines: string[], size: number, maxW: number, playable: boolean, keyword: string[] = [], title: string | null = null, value: string | null = null, hot: { lines: boolean[]; value: boolean } = { lines: [], value: false }): Container {
   const block = new Container()
   const lh = Math.round(size * 0.92)
@@ -402,7 +409,10 @@ function linesBlock(lines: string[], size: number, maxW: number, playable: boole
   const parts: { c: Container; gap: number }[] = []
   if (title) {
     const row = new Container()
-    const tt = txt(title, { size, color: playable ? palette.accent : SHADOW })
+    const vw = value ? txt(value, { size }).width + Math.round(size * 0.3) : 0
+    let tt = txt(title, { size, color: playable ? palette.accent : SHADOW })
+    const short = shortTitle(title)
+    if (tt.width + vw > maxW && short !== title) tt = txt(short, { size, color: playable ? palette.accent : SHADOW })
     row.addChild(tt)
     if (value) {
       const vt = txt(value, { size, color: playable ? (hot.value ? BOOSTED : PAPER) : 0x8a877f })
@@ -644,7 +654,7 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
     { text: `${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: rarityColor(card.rarity), size: 16 },
     { text: targetingText(card.target, lang), color: palette.accent, size: 16 },
     { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: cardAspects(card).map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) },
-    { text: cardLines(card, lang, mods).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 18 },
+    { text: cardLines(card, lang, mods).slice(keywordLed(card) && skipLead(card, mods) ? 1 : 0).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 18 },
   ]
   const sf = summonFace(card, lang, mods)
   if (sf) lines.push({ text: `${sf.lines.join(" · ")}. ${sf.desc}`, size: 16, color: palette.accent })

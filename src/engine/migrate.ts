@@ -115,6 +115,20 @@ export function renameIds(o: unknown, seen = new Set<object>()): void {
     }
     ;(r.effects as unknown[]).forEach(renEffect)
     r.tpl = renameTpl(r.tpl)
+    const fx = r.effects as Rec[]
+    const dz = fx.findIndex((e) => e && e.k === "dissolve" && typeof e.n !== "number")
+    if (dz >= 0) {
+      const mi = fx.findIndex((e) => e && e.k === "dmg" && typeof e.n === "number")
+      fx[dz].n = mi >= 0 ? fx[mi].n : 4
+      if (mi >= 0) fx.splice(mi, 1)
+    }
+    const di = fx.findIndex((e) => e && e.k === "dephase")
+    if (di >= 0 && r.target && typeof r.target === "object") {
+      const t = r.target as Rec
+      if (t.kind !== "blink" || t.range !== 0) r.target = { kind: "blink", range: 0 }
+      if (di > 0) fx.unshift(...fx.splice(di, 1))
+      if ("kind" in r && typeof r.kind === "string") r.kind = "move"
+    }
   }
   if ("hp" in r && "pos" in r) {
     move(r, "root", "snare")

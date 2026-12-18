@@ -67,6 +67,7 @@ type ScalKey =
   | "hoard"
   | "chill"
   | "cryolance"
+  | "dissolve"
 
 interface Scal {
   s: ScalKey
@@ -187,6 +188,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   hoard: 1.3,
   chill: 2.2,
   cryolance: 1.4,
+  dissolve: 1.5,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -236,8 +238,6 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 4 * ((e.x ?? 2) - 1)
     case "static":
       return 1.5
-    case "dissolve":
-      return 4 * m
     case "crescendo":
       return 1.5
     case "warp":
@@ -432,7 +432,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "overload", aspect: "ionics", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "overload" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
   { id: "discharge", aspect: "ionics", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("discharge", 1, 1, 3)], costs: [1, 2], minRarity: "rare" } },
   { id: "acid", aspect: "nanites", kind: "skill", main: { targets: ["ranged", "adjacent", "area", "arc"], specs: () => [S("acid", 0.6, 1, 3), S("dmg", 0.4, 0)] }, rider: { needs: "unit", spec: () => S("acid", 0.3, 1, 2) } },
-  { id: "dissolve", aspect: "nanites", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [F({ k: "dissolve" }), S("dmg", 1, 0)] } },
+  { id: "dissolve", aspect: "nanites", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [S("dissolve", 1)] } },
   { id: "cloak", aspect: "stealth", kind: "skill", main: { targets: ["self"], specs: () => [S("cloak", 1, 1)], costs: [1] } },
   { id: "phasestep", aspect: "stealth", kind: "move", main: { targets: ["blink"], specs: () => [S("cloak", 1, 1)], costs: [1, 2] } },
   { id: "ambush", aspect: "stealth", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("ambush", 1)] } },

@@ -1,4 +1,5 @@
 import { syncAchievements } from "../engine/playgames"
+import { disablePush, enablePush, pushNow, pushSupported } from "../engine/push"
 import { applyRunAccent } from "../scenes/menus"
 import { BUILD, updateInfo } from "../engine/version"
 import { showVersions } from "./versions"
@@ -18,7 +19,7 @@ import { mutationTexture, potionTexture, passiveTex } from "../gfx/sprites"
 import { showVessel } from "./vessel"
 import { showCodex } from "./codex"
 import { showScales } from "./scales"
-import { box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, closeInspector, glyph, hpBar, inspect, inspectAspect, inspectCard, type InspectLine, sprite, tip, txt } from "./kit"
+import { box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, closeInspector, glyph, hpBar, inspect, inspectAspect, inspectCard, type InspectLine, sprite, tip, toast, txt } from "./kit"
 
 export function inspectPassive(r: RunState["passives"][number]): void {
   const lang = getLang()
@@ -364,6 +365,17 @@ export function showMenu(onTitle: () => void, onAbandon: () => void, extra?: () 
     return
   }
   if (cat === "game") {
+    if (pushSupported()) {
+      const st = pushNow()
+      const v = st === "on" ? t("on") : st === "denied" ? (fr ? "bloquées" : "blocked") : t("off")
+      add(fr ? `Notifications : ${v}` : `Notifications: ${v}`, () => {
+        close()
+        void (st === "on" ? disablePush() : enablePush()).then((r) => {
+          if (r === "denied") toast(fr ? "Notifications bloquées : autorise-les dans les réglages du téléphone." : "Notifications blocked: allow them in your phone settings.")
+          again()
+        })
+      }, false, "vibe")
+    }
     add(updateInfo() ? (fr ? "Versions · mise à jour !" : "Versions · update!") : "Versions", () => {
       close()
       showVersions(false, () => again())

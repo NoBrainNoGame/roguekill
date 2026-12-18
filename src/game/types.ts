@@ -97,7 +97,7 @@ export type Effect =
   | { k: "overload"; x?: number }
   | { k: "discharge"; n: number }
   | { k: "acid"; n: number }
-  | { k: "dissolve" }
+  | { k: "dissolve"; n: number }
   | { k: "cloak"; n: number }
   | { k: "ambush"; n: number }
   | { k: "resonance"; n: number }

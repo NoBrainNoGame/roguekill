@@ -4,7 +4,7 @@ import { getLang } from "./i18n"
 declare const __BUILD__: string
 export const BUILD: string = __BUILD__
 
-export type ChangeEntry = { version: string; date: string; fr: string[]; en: string[]; store?: number }
+export type ChangeEntry = { version: string; date: string; fr: string[]; en: string[]; store?: number; push?: { fr: string; en: string } }
 export type UpdateInfo = { build: string; version: string; pending: ChangeEntry[]; store: boolean }
 
 export const CHANGELOG: ChangeEntry[] = log as ChangeEntry[]

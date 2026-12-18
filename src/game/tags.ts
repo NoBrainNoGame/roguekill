@@ -43,6 +43,7 @@ const FX_TAGS: Record<string, Loc> = {
 }
 
 export const ARCHETYPE: Record<string, Loc> = {
+  dephase: L("Déphasage", "Dephase"),
   jump: L("Saut", "Jump"),
   charge: L("Ruée", "Rush"),
   attack: L("Attaque", "Attack"),
@@ -83,6 +84,7 @@ const ARCH_GROUP: Record<string, string> = {
 }
 
 export function archetypeKey(card: Card): string {
+  if (card.effects.some((e) => e.k === "dephase")) return "dephase"
   if (card.target.kind === "blink") return "jump"
   if (card.target.kind === "dash" && card.effects[0]?.k !== "dmg") return "charge"
   return ARCH_GROUP[card.effects[0]?.k ?? ""] ?? "tactic"

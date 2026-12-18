@@ -75,7 +75,35 @@ export function mainValue(card: Card, mods?: Mods): string | null {
   if (e.k === "block") return String(e.n + (mods?.blockBonus ?? 0))
   if (e.k === "heal") return String(e.n)
   if (e.k === "snipe") return String(e.n)
-  return null
+  return keywordValue(card, mods)
+}
+
+const normTitle = (s: string) => s.toLowerCase().replace(/[^a-zà-ÿ]+/g, "")
+const sameStem = (line: string, title: string) => {
+  const a = normTitle(line)
+  const b = normTitle(title)
+  return a === b || a.includes(b) || (b.length >= 5 && a.startsWith(b.slice(0, 5)))
+}
+
+export function keywordValue(card: Card, mods?: Mods): string | null {
+  const e = card.effects[0]
+  const kt = keywordLed(card) ? keywordTitle(e?.k, "fr") : null
+  if (!e || !kt) return null
+  const m = effectText(e, "fr", mods).replace(/\.$/, "").match(/^(.*?)\s*([+×]?\d+(?:×\d+)?)$/)
+  return m && sameStem(m[1], kt) ? m[2] : null
+}
+
+export function skipLead(card: Card, mods?: Mods): boolean {
+  if (mainValue(card, mods)) return true
+  if (!keywordLed(card)) return false
+  const kt = keywordTitle(card.effects[0].k, "fr") as string
+  return sameStem(effectText(card.effects[0], "fr", mods), kt)
+}
+
+export function keywordLed(card: Card): boolean {
+  if (card.tpl === "ulti" || !card.effects[0]) return false
+  const arch = archetypeKey(card)
+  return arch !== "dephase" && arch !== "jump" && arch !== "charge" && !!keywordTitle(card.effects[0].k, "fr")
 }
 
 const hasBreach = (card: Card) => card.effects.some((e) => e.k === "breach")
@@ -89,6 +117,8 @@ function attackTitle(card: Card, lang: Lang): string | null {
   if (t.kind === "beam") return "Laser"
   if (t.kind === "cell" && t.radius) return fr ? "Obus" : "Shell"
   if (t.kind === "line") return fr ? "Tir" : "Shot"
+  if (t.kind === "arc") return "Arc"
+  if (t.kind === "nova") return fr ? "Onde offensive" : "Offensive wave"
   return null
 }
 
@@ -103,7 +133,31 @@ export function cardArchetype(card: Card, lang: Lang): string {
     if (at) return at
   }
   if (hasBreach(card) && card.effects[0]?.k === "dmg" && archetypeKey(card) === "attack") return tr(FX.breach, lang)
+  if (keywordLed(card)) return keywordTitle(card.effects[0].k, lang) as string
   return ARCHETYPE[archetypeKey(card)][lang]
+}
+
+const GENERIC_FX = new Set(["dmg", "block", "heal", "move", "draw", "energy", "tutor", "empower", "summon", "multihit", "lifesteal", "chain", "echo", "replay", "breach"])
+
+const TITLE_OVERRIDE: Record<string, Loc> = {
+  stun: L("Étourdissement", "Stun"),
+  snare: L("Engluement", "Snare"),
+  execute: L("Exécution", "Execute"),
+  weaken: L("Affaiblissement", "Weaken"),
+  plunder: L("Pillage", "Plunder"),
+  decrypt: L("Décryptage", "Decrypt"),
+  static: L("Charge statique", "Static"),
+  shatter: L("Brisure", "Shatter"),
+  vectorfire: L("Vecteur de feu", "Fire vector"),
+}
+
+export function keywordTitle(k: string | undefined, lang: Lang): string | null {
+  if (!k || GENERIC_FX.has(k)) return null
+  if (TITLE_OVERRIDE[k]) return TITLE_OVERRIDE[k][lang]
+  if (!KEYWORDS[k]) return null
+  const m = KEYWORDS[k][lang].match(/^([^:.]{1,24}?)\s?:/)
+  if (!m) return null
+  return m[1].replace(/\s+[×+]?X$/, "").trim() || null
 }
 
 export function targetFooter(t: Targeting): { lead: string | null; range: string | null; aoe: string | null } {
@@ -180,7 +234,7 @@ const FX: Dict = {
   overload: L("Double tes Charges", "Double your Charges"),
   discharge: L("Décharge {n}", "Discharge {n}"),
   acid: L("Corrosion {n}", "Corrode {n}"),
-  dissolve: L("Dissolution", "Dissolve"),
+  dissolve: L("Dissolution {n}", "Dissolve {n}"),
   cloak: L("Camouflage +{n} Armure", "Cloak +{n} Block"),
   ambush: L("Embuscade {n}", "Ambush {n}"),
   resonance: L("Résonance {n}", "Resonance {n}"),
@@ -302,7 +356,7 @@ function breachLine(e: Extract<Effect, { k: "dmg" }>, lang: Lang, mods?: Mods): 
 
 export function cardLines(card: Card, lang: Lang, mods?: Mods): string[] {
   const breach = hasBreach(card) && card.effects.some((e) => e.k === "dmg")
-  const effects = breach ? card.effects.filter((e) => e.k !== "breach") : card.effects
+  const effects = (breach ? card.effects.filter((e) => e.k !== "breach") : card.effects).filter((e) => e.k !== "dephase")
   const parts = effects.flatMap((e) => (breach && e.k === "dmg" ? breachLine(e, lang, mods) : e.k === "crystal" && (card.target.kind === "arc" || card.target.kind === "nova") ? tr(card.target.kind === "arc" ? FX.crystalArc : FX.crystalNova, lang, { v: crystalSuffix(e.v, lang) }) : e.k === "superpose" ? superposeLines(e, lang, mods) : effectText(e, lang, mods)))
 
   if (card.exhaust && card.tpl !== "consumable") parts.push(tr(FX.exhaust, lang))
@@ -470,7 +524,7 @@ export const KEYWORDS: Record<string, Loc> = {
   overload: L("Survoltage : double tes Charges (+1 au minimum).", "Overload: doubles your Charges (at least +1)."),
   discharge: L("Décharge X : X dégâts par Charge, puis vide tes Charges.", "Discharge X: X damage per Charge, then empties your Charges."),
   acid: L("Corrosion X : retire l'Armure de l'ennemi ; pendant X tours il ne peut plus gagner d'Armure ni être réparé, et ses collisions lui font double dégâts.", "Corrode X: strips the enemy's Block; for X turns it cannot gain Block or be repaired, and collisions deal it double damage."),
-  dissolve: L("Dissolution : retire l'Armure de la cible et lui inflige le double en dégâts.", "Dissolve: strips the target's Block and deals twice that as damage."),
+  dissolve: L("Dissolution X : retire l'Armure de la cible puis inflige X dégâts, doublés si elle est Corrodée.", "Dissolve X: strips the target's Block, then deals X damage, doubled if it is Corroded."),
   cloak: L("Camouflage : jusqu'à ton prochain tour, les ennemis préparent leurs attaques sur ta dernière position connue. Bouge pour les esquiver.", "Cloak: until your next turn, enemies plan their attacks on your last known position. Move to dodge them."),
   ambush: L("Embuscade X : X dégâts, +50 % si tu es Camouflé ou l'étais au tour ennemi.", "Ambush X: X damage, +50% if you are Cloaked or were during the enemy turn."),
   resonance: L("Résonance X : X dégâts, +2 par case remplie de la jauge de timing.", "Resonance X: X damage, +2 per filled cell of the timing gauge."),
@@ -516,7 +570,7 @@ export const KEYWORDS: Record<string, Loc> = {
   salvage: L("Récupération X : gagne X ressource(s) au hasard (ajoutées au butin du combat).", "Salvage X: gain X random resource(s) (added to the combat's loot)."),
   arsenal: L("Arsenal X : X dégâts, +2 par objet clé dans ton inventaire.", "Arsenal X: X damage, +2 per key item in your inventory."),
   hoard: L("Magot X : X dégâts, +3 par palier de 50 éclats possédés (50, 100, 150…).", "Hoard X: X damage, +3 per tier of 50 shards owned (50, 100, 150…)."),
-  dephase: L("Déphasage : saut d'autant de cases que de crans chargés dans ta jauge de timing, puis la jauge se vide. Ce saut ne remplit pas la jauge.", "Dephase: jump as many cells as charged notches in your timing gauge, then the gauge empties. This jump does not fill the gauge."),
+  dephase: L("Déphasage : saut d'autant de cases que de crans chargés dans ta jauge de timing. Ce saut ne vide pas la jauge et ne la remplit pas.", "Dephase: jump as many cells as charged notches in your timing gauge. This jump neither empties nor fills the gauge."),
   aftershock: L("Contrecoup X : X dégâts aux ennemis juste autour de la zone touchée.", "Aftershock X: X damage to enemies right around the area hit."),
   persist: L("Rémanence : ton Armure n'est pas remise à zéro au début de ton prochain tour.", "Persistence: your Block is not reset at the start of your next turn."),
   protect: L("Protection X : annule entièrement les X prochaines instances de dégâts que tu subis pendant ce combat.", "Protection X: fully cancels the next X instances of damage you take this combat."),
