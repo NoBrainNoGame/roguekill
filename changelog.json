@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.48.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Les cases menacées clignotent, d'autant plus vite que les dégâts prévus sont élevés.",
+      "Présentation du gardien : il part de sa case avec son orientation, se redresse derrière le bandeau, puis y retourne.",
+      "Main : glisser le doigt de côté fait défiler les cartes une à une, glisser vers le haut joue la carte affichée.",
+      "Nouveau bouton pour trier la main par coût puis par type."
+    ],
+    "en": [
+      "Threatened cells blink, faster as the predicted damage grows.",
+      "Guardian intro: it leaves its cell with its facing, straightens up behind the banner, then returns.",
+      "Hand: sliding sideways browses cards one by one, sliding up plays the shown card.",
+      "New button to sort the hand by cost, then by type."
+    ]
+  },
+  {
     "version": "0.47.0",
     "date": "2026-12-18",
     "fr": [

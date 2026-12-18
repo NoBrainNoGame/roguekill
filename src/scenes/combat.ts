@@ -122,7 +122,6 @@ export class CombatScene extends Scene {
   private cardFx!: Container
   private shownCards = new Map<string, { card: Card; x: number; y: number }>()
   private cardViews = new Map<string, Container>()
-  private dragInHand: string | null = null
   private views = new Map<string, UnitView>()
   private tileSprites = new Map<string, Sprite>()
   private tileShown = new Map<string, Terrain>()
@@ -212,6 +211,7 @@ export class CombatScene extends Scene {
     }
     this.animateRifts()
     this.animatePlasma()
+    this.animateDanger()
     this.animateVeil()
     this.intentsReady = true
     this.syncUnits()
@@ -347,22 +347,27 @@ export class CombatScene extends Scene {
     }
     G.overlay.addChild(layer)
     const tex = v.body.texture
-    const from = v.body.getBounds()
-    const fromX = from.x + from.width / 2
-    const fromY = from.y + from.height
-    const fromS = from.height / tex.height
+    const wrapAng = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+    const src = () => {
+      const p = layer.toLocal(v.body.getGlobalPosition())
+      const wt = v.body.worldTransform
+      const lt = layer.worldTransform
+      return { x: p.x, y: p.y, s: Math.hypot(wt.a, wt.b) / Math.hypot(lt.a, lt.b), r: wrapAng(v.body.rotation) }
+    }
+    const s0 = src()
     const bandTop = band.y - half
     const toS = Math.max(4, Math.floor(Math.min(190, bandTop - 80) / tex.height))
     const toX = W / 2 - 46
-    const toY = bandTop + 22
+    const toY = bandTop + 22 - (tex.height * toS) / 2
     const echo = new Sprite(tex)
-    echo.anchor.set(0.5, 1)
+    echo.anchor.set(0.5)
     echo.tint = palette.accent
     echo.alpha = 0
     const big = new Sprite(tex)
-    big.anchor.set(0.5, 1)
-    big.position.set(fromX, fromY)
-    big.scale.set(fromS)
+    big.anchor.set(0.5)
+    big.position.set(s0.x, s0.y)
+    big.scale.set(s0.s)
+    big.rotation = s0.r
     layer.addChildAt(echo, 1)
     layer.addChildAt(big, 2)
     v.body.alpha = 0
@@ -403,12 +408,13 @@ export class CombatScene extends Scene {
     this.spawn(
       new Sequence([
         new Wait(200),
-        tween(520, (k) => {
+        tween(620, (k) => {
           if (big.destroyed) return
+          const f = src()
           const e = k < 1 ? 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2) : 1
-          big.position.set(fromX + (toX - fromX) * e, fromY + (toY - fromY) * e - Math.sin(k * Math.PI) * 40)
-          big.scale.set(fromS + (toS - fromS) * e)
-          big.rotation = Math.sin(k * Math.PI) * -0.12
+          big.position.set(f.x + (toX - f.x) * e, f.y + (toY - f.y) * e - Math.sin(k * Math.PI) * 40)
+          big.scale.set(f.s + (toS - f.s) * e)
+          big.rotation = s0.r * (1 - easeOutQuad(Math.min(1, k * 1.25)))
         }, linear),
         safeLambda(() => {
           if (big.destroyed) return
@@ -416,6 +422,7 @@ export class CombatScene extends Scene {
           big.rotation = 0
           echo.scale.set(toS)
           echo.position.set(toX + 4, toY + 2)
+          big.position.set(toX, toY)
           this.shake(6)
           buzz(40)
           audio.play("charge")
@@ -447,6 +454,7 @@ export class CombatScene extends Scene {
       b.scale.set(s)
       b.position.set(bx + focus.x * (1 - s), this.boardY + focus.y * (1 - s))
     }
+    const closeFrom = { x: 0, y: 0, s: 1 }
     const close = () => {
       if (closed) return
       closed = true
@@ -454,15 +462,21 @@ export class CombatScene extends Scene {
       buzz(30)
       this.spawn(
         new Sequence([
-          tween(260, (k) => {
+          safeLambda(() => {
+            if (big.destroyed) return
+            closeFrom.x = big.x
+            closeFrom.y = big.y
+            closeFrom.s = big.scale.x
+          }),
+          tween(420, (k) => {
+            zoom(1.7 - 0.7 * k)
             if (!layer.destroyed) {
               for (const o of layer.children) if (o !== big) o.alpha = Math.min(o.alpha, 1 - k)
-              const bx0 = big.x
-              const by0 = big.y
-              big.position.set(bx0 + (fromX - bx0) * k, by0 + (fromY - by0) * k)
-              big.scale.set(big.scale.x + (fromS - big.scale.x) * k)
+              const f = src()
+              big.position.set(closeFrom.x + (f.x - closeFrom.x) * k, closeFrom.y + (f.y - closeFrom.y) * k - Math.sin(k * Math.PI) * 30)
+              big.scale.set(closeFrom.s + (f.s - closeFrom.s) * k)
+              big.rotation = f.r * k
             }
-            zoom(1.7 - 0.7 * k)
           }, easeInQuad),
           safeLambda(() => {
             if (!v.body.destroyed) v.body.alpha = 1
@@ -1106,6 +1120,20 @@ export class CombatScene extends Scene {
   }
 
   private plasmaFrame = 0
+  private blinkers: { s: Sprite; a: number; rate: number }[] = []
+
+  private animateDanger(): void {
+    const layer = this.overlays
+    const tick = () => {
+      if (layer.destroyed) {
+        G.app.ticker.remove(tick)
+        return
+      }
+      const t = performance.now() / 1000
+      for (const b of this.blinkers) if (!b.s.destroyed) b.s.alpha = b.a * (0.45 + 0.55 * (0.5 + 0.5 * Math.cos(t * b.rate)))
+    }
+    G.app.ticker.add(tick)
+  }
 
   private animatePlasma(): void {
     const tiles = this.tiles
@@ -1203,6 +1231,7 @@ export class CombatScene extends Scene {
   private drawOverlays(): void {
     for (const ch of this.overlays.removeChildren()) ch.destroy()
     this.dangerBadges = []
+    this.blinkers = []
     const cs = this.cs
     const put = (h: Hex, kind: Parameters<typeof overlayTexture>[0], alpha = 1) => {
       const s = new Sprite(overlayTexture(kind))
@@ -1225,7 +1254,9 @@ export class CombatScene extends Scene {
     }
     for (const [k, d] of danger) {
       const [q, r] = k.split(",").map(Number)
-      put({ q, r }, d.tracking ? "track" : "danger", cs.cells[k]?.t === "void" ? 0.35 : 0.9)
+      const a = cs.cells[k]?.t === "void" ? 0.35 : 0.9
+      const s = put({ q, r }, d.tracking ? "track" : "danger", a)
+      if (d.dmg > 0) this.blinkers.push({ s, a, rate: Math.min(16, 2.5 + d.dmg * 0.7) })
     }
     for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl)) put(h, "danger", 0.9)
     if (cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1) for (const h of pulseCells(cs)) put(h, "fall", 0.9)
@@ -1812,11 +1843,34 @@ export class CombatScene extends Scene {
       long: () => inspect(t("combatLog"), [getLang() === "fr" ? "Ouvre le journal complet du combat." : "Opens the full combat log."]),
     })
     this.bar.addChild(log)
+    const sort = new Container()
+    sort.addChild(box(26, 40, { border: cs.hand.length > 1 ? PAPER : SHADOW }))
+    const sg = sprite(glyphTexture("sort", cs.hand.length > 1 ? "paper" : "ink"), 3)
+    sg.position.set(13, 20)
+    sort.addChild(sg)
+    sort.position.set(283, 2)
+    press(sort, {
+      tap: () => this.sortHand(),
+      long: () => inspect(getLang() === "fr" ? "Trier la main" : "Sort hand", [getLang() === "fr" ? "Range ta main par coût, puis par type de carte." : "Sorts your hand by cost, then by card type."]),
+    })
+    this.bar.addChild(sort)
     const end = card
-      ? button(t("back"), W - 292, 40, () => this.deselect(), { size: 15 })
-      : button(t("endTurn"), W - 292, 40, () => this.doEndTurn(), { accent: true, size: 15 })
-    end.position.set(284, 2)
+      ? button(t("back"), W - 320, 40, () => this.deselect(), { size: 15 })
+      : button(t("endTurn"), W - 320, 40, () => this.doEndTurn(), { accent: true, size: 15 })
+    end.position.set(312, 2)
     this.bar.addChild(end)
+  }
+
+  private sortHand(): void {
+    const cs = this.cs
+    if (cs.hand.length < 2 || cs.phase !== "player") return
+    const order: Record<string, number> = { attack: 0, skill: 1, move: 2 }
+    const before = cs.hand.map((c) => c.uid).join()
+    cs.hand.sort((a, b) => cardCost(cs, this.run, a) - cardCost(cs, this.run, b) || (order[a.kind] ?? 3) - (order[b.kind] ?? 3) || cardArchetype(a, getLang()).localeCompare(cardArchetype(b, getLang())))
+    if (cs.hand.map((c) => c.uid).join() === before) cs.hand.reverse()
+    audio.play("draw")
+    persist()
+    this.relayoutHand()
   }
 
   private handSlots(n: number): { x0: number; spacing: number } {
@@ -1847,7 +1901,7 @@ export class CombatScene extends Scene {
     const { x0, spacing } = this.handSlots(cs.hand.length)
     cs.hand.forEach((card, i) => {
       const cv = this.cardViews.get(card.uid)
-      if (!cv || cv.destroyed || card.uid === this.dragInHand) return
+      if (!cv || cv.destroyed) return
       const sel = this.selected?.uid === card.uid
       const from = { x: cv.x, y: cv.y, s: cv.scale.x, r: cv.rotation, a: cv.alpha }
       cv.position.set(x0 + i * spacing, this.handY - (sel ? 14 : 0))
@@ -2488,25 +2542,34 @@ export class CombatScene extends Scene {
     const card = this.selected
     if (!card) return
     const rp = toLocal(this.root, e)
-    const cv = this.cardViews.get(card.uid)
     if (rp.y > this.handY - 24) {
       this.ghost.visible = false
-      this.dragInHand = card.uid
-      if (cv && !cv.destroyed) {
-        cv.position.set(Math.max(2, Math.min(W - CARD_W - 2, rp.x - CARD_W / 2)), this.handY - 14)
-        cv.scale.set(1)
-        cv.rotation = 0
-        cv.alpha = 1
-        this.hand.setChildIndex(cv, this.hand.children.length - 1)
-      }
       const cs = this.cs
-      const from = cs.hand.findIndex((c) => c.uid === card.uid)
       const { x0, spacing } = this.handSlots(cs.hand.length)
       const to = Math.max(0, Math.min(cs.hand.length - 1, Math.round((rp.x - x0 - CARD_W / 2) / spacing)))
-      if (from >= 0 && to !== from) {
-        cs.hand.splice(to, 0, cs.hand.splice(from, 1)[0])
+      const next = cs.hand[to]
+      if (next && next.uid !== card.uid) {
+        this.selected = next
         audio.play("draw")
-        this.relayoutHand()
+        buzz(8)
+        this.drawHand()
+        const old = this.ghost
+        const g = cardView(next, { cost: cardCost(cs, this.run, next) })
+        g.alpha = 0.85
+        g.scale.set(0.8)
+        g.visible = false
+        g.position.set(old.x, old.y)
+        G.overlay.addChild(g)
+        this.ghost = g
+        old.destroy({ children: true })
+        const follow = (tk: { deltaMS: number }) => {
+          if (g.destroyed || this.ghost !== g) return G.app.ticker.remove(follow)
+          if (!this.ghostGoal) return
+          const k = 1 - Math.exp(-tk.deltaMS / 70)
+          g.x += (this.ghostGoal.x - g.x) * k
+          g.y += (this.ghostGoal.y - g.y) * k
+        }
+        G.app.ticker.add(follow)
       }
       if (this.preview) {
         this.preview = null
@@ -2517,10 +2580,6 @@ export class CombatScene extends Scene {
       return
     }
     this.ghost.visible = true
-    if (this.dragInHand) {
-      this.dragInHand = null
-      this.relayoutHand()
-    }
     const valid = this.canAfford(card) ? validTargets(this.cs, card) : []
     const self = card.target.kind === "self" || card.target.kind === "nova"
     const next = !self && rp.y < this.barY ? this.nearestTarget(e, valid) : null
@@ -2536,8 +2595,8 @@ export class CombatScene extends Scene {
     }
   }
 
-  private dragEnd(card: Card, e: FederatedPointerEvent): void {
-    this.dragInHand = null
+  private dragEnd(pressed: Card, e: FederatedPointerEvent): void {
+    const card = this.selected ?? pressed
     if (this.ghost) {
       this.ghost.destroy({ children: true })
       this.ghost = null
@@ -2553,10 +2612,7 @@ export class CombatScene extends Scene {
       void this.tryPlay(card, this.preview)
       return
     }
-    if (p.y > this.handY - 24) {
-      this.selected = null
-      persist()
-    }
+    if (p.y > this.handY - 24) persist()
     this.preview = null
     this.refresh()
   }
