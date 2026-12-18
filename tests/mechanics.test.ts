@@ -1258,7 +1258,7 @@ describe("every ulti", () => {
 })
 
 describe("abyss guardian", () => {
-  it("takes 35% damage and dies on its third fall into a black hole", () => {
+  it("takes half damage and dies on its third fall into a black hole", () => {
     const run = setup()
     const cs = run.combat!
     cs.species.t.tier = "boss"
@@ -1269,7 +1269,7 @@ describe("abyss guardian", () => {
     boss.maxHp = boss.hp = 90
     boss.block = 0
     playCard(cs, run, card([{ k: "dmg", n: 10 }]), { q: 1, r: 1 })
-    expect(boss.hp).toBe(87)
+    expect(boss.hp).toBe(85)
     for (let i = 1; i <= 3; i++) {
       boss.pos = { q: 1, r: 1 }
       cs.cells[key({ q: 2, r: 1 })].t = "void"

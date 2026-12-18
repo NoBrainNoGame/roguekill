@@ -2720,8 +2720,8 @@ function bossGuard(c: Ctx, boss: Unit, mech: BossMech, n: number, src: DmgSource
       }
       return Math.ceil(n * 1.25)
     case "abyss": {
-      const cut = Math.max(1, Math.floor(n * 0.35))
-      if (cut < n) c.ev.push({ t: "text", at: boss.pos, text: { fr: "Abîme −65 %", en: "Abyss −65%" } })
+      const cut = Math.max(1, Math.floor(n * 0.5))
+      if (cut < n) c.ev.push({ t: "text", at: boss.pos, text: { fr: "Abîme −50 %", en: "Abyss −50%" } })
       return cut
     }
     case "back": {
@@ -2774,7 +2774,7 @@ function coreBroken(c: Ctx): void {
 
 const CORE_SPECIES = (act: number): Species => ({ id: "core", name: { fr: "Noyau", en: "Core" }, behaviors: [], traits: ["heavy"], hp: 8 + act * 5, dmg: 0, range: 0, move: 0, tier: "minion", sprite: 7177, body: 3 })
 
-const MECH_HP: Partial<Record<BossMech, number>> = { back: 0.82, clockmaker: 0.85, runekeeper: 0.9, devourer: 0.92, collector: 0.88, lighthouse: 0.92, tyrant: 0.9, cores: 1.08, mirror: 1 }
+const MECH_HP: Partial<Record<BossMech, number>> = { back: 0.82, clockmaker: 0.85, runekeeper: 0.9, devourer: 0.92, collector: 0.88, lighthouse: 0.92, tyrant: 0.8, cores: 1.08, mirror: 1 }
 
 export const ABYSS_FALLS = 3
 
