@@ -788,11 +788,23 @@ describe("tempo lineage", () => {
     cs.moveCount = 1
     playCard(cs, run, card([{ k: "crescendo" }], { kind: "self" }), null)
     expect(cs.moveCount).toBe(2)
-    const moves = cs.freeMoves
-    playCard(cs, run, card([{ k: "dephase" }], { kind: "self" }), null)
+    const ph = card([{ k: "dephase" }], { kind: "blink", range: 0 })
+    expect(validTargets(cs, ph).every((h) => Math.abs(h.q - cs.hero.pos.q) + Math.abs(h.r - cs.hero.pos.r) <= 4)).toBe(true)
+    expect(validTargets(cs, ph).some((h) => h.q === 2 && h.r === 1)).toBe(true)
+    playCard(cs, run, ph, { q: 2, r: 1 })
+    expect(cs.hero.pos).toEqual({ q: 2, r: 1 })
     expect(cs.moveCount).toBe(0)
-    expect(cs.hero.block).toBe(6)
-    expect(cs.freeMoves).toBe(moves + 1)
+  })
+
+  it("protection cancels whole damage instances", () => {
+    const run = setup()
+    const cs = run.combat!
+    playCard(cs, run, card([{ k: "protect", n: 1 }], { kind: "self" }), null)
+    expect(cs.protect).toBe(1)
+    const hp = cs.hero.hp
+    cs.hero.block = 0
+    endTurn(cs, run)
+    expect(cs.protect === 0 || cs.hero.hp === hp).toBe(true)
   })
 
   it("cadence perk: bigger gauge and energy when it fills", () => {

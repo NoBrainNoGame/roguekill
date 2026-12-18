@@ -373,7 +373,8 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   if (o.hide?.target) kw.length = 0
   else if (card.target.kind === "self") kw.push(fr ? "Cible : moi" : "Target: me")
   else {
-    if (tfr !== null && tfr !== "1") kw.push(fr ? `Portée ${tfr}` : `Range ${tfr}`)
+    if (card.target.kind === "blink" && card.target.range === 0) kw.push(fr ? "Saut : timing" : "Jump: timing")
+    else if (tfr !== null && tfr !== "1") kw.push(fr ? `Portée ${tfr}` : `Range ${tfr}`)
     if (kw0 && !absorbedKeyword(card)) kw.push(kw0)
   }
   const title = (sf ? sf.title : cardArchetype(card, getLang())).toUpperCase()
@@ -546,9 +547,9 @@ export function chipView(label: string, size = 16): Container {
   return c
 }
 
-export function aspectChip(aspect: Aspect | "neutral", label?: string, size = 16): Container {
+export function aspectChip(aspect: Aspect | "neutral", label?: string, size = 16, perk?: boolean): Container {
   const c = chipView(label ?? aspectName(aspect, getLang()), size)
-  press(c, { tap: () => inspectAspect(aspect), long: () => inspectAspect(aspect), allowWhenLocked: true })
+  press(c, { tap: () => inspectAspect(aspect, perk), long: () => inspectAspect(aspect, perk), allowWhenLocked: true })
   return c
 }
 

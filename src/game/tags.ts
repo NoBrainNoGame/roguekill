@@ -70,7 +70,7 @@ const ARCH_GROUP: Record<string, string> = {
   spill: "terrain", spore: "terrain", catalyze: "terrain",
   transfuse: "heal", nanoheal: "heal",
   bifurcate: "attack", snipe: "attack", recoil: "attack", vectorfire: "attack", vectorcoolant: "attack", vectorair: "attack", escalate: "attack",
-  superpose: "defense", vectorearth: "defense", persist: "defense",
+  superpose: "defense", vectorearth: "defense", persist: "defense", protect: "defense",
   lockon: "status", bribe: "control",
   trap: "terrain", bomb: "terrain", blackhole: "terrain", sanctify: "terrain", kindle: "terrain",
   tremor: "attack",

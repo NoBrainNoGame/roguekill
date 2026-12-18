@@ -1061,7 +1061,7 @@ export class HeroSelectScene extends Scene {
       row.addChild(hpT)
       let x = hpT.width + 8
       for (const a of hero.aspects) {
-        const chip = aspectChip(a, undefined, 15)
+        const chip = aspectChip(a, undefined, 15, true)
         chip.position.set(x, 0)
         row.addChild(chip)
         x += chip.width + 4
@@ -1354,7 +1354,7 @@ export class HeroSelectScene extends Scene {
       const row = new Container()
       let x = 0
       for (const a of aspects) {
-        const ch = aspectChip(a, undefined, size)
+        const ch = aspectChip(a, undefined, size, true)
         if (x + ch.width > maxW) {
           ch.destroy({ children: true })
           break
@@ -1450,6 +1450,7 @@ export class HeroSelectScene extends Scene {
           add(ch, 6, cy2)
           cy2 += ch.height + 3
         }
+        inspectIt = () => inspect(t("geneLineages"), p.aspects.flatMap((a) => [{ text: aspectName(a, lang), color: palette.accent, size: 17 }, ASPECT_PERK[a]?.[lang] ?? ""]))
       } else if (g === "passive") {
         const pt = txt(p.passive ? passiveText(p.passive, lang) : "—", { size: 12, color: on ? PAPER : 0xd8d4c8, wrap: inner, lineHeight: 12 })
         add(pt, 6, Math.max(4, cellH / 2 - pt.height / 2))

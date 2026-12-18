@@ -262,6 +262,8 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 3.5
     case "persist":
       return 3
+    case "protect":
+      return 10 * e.n
     case "impulse":
       return UNIT_COST.push * e.n * 1.8 * m
     case "recall":
@@ -308,7 +310,7 @@ export const TEMPLATES: Tpl[] = [
   { id: "step", aspect: "neutral", kind: "move", costs: [0, 1], target: (r) => ({ kind: "blink", range: r.int(2, 3) }), fx: (r) => (r.chance(0.5) ? [S("block", 1)] : [S("draw", 1, 1, 1)]) },
 ]
 
-type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal" | "snipe"
+type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal" | "snipe" | "phase"
 
 export interface TargetSpec {
   kind: Targeting["kind"]
@@ -332,6 +334,7 @@ const TK_SPEC: Record<TK, TargetSpec> = {
   empty: { kind: "cell", range: [2, 3], needsEmpty: true },
   portal: { kind: "cell", range: [3, 5], needsEmpty: true },
   snipe: { kind: "cell", range: [4, 6], needsEnemy: true },
+  phase: { kind: "blink", range: [0, 0] },
 }
 const UNIT_TK = new Set<TK>(["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash", "snipe"])
 
@@ -390,14 +393,14 @@ export const FX_DEFS: FxDef[] = [
   ...(["turret", "drone", "decoy", "grapple", "repulsor", "aegis", "mender", "seismic"] as AutoKind[]).map(
     (a): FxDef => ({ id: `summon:${a}`, aspect: "robotics", kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, a === "grapple" ? 2 : a === "decoy" ? 4 : 1, a === "grapple" ? 3 : undefined)], costs: a === "drone" || a === "decoy" ? [0, 1] : a === "mender" ? [2] : [1, 2] } }),
   ),
-  ...([["clone", "chrono"], ["salamander", "plasma"], ["golem", "refraction"], ["bramble", "biotech"], ["leak", "hydraulics"], ["coil", "ionics"], ["shade", "stealth"], ["singularity", "gravitics"], ["totem", "tectonics"]] as [AutoKind, Aspect][]).map(
+  ...([["clone", "chrono"], ["salamander", "plasma"], ["golem", "refraction"], ["bramble", "biotech"], ["leak", "hydraulics"], ["coil", "ionics"], ["shade", "stealth"], ["singularity", "gravitics"], ["totem", "tectonics"], ["relay", "frequency"]] as [AutoKind, Aspect][]).map(
     ([a, asp]): FxDef => ({ id: `summon:${a}`, aspect: asp, kind: "skill", main: { targets: ["empty"], specs: () => [SUM(a, 1, 1)], costs: a === "golem" || a === "totem" || a === "singularity" ? [2] : [1, 2] } }),
   ),
   { id: "loot", aspect: "predation", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "loot", n: 1 }) } },
   { id: "salvage", aspect: "predation", kind: "skill", main: { targets: ["self"], specs: (r) => [F({ k: "salvage", n: r.int(1, 2) }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
   { id: "arsenal", aspect: "predation", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [S("arsenal", 1)] } },
   { id: "hoard", aspect: "predation", kind: "attack", main: { targets: ["adjacent", "ranged", "arc"], specs: () => [S("hoard", 1)] } },
-  { id: "dephase", aspect: "frequency", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "dephase" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "dephase", aspect: "frequency", kind: "move", main: { targets: ["phase"], specs: () => [F({ k: "dephase" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
   { id: "breach", aspect: "fission", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("dmg", 1), F({ k: "breach" })] }, rider: { needs: "dmg", spec: () => F({ k: "breach" }) } },
   { id: "warp", aspect: "robotics", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "warp" }), F({ k: "crescendo" }), S("block", 1, 0)], costs: [0, 1] } },
   { id: "forgetick", aspect: "robotics", kind: "skill", rider: { needs: "any", spec: () => F({ k: "crescendo" }) } },
@@ -460,6 +463,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "lockon", aspect: "psionics", kind: "skill", main: { targets: ["ranged"], specs: () => [S("lockon", 1, 1, 3), S("dmg", 1, 0)] }, rider: { needs: "unit", spec: () => S("lockon", 0.3, 1, 1) } },
   { id: "trap", aspect: "stealth", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "trap" }), S("block", 1, 0)], costs: [0, 1] } },
   { id: "bomb", aspect: "plasma", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "bomb" }), S("burn", 1, 0)], costs: [1] } },
+  { id: "protect", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "protect", n: 1 }), S("block", 1, 0)], costs: [2, 3], minRarity: "rare", exhaust: 1 } },
   { id: "persist", aspect: "refraction", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "persist" }), S("block", 1, 2)], costs: [1, 2] } },
   { id: "seism", aspect: "tectonics", kind: "attack", main: { targets: ["nova", "area"], specs: () => [S("dmg", 1), F({ k: "push", n: 1 })] } },
   { id: "shockwave", aspect: "tectonics", kind: "attack", main: { targets: ["beam", "arc"], specs: () => [S("dmg", 1)] } },
@@ -813,7 +817,15 @@ export function upgradeCard(card: Card): Card {
     if (c.cost > 0) c.cost -= 1
   }
   if (c.target.range && c.target.kind !== "adjacent") c.target = { ...c.target, range: c.target.range + (scaled ? 0 : 1) }
-  return foldEnergy(c)
+  const out = foldEnergy(c)
+  const same = (a: Card) => JSON.stringify([a.effects, a.cost, a.target])
+  if (same(out) === same(card)) {
+    const block = out.effects.find((e) => e.k === "block") as Extract<Effect, { k: "block" }> | undefined
+    if (!out.effects.some((e) => e.k === "draw")) out.effects.push({ k: "draw", n: 1 })
+    else if (block) block.n += 3
+    else out.effects.push({ k: "block", n: 3 })
+  }
+  return out
 }
 
 export function rollRarity(rng: Rng, act: number, elite = false): Rarity {

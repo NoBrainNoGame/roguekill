@@ -26,7 +26,7 @@ const R = (family: string, rarity: Rarity, trigger: Trigger | "always", effect: 
 
 export const PASSIVE_TPLS: PassiveTpl[] = [
   R("core", "common", "combatStart", (r) => ({ k: "block", n: r.int(5, 9) })),
-  R("core", "common", "combatStart", () => ({ k: "draw", n: 2 })),
+  R("core", "common", "combatStart", () => ({ k: "draw", n: 1 })),
   R("core", "rare", "turnStart", (r) => ({ k: "block", n: r.int(2, 3) })),
   R("core", "rare", "turnStart", () => ({ k: "energy", n: 1 }), { every: [3, 3] }),
   R("core", "common", "kill", (r) => ({ k: "heal", n: r.int(2, 3) })),
@@ -105,7 +105,7 @@ export const PASSIVE_TPLS: PassiveTpl[] = [
   R("core", "common", "healed", (r) => ({ k: "block", n: r.int(2, 3) })),
   R("core", "rare", "consumable", () => ({ k: "energy", n: 1 })),
   R("core", "common", "consumable", (r) => ({ k: "heal", n: r.int(4, 6) })),
-  R("core", "rare", "consumable", () => ({ k: "draw", n: 2 })),
+  R("core", "rare", "consumable", () => ({ k: "draw", n: 1 })),
   R("core", "rare", "turnStart", () => ({ k: "energy", n: 1 }), { cond: "fullHp" }),
   R("core", "common", "turnStart", (r) => ({ k: "block", n: r.int(5, 7) }), { cond: "lowHp" }),
   R("core", "rare", "turnStart", () => ({ k: "empower", n: 1 }), { scale: "missingHp10" }),
@@ -132,7 +132,7 @@ export const PASSIVE_TPLS: PassiveTpl[] = [
   R("chrono", "rare", "cardsPlayed", (r) => ({ k: "empower", n: r.int(3, 4) }), { aspect: "chrono", every: [3, 3] }),
   R("psionics", "common", "stunned", () => ({ k: "draw", n: 1 }), { aspect: "psionics" }),
   R("psionics", "rare", "stunned", (r) => ({ k: "empower", n: r.int(3, 4) }), { aspect: "psionics" }),
-  R("psionics", "common", "illusion", () => ({ k: "draw", n: 2 }), { aspect: "psionics" }),
+  R("psionics", "common", "illusion", () => ({ k: "draw", n: 1 }), { aspect: "psionics" }),
   R("psionics", "rare", "turnEnd", () => ({ k: "nextDraw", n: 0.5 }), { aspect: "psionics", scale: "handLeft" }),
   R("predation", "rare", "always", () => ({ k: "stat", stat: "corruptionAttack", n: 1 }), { aspect: "predation" }),
   R("predation", "common", "turnStart", () => ({ k: "block", n: 2 }), { aspect: "predation", scale: "corruption10" }),
@@ -209,7 +209,7 @@ interface PayInfo {
 
 const PAYLOADS: Partial<Record<PassiveEffect["k"], PayInfo>> = {
   block: { unit: 1 },
-  draw: { unit: 3, max: 2 },
+  draw: { unit: 3, max: 1 },
   energy: { unit: 5, max: 1 },
   dmgAdjacent: { unit: 1.2 },
   dmgRandom: { unit: 1 },

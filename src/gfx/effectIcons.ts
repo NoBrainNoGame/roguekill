@@ -217,6 +217,7 @@ const EFFECT_SHAPE: Record<string, string> = {
   trap: "spikes",
   bomb: "burst",
   persist: "shield",
+  protect: "shield",
   tremor: "crack",
   centrifuge: "pushArrows",
   magnet: "pullArrows",

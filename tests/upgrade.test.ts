@@ -22,3 +22,10 @@ describe("rarity tiers", () => {
     steps.forEach((r, i) => expect(upgradeCard({ ...base, rarity: r }).rarity).toBe(steps[Math.min(4, i + 1)]))
   })
 })
+
+describe("upgrades always change something", () => {
+  it("adds an effect when nothing can be improved", () => {
+    const cat = { id: "c", aspect: "biotech", kind: "skill", cost: 0, rarity: "common", target: { kind: "self" }, effects: [{ k: "catalyze", n: 1 }] } as unknown as Card
+    expect(upgradeCard(cat).effects).toContainEqual({ k: "draw", n: 1 })
+  })
+})

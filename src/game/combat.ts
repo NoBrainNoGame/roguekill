@@ -320,8 +320,11 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
         if (t.needsEmpty) return cellAt(cs, h).t === "floor" && !unitAt(cs, h)
         return true
       })
-    case "blink":
-      return all.filter((h) => dist(h, hero) <= range && dist(h, hero) >= 1 && canStand(cs, h, hasPerk(cs, "terraforming")))
+    case "blink": {
+      const reach = card.effects.some((e) => e.k === "dephase") ? timing(cs) : range
+      if (reach <= 0) return [hero]
+      return all.filter((h) => dist(h, hero) <= reach && dist(h, hero) >= 1 && canStand(cs, h, hasPerk(cs, "terraforming")))
+    }
     case "line": {
       const out: Hex[] = []
       for (let d = 0; d < 12; d++) {
@@ -781,6 +784,12 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     c.ev.push({ t: "text", at: target.pos, text: { fr: "Le glyphe te protège", en: "The glyph shields you" } })
     clog(c, "good", (l) => (l === "fr" ? "Le glyphe absorbe l'attaque puis se brise." : "The glyph absorbs the attack, then breaks."))
     if (!Object.values(c.cs.cells).some((x) => x.t === "sanctum")) placeSanctums(c, c.rng)
+    return 0
+  }
+  if (target === c.cs.hero && (c.cs.protect ?? 0) > 0 && src.unit !== c.cs.hero && n > 0) {
+    c.cs.protect = (c.cs.protect ?? 0) - 1
+    c.ev.push({ t: "text", at: target.pos, text: { fr: "Protégé", en: "Protected" } })
+    clog(c, "good", (l) => (l === "fr" ? `Protection : ${n} dégâts annulés.` : `Protection: ${n} damage cancelled.`))
     return 0
   }
   if (target.side === "enemy" && !src.bypass) {
@@ -1301,9 +1310,28 @@ function fillGauge(c: Ctx, by: number): void {
   for (let i = 0; i < by; i++) fillGaugeOnce(c)
 }
 
+function frequencyTick(c: Ctx, notch: number): void {
+  const cs = c.cs
+  if (cs.phase !== "player") return
+  for (const a of [...(cs.allies ?? [])]) if (a.auto === "relay" && a.hp > 0) alliesAct(c, a)
+  if (!hasPerk(cs, "frequency") || cs.phase !== "player") return
+  const step = notch % 3
+  if (step === 1) gainBlock(c, cs.hero, 2)
+  else if (step === 2) gainPower(c, 1)
+  else {
+    const near = cs.enemies.filter((e) => e.hp > 0 && dist(e.pos, cs.hero.pos) === 1)
+    if (near.length) c.ev.push({ t: "blast", cells: neighbors(cs.hero.pos).filter((h) => cellAt(cs, h)) })
+    grouped(c, () => {
+      for (const e of near) damage(c, e, 2, { kind: "normal", unit: cs.hero, indirect: true, label: { fr: "Onde", en: "Wave" } })
+    }, near.length > 1)
+  }
+}
+
 function fillGaugeOnce(c: Ctx): void {
   const cs = c.cs
   cs.moveCount = (cs.moveCount ?? 0) + 1
+  cs.notches = (cs.notches ?? 0) + 1
+  frequencyTick(c, cs.notches)
   if (cs.moveCount < retargetEvery(cs) || cs.phase !== "player") {
     c.ev.push({ t: "gauge", n: timing(cs) })
     return
@@ -1313,7 +1341,6 @@ function fillGaugeOnce(c: Ctx): void {
   if (hasPerk(cs, "frequency")) {
     cs.energy += 1
     c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Timeout : +1 Énergie", en: "Timeout: +1 Energy" } })
-    drawCards(c, 1)
   }
   pulse(c)
   if (cs.allies?.length && cs.phase === "player") alliesAct(c)
@@ -1367,13 +1394,14 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     return total
   }
 
-  if (card.target.kind === "blink" && tgt) {
+  if (card.target.kind === "blink" && tgt && !eq(tgt, hero.pos)) {
     const from = hero.pos
     hero.pos = tgt
     c.ev.push({ t: "teleport", id: hero.id, from, to: tgt })
     plasmaAt(c, hero, tgt)
     enterRift(c, hero)
-    heroMoved(c)
+    if (card.effects.some((e) => e.k === "dephase")) triggerPassives(c, "move")
+    else heroMoved(c)
   }
   let dashDir = 0
   if (card.target.kind === "dash" && tgt) {
@@ -1858,6 +1886,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           }
         }
         break
+      case "protect":
+        cs.protect = (cs.protect ?? 0) + e.n
+        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Protection ${cs.protect}`, en: `Protection ${cs.protect}` } })
+        break
       case "persist":
         cs.keepBlock = true
         c.ev.push({ t: "text", at: hero.pos, text: { fr: "Rémanence : Armure conservée", en: "Persistence: Block kept" } })
@@ -1866,10 +1898,6 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         const g = timing(cs)
         if (g > 0) c.ev.push({ t: "timeout" })
         cs.moveCount = 0
-        if (g > 0) {
-          gainBlock(c, hero, 3 * g + c.mods.blockBonus)
-          gainMoves(c, 1)
-        }
         c.ev.push({ t: "text", at: hero.pos, text: { fr: `Déphasage (${g})`, en: `Dephase (${g})` } })
         break
       }
@@ -4208,6 +4236,22 @@ function alliesAct(c: Ctx, only?: Unit): void {
         grouped(c, () => {
           for (const e of near) damage(c, e, p, { kind: "normal", unit: a, indirect: true })
         })
+        break
+      }
+      case "relay": {
+        if (!only) break
+        if (!cs.enemies.some((e) => e.hp > 0)) break
+        const path = pathToEnemy(cs, a.pos).slice(0, 2 + lv)
+        if (path.length > 1 && !cs.enemies.some((e) => e.hp > 0 && dist(e.pos, a.pos) === 1)) {
+          a.pos = path[path.length - 1]
+          c.ev.push({ t: "move", id: a.id, path })
+        }
+        const near = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) === 1)
+        if (!near.length) break
+        c.ev.push({ t: "blast", cells: neighbors(a.pos).filter((h) => cellAt(cs, h)) })
+        grouped(c, () => {
+          for (const e of near) damage(c, e, p, { kind: "normal", unit: a, indirect: true })
+        }, near.length > 1)
         break
       }
       case "totem": {

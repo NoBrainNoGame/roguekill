@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.47.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Déphasage : devient un saut d'autant de cases que de crans chargés dans la jauge de timing.",
+      "Nouvelle carte Protection X : annule les X prochaines instances de dégâts (chère, s'épuise).",
+      "Amplificateur (Fréquence) : chaque cran de timing donne tour à tour Armure, Puissance puis dégâts aux ennemis adjacents.",
+      "Nouvelle invocation Fréquence : le relais radio suit l'ennemi le plus proche et émet une onde à chaque cran.",
+      "Améliorer une carte sans gain possible lui ajoute désormais un effet.",
+      "Les passifs ne font plus piocher 2 cartes d'un coup.",
+      "Vaisseau : toucher une lignée affiche son atout dès l'écran de génération.",
+      "Textes des spores mis à jour (zone sur elle et autour)."
+    ],
+    "en": [
+      "Dephase: now a jump of as many cells as charged notches in the timing gauge.",
+      "New Protection X card: cancels the next X instances of damage (expensive, exhausts).",
+      "Amplifier (Frequency): each timing notch grants in turn Block, Power, then damage to adjacent enemies.",
+      "New Frequency summon: the radio relay follows the nearest enemy and emits a wave on every notch.",
+      "Upgrading a card with nothing to improve now adds an effect to it.",
+      "Passives no longer draw 2 cards at once.",
+      "Ship: tapping a lineage shows its perk right on the generation screen.",
+      "Spore texts updated (zone on and around it)."
+    ]
+  },
+  {
     "version": "0.46.0",
     "date": "2026-12-18",
     "fr": [

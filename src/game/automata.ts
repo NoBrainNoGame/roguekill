@@ -181,6 +181,16 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     glyph: "boom",
     up: L("+1 rayon", "+1 radius"),
   },
+  relay: {
+    name: L("Relais radio", "Radio relay"),
+    stat: L("onde {n}", "wave {n}"),
+    desc: L("Relais radio : à chaque cran de ta jauge de timing, avance d'une case vers l'ennemi le plus proche puis émet une onde : {n} dégâts aux ennemis adjacents.", "Radio relay: on each notch of your timing gauge, moves one cell toward the nearest enemy, then emits a wave: {n} damage to adjacent enemies."),
+    hp: () => 5,
+    base: 1,
+    per: 1.2,
+    glyph: "boom",
+    up: L("+1 case de déplacement", "+1 move cell"),
+  },
   seismic: {
     name: L("Sismique", "Seismic"),
     stat: L("séisme {n}", "quake {n}"),
