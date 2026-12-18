@@ -9,7 +9,7 @@ import { AUTO, autoDesc } from "../game/automata"
 import { gaugeSteps } from "../game/combat"
 import { cardReactions } from "../game/reactions"
 import { pairSynergies, synergyText } from "../game/synergies"
-import { ASPECT_DESC, ASPECT_PERK, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, absorbedKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace } from "../game/text"
 import type { Aspect, Card, Rarity } from "../game/types"
 import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
 import { aspectIconTexture, aspectTexture, cardIcon, glyphTexture } from "../gfx/sprites"
@@ -372,15 +372,10 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
   const kw: string[] = []
   if (o.hide?.target) kw.length = 0
   else if (card.target.kind === "self") kw.push(fr ? "Cible : moi" : "Target: me")
-  else if (tfr !== null && tfr !== "1") {
-    if (!kw0) kw.push(fr ? `Portée ${tfr}` : `Range ${tfr}`)
-    else {
-      const long = tfr.length > 1
-      const short = long ? kw0.slice(0, 3) + "." : kw0
-      kw.push(`${fr ? "Po." : "Rng"} ${tfr} · ${short}`)
-    }
-  } else if (kw0) kw.push(kw0)
-  else if (card.target.kind === "adjacent") kw.push(fr ? "Contact" : "Melee")
+  else {
+    if (tfr !== null && tfr !== "1") kw.push(fr ? `Portée ${tfr}` : `Range ${tfr}`)
+    if (kw0 && !absorbedKeyword(card)) kw.push(kw0)
+  }
   const title = (sf ? sf.title : cardArchetype(card, getLang())).toUpperCase()
   let size = o.big ? 22 : o.tall ? 15 : 14
   const hot = { lines: baseLines ? lines.map((l, i) => baseLines[i] !== undefined && baseLines[i] !== l) : [], value: !!mv && mv !== mvBase }

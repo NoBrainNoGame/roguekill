@@ -1,5 +1,33 @@
 [
   {
+    "version": "0.45.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Fin d'acte : le vaisseau est entièrement réparé en entrant dans l'acte suivant.",
+      "Le vocabulaire « soin » devient « réparation » partout.",
+      "Les gardiens affichent « Immunisé » quand on tente de les engluer, et leur fiche ne répète plus l'antigravité.",
+      "Récompense : la carte prise s'affiche grisée avec « Pris », comme une relique choisie.",
+      "Portes : l'objet clé et la description d'un événement ne chevauchent plus les portes.",
+      "Technologies : les lignées déchiffrées prennent beaucoup moins de place.",
+      "Cartes : titres OBUS, LASER, RUÉE, TIR et PRÉCIS, « Portée X » en toutes lettres, plus de « Contact ».",
+      "Tir précis : portée 4 à 6, sans ligne de vue.",
+      "Balistique : l'atout Œil de lynx donne +1 dégât par case de distance, toujours.",
+      "Résonance a son propre mot-clé, séparé de la jauge de timing."
+    ],
+    "en": [
+      "End of act: the ship is fully repaired when entering the next act.",
+      "\"Heal\" wording becomes \"repair\" everywhere.",
+      "Guardians show \"Immune\" when you try to snare them, and their sheet no longer repeats antigravity.",
+      "Rewards: the taken card is greyed out with \"Taken\", like a chosen relic.",
+      "Doors: the key item and an event's description no longer overlap the doors.",
+      "Technologies: decoded lineages take far less room.",
+      "Cards: SHELL, LASER, RUSH, SHOT and PRECISE titles, \"Range X\" spelled out, no more \"Melee\".",
+      "Snipe: range 4 to 6, no line of sight needed.",
+      "Ballistics: the Hawkeye perk gives +1 damage per cell of distance, always.",
+      "Resonance has its own keyword, separate from the timing gauge."
+    ]
+  },
+  {
     "version": "0.44.0",
     "date": "2026-12-18",
     "fr": [

@@ -749,11 +749,13 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     P("+3 Traqueur", "+3 Stalker")
     react(c, "stalker", target.pos)
   }
-  if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && hasPerk(c.cs, "ballistics") && dist(target.pos, c.cs.hero.pos) > 3) {
-    const d = dist(target.pos, c.cs.hero.pos) - 3
+  if (src.kind === "normal" && src.unit === c.cs.hero && target !== c.cs.hero && hasPerk(c.cs, "ballistics") && dist(target.pos, c.cs.hero.pos) > 0) {
+    const d = dist(target.pos, c.cs.hero.pos)
     n += d
-    ultiCount(c, "longshot")
-    synergyFire(c, "ballistics", target)
+    if (d > 3) {
+      ultiCount(c, "longshot")
+      synergyFire(c, "ballistics", target)
+    }
     P(`+${d} Œil de lynx`, `+${d} Hawkeye`)
   }
   if (src.kind === "normal" && inCoolant(c.cs, target) && !(target === c.cs.hero && (hasPerk(c.cs, "hydraulics") || hasPerk(c.cs, "terraforming")))) {
@@ -3042,7 +3044,12 @@ function afterAffliction(c: Ctx, u: Unit, s: Affliction, chained = false): void 
 }
 
 function snareUnit(c: Ctx, u: Unit): void {
-  if (u.hp <= 0 || speciesOf(c.cs, u)?.tier === "boss") return
+  if (u.hp <= 0) return
+  if (speciesOf(c.cs, u)?.tier === "boss") {
+    c.ev.push({ t: "text", at: u.pos, text: TXT.immune })
+    clog(c, "info", (l) => (l === "fr" ? `${unitName(c.cs, u, l)} est un gardien : immunisé à l'Engluement.` : `${unitName(c.cs, u, l)} is a guardian: immune to Snare.`))
+    return
+  }
   const wet = inCoolant(c.cs, u)
   u.snare = Math.max(u.snare ?? 0, wet ? 2 : 1)
   c.ev.push({ t: "text", at: u.pos, text: { fr: "Englué", en: "Snared" } })

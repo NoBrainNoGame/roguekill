@@ -323,6 +323,14 @@ export class DoorsScene extends MapScene {
       y += th.height + 4
     }
     y += 4
+    if (run.actRepair !== undefined) {
+      const fr = getLang() === "fr"
+      const n = run.actRepair
+      delete run.actRepair
+      persist()
+      if (n > 0) healFx(n)
+      gainFx(n > 0 ? `+${n} ${fr ? "PV" : "HP"}` : fr ? "Coque intacte" : "Hull intact", 0x3cff78, G.H * 0.32, fr ? `Réparation de fin d'acte · ${run.hp}/${run.maxHp}` : `End-of-act repair · ${run.hp}/${run.maxHp}`)
+    }
     const doors = run.doors
     const n = doors.length
     const dw = n <= 2 ? 140 : n === 3 ? 104 : 80
@@ -365,9 +373,18 @@ export class DoorsScene extends MapScene {
         label.position.set(dw / 2, s.height + 6)
         c.addChild(label)
         if (rv.choice) {
-          const hint = txt(`${rv.choice.label[getLang()]}${getLang() === "fr" ? " : " : ": "}${rv.choice.hint[getLang()]}`, { size: 14, ax: 0.5, color: PAPER, align: "center", wrap: dw + gap - 6, lineHeight: 14 })
-          hint.position.set(dw / 2, s.height + 8 + label.height)
-          c.addChild(hint)
+          const cl = txt(rv.choice.label[getLang()], { size: 15, ax: 0.5, color: PAPER, align: "center", wrap: dw + gap - 6, lineHeight: 15 })
+          cl.position.set(dw / 2, s.height + 8 + label.height)
+          c.addChild(cl)
+          const hint = txt(rv.choice.hint[getLang()], { size: 13, ax: 0.5, color: 0xa9a59b, align: "center", wrap: dw + gap - 6, lineHeight: 13 })
+          if (hint.height <= 56) {
+            hint.position.set(dw / 2, cl.y + cl.height + 2)
+            c.addChild(hint)
+          } else {
+            const more = txt(getLang() === "fr" ? "Maintiens pour le détail" : "Hold for details", { size: 13, ax: 0.5, color: 0xa9a59b, align: "center", wrap: dw + gap - 6, lineHeight: 13 })
+            more.position.set(dw / 2, cl.y + cl.height + 2)
+            c.addChild(more)
+          }
         }
         return c
       }
@@ -411,8 +428,8 @@ export class DoorsScene extends MapScene {
           fx.hue(((performance.now() - start) / 6) % 360, false)
         }
         G.app.ticker.add(tick)
-        const tag = txt(`✦ ${KEYS[keyed].name[getLang()]}`, { size: 14, ax: 0.5, color: palette.accent, align: "center", wrap: dw + gap - 6 })
-        tag.position.set(dw / 2, -18)
+        const tag = txt(`✦ ${KEYS[keyed].name[getLang()]}`, { size: 14, ax: 0.5, ay: 1, color: palette.accent, align: "center", wrap: dw + gap - 6, lineHeight: 14 })
+        tag.position.set(dw / 2, -4)
         c.addChild(tag)
       }
       roll?.wrap(c, 500 + i * 450, () => doorView({ type: fakes.door(), veiled: false, seed: fakes.number(0, 99) }))
@@ -1324,14 +1341,14 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
     const gap = (W - n * CARD_W) / (n + 1)
     const mods = computeMods(run)
     r.cards.forEach((card, i) => {
-      const mine = r.cardTaken && run.deck.some((d) => d.uid === card.uid)
-      const cv = cardView(card, { mods, playable: !r.cardTaken || mine })
+      const mine = !!r.cardTaken && (r.cardTakenUid === card.uid || run.deck.some((d) => d.uid === card.uid))
+      const cv = cardView(card, { mods, playable: !r.cardTaken })
       cv.position.set(gap + i * (CARD_W + gap), y)
       if (mine) {
         const tag = txt(t("taken"), { size: 15, ax: 0.5, ay: 1, color: palette.accent })
-        tag.position.set(CARD_W / 2, -2)
-        cv.addChild(tag)
-      } else if (r.cardTaken) cv.alpha = 0.45
+        tag.position.set(gap + i * (CARD_W + gap) + CARD_W / 2, y - 2)
+        scene.root.addChild(tag)
+      } else if (r.cardTaken) cv.alpha = 0.5
       press(cv, {
         tap: () => {
           if (r.cardTaken) return inspectCard(card, mods)

@@ -62,9 +62,9 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     up: L("+1 rayon d'action", "+1 radius"),
   },
   mender: {
-    name: L("Soigneur", "Mender"),
-    stat: L("soin {n}", "heal {n}"),
-    desc: L("Soigneur : à chaque timeout du timing, te soigne de {n} si tu es à 2 cases ou moins.", "Mender: on each timing timeout, heals you for {n} if you are within 2 cells."),
+    name: L("Réparateur", "Mender"),
+    stat: L("réparation {n}", "repair {n}"),
+    desc: L("Réparateur : à chaque timeout du timing, te répare de {n} si tu es à 2 cases ou moins.", "Mender: on each timing timeout, repairs you for {n} if you are within 2 cells."),
     hp: () => 6,
     base: 3.5,
     per: 3,

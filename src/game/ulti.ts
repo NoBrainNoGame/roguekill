@@ -104,7 +104,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
     name: L("Floraison", "Bloom"),
     goal: 4,
     counter: "healed",
-    need: L("Sois soigné {g} fois", "Get healed {g} times"),
+    need: L("Sois réparé {g} fois", "Get repaired {g} times"),
     target: SELF,
     effects: [U("biotech", 20), { k: "heal", n: 10 }],
     fx: L("Une spore éclot sous chaque ennemi : {n} dégâts", "A spore hatches under every enemy: {n} damage"),

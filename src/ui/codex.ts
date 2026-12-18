@@ -410,7 +410,7 @@ const STATUSES: { key: string; icon: string; need?: string }[] = [
 ]
 
 const ICONS: { icon: string; label: Loc }[] = [
-  { icon: "heart", label: { fr: "PV, soins", en: "HP, healing" } },
+  { icon: "heart", label: { fr: "PV, réparations", en: "HP, repair" } },
   { icon: "energy", label: { fr: "Énergie (coût des cartes)", en: "Energy (card cost)" } },
   { icon: "cell", label: { fr: "Charges de Surcharge (Ionique, 3 max)", en: "Overcharge charges (Ionics, 3 max)" } },
   { icon: "gold", label: { fr: "Éclats (monnaie)", en: "Shards (currency)" } },

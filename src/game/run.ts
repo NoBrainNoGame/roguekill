@@ -262,8 +262,6 @@ export function winCombat(run: RunState): void {
     reward.gold = rng.int(50, 60) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3, true, "rare")
     reward.passives = [newPassive(run, rng.fork("b1"), "epic"), newPassive(run, rng.fork("b2"), "rare")]
-    const healAmt = Math.round(run.maxHp * BALANCE.bossHeal)
-    run.hp = Math.min(run.maxHp, run.hp + healAmt)
   }
   if (rng.chance(cs.kind === "normal" ? 0.25 : 0.5)) reward.consumable = generateConsumable(rng, nextUid(run, "k"))
   const loot = { res: { ...(cs.loot ?? {}) }, keys: [] as KeyId[] }
@@ -317,6 +315,7 @@ export function takeRewardCard(run: RunState, uid: string): void {
   if (!card) return
   if (run.deck.length < MAX_DECK) {
     r.cardTaken = true
+    r.cardTakenUid = uid
     logCard(run, card, "reward")
   }
   addCardOrReplace(run, card, run.screen)
@@ -449,6 +448,8 @@ function advanceInner(run: RunState): void {
     }
     run.act += 1
     run.step = 0
+    run.actRepair = run.maxHp - run.hp
+    run.hp = run.maxHp
     journal(run, "door", "info", (l) => (l === "fr" ? `Entre dans l'acte ${run.act}.` : `Enters act ${run.act}.`))
   } else {
     run.step += 1
@@ -509,7 +510,10 @@ export function applyPick(run: RunState, uid: string | null): void {
       if (p.payload) {
         logReplace(run, run.deck[idx], p.payload)
         run.deck[idx] = p.payload
-        if (run.reward?.cards.some((c) => c.uid === p.payload!.uid)) run.reward.cardTaken = true
+        if (run.reward?.cards.some((c) => c.uid === p.payload!.uid)) {
+          run.reward.cardTaken = true
+          run.reward.cardTakenUid = p.payload!.uid
+        }
       }
       break
   }
@@ -802,7 +806,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "oracle:stare":
       if (good(0.5)) {
         run.hp = run.maxHp
-        out = res("Ses lasers te recousent. (soin complet)", "Her lasers stitch you up. (full heal)")
+        out = res("Ses lasers te recousent. (réparation complète)", "Her lasers stitch you up. (full repair)")
       } else {
         run.hp -= 6
         out = res("Tu clignes des yeux le premier. (-6 PV)", "You blink first. (-6 HP)")
@@ -946,7 +950,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "oracle:lantern":
       run.maxHp += 8
       run.hp = run.maxHp
-      out = res("Sous la lumière, elle n'a plus rien à cacher. (+8 PV max, soin complet)", "Under the light, she has nothing left to hide. (+8 max HP, full heal)")
+      out = res("Sous la lumière, elle n'a plus rien à cacher. (+8 PV max, réparation complète)", "Under the light, she has nothing left to hide. (+8 max HP, full repair)")
       break
     case "nest:yolk":
       takeKey(run, "vial")
@@ -1068,7 +1072,7 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
     case "clock:wind":
       run.hp = run.maxHp
       addCorruption(run, 5)
-      out = res("Tes blessures n'ont jamais eu lieu. Presque. (soin complet, +5 corruption)", "Your wounds never happened. Almost. (full heal, +5 corruption)")
+      out = res("Tes blessures n'ont jamais eu lieu. Presque. (réparation complète, +5 corruption)", "Your wounds never happened. Almost. (full repair, +5 corruption)")
       break
     case "clock:gear":
       if (good(0.45)) {

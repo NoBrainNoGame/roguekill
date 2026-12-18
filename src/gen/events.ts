@@ -42,7 +42,7 @@ export const EVENT_TPLS: EventTpl[] = [
           en: "In a cracked stasis vat, nanites swirl slowly like liquid stars. Your reflection blinks before you do.",
         },
         choices: [
-          { id: "drink", label: { fr: "Boire", en: "Drink" }, hint: { fr: "Soigne 10 PV, +4 corruption.", en: "Heal 10 HP, +4 corruption." } },
+          { id: "drink", label: { fr: "Boire", en: "Drink" }, hint: { fr: "Répare 10 PV, +4 corruption.", en: "Repair 10 HP, +4 corruption." } },
           { id: "bathe", label: { fr: "S'immerger", en: "Immerse" }, hint: { fr: "Une mutation aléatoire.", en: "A random mutation." } },
           { id: "purify", label: { fr: "Se purifier (20 éclats)", en: "Purify yourself (20 shards)" }, hint: { fr: "Retire une mutation néfaste et -3 corruption.", en: "Remove a harmful mutation and -3 corruption." }, disabled: !(ctx.banes ?? 0) || ctx.gold < greedPrice(ctx.greedy, 20) },
           leave(),
@@ -115,7 +115,7 @@ export const EVENT_TPLS: EventTpl[] = [
         },
         choices: [
           { id: "graft", label: { fr: "Accepter la greffe", en: "Accept the graft" }, hint: { fr: "Une mutation (bonus et malus).", en: "A mutation (boon and bane)." } },
-          { id: "pray", label: { fr: "Se reposer contre la vitre", en: "Rest against the glass" }, hint: { fr: "Soigne 6 PV.", en: "Heal 6 HP." } },
+          { id: "pray", label: { fr: "Se reposer contre la vitre", en: "Rest against the glass" }, hint: { fr: "Répare 6 PV.", en: "Repair 6 HP." } },
           leave(),
         ],
       }
@@ -169,7 +169,7 @@ export const EVENT_TPLS: EventTpl[] = [
         text: { fr: "Ses lentilles sont pleines d'étoiles. Elle a calculé la réponse, mais pas forcément la tienne.", en: "Her lenses are full of stars. She has computed the answer, though not necessarily yours." },
         choices: [
           { id: "ask", label: { fr: "Payer 20 éclats", en: "Pay 20 shards" }, hint: { fr: "50 % : +8 PV max. Sinon : +4 corruption.", en: "50%: +8 max HP. Otherwise: +4 corruption." }, disabled: ctx.gold < greedPrice(ctx.greedy, 20) },
-          { id: "stare", label: { fr: "Soutenir son regard", en: "Hold her gaze" }, hint: { fr: "50 % : soin complet. Sinon : -6 PV.", en: "50%: full heal. Otherwise: -6 HP." } },
+          { id: "stare", label: { fr: "Soutenir son regard", en: "Hold her gaze" }, hint: { fr: "50 % : réparation complète. Sinon : -6 PV.", en: "50%: full repair. Otherwise: -6 HP." } },
           leave(),
         ],
       }
@@ -182,7 +182,7 @@ export const EVENT_TPLS: EventTpl[] = [
       text: { fr: "Les œufs translucides d'une ruche alien battent au même rythme que ton cœur.", en: "The translucent eggs of an alien hive beat in time with your heart." },
       choices: [
         { id: "crack", label: { fr: "Briser un œuf", en: "Crack an egg" }, hint: { fr: "65 % : un consommable et 20 éclats. Sinon : la reine attaque (-9 PV).", en: "65%: a consumable and 20 shards. Otherwise: the queen strikes (-9 HP)." } },
-        { id: "eat", label: { fr: "En manger un", en: "Eat one" }, hint: { fr: "50 % : soigne 15 PV. Sinon : une mutation.", en: "50%: heal 15 HP. Otherwise: a mutation." } },
+        { id: "eat", label: { fr: "En manger un", en: "Eat one" }, hint: { fr: "50 % : répare 15 PV. Sinon : une mutation.", en: "50%: repair 15 HP. Otherwise: a mutation." } },
         leave(),
       ],
     }),
@@ -195,7 +195,7 @@ export const EVENT_TPLS: EventTpl[] = [
         title: { fr: `${who}, soldat blessé`, en: `${who}, wounded trooper` },
         text: { fr: "Dernier survivant de son escouade, il tient son ventre ouvert d'une main et son paquetage de l'autre.", en: "Last survivor of his squad, he holds his open belly with one hand and his pack with the other." },
         choices: [
-          { id: "help", label: { fr: "Le soigner (6 PV)", en: "Tend him (6 HP)" }, hint: { fr: "70 % : une carte rare au choix. Sinon : il succombe quand même.", en: "70%: choose a rare card. Otherwise: he dies anyway." } },
+          { id: "help", label: { fr: "Le réparer (6 PV)", en: "Tend him (6 HP)" }, hint: { fr: "70 % : une carte rare au choix. Sinon : il succombe quand même.", en: "70%: choose a rare card. Otherwise: he dies anyway." } },
           { id: "rob", label: { fr: "Le dépouiller", en: "Rob him" }, hint: { fr: "+40 éclats, +3 corruption. 40 % : il se défend (-7 PV).", en: "+40 shards, +3 corruption. 40%: he fights back (-7 HP)." } },
           leave(),
         ],
@@ -253,7 +253,7 @@ EVENT_TPLS.push(
       },
       choices: [
         C("dig", "Fouiller", "Dig", "+5 Chitine, +2 corruption.", "+5 Chitin, +2 corruption."),
-        C("sing", "Chanter avec eux", "Sing along", "Oublie une carte et soigne 5 PV.", "Forget a card and heal 5 HP.", ctx.deckSize <= 5),
+        C("sing", "Chanter avec eux", "Sing along", "Oublie une carte et répare 5 PV.", "Forget a card and repair 5 HP.", ctx.deckSize <= 5),
         leave(),
       ],
     }),
@@ -269,7 +269,7 @@ EVENT_TPLS.push(
           en: "A downed comet lies dying just above the ground. Its tail frays into warm, radioactive dust.",
         },
         choices: [
-          C("catch", "Recueillir la poussière", "Gather the dust", "+4 Poussière stellaire, soigne 8 PV.", "+4 Stardust, heal 8 HP."),
+          C("catch", "Recueillir la poussière", "Gather the dust", "+4 Poussière stellaire, répare 8 PV.", "+4 Stardust, repair 8 HP."),
           C("ride", "S'accrocher à elle", "Hold on to it", "50 % : choisis une carte épique. Sinon : -10 PV.", "50%: pick an epic card. Otherwise: -10 HP."),
           leave(),
         ],
@@ -286,7 +286,7 @@ EVENT_TPLS.push(
       },
       choices: [
         C("read", "Décrypter", "Decrypt", "Améliore une carte de ton choix. +2 corruption.", "Upgrade a card of your choice. +2 corruption."),
-        C("burn", "Faire fondre les cristaux", "Melt the crystals", "Soigne 12 PV, +3 Scorie.", "Heal 12 HP, +3 Slag."),
+        C("burn", "Faire fondre les cristaux", "Melt the crystals", "Répare 12 PV, +3 Scorie.", "Repair 12 HP, +3 Slag."),
         leave(),
       ],
     }),
@@ -318,7 +318,7 @@ EVENT_TPLS.push(
         },
         choices: [
           C("sell", "Vendre un morceau (8 PV)", "Sell a cut (8 HP)", "+55 éclats.", "+55 shards.", ctx.hp <= 8),
-          C("buy", "Acheter des abats (30 éclats)", "Buy offal (30 shards)", "+3 Ichor, +3 Chitine, soigne 10 PV.", "+3 Ichor, +3 Chitin, heal 10 HP.", ctx.gold < greedPrice(ctx.greedy, 30)),
+          C("buy", "Acheter des abats (30 éclats)", "Buy offal (30 shards)", "+3 Ichor, +3 Chitine, répare 10 PV.", "+3 Ichor, +3 Chitin, repair 10 HP.", ctx.gold < greedPrice(ctx.greedy, 30)),
           C("excise", "Exciser une mutation (8 PV)", "Excise a mutation (8 HP)", "Il tranche une mutation néfaste.", "He carves out a harmful mutation.", !(ctx.banes ?? 0) || ctx.hp <= 8),
           leave(),
         ],
@@ -334,7 +334,7 @@ EVENT_TPLS.push(
         en: "A tachyon clock as tall as a tower. Its pendulum hangs frozen mid-swing, right above your head.",
       },
       choices: [
-        C("wind", "Remonter le temps", "Wind back time", "Soin complet, +5 corruption.", "Full heal, +5 corruption."),
+        C("wind", "Remonter le temps", "Wind back time", "Réparation complète, +5 corruption.", "Full repair, +5 corruption."),
         C("gear", "Arracher un rouage", "Tear out a gear", "45 % : un passif rare. Sinon : le balancier frappe (-8 PV).", "45%: a rare passive. Otherwise: the pendulum strikes (-8 HP)."),
         leave(),
       ],
@@ -350,7 +350,7 @@ EVENT_TPLS.push(
       },
       choices: [
         C("pick", "Cueillir une fleur", "Pick a flower", "Un consommable. 35 % : tu te coupes (-5 PV).", "A consumable. 35%: you cut yourself (-5 HP)."),
-        C("rest", "S'allonger parmi elles", "Lie down among them", "Soigne 15 PV. 30 % : une mutation.", "Heal 15 HP. 30%: a mutation."),
+        C("rest", "S'allonger parmi elles", "Lie down among them", "Répare 15 PV. 30 % : une mutation.", "Repair 15 HP. 30%: a mutation."),
         leave(),
       ],
     }),
@@ -369,7 +369,7 @@ EVENT_TPLS.push(
         choices: [
           C("operate", "Opérer (25 éclats)", "Operate (25 shards)", "Retire une mutation néfaste (ou le malus d'une mutation).", "Remove a harmful mutation (or a mutation's bane).", !hasBane || ctx.gold < greedPrice(ctx.greedy, 25)),
           C("purge", "Purge totale (12 PV)", "Full purge (12 HP)", "Retire toutes tes mutations néfastes et -5 corruption.", "Remove all your harmful mutations and -5 corruption.", !hasBane || ctx.hp <= 12),
-          C("rest", "S'allonger sur la table", "Lie on the table", hasBane ? "Soigne 12 PV." : "Soigne 12 PV et +4 PV max.", hasBane ? "Heal 12 HP." : "Heal 12 HP and +4 max HP."),
+          C("rest", "S'allonger sur la table", "Lie on the table", hasBane ? "Répare 12 PV." : "Répare 12 PV et +4 PV max.", hasBane ? "Repair 12 HP." : "Repair 12 HP and +4 max HP."),
           leave(),
         ],
       }
@@ -385,7 +385,7 @@ EVENT_TPLS.push(
       },
       choices: [
         C("wash", "Se laver", "Wash yourself", "Retire une mutation néfaste et -4 corruption.", "Remove a harmful mutation and -4 corruption.", !(ctx.banes ?? 0)),
-        C("drink", "Boire à pleines mains", "Drink deeply", "Soigne 14 PV et -3 corruption.", "Heal 14 HP and -3 corruption."),
+        C("drink", "Boire à pleines mains", "Drink deeply", "Répare 14 PV et -3 corruption.", "Repair 14 HP and -3 corruption."),
         leave(),
       ],
     }),
@@ -489,7 +489,7 @@ export const KEY_CHOICES: Record<string, { id: string; need: KeyId; label: Loc; 
   dice: [K("loaded", "die", "Lancer le dé quantique", "Roll the quantum die", "Gagne à coup sûr : +80 éclats et un passif.", "Sure win: +80 shards and a passive.")],
   chest: [K("unlock", "key", "Badger la carte d'accès", "Swipe the access card", "Un passif rare et un consommable. La carte est consommée.", "A rare passive and a consumable. The card is used up.")],
   forge: [K("seal", "seal", "Fondre l'insigne", "Melt the insignia", "Améliore 4 cartes. L'insigne est consommé.", "Upgrade 4 cards. The insignia is used up.")],
-  oracle: [K("lantern", "lantern", "Éclairer son visage", "Light up her face", "+8 PV max et soin complet. Le projecteur reste.", "+8 max HP and a full heal. The floodlight stays.")],
+  oracle: [K("lantern", "lantern", "Éclairer son visage", "Light up her face", "+8 PV max et réparation complète. Le projecteur reste.", "+8 max HP and a full repair. The floodlight stays.")],
   nest: [K("yolk", "vial", "Prélever le vitellus", "Sample the yolk", "2 consommables. La capsule est consommée.", "2 consumables. The capsule is used up.")],
   pilgrim: [K("kin", "mask", "Lui montrer le masque", "Show him the mask", "Il te confie une carte épique au choix. Le masque reste.", "He entrusts you with an epic card of your choice. The mask stays.")],
   engraver: [K("master", "chisel", "Gravure de maître", "Master engraving", "Compose une carte épique, gratuitement. Le graveur reste.", "Compose an epic card, for free. The engraver stays.")],
@@ -499,7 +499,7 @@ export const KEY_CHOICES: Record<string, { id: string; need: KeyId; label: Loc; 
   butcher: [K("heart", "heart", "Lui vendre le cœur de ruche", "Sell him the hive heart", "+120 éclats. Le cœur est consommé.", "+120 shards. The heart is used up.")],
   clock: [K("die", "die", "Parier sur l'heure", "Bet on the hour", "Un passif rare, sans risque. Le dé reste.", "A rare passive, no risk. The die stays.")],
   surgeon: [K("distill", "vial", "Distiller la chair", "Distill the flesh", "Retire toutes tes mutations néfastes et gagne une mutation bénéfique. La capsule est consommée.", "Remove all harmful mutations and gain a beneficial mutation. The capsule is used up.")],
-  spring: [K("probe", "lantern", "Sonder le fond", "Probe the depths", "Retire toutes tes mutations néfastes et soigne 10 PV. Le projecteur reste.", "Remove all harmful mutations and heal 10 HP. The floodlight stays.")],
+  spring: [K("probe", "lantern", "Sonder le fond", "Probe the depths", "Retire toutes tes mutations néfastes et répare 10 PV. Le projecteur reste.", "Remove all harmful mutations and repair 10 HP. The floodlight stays.")],
   rift: [K("compass", "compass", "Suivre le navigateur", "Follow the navigator", "Un passif épique, sans risque. Le navigateur reste.", "An epic passive, no risk. The navigator stays.")],
 }
 

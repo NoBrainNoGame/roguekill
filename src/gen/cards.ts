@@ -308,7 +308,7 @@ export const TEMPLATES: Tpl[] = [
   { id: "step", aspect: "neutral", kind: "move", costs: [0, 1], target: (r) => ({ kind: "blink", range: r.int(2, 3) }), fx: (r) => (r.chance(0.5) ? [S("block", 1)] : [S("draw", 1, 1, 1)]) },
 ]
 
-type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal"
+type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal" | "snipe"
 
 export interface TargetSpec {
   kind: Targeting["kind"]
@@ -331,8 +331,9 @@ const TK_SPEC: Record<TK, TargetSpec> = {
   blink: { kind: "blink", range: [2, 4] },
   empty: { kind: "cell", range: [2, 3], needsEmpty: true },
   portal: { kind: "cell", range: [3, 5], needsEmpty: true },
+  snipe: { kind: "cell", range: [4, 6], needsEnemy: true },
 }
-const UNIT_TK = new Set<TK>(["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash"])
+const UNIT_TK = new Set<TK>(["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash", "snipe"])
 
 export interface FxDef {
   id: string
@@ -446,7 +447,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "superpose", aspect: "quantum", kind: "skill", main: { targets: ["self"], specs: (rng) => [F(rng.pick(SUPERPOSITIONS))] } },
   { id: "fluctuate", aspect: "quantum", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "fluctuate" })], costs: [1] } },
   { id: "observe", aspect: "quantum", kind: "skill", rider: { needs: "any", spec: () => F({ k: "observe" }) } },
-  { id: "snipe", aspect: "ballistics", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("snipe", 1)] } },
+  { id: "snipe", aspect: "ballistics", kind: "attack", main: { targets: ["snipe"], specs: () => [S("snipe", 1)] } },
   { id: "pierce", aspect: "ballistics", kind: "attack", main: { targets: ["beam"], specs: () => [S("dmg", 1)] } },
   { id: "recoil", aspect: "ballistics", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("recoil", 1)] } },
   { id: "vectorfire", aspect: "matrix", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("vectorfire", 1)] } },

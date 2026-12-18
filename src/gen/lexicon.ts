@@ -248,7 +248,7 @@ const ARCHETYPE: Record<string, Noun> = {
   leech: n("Sangsue", "f", "Leech"),
   blinker: n("Clignoteur", "m", "Blinker"),
   pyro: n("Incendiaire", "m", "Firestarter"),
-  healer: n("Guérisseur", "m", "Healer"),
+  healer: n("Guérisseur", "m", "Repairer"),
   siege: n("Canonnier", "m", "Gunner"),
 }
 

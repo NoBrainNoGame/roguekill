@@ -73,13 +73,34 @@ export function mainValue(card: Card, mods?: Mods): string | null {
   }
   if (e.k === "block") return String(e.n + (mods?.blockBonus ?? 0))
   if (e.k === "heal") return String(e.n)
+  if (e.k === "snipe") return String(e.n)
   return null
 }
 
 const hasBreach = (card: Card) => card.effects.some((e) => e.k === "breach")
 
+function attackTitle(card: Card, lang: Lang): string | null {
+  const fr = lang === "fr"
+  if (card.effects[0]?.k === "snipe") return fr ? "Précis" : "Precise"
+  if (card.effects[0]?.k !== "dmg") return null
+  const t = card.target
+  if (t.kind === "dash") return fr ? "Ruée" : "Rush"
+  if (t.kind === "beam") return "Laser"
+  if (t.kind === "cell" && t.radius) return fr ? "Obus" : "Shell"
+  if (t.kind === "line") return fr ? "Tir" : "Shot"
+  return null
+}
+
+export function absorbedKeyword(card: Card): boolean {
+  return card.effects[0]?.k === "snipe" || (card.effects[0]?.k === "dmg" && (card.target.kind === "dash" || card.target.kind === "line" || (card.target.kind === "cell" && !!card.target.radius)))
+}
+
 export function cardArchetype(card: Card, lang: Lang): string {
   if (card.tpl === "ulti") return "Ulti"
+  if (archetypeKey(card) === "attack" || card.effects[0]?.k === "snipe") {
+    const at = attackTitle(card, lang)
+    if (at) return at
+  }
   if (hasBreach(card) && card.effects[0]?.k === "dmg" && archetypeKey(card) === "attack") return tr(FX.breach, lang)
   return ARCHETYPE[archetypeKey(card)][lang]
 }
@@ -125,7 +146,7 @@ const FX: Dict = {
   temporal: L("Temporelle", "Temporal"),
   voidify: L("Crée un Trou noir", "Create a Black hole"),
   plasma: L("Répand du plasma", "Spill plasma"),
-  heal: L("Soigne {n}", "Heal {n}"),
+  heal: L("Répare {n}", "Repair {n}"),
   selfdmg: L("Perds {n} PV", "Lose {n} HP"),
   corrupt: L("+{n} Corruption", "+{n} Corruption"),
   lifesteal: L("Vol de vie", "Lifesteal"),
@@ -185,7 +206,7 @@ const FX: Dict = {
   vectorair: L("Vecteur d'air {n}", "Air vector {n}"),
   bribe: L("Pot-de-vin", "Bribe"),
   escalate: L("Escalade {n}", "Escalation {n}"),
-  nanoheal: L("Nanosoin {n}", "Nanoheal {n}"),
+  nanoheal: L("Nanorépar. {n}", "Nanorepair {n}"),
   lockon: L("Verrouillage {n}", "Lock-on {n}"),
   trap: L("Pose un piège", "Set a trap"),
   bomb: L("Pose une bombe", "Plant a bomb"),
@@ -211,7 +232,7 @@ const FX: Dict = {
 
 function crystalSuffix(v: "heal" | "block" | undefined, lang: Lang): string {
   if (!v) return ""
-  return lang === "fr" ? (v === "heal" ? " de soin" : " d'armure") : v === "heal" ? " healing" : " armor"
+  return lang === "fr" ? (v === "heal" ? " de réparation" : " d'armure") : v === "heal" ? " repair" : " armor"
 }
 
 export function summonFace(card: Card, lang: Lang, mods?: Mods): { title: string; lines: string[]; desc: string } | null {
@@ -229,7 +250,7 @@ export function summonFace(card: Card, lang: Lang, mods?: Mods): { title: string
   if (e.k !== "crystal") return null
   const many = card.target.kind === "arc" ? "3 " : card.target.kind === "nova" ? " " : ""
   const name = (lang === "fr" ? (many ? `${many}Cristaux` : "Cristal") : many ? `${many}Crystals` : "Crystal").trim()
-  const burst = e.v === "heal" ? (lang === "fr" ? "Éclat : soin" : "Burst: heal") : e.v === "block" ? (lang === "fr" ? "Éclat : Armure" : "Burst: Block") : lang === "fr" ? "Éclat : dégâts" : "Burst: damage"
+  const burst = e.v === "heal" ? (lang === "fr" ? "Éclat : réparation" : "Burst: repair") : e.v === "block" ? (lang === "fr" ? "Éclat : Armure" : "Burst: Block") : lang === "fr" ? "Éclat : dégâts" : "Burst: damage"
   return { title: name, lines: [`${BALANCE.crystalHp} ${hp}`, burst, ...extra], desc: TERRAIN.crystal.desc[lang] }
 }
 
@@ -296,7 +317,7 @@ const ICON_WORDS: Record<Lang, [RegExp, string][]> = {
     [/^Puissance$/, "power"],
     [/^Pioche$/, "deck"],
     [/^PV$/, "heart"],
-    [/^Soigne$/, "heart"],
+    [/^Répare$/, "heart"],
     [/^Cristal$|^Cristaux$/, "crystal"],
     [/^Étourdit$/, "stun"],
     [/^Repousse$/, "pushg"],
@@ -318,7 +339,7 @@ const ICON_WORDS: Record<Lang, [RegExp, string][]> = {
     [/^Exécute$/, "skull"],
     [/^tir$/, "shoot"],
     [/^frappe$/, "strike"],
-    [/^soin$/, "heart"],
+    [/^réparation$/, "heart"],
     [/^attire$/, "pullg"],
     [/^repousse$/, "pushg"],
     [/^devant$/, "charge"],
@@ -414,10 +435,10 @@ export const KEYWORDS: Record<string, Loc> = {
   stun: L("Étourdi : saute sa prochaine action.", "Stunned: skips its next action."),
   chain: L("Chaîne +X : ajoute X Puissance à cette carte par carte déjà jouée ce tour. Uniquement sur les cartes qui infligent des dégâts ou donnent de l'Armure.", "Chain +X: adds X Power to this card per card already played this turn. Only on cards that deal damage or grant Block."),
   exhaust: L("Épuisable : retirée du combat après usage.", "Exhaust: removed from the combat after use."),
-  lifesteal: L("Vol de vie : soigne la moitié des dégâts infligés.", "Lifesteal: heals half the damage dealt."),
+  lifesteal: L("Vol de vie : répare la moitié des dégâts infligés.", "Lifesteal: repairs half the damage dealt."),
   corrupt: L("Corruption X : ajoute X points de Corruption à ta run. Tous les 10 points, ton vaisseau subit une mutation néfaste.", "Corruption X: adds X Corruption points to your run. Every 10 points, your ship suffers a harmful mutation."),
   decrypt: L("Décrypte : un ennemi Brouillé montre ses intentions jusqu'à la fin du combat. Sans effet sur un ennemi non Brouillé.", "Decrypt: a Jammed enemy shows its intents until the end of combat. No effect on non-Jammed enemies."),
-  crystal: L("Cristal : obstacle de 6 PV qui bloque tirs et passages. Les attaques l'abîment, une collision le brise net. En éclatant, il libère une puissance égale à ses PV avant le choc : un cristal de dégâts blesse chaque ennemi adjacent, un cristal de soin te soigne de la moitié, un cristal d'armure te donne autant d'Armure.", "Crystal: a 6 HP obstacle that blocks shots and movement. Attacks damage it, a collision shatters it outright. When it bursts it releases power equal to its HP before the hit: a damage crystal hurts each adjacent enemy, a healing crystal heals you for half, an armor crystal gives you that much Block."),
+  crystal: L("Cristal : obstacle de 6 PV qui bloque tirs et passages. Les attaques l'abîment, une collision le brise net. En éclatant, il libère une puissance égale à ses PV avant le choc : un cristal de dégâts blesse chaque ennemi adjacent, un cristal de réparation te répare de la moitié, un cristal d'armure te donne autant d'Armure.", "Crystal: a 6 HP obstacle that blocks shots and movement. Attacks damage it, a collision shatters it outright. When it bursts it releases power equal to its HP before the hit: a damage crystal hurts each adjacent enemy, a repair crystal repairs you for half, an armor crystal gives you that much Block."),
   shatter: L("Brise tous les Cristaux du plateau : chacun projette ses éclats (4 + le bonus) sur les ennemis adjacents. Un ennemi entouré de plusieurs cristaux est touché plusieurs fois.", "Shatters every Crystal on the board: each sprays its shards (4 + the bonus) on adjacent enemies. An enemy next to several crystals is hit several times."),
   voidify: L("Trou noir : crée un trou noir sur une case vide. Un ennemi poussé dedans meurt (un boss se rattrape au bord, l'antigravité protège) ; toi, tu perds 10 PV et restes au bord.", "Black hole: creates a black hole on an empty cell. An enemy pushed in dies (a boss clings to the edge, antigravity protects); you lose 10 HP and stay on the edge."),
   plasma: L("Nappe de plasma : toute unité qui la traverse, s'y arrête, y est poussée ou y finit son tour subit 2 dégâts et Brûlure 2.", "Plasma pool: any unit that crosses it, stops on it, is pushed onto it or ends its turn there takes 2 damage and Burn 2."),
@@ -435,7 +456,7 @@ export const KEYWORDS: Record<string, Loc> = {
   spill: L("Fuite de caloporteur : les cases de sol se couvrent de fluide caloporteur. Une unité dans le caloporteur subit +1 dégât par coup et dérive d'une case de plus quand on la pousse.", "Coolant spill: floor cells get covered in coolant. A unit in coolant takes +1 damage per hit and drifts one extra cell when pushed."),
   immerse: L("Immersion X : X dégâts, doublés si la cible est dans le caloporteur.", "Immerse X: X damage, doubled if the target stands in coolant."),
   siphon: L("Siphon X : attire tous les ennemis de X cases vers toi.", "Siphon X: pulls every enemy X cells toward you."),
-  spore: L("Spore : mûrit d'un cran à la fin de chacun de tes tours. Au 3e cran, elle éclot : 4 dégâts aux ennemis sur sa case et autour, et te soigne si tu es à côté.", "Spore: matures one step at the end of each of your turns. At step 3 it hatches: 4 damage to enemies on and around it, and heals you if you are next to it."),
+  spore: L("Spore : mûrit d'un cran à la fin de chacun de tes tours. Au 3e cran, elle éclot : 4 dégâts aux ennemis sur sa case et autour, et te répare si tu es à côté.", "Spore: matures one step at the end of each of your turns. At step 3 it hatches: 4 damage to enemies on and around it, and repairs you if you are next to it."),
   catalyze: L("Catalyse X : toutes tes spores mûrissent de X crans.", "Catalyze X: all your spores mature X steps."),
   hatch: L("Éclosion : toutes tes spores éclosent tout de suite, avec +X dégâts.", "Hatch: all your spores hatch right now, with +X damage."),
   snare: L("Englué : l'ennemi ne peut pas se déplacer à son prochain tour (sauf les gardiens).", "Snared: the enemy cannot move on its next turn (guardians excepted)."),
@@ -446,11 +467,12 @@ export const KEYWORDS: Record<string, Loc> = {
   static: L("Charge : chaque carte Ionique jouée ajoute 1 Charge. À 3 Charges, n'importe quelle carte qui blesse déclenche une Surcharge (-3 Charges) : une Chaîne d'éclairs part de ses cibles et des ennemis collés à toi, puis se propage à chaque ennemi collé à un ennemi touché ; 4 dégâts à chacun, tous en même temps.", "Charge: every Ionics card played adds 1 Charge. At 3 Charges, any damaging card triggers an Overcharge (-3 Charges): a Chain lightning starts from its targets and enemies next to you, then spreads to every enemy next to an enemy already hit; 4 damage each, all at once."),
   overload: L("Survoltage : double tes Charges (+1 au minimum).", "Overload: doubles your Charges (at least +1)."),
   discharge: L("Décharge X : X dégâts par Charge, puis vide tes Charges.", "Discharge X: X damage per Charge, then empties your Charges."),
-  acid: L("Corrosion X : retire l'Armure de l'ennemi ; pendant X tours il ne peut plus gagner d'Armure ni être soigné, et ses collisions lui font double dégâts.", "Corrode X: strips the enemy's Block; for X turns it cannot gain Block or be healed, and collisions deal it double damage."),
+  acid: L("Corrosion X : retire l'Armure de l'ennemi ; pendant X tours il ne peut plus gagner d'Armure ni être réparé, et ses collisions lui font double dégâts.", "Corrode X: strips the enemy's Block; for X turns it cannot gain Block or be repaired, and collisions deal it double damage."),
   dissolve: L("Dissolution : retire l'Armure de la cible et lui inflige le double en dégâts.", "Dissolve: strips the target's Block and deals twice that as damage."),
   cloak: L("Camouflage : jusqu'à ton prochain tour, les ennemis préparent leurs attaques sur ta dernière position connue. Bouge pour les esquiver.", "Cloak: until your next turn, enemies plan their attacks on your last known position. Move to dodge them."),
   ambush: L("Embuscade X : X dégâts, +50 % si tu es Camouflé ou l'étais au tour ennemi.", "Ambush X: X damage, +50% if you are Cloaked or were during the enemy turn."),
-  resonance: L("Jauge de timing : elle gagne une case à la fin de chaque tour ennemi et avec les cartes à horloge ; pleine (3 cases), les ennemis réajustent leurs attaques et elle se vide. Résonance X : X dégâts, +2 par case remplie.", "Timing gauge: it gains one cell at the end of every enemy turn and with cards with a clock; when full (3 cells), enemies re-aim their attacks and it empties. Resonance X: X damage, +2 per filled cell."),
+  resonance: L("Résonance X : X dégâts, +2 par case remplie de la jauge de timing.", "Resonance X: X damage, +2 per filled cell of the timing gauge."),
+  timing: L("Jauge de timing : elle gagne une case à la fin de chaque tour ennemi et avec les cartes à horloge ; pleine (3 cases), les ennemis réajustent leurs attaques et elle se vide.", "Timing gauge: it gains one cell at the end of every enemy turn and with cards with a clock; when full (3 cells), enemies re-aim their attacks and it empties."),
   phaseshield: L("Bouclier phasé X : X Armure, +2 par case remplie de la jauge de timing.", "Phase shield X: X Block, +2 per filled cell of the timing gauge."),
   warp: L("Téléportation : l'automate le plus proche de la case ciblée s'y téléporte.", "Teleport: the automaton closest to the target cell teleports there."),
   crescendo: L("Timing : remplit une case de la jauge de timing sans bouger (peut déclencher le timeout et le réajustement ennemi).", "Timing: fills one cell of the timing gauge without moving (may trigger the timeout and the enemy re-aim)."),
@@ -468,15 +490,15 @@ export const KEYWORDS: Record<string, Loc> = {
   superpose: L("Superposition : l'état quantique est mesuré. Haut déclenche le premier effet, Bas le second.", "Superposition: the quantum state is measured. Up triggers the first effect, Down the second."),
   fluctuate: L("Fluctuation : au hasard, +2 Énergie, pioche 2, +10 Armure ou 8 dégâts à un ennemi.", "Fluctuation: at random, +2 Energy, draw 2, +10 Block or 8 damage to an enemy."),
   observe: L("Observation : ta prochaine mesure quantique (Superposition, Bifurcation…) donne forcément Haut.", "Observe: your next quantum measurement (Superposition, Bifurcation…) is guaranteed Up."),
-  snipe: L("Tir précis X : X dégâts, +1 par case de distance.", "Snipe X: X damage, +1 per cell of distance."),
+  snipe: L("Tir précis X : X dégâts, +1 par case de distance. Sans ligne de vue : vise par-dessus les obstacles.", "Snipe X: X damage, +1 per cell of distance. No line of sight needed: aims over obstacles."),
   recoil: L("Tir de recul X : X dégâts et +1 déplacement.", "Recoil shot X: X damage and +1 move."),
   vectorfire: L("Vecteurs : chaque carte Matrice charge son vecteur (feu, caloporteur, terre, air). Les 4 vecteurs dans un tour déclenchent une Convergence : 5 dégâts à tous les ennemis et pioche 1. Vecteur de feu : dégâts, Brûlure 2 et répand du plasma sous la cible.", "Vectors: every Matrix card charges its vector (fire, coolant, earth, air). All 4 in one turn trigger a Convergence: 5 damage to every enemy and draw 1. Fire vector: damage, Burn 2 and spills plasma under the target."),
-  vectorcoolant: L("Vecteur caloporteur : dégâts, te soigne de 2 et répand du caloporteur sur la case de la cible.", "Coolant vector: damage, heals you for 2 and spills coolant on the target's cell."),
+  vectorcoolant: L("Vecteur caloporteur : dégâts, te répare de 2 et répand du caloporteur sur la case de la cible.", "Coolant vector: damage, repairs you for 2 and spills coolant on the target's cell."),
   vectorearth: L("Vecteur de terre : Armure et englue les ennemis au contact.", "Earth vector: Block and snares adjacent enemies."),
   vectorair: L("Vecteur d'air : dégâts et repousse de 1.", "Air vector: damage and pushes 1."),
   bribe: L("Pot-de-vin : dépense 20 éclats, la cible passe son prochain tour.", "Bribe: spend 20 shards, the target skips its next turn."),
   escalate: L("Escalade X : X dégâts, +3 à chaque fois que tu joues une Escalade dans ce combat.", "Escalation X: X damage, +3 every time you play an Escalation this combat."),
-  nanoheal: L("Nanosoin X : te soigne de X ainsi que tous tes alliés.", "Nanoheal X: heals you and all your allies for X."),
+  nanoheal: L("Nanoréparation X : te répare de X ainsi que tous tes alliés.", "Nanorepair X: repairs you and all your allies for X."),
   lockon: L("Verrouillage X : la cible subit +X à chaque coup, jusqu'à la fin du combat.", "Lock-on X: the target takes +X from every hit, until the end of the combat."),
   trap: L("Piège : invisible pour les ennemis. Un ennemi qui y passe ou y est poussé subit 6 dégâts et reste englué un tour.", "Trap: invisible to enemies. An enemy that walks or is pushed onto it takes 6 damage and is snared for a turn."),
   bomb: L("Bombe : explose à la fin de ton 2e tour : 6 dégâts à toutes les unités autour, toi compris.", "Bomb: explodes at the end of your 2nd turn: 6 damage to every unit around, you included."),
@@ -495,7 +517,8 @@ export const KEYWORDS: Record<string, Loc> = {
   dephase: L("Déphasage : vide ta jauge de timing ; par case vidée, 3 Armure, et +1 déplacement si elle n'était pas vide.", "Dephase: empties your timing gauge; 3 Block per cell emptied, and +1 move if it was not empty."),
   aftershock: L("Contrecoup X : X dégâts aux ennemis juste autour de la zone touchée.", "Aftershock X: X damage to enemies right around the area hit."),
   persist: L("Rémanence : ton Armure n'est pas remise à zéro au début de ton prochain tour.", "Persistence: your Block is not reset at the start of your next turn."),
-  bossKit: L("Gardien : gagne {c} Armure à la fin de chaque tour ennemi. Après un étourdissement, il est Tenace (immunisé) pendant 3 tours. Ne tombe jamais dans le vide. Phase 2 (sous la moitié de ses PV) : +2 aux attaques et appelle 1 renfort. Seul sur le plateau, il enrage : +1 aux attaques à chaque tour (max +2).", "Guardian: gains {c} Block at the end of every enemy turn. After being stunned, it is Tenacious (immune) for 3 turns. Never falls into the void. Phase 2 (below half HP): +2 to attacks and calls 1 reinforcement. Alone on the board, it rages: +1 to attacks every turn (max +2)."),
+  bossEdge: L("Se rattrape au bord des trous noirs au lieu d'y tomber, mais subit une collision doublée.", "Clings to the edge of black holes instead of falling in, but takes double collision damage."),
+  bossKit: L("Gardien : gagne {c} Armure à la fin de chaque tour ennemi. Après un étourdissement, il est Tenace (immunisé) pendant 3 tours. Phase 2 (sous la moitié de ses PV) : +2 aux attaques et appelle 1 renfort. Seul sur le plateau, il enrage : +1 aux attaques à chaque tour (max +2).", "Guardian: gains {c} Block at the end of every enemy turn. After being stunned, it is Tenacious (immune) for 3 turns. Phase 2 (below half HP): +2 to attacks and calls 1 reinforcement. Alone on the board, it rages: +1 to attacks every turn (max +2)."),
   automaton: L("Automate : allié qui agit seul à chaque timeout du timing (quand la jauge se remplit). Maximum 6 : le plus ancien disparaît. Il bloque les ennemis (toi, tu échanges ta place avec lui en te déplaçant), peut être repoussé, tomber dans le vide ou être détruit. Il ne subit pas tes attaques, mais tes poussées le déplacent.", "Automaton: an ally that acts on its own on each timing timeout (when the gauge fills). Max 6: the oldest vanishes. It blocks enemies (you swap places with it when you move), can be pushed, fall into the void or be destroyed. Your attacks don't hurt it, but your pushes move it."),
   tutor: L("Pioche ciblée : cherche dans ta pioche, puis dans ta défausse, une carte de ce type (titre, effet ou lignée). S'il n'y en a aucune, pioche une carte normale.", "Targeted draw: searches your draw pile, then your discard, for a card of that type (title, effect or lineage). If there is none, draws a normal card."),
   empower: L("Puissance X : ta prochaine carte qui inflige des dégâts ou donne de l'Armure gagne +X (sur chaque coup). Se cumule, dure jusqu'à utilisation.", "Power X: your next card that deals damage or grants Block gets +X (on every hit). Stacks, lasts until used."),
@@ -517,6 +540,7 @@ export function cardKeywords(card: Card): string[] {
   for (const e of card.effects) if (e.k === "summon") out.add("automaton")
   if (card.effects.some((e) => e.k === "push" || e.k === "pull" || e.k === "dmg")) out.add("push")
   if (!card.effects.some((e) => e.k === "push")) out.delete("push")
+  if (card.effects.some((e) => ["resonance", "phaseshield", "crescendo", "forgetick", "silence"].includes(e.k))) out.add("timing")
   if (card.exhaust && card.tpl !== "consumable") out.add("exhaust")
   if (card.temporal || card.effects.some((e) => e.k === "echo" || e.k === "replay")) out.add("temporal")
   return [...out]
@@ -556,7 +580,7 @@ export const FX_NAME: Record<string, Loc> = {
   "summon:grapple": L("Invoque un Grappin", "Summon a Grapple"),
   "summon:repulsor": L("Invoque un Répulseur", "Summon a Repulsor"),
   "summon:aegis": L("Invoque une Égide", "Summon an Aegis"),
-  "summon:mender": L("Invoque un Soigneur", "Summon a Mender"),
+  "summon:mender": L("Invoque un Réparateur", "Summon a Mender"),
   "summon:seismic": L("Invoque un Sismique", "Summon a Seismic"),
   activate: L("Surcharge des automates", "Overclock automatons"),
   repair: L("Réparation des automates", "Repair automatons"),
@@ -612,7 +636,7 @@ export const FX_NAME: Record<string, Loc> = {
   vectorair: L("Vecteur d'air", "Air vector"),
   bribe: L("Pot-de-vin", "Bribe"),
   escalate: L("Escalade", "Escalation"),
-  nanoheal: L("Nanosoin", "Nanoheal"),
+  nanoheal: L("Nanoréparation", "Nanorepair"),
   lockon: L("Verrouillage", "Lock-on"),
   trap: L("Piège", "Trap"),
   bomb: L("Bombe", "Bomb"),
@@ -658,7 +682,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   chrono: L("Atout Boucle : la 3e carte que tu joues chaque tour se répète (copie Temporelle).", "Loop perk: the 3rd card you play each turn repeats (Temporal copy)."),
   psionics: L("Atout Scanner : tes étourdissements durent 2 tours, et les ennemis Brouillés te sont toujours révélés.", "Scanner perk: your stuns last 2 turns, and Jammed enemies are always revealed to you."),
   hydraulics: L("Atout Dériveur : le caloporteur ne te gêne pas, et un ennemi dans le caloporteur qui percute un obstacle subit +2 dégâts de collision.", "Drifter perk: coolant never hinders you, and an enemy in coolant that collides takes +2 collision damage."),
-  biotech: L("Atout Incubateur : tes spores naissent déjà à moitié mûres, leur éclosion inflige +2 dégâts et te soigne de 5 au lieu de 2.", "Incubator perk: your spores start half-grown, and their hatching deals +2 damage and heals you for 5 instead of 2."),
+  biotech: L("Atout Incubateur : tes spores naissent déjà à moitié mûres, leur éclosion inflige +2 dégâts et te répare de 5 au lieu de 2.", "Incubator perk: your spores start half-grown, and their hatching deals +2 damage and repairs you for 5 instead of 2."),
   hemotech: L("Atout Coagulation : chaque PV que tu perds pendant ton tour te donne 1 Armure (15 max par tour).", "Clotting perk: every HP you lose during your turn grants 1 Block (15 max per turn)."),
   ionics: L("Atout Condensateur : tu commences chaque combat avec 1 Charge et gagnes 1 Charge à chaque tour.", "Capacitor perk: you start every combat with 1 Charge and gain 1 Charge each turn."),
   nanites: L("Atout Oxyde : chaque point d'Armure que tu retires à un ennemi (coups, Corrosion, Dissolution) te revient en Armure, et tes coups infligent +3 aux ennemis Corrodés.", "Oxide perk: every point of Block you strip from an enemy (hits, Corrode, Dissolve) comes back to you as Block, and your hits deal +3 to Corroded enemies."),
@@ -666,11 +690,11 @@ export const ASPECT_PERK: Record<string, Loc> = {
   frequency: L("Atout Amplificateur : ta jauge de timing a une case de plus, et chaque fois qu'elle se remplit tu gagnes +1 Énergie et pioches 1 carte.", "Amplifier perk: your timing gauge has one more cell, and every time it fills you gain +1 Energy and draw 1 card."),
   terraforming: L("Atout Terraformeur : les terrains ne te blessent plus et jouent pour toi. Plasma : tu l'éteins en y entrant et il jaillit autour de toi. Pulsar : son rayon te traverse et repart dans les 6 directions. Étoile : 2 Charges par Timeout au lieu de 1, et le plasma qui la touche brûle deux fois plus les ennemis. Sanctuaire : pioche 2 de plus. Trou noir : tu y entres, deviens trou de ver et peux sauter vers n'importe quel autre trou noir. Planète : collisions doublées. Caloporteur : ne te gêne pas, +2 aux ennemis dedans. Bombes : sans effet sur toi.", "Terraformer perk: terrain no longer hurts you and works for you. Plasma: you snuff it out on entry and it bursts around you. Pulsar: its beam passes through you and fires back in all 6 directions. Star: 2 Charges per Timeout instead of 1, and plasma touching it burns enemies twice as hard. Sanctum: draw 2 extra. Black hole: you enter it, become a wormhole and can jump to any other black hole. Planet: collisions doubled. Coolant: never hinders you, +2 to enemies in it. Bombs: no effect on you."),
   quantum: L("Atout Intrication : une fois par tour, une mesure quantique perdue est remesurée. Événements : +20 % de chances d'issue favorable.", "Entanglement perk: once per turn, a lost quantum measurement is measured again. Events: +20% chance of a favorable outcome."),
-  ballistics: L("Atout Télémètre : tes coups au-delà de 3 cases infligent +1 par case supplémentaire.", "Rangefinder perk: your hits beyond 3 cells deal +1 per extra cell."),
+  ballistics: L("Atout Œil de lynx : tes coups infligent +1 dégât par case de distance.", "Hawkeye perk: your hits deal +1 damage per cell of distance."),
   matrix: L("Atout Compression : la Convergence ne demande que 3 vecteurs différents.", "Compression perk: Convergence needs only 3 different vectors."),
   tectonics: L("Atout Épicentre : tes cartes de zone (arc, nova, rayon, explosion) infligent +1 dégât par ennemi dans la zone, +3. Une carte de zone qui n'inflige pas de dégâts te donne autant de Puissance.", "Epicenter perk: your area cards (arc, nova, beam, blast) deal +1 damage per enemy in the area, +3. An area card that deals no damage grants that much Power instead."),
   cryogenics: L("Atout Zéro absolu : 2 Givre suffisent pour geler, et un ennemi gelé subit 4 dégâts perçants.", "Absolute zero perk: 2 Frost are enough to freeze, and a frozen enemy takes 4 piercing damage."),
-  predation: L("Atout Recycleur : tu commences chaque combat avec 2 Absorption, et chaque ennemi détruit te donne +1 Absorption (+1 dégât à toutes tes attaques ce combat) et te soigne de 3. Tout ce qui se paie en éclats coûte 30 % de moins.", "Recycler perk: you start every combat with 2 Absorb, and each enemy destroyed grants +1 Absorb (+1 damage to all your attacks this combat) and heals you for 3. Everything paid in shards costs 30% less."),
+  predation: L("Atout Recycleur : tu commences chaque combat avec 2 Absorption, et chaque ennemi détruit te donne +1 Absorption (+1 dégât à toutes tes attaques ce combat) et te répare de 3. Tout ce qui se paie en éclats coûte 30 % de moins.", "Recycler perk: you start every combat with 2 Absorb, and each enemy destroyed grants +1 Absorb (+1 damage to all your attacks this combat) and repairs you for 3. Everything paid in shards costs 30% less."),
 }
 
 export const ASPECT_DESC: Record<string, Loc> = {
@@ -681,12 +705,12 @@ export const ASPECT_DESC: Record<string, Loc> = {
   chrono: L("Chrono : distorsion temporelle ancestrale. Les Répliques ajoutent des copies Temporelles gratuites à ta main, d'autres cartes rejouent la précédente, et la Chaîne ajoute X Puissance par carte déjà jouée ce tour. Plus tu joues de cartes, plus tout s'emballe. Le Rappel te ramène où tu as commencé le tour : fonce, frappe, reviens.", "Chrono: ancestral time distortion. Replicas add free Temporal copies to your hand, other cards replay the previous one, and Chain adds X Power per card already played this turn. The more you play, the faster it snowballs. Recall brings you back where you started the turn: dive in, strike, get out."),
   psionics: L("Psionique : piratage neural ancestral des vaisseaux ennemis. Le Piratage retourne un ennemi contre ses alliés et ses intentions changent sous tes yeux. Pioche, Énergie, Étourdissement et Décryptage complètent le contrôle.", "Psionics: ancestral neural hacking of enemy ships. Hijack turns an enemy against its allies and you see its intents change. Draw, Energy, Stun and Decrypt round out the control."),
   predation: L("Prédation : vaisseau-ruche ancestral qui absorbe les épaves. Les cartes Absorption rendent toutes tes attaques plus fortes à chaque ennemi détruit, l'Exécution achève les blessés quelle que soit leur Armure, la Traque double ses dégâts sur une cible isolée, et les cartes les plus puissantes coûtent des PV ou de la Corruption. La Prédation vit aussi du pillage : Butin, Récupération, Arsenal (objets clés) et Magot (paliers d'éclats).", "Predation: an ancestral hive-ship that devours wrecks. Absorb cards make all your attacks stronger with each enemy destroyed, Execute finishes the wounded regardless of Block, Hunt doubles its damage on an isolated target, and the strongest cards cost HP or Corruption. Predation also feeds on plunder: Loot, Salvage, Arsenal (key items) and Hoard (shard tiers)."),
-  robotics: L("Robotique : fonderies ancestrales d'automates de combat. Invoque des automates qui agissent seuls à chaque timeout du timing, et des cartes qui font avancer la jauge. Tourelles, grappins, répulseurs, sismiques, boucliers, soigneurs, drones et leurres qui détournent les tirs. Ils occupent le terrain et peuvent être repoussés ou détruits.", "Robotics: ancestral combat-automaton foundries. Summon automatons that act on their own on each timing timeout, and cards that advance the gauge. Turrets, grapples, repulsors, seismics, shields, menders, drones and decoys that draw fire. They hold ground and can be pushed or destroyed."),
+  robotics: L("Robotique : fonderies ancestrales d'automates de combat. Invoque des automates qui agissent seuls à chaque timeout du timing, et des cartes qui font avancer la jauge. Tourelles, grappins, répulseurs, sismiques, boucliers, réparateurs, drones et leurres qui détournent les tirs. Ils occupent le terrain et peuvent être repoussés ou détruits.", "Robotics: ancestral combat-automaton foundries. Summon automatons that act on their own on each timing timeout, and cards that advance the gauge. Turrets, grapples, repulsors, seismics, shields, menders, drones and decoys that draw fire. They hold ground and can be pushed or destroyed."),
   hydraulics: L("Hydraulique : circuits de refroidissement ancestraux d'une station-forge. Le fluide caloporteur rend les ennemis plus fragiles et les fait dériver plus loin quand on les pousse ; Immersion, Siphon et Jet de pression en profitent.", "Hydraulics: ancestral cooling circuits from a forge station. Coolant makes enemies frailer and drift further when pushed; Immerse, Siphon and Pressure jet exploit it."),
   biotech: L("Biotech : bio-ingénierie ancestrale de spores de combat. Les spores mûrissent à chaque tour et éclosent en blessant tout autour ; Catalyse et Éclosion accélèrent, l'Engluement cloue l'ennemi sur place.", "Biotech: ancestral combat-spore bioengineering. Spores mature each turn and hatch, hurting everything around; Catalyze and Hatch speed it up, Snare pins enemies in place."),
   hemotech: L("Hémotech : systèmes ancestraux alimentés par le sang du pilote. Des attaques qui coûtent des PV, le Saignement qui punit chaque pas (même forcé), le Surrégime qui grandit avec tes blessures et la Transfusion pour récupérer.", "Hemotech: ancestral systems fed by the pilot's blood. Attacks that cost HP, Bleed that punishes every step (even forced ones), Redline that grows with your wounds and Transfusion to recover."),
   ionics: L("Ionique : canons à ions ancestraux. Accumule des Charges : chaque carte Ionique en ajoute une ; à 3, ta prochaine attaque, quelle qu'elle soit, déclenche une Chaîne d'éclairs à travers les ennemis groupés. L'Arc électrique étend la portée de la Surcharge, Survoltage et Décharge jouent avec les Charges, l'Aimant regroupe les ennemis, et l'eau électrifiée étourdit (Électrocution).", "Ionics: ancestral ion cannons. Build up Charges: every Ionics card adds one; at 3, your next attack, whatever it is, sets off a Chain lightning through grouped enemies. Arc extends the Overcharge's reach, Overload and Discharge play with Charges, Magnet gathers enemies, and electrified coolant stuns (Electrocution)."),
-  nanites: L("Nanites : essaims ancestraux de nanomachines dévoreuses de métal. La Corrosion arrache l'Armure ennemie et empêche toute protection ou soin ; la Dissolution retourne l'Armure contre son porteur. Un ennemi corrodé qui percute un obstacle subit double dégâts.", "Nanites: ancestral swarms of metal-eating nanomachines. Corrode strips enemy Block and prevents any protection or healing; Dissolve turns Block against its wearer. A corroded enemy that collides takes double damage."),
+  nanites: L("Nanites : essaims ancestraux de nanomachines dévoreuses de métal. La Corrosion arrache l'Armure ennemie et empêche toute protection ou réparation ; la Dissolution retourne l'Armure contre son porteur. Un ennemi corrodé qui percute un obstacle subit double dégâts.", "Nanites: ancestral swarms of metal-eating nanomachines. Corrode strips enemy Block and prevents any protection or repair; Dissolve turns Block against its wearer. A corroded enemy that collides takes double damage."),
   stealth: L("Furtivité : camouflage optique d'une flotte fantôme ancestrale. Sous le Camouflage, les ennemis visent ta dernière position connue ; bouge, puis frappe en Embuscade pour +50 % de dégâts.", "Stealth: optical cloaking from an ancestral ghost fleet. Under Cloak, enemies aim at your last known position; move, then strike from Ambush for +50% damage."),
   frequency: L("Fréquence : émetteurs ancestraux d'ondes harmoniques, calés sur la jauge de timing. Les cartes à horloge la remplissent ; pleine, elle déclenche le Timeout et se vide. Tes cartes gagnent en force avec la jauge, et d'autres la remplissent ou la vident pour choisir le bon moment.", "Frequency: ancestral harmonic-wave emitters, tuned to the timing gauge. Cards with a clock fill it; when full, it triggers Timeout and empties. Your cards grow stronger with the gauge, and others fill or empty it so you pick the right moment."),
   terraforming: L("Terraformation : ingénieurs planétaires ancestraux qui façonnent le champ de bataille. Peu d'attaques et peu d'Armure : tu crées des trous noirs, des planètes, des étoiles, des pulsars et des sanctuaires, et chaque terrain travaille pour toi. La Frappe tellurique cogne fort au milieu des terrains.", "Terraforming: ancestral planetary engineers who reshape the battlefield. Few attacks and little Block: you create black holes, planets, stars, pulsars and sanctums, and every terrain works for you. Telluric strike hits hard amid terrain."),
@@ -715,7 +739,7 @@ const STAT: Record<StatKey | "maxHp" | "corruption", Loc> = {
   enemyHpBonus: L("Les ennemis ont +{n} PV", "Enemies have +{n} HP"),
   enemyStartBlock: L("Les ennemis commencent avec {n} Armure", "Enemies start with {n} Block"),
   goldBonus: L("{s}{n} éclats par combat", "{s}{n} shards per combat"),
-  healBonus: L("{s}{n} soin au repos", "{s}{n} healing when resting"),
+  healBonus: L("{s}{n} réparation au repos", "{s}{n} repair when resting"),
   corruptionPerCombat: L("+{n} Corruption à chaque combat", "+{n} Corruption each combat"),
   maxHp: L("{s}{n} PV max", "{s}{n} max HP"),
   backstabBonus: L("{s}{n} dégâts quand tu frappes un ennemi de dos", "{s}{n} damage when you hit an enemy from behind"),
@@ -752,7 +776,7 @@ export const TRIG: Record<string, Loc> = {
   exhaust: L("Tu épuises une carte", "You exhaust a card"),
   zeroCost: L("Tu joues une carte à 0", "You play a 0-cost card"),
   zeroCostEvery: L("Toutes les {e} cartes à 0", "Every {e} 0-cost cards"),
-  healed: L("Tu es soigné", "You are healed"),
+  healed: L("Tu es réparé", "You are repaired"),
   consumable: L("Tu utilises un consommable", "You use a consumable"),
   stunned: L("Tu étourdis un ennemi", "You stun an enemy"),
   burnTick: L("Un ennemi subit sa Brûlure", "An enemy takes Burn damage"),
@@ -784,7 +808,7 @@ const RFX: Record<string, Loc> = {
   burnRandom: L("Brûlure {n} à un ennemi au hasard", "Burn {n} to a random enemy"),
   burnAll: L("Brûlure {n} à tous les ennemis", "Burn {n} to all enemies"),
   fractureAll: L("Fracture {n} à tous les ennemis", "Fracture {n} to all enemies"),
-  heal: L("soigne {n}", "heal {n}"),
+  heal: L("répare {n}", "repair {n}"),
   thorns: L("l'attaquant au corps à corps subit {n}", "a melee attacker takes {n}"),
   empower: L("+{n} Puissance", "+{n} Power"),
   storeEnergy: L("+{n} Énergie au prochain tour", "+{n} Energy next turn"),
@@ -877,10 +901,10 @@ export const BEHAVIOR: Record<Behavior, Loc> = {
   kamikaze: L("Kamikaze : fonce sur toi et explose sur les 6 cases autour de lui, en mourant.", "Kamikaze: rushes you and explodes on the 6 cells around it, dying."),
   harpooner: L("Harponneur : lance un harpon en ligne droite et attire vers lui la première unité touchée.", "Harpooner: throws a harpoon in a straight line and pulls the first unit hit toward it."),
   shover: L("Bousculeur : frappe une case adjacente et repousse sa cible de 2.", "Shover: strikes an adjacent cell and pushes the target 2 cells."),
-  leech: L("Sangsue : frappe une case adjacente et se soigne des dégâts infligés.", "Leech: strikes an adjacent cell and heals for the damage dealt."),
+  leech: L("Sangsue : frappe une case adjacente et se répare des dégâts infligés.", "Leech: strikes an adjacent cell and repairs for the damage dealt."),
   blinker: L("Clignoteur : se téléporte à côté de toi, puis frappe au tour suivant.", "Blinker: teleports next to you, then strikes the next turn."),
   pyro: L("Incendiaire : embrase une zone, inflige Brûlure et répand du plasma au sol.", "Firestarter: sets an area ablaze, inflicting Burn and spilling plasma on the ground."),
-  healer: L("Guérisseur : soigne l'allié le plus blessé à portée.", "Healer: heals the most wounded ally in range."),
+  healer: L("Guérisseur : répare l'allié le plus blessé à portée.", "Repairer: repairs the most wounded ally in range."),
   siege: L("Canonnier : se charge pendant 2 tours (compte à rebours affiché), puis tire un obus dévastateur sur une zone. L'étourdir retarde le tir.", "Gunner: charges for 2 turns (countdown shown), then fires a devastating shell on an area. Stunning it delays the shot."),
 }
 
@@ -900,7 +924,7 @@ export const REACTION: Record<string, { name: Loc; desc: Loc }> = {
   sporeflare: { name: L("Spores ardentes", "Spore flare"), desc: L("Feu + spore : une spore qui éclot près d'une nappe de plasma ou d'un ennemi en feu inflige +3 et Brûlure 2.", "Fire + spore: a spore hatching next to a plasma pool or a burning enemy deals +3 and Burn 2.") },
   prism: { name: L("Prisme", "Prism"), desc: L("Électricité + cristal : chaque cristal voisin de la cible renvoie l'éclair, 3 dégâts aux ennemis autour de lui.", "Electricity + crystal: every crystal next to the target bounces the bolt, 3 damage to enemies around it.") },
   cauterize: { name: L("Cautérisation", "Cauterize"), desc: L("Brûlure + Saignement sur un même ennemi : les deux explosent en dégâts immédiats.", "Burn + Bleed on the same enemy: both burst into immediate damage.") },
-  collapse: { name: L("Effondrement", "Collapse"), desc: L("Fracture + Corrosion : l'ennemi ne peut plus jamais gagner d'Armure ni être soigné, et sa Fracture augmente de 2.", "Fracture + Corrode: the enemy can never gain Block or heal again, and its Fracture rises by 2.") },
+  collapse: { name: L("Effondrement", "Collapse"), desc: L("Fracture + Corrosion : l'ennemi ne peut plus jamais gagner d'Armure ni être réparé, et sa Fracture augmente de 2.", "Fracture + Corrode: the enemy can never gain Block or repair again, and its Fracture rises by 2.") },
   mine: { name: L("Mine", "Mine"), desc: L("Piège + bombe : un piège déclenché fait exploser aussitôt les bombes voisines.", "Trap + bomb: a sprung trap instantly detonates nearby bombs.") },
   moltenglass: { name: L("Verre en fusion", "Molten glass"), desc: L("Cristal + feu : un cristal qui éclate près d'une nappe de plasma projette des éclats brûlants (Brûlure 2).", "Crystal + fire: a crystal bursting next to a plasma pool sprays burning shards (Burn 2).") },
   quagmire: { name: L("Colmatage", "Clog"), desc: L("Engluement + caloporteur : un ennemi englué dans le caloporteur le reste 2 tours.", "Snare + coolant: an enemy snared in coolant stays snared for 2 turns.") },
@@ -966,13 +990,13 @@ export function intentText(it: Intent, lang: Lang): string {
     case "shove":
       return tr(L("Bousculade : {n} dégâts sur la case marquée et repousse de {p}.", "Shove: {n} damage on the marked cell and pushes {p}."), lang, { n: it.dmg, p: it.n })
     case "drain":
-      return tr(L("Ponction : {n} dégâts sur la case marquée, il se soigne d'autant.", "Drain: {n} damage on the marked cell, heals for as much."), lang, { n: it.dmg })
+      return tr(L("Ponction : {n} dégâts sur la case marquée, il se répare d'autant.", "Drain: {n} damage on the marked cell, repairs for as much."), lang, { n: it.dmg })
     case "blink":
       return tr(L("Téléportation sur la case marquée d'un point.", "Teleports to the cell marked with a dot."), lang)
     case "firebomb":
       return tr(L("Bombe incendiaire : {n} dégâts et Brûlure {b} sur la zone, le sol s'embrase.", "Firebomb: {n} damage and Burn {b} on the area, the ground ignites."), lang, { n: it.dmg, b: it.burn })
     case "heal":
-      return tr(L("Soin : rend {n} PV à un allié.", "Heal: restores {n} HP to an ally."), lang, { n: it.n })
+      return tr(L("Réparation : rend {n} PV à un allié.", "Repair: restores {n} HP to an ally."), lang, { n: it.n })
     case "wind":
       return it.n > 0
         ? tr(L("Se charge : obus de {d} dégâts (zone) dans {n} tour(s). Étourdis-le pour retarder le tir.", "Charging: a {d} damage shell (area) in {n} turn(s). Stun it to delay the shot."), lang, { d: it.dmg, n: it.n })
@@ -986,11 +1010,11 @@ export const TERRAIN: Record<Terrain, { name: Loc; desc: Loc }> = {
   floor: { name: L("Sol", "Floor"), desc: L("Rien de spécial. Pour l'instant.", "Nothing special. For now.") },
   void: { name: L("Trou noir", "Black hole"), desc: L("Une unité sans antigravité qui y est poussée meurt. Toi, tu perds 10 PV et restes au bord.", "A unit without antigravity pushed in dies. You lose 10 HP and stay on the edge.") },
   rock: { name: L("Planète", "Planet"), desc: L("Bloque les passages et les tirs. Collision : 2 dégâts.", "Blocks movement and shots. Collision: 2 damage.") },
-  crystal: { name: L("Cristal", "Crystal"), desc: L("Bloque les passages et les tirs. Tes attaques peuvent le viser, une collision le brise net. En éclatant, libère ses PV : dégâts aux ennemis adjacents, soin ou Armure selon le cristal.", "Blocks movement and shots. Your attacks can target it, a collision shatters it outright. When it bursts, releases its HP: damage to adjacent enemies, healing or Block depending on the crystal.") },
+  crystal: { name: L("Cristal", "Crystal"), desc: L("Bloque les passages et les tirs. Tes attaques peuvent le viser, une collision le brise net. En éclatant, libère ses PV : dégâts aux ennemis adjacents, réparation ou Armure selon le cristal.", "Blocks movement and shots. Your attacks can target it, a collision shatters it outright. When it bursts, releases its HP: damage to adjacent enemies, repair or Block depending on the crystal.") },
   rift: { name: L("Trou de ver", "Wormhole"), desc: L("Toute unité qui y entre (en marchant, poussée ou attirée) ressort par son jumeau, relié par des pointillés.", "Any unit that enters it (walking, pushed or pulled) comes out of its twin, linked by a dotted line.") },
   plasma: { name: L("Nappe de plasma", "Plasma pool"), desc: L("La traverser, s'y arrêter, y être poussé ou y finir son tour : 2 dégâts et Brûlure 2.", "Crossing it, stopping on it, being pushed onto it or ending a turn there: 2 damage and Burn 2.") },
   coolant: { name: L("Caloporteur", "Coolant"), desc: L("Fluide de refroidissement répandu sur le pont. Une unité dedans subit +1 dégât par coup et dérive d'une case de plus quand on la pousse.", "Cooling fluid spilled on the deck. A unit in it takes +1 damage per hit and drifts one extra cell when pushed.") },
-  spore: { name: L("Spore", "Spore"), desc: L("Mûrit à la fin de chacun de tes tours ; au 3e cran, éclot : 4 dégâts autour et te soigne si tu es à côté.", "Matures at the end of each of your turns; at step 3 it hatches: 4 damage around and heals you if adjacent.") },
+  spore: { name: L("Spore", "Spore"), desc: L("Mûrit à la fin de chacun de tes tours ; au 3e cran, éclot : 4 dégâts autour et te répare si tu es à côté.", "Matures at the end of each of your turns; at step 3 it hatches: 4 damage around and repairs you if adjacent.") },
   trap: { name: L("Piège", "Trap"), desc: L("Invisible pour les ennemis : 6 dégâts et engluement à qui y passe.", "Invisible to enemies: 6 damage and snared for whoever steps on it.") },
   bomb: { name: L("Bombe", "Bomb"), desc: L("Explose à la fin de ton 2e tour : 6 dégâts autour, toi compris.", "Explodes at the end of your 2nd turn: 6 damage around, you included.") },
   star: { name: L("Étoile", "Star"), desc: L("Bloque les passages et les tirs. Tant que tu es à côté, tes Charges se rechargent deux fois plus vite, et les nappes de plasma qui la touchent brûlent deux fois plus fort. À chaque Timeout, elle te donne 1 Charge si tu es à côté.", "Blocks movement and shots. While you stand next to it, your Charges refill twice as fast, and plasma pools touching it burn twice as hard. On each Timeout it gives you 1 Charge if you are next to it.") },

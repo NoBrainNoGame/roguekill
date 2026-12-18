@@ -1836,10 +1836,8 @@ export class RevealScene extends Scene {
         if (f.aspect)
           for (const a of ALL_ASPECTS) {
             const ph = txt(tFor("revealAspect", lang, { a: aspectName(a, lang) }), { size: 18, wrap: W - 48 })
-            const ps = txt(ASPECT_PERK[a][lang], { size: 15, wrap: W - 52, lineHeight: 14 })
-            bh = Math.max(bh, ph.height + 16 + ps.height + 4)
+            bh = Math.max(bh, bh - head.height + ph.height)
             ph.destroy()
-            ps.destroy()
           }
         if (f.aspect) rolls.push({ at: appear.length, head, real: head.text, fake: () => tFor("revealAspect", lang, { a: aspectName(spinRng.pick(ALL_ASPECTS), lang) }), hide })
         box1.addChildAt(box(W - 32, bh, { border: palette.accent }), 0)

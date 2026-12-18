@@ -572,6 +572,7 @@ export interface RewardState {
   goldTaken?: boolean
   passiveTaken?: boolean
   cardTaken?: boolean
+  cardTakenUid?: string
   consumable?: Consumable | null
   consumableTaken?: boolean
   slain?: { sp: Species; n: number }[]
@@ -662,6 +663,7 @@ export interface RunState {
   reward?: RewardState
   shop?: ShopItem[]
   event?: EventState
+  actRepair?: number
   back?: Pick<RunState, "screen" | "reward" | "shop" | "event" | "currentDoor" | "act" | "step">
   arcade?: ArcadeState
   pick?: { purpose: PickPurpose; then: Screen; payload?: Card; shopIndex?: number }

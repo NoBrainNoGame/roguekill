@@ -35,7 +35,6 @@ export const BALANCE = {
   bossRageDelay: 3,
   heroHp: [38, 48] as [number, number],
   restHeal: 0.25,
-  bossHeal: 0.2,
   hpPerPassive: 0.06,
   passivesPerTrait: 3,
   maxPassiveTraits: 2,

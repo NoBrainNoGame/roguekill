@@ -3764,6 +3764,7 @@ export class CombatScene extends Scene {
       if (sp.tier === "boss") {
         if (sp.mech) kit.push(tip(BOSS_MECH[sp.mech].desc[lang], (lang === "fr" ? "Énigme : " : "Puzzle: ") + BOSS_MECH[sp.mech].name[lang]))
         kit.push(tip(KEYWORDS.bossKit[lang].replace("{c}", String(BALANCE.bossCarapace[this.run.act] ?? 0))))
+        if (!sp.traits.includes("flying")) kit.push(tip(KEYWORDS.bossEdge[lang]))
       }
       lines.push({ text: "", chips: kit })
       if (sp.traits.includes("mirage")) lines.push({ text: t("illusionHint"), size: 14, color: 0xa9a59b })
