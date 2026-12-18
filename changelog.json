@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.55.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Furtivité : frappe un piège pour qu'il stocke le double des dégâts reçus.",
+      "Un piège déclenché restitue tout ce qu'il a stocké, sur la plus grande zone qu'il a reçue.",
+      "Le total stocké s'affiche sur le piège."
+    ],
+    "en": [
+      "Stealth: hit a trap to make it store double the damage it receives.",
+      "A sprung trap releases everything it stored, over the largest area it received.",
+      "The stored total is shown on the trap."
+    ]
+  },
+  {
     "version": "0.54.3",
     "date": "2026-12-18",
     "fr": [

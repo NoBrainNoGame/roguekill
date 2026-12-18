@@ -270,7 +270,8 @@ function rayTrace(cs: CombatState, from: Hex, d12: number, range: number, stopAt
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
 const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "tremor", "ripple", "quakeshell", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "escalate", "vectorearth", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
-const isTargetAt = (cs: CombatState, card: Card, h: Hex) => (isEnemyAt(cs, h) && !unitAt(cs, h)?.ghost) || cs.enemies.some((e) => e.ghost && eq(e.ghost, h)) || (hurtsCrystals(card) && isCrystalAt(cs, h))
+const isTargetAt = (cs: CombatState, card: Card, h: Hex) => (isEnemyAt(cs, h) && !unitAt(cs, h)?.ghost) || cs.enemies.some((e) => e.ghost && eq(e.ghost, h)) || (hurtsCrystals(card) && isCrystalAt(cs, h)) || (isTrapAt(cs, h) && card.effects.some((e) => DAMAGING.has(e.k)))
+const isTrapAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "trap" && !unitAt(cs, h)
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
 const hasUnitEffect = (card: Card) => card.effects.some((e) => ["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "weaken", "meltdown"].includes(e.k))
 
@@ -1503,7 +1504,11 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   c.cardLoot = card.effects.reduce((n, e) => n + (e.k === "loot" ? e.n : 0), 0) || undefined
   const selfBlast = card.target.kind === "cell" && !!card.target.radius && card.tpl !== "ulti" && cells.some((h) => eq(h, hero.pos))
   const temporals: Card[] = []
+  const trapCells = cells.filter((h) => cellAt(cs, h)?.t === "trap" && !unitAt(cs, h))
+  const trapZone = card.target.kind === "cell" && card.target.radius ? card.target.radius : card.target.kind === "nova" || waveFx(card) ? 1 : 0
+  const waves = trapCells.length ? waveCells(cs, card, tgt) : null
   for (const e of overdrive ? card.effects.map(overdriven) : card.effects) {
+    if (trapCells.length && DAMAGING.has(e.k) && "n" in e && typeof e.n === "number" && e.n > 0) absorbInTraps(c, trapCells, e, hitN, waves, trapZone)
     c.fxNote = undefined
     c.hit = undefined
     const alive = units.filter((u) => u.hp > 0 && cs.enemies.includes(u))
@@ -3590,12 +3595,42 @@ function addVector(c: Ctx, el: string): void {
   }
 }
 
+function absorbInTraps(c: Ctx, traps: Hex[], e: Effect, hitN: (n: number) => number, waves: { h: Hex; n: number }[] | null, zone = 0): void {
+  const n = (e as { n: number }).n
+  const hits = e.k === "dmg" ? (e.hits ?? 1) : 1
+  const extra = hitN(n) - n
+  for (const h of traps) {
+    const cl = cellAt(c.cs, h)
+    if (!cl || cl.t !== "trap") continue
+    const base = waves && (e.k === "ripple" || e.k === "quakeshell") ? (waves.find((w) => eq(w.h, h))?.n ?? 0) : n
+    if (base <= 0) continue
+    const got = 2 * (base + extra) * hits
+    cl.store = (cl.store ?? 0) + got
+    cl.zone = Math.max(cl.zone ?? 0, zone)
+    c.ev.push({ t: "text", at: h, text: { fr: `Piège : +${got} stockés`, en: `Trap: +${got} stored` } })
+  }
+}
+
 function springTrap(c: Ctx, u: Unit): void {
   const cl = cellAt(c.cs, u.pos)
   if (!cl || cl.t !== "trap" || u.side !== "enemy" || u.hp <= 0) return
+  const stored = cl.store ?? 0
+  const zone = cl.zone ?? 0
   cl.t = "floor"
+  cl.store = undefined
+  cl.zone = undefined
   c.ev.push({ t: "terrain", at: u.pos, terrain: "floor" })
   damage(c, u, BALANCE.trap + (hasPerk(c.cs, "stealth") ? 2 : 0), { kind: "normal", indirect: true, label: { fr: "Piège", en: "Trap" } })
+  if (stored > 0) {
+    const cells = spiral(u.pos, zone).filter((h) => cellAt(c.cs, h))
+    if (zone > 0) c.ev.push({ t: "blast", cells })
+    grouped(c, () => {
+      for (const h of cells) {
+        const v = unitAt(c.cs, h)
+        if (v && v.hp > 0 && c.cs.enemies.includes(v)) damage(c, v, stored, { kind: "normal", indirect: true, label: { fr: "Piège (restitué)", en: "Trap (released)" } })
+      }
+    }, zone > 0)
+  }
   chainHook(c, "trap")
   if (u.hp > 0) snareUnit(c, u)
   const bombs = neighbors(u.pos).map((h) => cellAt(c.cs, h)).filter((b): b is Cell => b?.t === "bomb")

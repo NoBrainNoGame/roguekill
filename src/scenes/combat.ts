@@ -732,8 +732,8 @@ export class CombatScene extends Scene {
   private drawCellStats(): void {
     for (const ch of this.cellStats.removeChildren()) ch.destroy({ children: true })
     for (const c of Object.values(this.cs.cells)) {
-      if (c.t !== "crystal" && c.t !== "spore" && c.t !== "bomb") continue
-      const band = c.t === "bomb" ? statBand([["boom", 2 - (c.g ?? 0), true]]) : c.t === "spore" ? statBand([["leaf", (c.g ?? 0) + 1, true]]) : statBand([[c.ck === "heal" ? "heart" : c.ck === "block" ? "block" : "dmg", crystalHp(this.cs, c), true]])
+      if (c.t !== "crystal" && c.t !== "spore" && c.t !== "bomb" && !(c.t === "trap" && c.store)) continue
+      const band = c.t === "trap" ? statBand([["dmg", c.store ?? 0, true]]) : c.t === "bomb" ? statBand([["boom", 2 - (c.g ?? 0), true]]) : c.t === "spore" ? statBand([["leaf", (c.g ?? 0) + 1, true]]) : statBand([[c.ck === "heal" ? "heart" : c.ck === "block" ? "block" : "dmg", crystalHp(this.cs, c), true]])
       const p = this.px(c)
       band.position.set(p.x + band.x, p.y + 14)
       this.cellStats.addChild(band)
@@ -3928,6 +3928,7 @@ export class CombatScene extends Scene {
     const lines: (string | InspectLine)[] = [tr.desc[lang]]
     if (cell.t === "crystal") lines.unshift(`${t("hp")} ${crystalHp(cs, h)}/${BALANCE.crystalHp}`)
     if (cell.t === "spore") lines.unshift(lang === "fr" ? `Croissance ${(cell.g ?? 0) + 1}/${BALANCE.sporeGrowth}` : `Growth ${(cell.g ?? 0) + 1}/${BALANCE.sporeGrowth}`)
+    if (cell.t === "trap" && cell.store) lines.unshift(lang === "fr" ? `Stocke ${cell.store} dégâts${cell.zone ? `, zone ${cell.zone}` : ""}` : `Stores ${cell.store} damage${cell.zone ? `, area ${cell.zone}` : ""}`)
     if (cell.t === "bomb") lines.unshift(lang === "fr" ? `Explose dans ${2 - (cell.g ?? 0)} tour(s)` : `Explodes in ${2 - (cell.g ?? 0)} turn(s)`)
     if (danger) {
       lines.push({ text: lang === "fr" ? `Menacée : ${danger.dmg} dégâts au total.` : `Threatened: ${danger.dmg} damage in total.`, color: palette.accent })

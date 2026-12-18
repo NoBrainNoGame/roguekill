@@ -416,6 +416,8 @@ export interface Cell {
   hp?: number
   ck?: "dmg" | "heal" | "block"
   g?: number
+  store?: number
+  zone?: number
   deco: number
 }
 

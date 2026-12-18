@@ -302,6 +302,24 @@ describe("merged lineage effects", () => {
   })
 })
 
+describe("trap storage", () => {
+  it("a hit trap stores double damage and releases it over the largest area", () => {
+    const run = setup()
+    const cs = run.combat!
+    playCard(cs, run, card([{ k: "trap" }], { kind: "cell", range: 3, needsEmpty: true }), { q: 2, r: 1 })
+    cs.enemies.push(enemy("e2", 3, 1))
+    playCard(cs, run, card([{ k: "dmg", n: 3 }], { kind: "cell", range: 3 }), { q: 2, r: 1 })
+    expect(cs.cells[key({ q: 2, r: 1 })].store).toBe(6)
+    playCard(cs, run, card([{ k: "dmg", n: 2 }], { kind: "cell", range: 4, radius: 1 }), { q: 3, r: 1 })
+    expect(cs.cells[key({ q: 2, r: 1 })].store).toBe(10)
+    expect(cs.enemies[1].hp).toBe(18)
+    playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+    expect(cs.enemies[0].hp).toBe(20 - 6 - 10)
+    expect(cs.enemies[1].hp).toBe(8)
+    expect(cs.cells[key({ q: 2, r: 1 })].store).toBeUndefined()
+  })
+})
+
 describe("re-aim", () => {
   it("the enemy turn end fills one timing cell, combat starts empty", () => {
     const run = setup()
