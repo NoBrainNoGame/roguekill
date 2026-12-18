@@ -2418,6 +2418,7 @@ export class CombatScene extends Scene {
       this.drawOverlays()
       this.drawIntents()
     }
+    if (u && cs.enemies.includes(u)) return
     if (u) return this.inspectHex(h)
     const tc = cs.cells[key(h)]?.t
     if (tc && tc !== "floor" && !(tc === "void" && dist(cs.hero.pos, h) === 1)) return this.inspectHex(h)

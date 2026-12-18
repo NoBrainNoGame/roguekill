@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.51.2",
+    "date": "2026-12-18",
+    "fr": [
+      "Toucher un ennemi n'affiche que son intention ; son détail s'ouvre avec un appui long."
+    ],
+    "en": [
+      "Tapping an enemy only shows its intent; long-press it for details."
+    ]
+  },
+  {
     "version": "0.51.1",
     "date": "2026-12-18",
     "fr": [
