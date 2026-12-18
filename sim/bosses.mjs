@@ -2,8 +2,8 @@ import { spawn } from "node:child_process"
 import { availableParallelism } from "node:os"
 import { readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs"
 
-const DIR = "sim/out/bosses"
-const all = ["cores", "mirror", "back", "cataclysm", "devourer", "clockmaker", "swarm", "runekeeper", "tyrant", "collector", "lighthouse", "twins"]
+const DIR = `sim/out/bosses${process.env.SIM_TAGDIR ?? ""}`
+const all = ["cores", "mirror", "back", "cataclysm", "devourer", "clockmaker", "swarm", "runekeeper", "tyrant", "collector", "lighthouse", "twins", "abyss"]
 const pick = process.argv[2] ? process.argv[2].split(",") : all
 rmSync(DIR, { recursive: true, force: true })
 mkdirSync(DIR, { recursive: true })

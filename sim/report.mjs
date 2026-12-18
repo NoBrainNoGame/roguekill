@@ -1,18 +1,19 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 
-const DIR = process.argv[2] ?? `sim/out${process.env.SIM_ASSIST === "1" ? "/assist" : ""}${process.env.SIM_DUMB === "1" ? "/dumb" : ""}`
+const DIR = process.argv[2] ?? `sim/out${process.env.SIM_ACT4 === "1" ? "/act4" : ""}${process.env.SIM_ASSIST === "1" ? "/assist" : ""}${process.env.SIM_DUMB === "1" ? "/dumb" : ""}`
+const ACTN = process.env.SIM_ACT4 === "1" ? 4 : 3
 const files = readdirSync(DIR).filter((f) => f.endsWith(".json") && f !== "report.json")
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : null)
 const rows = files.map((f) => {
   const d = JSON.parse(readFileSync(`${DIR}/${f}`, "utf8"))
   const runs = d.runs
   const n = runs.length
-  const bosses = [1, 2, 3].map((act) => {
+  const bosses = [1, 2, 3, 4].slice(0, ACTN).map((act) => {
     const b = runs.flatMap((r) => r.bosses.filter((x) => x.act === act))
     return { fought: b.length, won: b.filter((x) => x.won).length }
   })
   const elites = runs.flatMap((r) => r.elites)
-  const progress = runs.reduce((s, r) => s + (r.won ? 3 : r.act - 1 + Math.min(r.step, 8) / 9), 0) / n
+  const progress = runs.reduce((s, r) => s + (r.won ? ACTN : r.act - 1 + Math.min(r.step, 8) / 9), 0) / n
   const deaths = {}
   for (const r of runs) if (!r.won && r.deathAt) {
     const k = r.deathAt.startsWith("crash") ? "crash" : `act${r.deathAt[0]}:${r.deathAt.replace(/^\d+-\d+:/, "")}`
@@ -29,6 +30,7 @@ const rows = files.map((f) => {
     progress: +progress.toFixed(2),
     reachAct2: pct(runs.filter((r) => r.act >= 2 || r.won).length, n),
     reachAct3: pct(runs.filter((r) => r.act >= 3 || r.won).length, n),
+    reachAct4: pct(runs.filter((r) => r.act >= 4 || (r.won && ACTN === 4)).length, n),
     bosses,
     eliteWin: pct(elites.filter((e) => e.won).length, elites.length),
     stalls: runs.filter((r) => r.deathAt?.includes("stall")).length,
@@ -54,6 +56,8 @@ const median = (list) => {
 }
 const mean = (list, f) => (list.length ? list.reduce((s, r) => s + f(r), 0) / list.length : 0)
 const med = median(solo.length ? solo : rows)
+const FXS = {}
+for (const r of rows) for (const f of r.fx) { const a = (FXS[f.id] ??= { inHand: 0, played: 0, gain: 0 }); a.inHand += f.inHand; a.played += Math.round((f.playRate ?? 0) * f.inHand / 100); a.gain += f.gain * Math.round((f.playRate ?? 0) * f.inHand / 100) }
 for (const r of rows) {
   const d = r.progress - med
   r.verdict = d > 0.3 ? "nerf" : d < -0.3 ? "buff" : "ok"
@@ -62,17 +66,22 @@ writeFileSync(`${DIR}/report.json`, JSON.stringify({ median: med, rows }, null, 
 const L = []
 const table = (title, list) => {
   if (!list.length) return
-  L.push(`\n## ${title}\n\nMedian progress ${median(list)} (0..3 acts), mean win rate ${(mean(list, (r) => r.wins / r.runs) * 100).toFixed(1)}%, runs ${list.reduce((s, r) => s + r.runs, 0)}\n`)
-  L.push("| Lineage | Win | Progress | Act2 | Act3 | Boss1 | Boss2 | Boss3 | Elite | Stalls | Own plays | Cards/turn | Ulti got/used | Deck | Verdict |")
-  L.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+  const r0 = list[0]
+  L.push(`\n## ${title}\n\nMedian progress ${median(list)} (0..${ACTN} acts), mean win rate ${(mean(list, (r) => r.wins / r.runs) * 100).toFixed(1)}%, runs ${list.reduce((s, r) => s + r.runs, 0)}\n`)
+  L.push(`| Lineage | Win | Progress | Act2 | Act3 | Act4 | ${r0.bosses.map((_, i) => `Boss${i + 1}`).join(" | ")} | Elite | Stalls | Own plays | Cards/turn | Ulti got/used | Deck | Verdict |`)
+  L.push("|" + "---|".repeat(14 + r0.bosses.length))
   for (const r of list) {
     const b = r.bosses.map((x) => (x.fought ? `${x.won}/${x.fought}` : "-"))
-    L.push(`| ${r.aspect} | ${pct(r.wins, r.runs)}% | ${r.progress} | ${r.reachAct2}% | ${r.reachAct3}% | ${b[0]} | ${b[1]} | ${b[2]} | ${r.eliteWin ?? "-"}% | ${r.stalls} | ${r.ownPlayShare}% | ${r.cardsPerTurn} | ${r.ultiRate}% / ${r.ultiUse}% | ${r.deck} | ${r.verdict} |`)
+    L.push(`| ${r.aspect} | ${pct(r.wins, r.runs)}% | ${r.progress} | ${r.reachAct2}% | ${r.reachAct3}% | ${r.reachAct4}% | ${b.join(" | ")} | ${r.eliteWin ?? "-"}% | ${r.stalls} | ${r.ownPlayShare}% | ${r.cardsPerTurn} | ${r.ultiRate}% / ${r.ultiUse}% | ${r.deck} | ${r.verdict} |`)
   }
 }
 L.push("# Lineage sweep")
 table("Single lineage", solo)
 table("Two lineages", pairs)
+L.push("\n## Effects (all lineages)\n")
+L.push("| Effect | In hand | Play rate | Gain/play |")
+L.push("|---|---|---|---|")
+for (const [id, a] of Object.entries(FXS).sort((x, y) => y[1].inHand - x[1].inHand)) L.push(`| ${id} | ${a.inHand} | ${pct(a.played, a.inHand)}% | ${a.played ? (a.gain / a.played).toFixed(1) : "-"} |`)
 L.push("\n## Deaths\n")
 for (const r of rows) L.push(`- **${r.aspect}**: ${Object.entries(r.deaths).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ")}`)
 L.push("\n## Synergy checks\n")

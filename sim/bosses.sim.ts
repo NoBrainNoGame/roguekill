@@ -8,7 +8,7 @@ const MECHS = process.env.SIM_MECHS ? process.env.SIM_MECHS.split(",") : BOSS_ME
 const ACTS = (process.env.SIM_ACTS ?? "1,2").split(",").map(Number)
 const SEEDS = Number(process.env.SIM_SEEDS ?? 6)
 const ASPECTS = (process.env.SIM_ASPECTS ? process.env.SIM_ASPECTS.split(",") : [...ALL_ASPECTS]) as Aspect[]
-const OUT = `sim/out/bosses`
+const OUT = `sim/out/bosses${process.env.SIM_TAGDIR ?? ""}`
 
 it("boss bench", () => {
   mkdirSync(OUT, { recursive: true })

@@ -2423,7 +2423,7 @@ export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
     case "zone":
       return { cells: it.cells, path: [], dmg: it.dmg }
     case "devour":
-      return { cells: it.cells, path: [], dmg: BALANCE.devourFall }
+      return { cells: it.cells, path: [], dmg: devourFall(cs) }
     case "cataclysm":
       return it.n <= 1 ? { cells: Object.values(cs.cells).filter((cl) => cl.t !== "sanctum").map((cl) => ({ q: cl.q, r: cl.r })), path: [], dmg: it.dmg } : { cells: [], path: [], dmg: 0 }
     default:
@@ -2774,7 +2774,7 @@ function coreBroken(c: Ctx): void {
 
 const CORE_SPECIES = (act: number): Species => ({ id: "core", name: { fr: "Noyau", en: "Core" }, behaviors: [], traits: ["heavy"], hp: 8 + act * 5, dmg: 0, range: 0, move: 0, tier: "minion", sprite: 7177, body: 3 })
 
-const MECH_HP: Partial<Record<BossMech, number>> = { back: 0.82, clockmaker: 0.85, runekeeper: 0.9, devourer: 0.92, cores: 1.08, mirror: 1.08 }
+const MECH_HP: Partial<Record<BossMech, number>> = { back: 0.82, clockmaker: 0.85, runekeeper: 0.9, devourer: 0.92, collector: 0.88, cores: 1.08, mirror: 1.08 }
 
 export const ABYSS_FALLS = 3
 
@@ -2905,6 +2905,8 @@ function placeSanctums(c: Ctx, rng: Rng): void {
   }
 }
 
+const devourFall = (cs: CombatState) => (cs.act === 1 ? Math.round(BALANCE.devourFall * 0.7) : BALANCE.devourFall)
+
 function devour(c: Ctx, cells: Hex[]): void {
   const cs = c.cs
   const solid = () => Object.values(cs.cells).filter((cl) => cl.t !== "void").length
@@ -2923,7 +2925,7 @@ function devour(c: Ctx, cells: Hex[]): void {
     if (v === cs.hero && hasPerk(cs, "terraforming")) {
       swallow(c)
     } else if (v === cs.hero) {
-      damage(c, v, BALANCE.devourFall, { kind: "fall" })
+      damage(c, v, devourFall(cs), { kind: "fall" })
       const spot = spiral(h, 4).filter((x) => canStand(cs, x)).sort((a, b) => dist(a, h) - dist(b, h))[0]
       if (spot) {
         c.ev.push({ t: "teleport", id: v.id, from: { ...v.pos }, to: spot })
@@ -4059,6 +4061,7 @@ export function createCombat(run: RunState, kind: CombatState["kind"], seed: num
   const cs: CombatState = {
     perks: [...run.aspects],
     depth: run.depth ?? 0,
+    act: run.act,
     kind,
     cells: arena.cells,
     hero,

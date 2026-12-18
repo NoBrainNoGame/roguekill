@@ -490,6 +490,7 @@ export interface CombatState {
   bonusDraw?: number
   absorb?: number
   depth?: number
+  act?: number
   perks?: Aspect[]
   ulti?: Partial<Record<Aspect, number>>
   ultiTerrains?: string[]
