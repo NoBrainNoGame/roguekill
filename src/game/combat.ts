@@ -4,7 +4,7 @@ import { Rng } from "../engine/rng"
 import { eliteOf, threatOf, withExtraTraits } from "../gen/enemies"
 import { generateArena, SOLID, WALKABLE } from "../gen/terrain"
 import { planEnemy, retarget } from "./ai"
-import { BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery } from "./balance"
+import { actSteps, BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery } from "./balance"
 import { cardHasTag } from "./tags"
 import { MAX_ALLIES, MAX_AUTO_LEVEL, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
@@ -3929,8 +3929,35 @@ function voidHeart(best: { boss: Species; species: Species[] }, rng: Rng): Speci
   }
 }
 
+function voidSovereign(run: RunState, rng: Rng): Species {
+  const past = run.bestiary.slice(0, 3).map((b) => b.boss)
+  const behaviors = [...new Set(past.map((b) => b.behaviors[0]))].slice(0, 3)
+  const top = run.bestiary[2].boss
+  return {
+    ...top,
+    id: "sovereign",
+    name: { fr: "Le Souverain du Vide", en: "The Void Sovereign" },
+    behaviors,
+    hp: Math.round(BALANCE.bossHp[4] * 1.3),
+    dmg: top.dmg + 3,
+    traits: ["regen"],
+    mech: rng.pick(past.map((b) => b.mech).filter((m): m is NonNullable<typeof m> => !!m && m !== "swarm" && m !== "twins")) ?? "back",
+  }
+}
+
+function pastGuardian(run: RunState, rng: Rng): Species {
+  const b = rng.pick(run.bestiary.slice(0, 3)).boss
+  return { ...b, id: b.id + "x", hp: Math.round(BALANCE.bossHp[4] * 0.8), dmg: b.dmg + 2 }
+}
+
 function buildEncounterBase(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
-  const best = run.bestiary[run.act - 1]
+  const best = run.bestiary[run.act - 1] ?? run.bestiary[run.bestiary.length - 1]
+  if (kind === "boss" && run.act >= 4) {
+    const out = [run.step >= actSteps(run.act) ? voidSovereign(run, rng) : pastGuardian(run, rng)]
+    const normals = rng.shuffle([...best.species])
+    out.push(eliteOf(rng, normals[0], run.act, run.unlocked), normals[1 % normals.length])
+    return out
+  }
   if (kind === "boss") {
     const out = [run.act >= 3 && (run.depth ?? 0) >= 5 ? voidHeart(best, rng) : best.boss]
     const normals = rng.shuffle([...best.species])
@@ -3939,11 +3966,11 @@ function buildEncounterBase(run: RunState, kind: CombatState["kind"], rng: Rng):
     return out
   }
   const out: Species[] = []
-  let budget = BALANCE.encounterBudget[run.act] + run.step * BALANCE.encounterBudgetPerStep
+  let budget = (BALANCE.encounterBudget[run.act] ?? BALANCE.encounterBudget[3]) + Math.min(run.step, 5) * BALANCE.encounterBudgetPerStep
   if (kind === "elite") {
     const base = rng.pick(best.species)
     out.push(eliteOf(rng, base, run.act, run.unlocked))
-    budget = BALANCE.eliteCompanions[run.act]
+    budget = BALANCE.eliteCompanions[run.act] ?? BALANCE.eliteCompanions[3]
   }
   const early = run.act === 1 && run.step <= 1
   const pool = early ? best.species.slice(0, 3) : best.species

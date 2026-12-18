@@ -296,6 +296,7 @@ void main(){
 }`
 let rainbowUntil = 0
 let rainbowSticky = false
+let rainbowLevel = 1
 let ticking = false
 
 interface Particle {
@@ -443,7 +444,8 @@ export function setScan(on: boolean): void {
 
 function tickRainbow(now: number): void {
   const on = rainbowSticky || now < rainbowUntil
-  strength += ((on ? 1 : 0) - strength) * 0.08
+  const goal = now < rainbowUntil ? 1 : rainbowSticky ? rainbowLevel : 0
+  strength += (goal - strength) * 0.08
   if (!on && strength < 0.02) {
     strength = 0
     if (prismOn) {
@@ -523,7 +525,8 @@ export function rainbowPulse(ms: number): void {
   rainbowUntil = Math.max(rainbowUntil, performance.now() + ms)
 }
 
-export function setRainbow(on: boolean): void {
+export function setRainbow(on: boolean, level = 1): void {
   fxLayer()
   rainbowSticky = on
+  rainbowLevel = level
 }

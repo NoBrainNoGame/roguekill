@@ -5,7 +5,7 @@ import { getLang, loc, t } from "../engine/i18n"
 import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { computeMods } from "../game/mods"
-import { MAX_CONSUMABLES, MAX_DECK, STEPS_PER_ACT } from "../game/run"
+import { actSteps, MAX_CONSUMABLES, MAX_DECK } from "../game/run"
 import { ASPECT_PERK, aspectName, cardText, mutationText, passiveText } from "../game/text"
 import { pairSynergies, synergyText } from "../game/synergies"
 import { ALL_ASPECTS, type Card, type CombatLogEntry, type RunState } from "../game/types"
@@ -131,7 +131,7 @@ function vesselTab(run: RunState, c: Container): number {
   stat("gold", t("gold", { n: run.gold }))
   if (run.depth) stat("skull", t("depth", { n: run.depth }), palette.accent)
   if (run.corruption) stat("corruption", `${t("corruption")} ${run.corruption}`, palette.accent)
-  stat("door", `${t("act", { n: run.act })} · ${run.step >= STEPS_PER_ACT ? "boss" : t("step", { n: run.step + 1, m: STEPS_PER_ACT })}`)
+  stat("door", `${t("act", { n: run.act })} · ${run.step >= actSteps(run.act) ? "boss" : t("step", { n: run.step + 1, m: actSteps(run.act) })}`)
 
   let y = Math.max(s.height + 12, ry + 6)
 
@@ -328,7 +328,7 @@ function journalTab(run: RunState, c: Container): number {
       lastStep = -1
     }
     if (e.step !== lastStep) {
-      const st = txt(e.step >= STEPS_PER_ACT ? t("doorBoss") : t("step", { n: e.step + 1, m: STEPS_PER_ACT }), { size: 14, color: GREY })
+      const st = txt(e.step >= actSteps(e.act) ? t("doorBoss") : t("step", { n: e.step + 1, m: actSteps(e.act) }), { size: 14, color: GREY })
       st.position.set(12, y)
       c.addChild(st)
       y += 18

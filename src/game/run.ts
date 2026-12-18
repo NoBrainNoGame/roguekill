@@ -14,10 +14,11 @@ import { aspectName, cardArchetype, cardText } from "./text"
 import { cardLabel, enemyNames, journal, killerName, logCard, logPassive, logRemove, logReplace, logUpgrade } from "./journal"
 import { chosenLineages, type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, countBanes, nextUid, purgeAllBanes, purgeBane } from "./mods"
-import type { ArcadeKind, Aspect, Card, Mutation, Door, Legacy, DoorType, HeroDef, Loc, QuickConfig, Passive, RewardState, RunState, ShopItem } from "./types"
+import { ALL_ASPECTS, type ArcadeKind, type Aspect, type Card, type Mutation, type Door, type Legacy, type DoorType, type HeroDef, type Loc, type QuickConfig, type Passive, type RewardState, type RunState, type ShopItem } from "./types"
 
-export const STEPS_PER_ACT = 6
-import { greedPrice, MAX_DECK } from "./balance"
+export { actSteps, STEPS_PER_ACT } from "./balance"
+export const ROMAN = ["I", "II", "III", "IV"]
+import { actSteps, greedPrice, MAX_DECK } from "./balance"
 export { MAX_DECK }
 export const MIN_DECK = 5
 export const MAX_CONSUMABLES = 6
@@ -44,7 +45,8 @@ export function newRun(seed: number, meta: MetaState, legacy?: Legacy): RunState
     gold: 0,
     corruption: 0,
     archetypes: rng.sample(aspects, 2),
-    bestiary: [1, 2, 3].map((a) => generateBestiary(new Rng(seedFrom(seed, "bestiary", a)), a, meta.unlocked)),
+    bestiary: [1, 2, 3, 4].map((a) => generateBestiary(new Rng(seedFrom(seed, "bestiary", a)), a, meta.unlocked)),
+    act3Vets: ALL_ASPECTS.filter((a) => meta.unlocked.includes(`feat:act3:${a}`)),
     doors: [],
     stats: { kills: 0, voidKills: 0, bumpKills: 0, friendlyKills: 0, maxCardsInTurn: 0, flawless: 0, consumablesUsed: 0, bossesKilled: 0, elitesKilled: 0, damageTaken: 0, turns: 0 },
     uid: 0,
@@ -115,7 +117,7 @@ export function accentHue(run: RunState): number {
 export function generateDoors(run: RunState): Door[] {
   const rng = new Rng(seedFrom(run.seed, "doors", run.act, run.step))
   const door = (type: DoorType, veiled = false): Door => ({ type, veiled, seed: Math.floor(rng.next() * 2 ** 31) })
-  if (run.step >= STEPS_PER_ACT) return [door("boss")]
+  if (run.step >= actSteps(run.act)) return [door("boss")]
   const extra = computeMods(run).doorChoices > 0
   const weights: [DoorType, number][] = [
     ["combat", 42],
@@ -133,12 +135,12 @@ export function generateDoors(run: RunState): Door[] {
       pool.splice(pool.findIndex(([x]) => x === t), 1)
       out.push(door(t, rng.chance(veil)))
     }
-    for (const d of out) if (d.type === "event" && !d.event) d.event = pickEventTpl(rng.fork("ev" + d.seed), run.unlocked, inventory(run).keys, countBanes(run))
+    for (const d of out) if (d.type === "event" && !d.event) d.event = pickEventTpl(rng.fork("ev" + d.seed), run.unlocked, inventory(run).keys, countBanes(run), run.act >= 4)
     for (const d of out) if (d.type === "shop" || (d.type === "event" && d.event && run.knownEvents?.includes(d.event))) d.veiled = false
     return rng.shuffle(out)
   }
   if (run.step === 0) return fill([door("combat"), door("event", rng.chance(0.5))], extra ? 3 : 2, 0.3)
-  if (run.step === STEPS_PER_ACT - 1) return fill([door("rest"), door("shop"), door(rng.chance(0.5) ? "elite" : "event", rng.chance(0.3))], extra ? 4 : 3, 0.3)
+  if (run.step === actSteps(run.act) - 1) return fill([door("rest"), door("shop"), door(rng.chance(0.5) ? "elite" : "event", rng.chance(0.3))], extra ? 4 : 3, 0.3)
   const n = extra || rng.chance(0.55) ? 3 : 2
   return fill([door(rng.chance(0.75) || run.step < 2 ? "combat" : "elite", rng.chance(0.2))], n, 0.2)
 }
@@ -153,7 +155,7 @@ export function enterDoor(run: RunState, index: number): void {
     case "combat":
     case "elite":
     case "boss":
-      run.combat = createCombat(run, d.type === "combat" ? "normal" : d.type, d.seed)
+      run.combat = createCombat(run, run.act >= 4 ? (d.type === "combat" ? "elite" : "boss") : d.type === "combat" ? "normal" : d.type, d.seed)
       run.screen = "combat"
       {
         const cs = run.combat
@@ -262,6 +264,10 @@ export function winCombat(run: RunState): void {
     reward.gold = rng.int(50, 60) + mods.goldBonus
     reward.cards = rewardCards(run, rng, 3, true, "rare")
     reward.passives = [newPassive(run, rng.fork("b1"), "epic"), newPassive(run, rng.fork("b2"), "rare")]
+  }
+  if (run.act >= 4) {
+    reward.gold = Math.round(reward.gold * 1.5)
+    reward.cards = rewardCards(run, rng.fork("final"), 3, true, cs.kind === "boss" ? "epic" : "rare")
   }
   if (rng.chance(cs.kind === "normal" ? 0.25 : 0.5)) reward.consumable = generateConsumable(rng, nextUid(run, "k"))
   const loot = { res: { ...(cs.loot ?? {}) }, keys: [] as KeyId[] }
@@ -441,13 +447,16 @@ function advanceInner(run: RunState): void {
   const wasBoss = run.currentDoor?.type === "boss"
   delete run.currentDoor
   if (wasBoss) {
-    if (run.act >= ACTS) {
+    if (run.act === ACTS) run.act3Done = true
+    if (run.act >= ACTS + 1 || (run.act === ACTS && !finalActOpen(run))) {
       journal(run, "power", "good", (l) => (l === "fr" ? "Le dernier gardien tombe. Le vide se tait." : "The last guardian falls. The void falls silent."))
       run.screen = "victory"
       return
     }
     run.act += 1
     run.step = 0
+    if (!run.bestiary[run.act - 1]) run.bestiary[run.act - 1] = generateBestiary(new Rng(seedFrom(run.seed, "bestiary", run.act)), run.act, run.unlocked)
+    if (run.act === ACTS + 1) journal(run, "power", "good", (l) => (l === "fr" ? "Ta lignée a déjà franchi ce seuil : le voile s'ouvre sur l'acte final." : "Your lineage has crossed this threshold before: the veil opens onto the final act."))
     run.actRepair = run.maxHp - run.hp
     run.hp = run.maxHp
     journal(run, "door", "info", (l) => (l === "fr" ? `Entre dans l'acte ${run.act}.` : `Enters act ${run.act}.`))
@@ -456,6 +465,10 @@ function advanceInner(run: RunState): void {
   }
   run.doors = generateDoors(run)
   run.screen = "doors"
+}
+
+export function finalActOpen(run: RunState): boolean {
+  return !run.quick && run.aspects.some((a) => run.act3Vets?.includes(a))
 }
 
 export function restHealAmount(run: RunState): number {
@@ -654,6 +667,33 @@ export function resolveEvent(run: RunState, choiceId: string): Loc | null {
   const mutsBefore = new Set(run.mutations.map((m) => m.uid))
   const before = { hp: run.hp, maxHp: run.maxHp, gold: run.gold, corruption: run.corruption }
   switch (`${e.tpl}:${choiceId}`) {
+    case "throne:sit": {
+      for (let k = 0; k < 3; k++) {
+        const cands = run.deck.filter((c) => !c.upgraded)
+        if (!cands.length) break
+        const c = rng.pick(cands)
+        const i = run.deck.indexOf(c)
+        run.deck[i] = upgradeCard(c)
+        logUpgrade(run, c, run.deck[i])
+      }
+      addCorruption(run, 6)
+      out = res("Le trône t'accepte. Trois de tes cartes s'élèvent. (+6 corruption)", "The throne accepts you. Three of your cards ascend. (+6 corruption)")
+      break
+    }
+    case "throne:kneel":
+      run.maxHp += 6
+      run.hp = run.maxHp
+      out = res("Le Souverain absent te bénit. Réparation complète, +6 PV max.", "The absent Sovereign blesses you. Full repair, +6 max HP.")
+      break
+    case "nursery:harvest":
+      run.hp -= 10
+      run.reward = { cards: [], passives: [newPassive(run, rng, "epic")], gold: 0 }
+      out = res("Une étoile naissante se loge dans ta coque. (-10 PV)", "A newborn star lodges in your hull. (-10 HP)")
+      break
+    case "nursery:bless":
+      run.reward = { cards: rewardCards(run, rng, 3, true, "epic"), passives: [], gold: 0 }
+      out = res("Les étoiles chantent des cartes que personne n'a encore jouées.", "The stars sing cards no one has played yet.")
+      break
     case "altar:card": {
       run.hp -= 7
       const c = rewardCards(run, rng, 3, true, "rare")
@@ -1353,7 +1393,7 @@ export function createQuickRun(meta: MetaState, cfg: QuickConfig): RunState {
   run.hp = run.maxHp
 
   if (cfg.mode === "normal" || cfg.mode === "elite" || cfg.mode === "boss") {
-    run.step = cfg.mode === "boss" ? STEPS_PER_ACT : cfg.mode === "elite" ? [3, 4, 5][act - 1] : [1, 3, 4][act - 1]
+    run.step = cfg.mode === "boss" ? actSteps(act) : cfg.mode === "elite" ? [3, 4, 5][act - 1] : [1, 3, 4][act - 1]
     run.combat = createCombat(run, cfg.mode, seedFrom(seed, "quick-combat"))
     run.screen = "combat"
   } else {

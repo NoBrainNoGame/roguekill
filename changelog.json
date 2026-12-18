@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.50.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Les actes II et III sont plus longs : 8 et 10 étapes.",
+      "Nouveau succès par lignée : finir l'acte III avec elle.",
+      "Refinir l'acte III avec une lignée qui l'a déjà fait ouvre l'acte IV.",
+      "Acte IV : les combats deviennent des élites, les élites des anciens gardiens.",
+      "Acte IV : meilleures récompenses et événements exclusifs (Trône du Souverain, Pouponnière d'étoiles).",
+      "Boss final de l'acte IV : le Souverain du Vide, qui reprend les gardiens du run.",
+      "L'acte IV s'affiche en arc-en-ciel."
+    ],
+    "en": [
+      "Acts II and III are longer: 8 and 10 steps.",
+      "New per-lineage achievement: finish act III with it.",
+      "Finishing act III again with a lineage that already did opens act IV.",
+      "Act IV: fights become elites, elites become past guardians.",
+      "Act IV: better rewards and exclusive events (Sovereign's Throne, Star Nursery).",
+      "Act IV final boss: the Void Sovereign, who borrows the run's guardians.",
+      "Act IV is shown in rainbow colors."
+    ]
+  },
+  {
     "version": "0.49.0",
     "date": "2026-12-18",
     "fr": [

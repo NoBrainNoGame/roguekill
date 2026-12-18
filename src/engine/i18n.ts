@@ -259,6 +259,8 @@ const UI = {
   doorTreasure: { fr: "Trésor", en: "Treasure" },
   doorRift: { fr: "Trou de ver", en: "Wormhole" },
   doorBoss: { fr: "Gardien d'acte", en: "Act guardian" },
+  doorGuardian: { fr: "Ancien gardien", en: "Past guardian" },
+  doorGuardianHint: { fr: "Un gardien d'un acte passé, plus fort. Butin de gardien.", en: "A stronger guardian from a past act. Guardian spoils." },
   doorVeiled: { fr: "Voilée", en: "Veiled" },
   doorCombatHint: { fr: "Ennemis de l'acte. Une carte en butin.", en: "Act enemies. A card as spoils." },
   doorEliteHint: { fr: "Un ennemi d'élite. Passif en butin.", en: "An elite enemy. A passive as spoils." },

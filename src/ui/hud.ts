@@ -10,7 +10,7 @@ import { applyLayout, kinetic, press } from "../engine/pixi"
 import { G, W, persist } from "../engine/services"
 import { newMeta, recordRun } from "../game/meta"
 import { computeMods } from "../game/mods"
-import { STEPS_PER_ACT } from "../game/run"
+import { actSteps, ROMAN } from "../game/run"
 import { aspectName, mutationText, passiveHelp, passiveText } from "../game/text"
 import type { Card, RunState } from "../game/types"
 import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
@@ -116,8 +116,8 @@ export function topBar(run: RunState, onMenu: () => void, hp = run.hp, maxHp = r
     c.addChild(cT)
     press(cg, { tap: () => inspect(t("corruption") + " " + run.corruption, [{ text: getLang() === "fr" ? "Tous les 10 points, une mutation néfaste. Le monde se dérègle." : "Every 10 points, a harmful mutation. The world comes undone." }]) })
   }
-  const boss = run.step >= STEPS_PER_ACT
-  const actT = txt(`${["I", "II", "III"][run.act - 1] ?? run.act} · ${boss ? "" : `${run.step + 1}/${STEPS_PER_ACT}`}`, { size: 18, color: 0xa9a59b, ax: 1 })
+  const boss = run.step >= actSteps(run.act)
+  const actT = txt(`${ROMAN[run.act - 1] ?? run.act} · ${boss ? "" : `${run.step + 1}/${actSteps(run.act)}`}`, { size: 18, color: 0xa9a59b, ax: 1 })
   actT.position.set(boss ? W - 60 : W - 46, 5)
   c.addChild(actT)
   if (boss) {

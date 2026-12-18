@@ -1,6 +1,7 @@
 import { ALL_ASPECTS, type Aspect, type Loc, type RunState } from "./types"
 import { applyInsight, applyKills, applyVictory, BASE_ASPECT_LIST, nextReveal, nextTrophy, runInsight, syncPacks } from "./unlocks"
 import { MAX_DEPTH } from "./depth"
+import { ASPECT_LABEL } from "../gen/lexicon"
 
 export interface MetaState {
   version: number
@@ -195,6 +196,14 @@ export const UNLOCKS: Unlock[] = [
     cond: { fr: "Tuer 1000 ennemis au total.", en: "Kill 1000 enemies in total." },
     check: (_r, _w, m) => m.kills >= 1000,
   },
+  ...ALL_ASPECTS.map(
+    (a): Unlock => ({
+      id: `feat:act3:${a}`,
+      name: { fr: `Maître ${ASPECT_LABEL[a].fr}`, en: `${ASPECT_LABEL[a].en} master` },
+      cond: { fr: `Finir l'acte III avec la lignée ${ASPECT_LABEL[a].fr}. La refaire ouvre l'acte IV.`, en: `Finish act III with the ${ASPECT_LABEL[a].en} lineage. Doing it again opens act IV.` },
+      check: (r) => !!r.act3Done && r.aspects.includes(a),
+    }),
+  ),
 ]
 
 export const LINEAGE_WINS = [0, 1, 3]

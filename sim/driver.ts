@@ -19,7 +19,7 @@ export const OUT = `sim/out${ASSIST ? "/assist" : ""}${SMART ? "" : "/dumb"}`
 
 export function metaFor() {
   const m = { ...newMeta(), seed: 12345 }
-  m.unlocked = [...ALL_ASPECTS.map((a) => `aspect:${a}`), ...REVEALS.map((r) => r.id), ...TROPHIES.map((r) => r.id), ...UNLOCKS.map((u) => u.id)]
+  m.unlocked = [...ALL_ASPECTS.map((a) => `aspect:${a}`), ...REVEALS.map((r) => r.id), ...TROPHIES.map((r) => r.id), ...UNLOCKS.map((u) => u.id).filter((id) => !id.startsWith("feat:act3:"))]
   m.wins = 10
   return m
 }

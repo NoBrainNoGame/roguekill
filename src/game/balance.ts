@@ -1,4 +1,9 @@
 export const MAX_DECK = 20
+export const STEPS_PER_ACT = 6
+
+export function actSteps(act: number): number {
+  return [6, 8, 10, 8][act - 1] ?? STEPS_PER_ACT
+}
 
 export function greedPrice(greedy: boolean | undefined, n: number): number {
   return greedy ? Math.round(n * 0.7) : n
@@ -7,7 +12,7 @@ export function greedPrice(greedy: boolean | undefined, n: number): number {
 export const BALANCE = {
   enemyHpActGrowth: 0.55,
   enemyDmgPerAct: 2,
-  bossHp: [0, 118, 158, 225],
+  bossHp: [0, 118, 158, 225, 270],
   bossDmgBonus: 3,
   bossStunGuard: 3,
   sporeBloom: 4,
@@ -23,13 +28,13 @@ export const BALANCE = {
   mineDmg: 5,
   pulsarDmg: 4,
   devourFall: 10,
-  bossCarapace: [0, 0, 2, 4],
+  bossCarapace: [0, 0, 2, 4, 5],
   eliteHpMult: 2.1,
   eliteHpPerAct: 6,
   eliteDmgBonus: 3,
-  encounterBudget: [0, 3.8, 4.5, 5.6],
+  encounterBudget: [0, 3.8, 4.5, 5.6, 6.2],
   encounterBudgetPerStep: 0.25,
-  eliteCompanions: [0, 1.5, 2.4, 3.4],
+  eliteCompanions: [0, 1.5, 2.4, 3.4, 3.4],
   maxEncounter: 6,
   rageStartTurn: 6,
   bossRageDelay: 3,

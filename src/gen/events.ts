@@ -7,12 +7,39 @@ import { KEYS, type KeyId } from "../game/inventory"
 export interface EventTpl {
   id: string
   unlock?: string
+  final?: boolean
   build: (rng: Rng, ctx: { hp: number; gold: number; deckSize: number; greedy?: boolean; banes?: number }) => { title: Loc; text: Loc; choices: EventChoice[] }
 }
 
 const leave = (): EventChoice => ({ id: "leave", label: { fr: "Partir", en: "Leave" }, hint: { fr: "Rien ne se passe.", en: "Nothing happens." } })
 
 export const EVENT_TPLS: EventTpl[] = [
+  {
+    id: "throne",
+    final: true,
+    build: () => ({
+      title: { fr: "Le trône du Souverain", en: "The Sovereign's throne" },
+      text: { fr: "Au bout du vide, un trône taillé dans une étoile morte. Personne n'y est assis. Pas encore.", en: "At the end of the void, a throne carved from a dead star. No one sits on it. Not yet." },
+      choices: [
+        { id: "sit", label: { fr: "T'asseoir", en: "Sit" }, hint: { fr: "Améliore 3 cartes au hasard. +6 corruption.", en: "Upgrade 3 random cards. +6 corruption." } },
+        { id: "kneel", label: { fr: "T'agenouiller", en: "Kneel" }, hint: { fr: "Réparation complète et +6 PV max.", en: "Full repair and +6 max HP." } },
+        leave(),
+      ],
+    }),
+  },
+  {
+    id: "nursery",
+    final: true,
+    build: (_rng, ctx) => ({
+      title: { fr: "Pouponnière d'étoiles", en: "Star nursery" },
+      text: { fr: "Des proto-étoiles flottent dans un nuage tiède. Elles se tournent vers toi comme des fleurs.", en: "Proto-stars drift in a warm cloud. They turn toward you like flowers." },
+      choices: [
+        { id: "harvest", label: { fr: "En cueillir une", en: "Pick one" }, hint: { fr: "-10 PV. Gagne un passif épique.", en: "-10 HP. Gain an epic passive." }, disabled: ctx.hp <= 10 },
+        { id: "bless", label: { fr: "Les écouter", en: "Listen to them" }, hint: { fr: "Choisis une carte parmi 3 cartes épiques.", en: "Choose one of 3 epic cards." } },
+        leave(),
+      ],
+    }),
+  },
   {
     id: "altar",
     build: (rng, ctx) => {
@@ -510,11 +537,11 @@ export function keyEventFor(tplId: string | undefined, keys: string[]): KeyId | 
 
 const CLEANSE_EVENTS = new Set(["surgeon", "spring", "pool", "butcher"])
 
-export function pickEventTpl(rng: Rng, unlocked: string[], keys: string[], banes = 0): string {
-  const pool = EVENT_TPLS.filter((e) => !e.unlock || unlocked.includes(e.unlock))
+export function pickEventTpl(rng: Rng, unlocked: string[], keys: string[], banes = 0, final = false): string {
+  const pool = EVENT_TPLS.filter((e) => (!e.unlock || unlocked.includes(e.unlock)) && (final || !e.final))
   return rng.weighted(
     pool.map((e) => {
-      let w = keyEventFor(e.id, keys) ? 1.5 : e.id.startsWith("arcade_") ? 0.6 : 1
+      let w = e.final ? 6 : keyEventFor(e.id, keys) ? 1.5 : e.id.startsWith("arcade_") ? 0.6 : 1
       if (banes > 0 && CLEANSE_EVENTS.has(e.id)) w *= 1.7
       return [e.id, w] as [string, number]
     }),
@@ -529,8 +556,8 @@ function luckyHint(h: Loc, favorable: boolean): Loc {
 }
 
 export function generateEvent(rng: Rng, unlocked: string[], ctx: { hp: number; gold: number; deckSize: number; keys?: string[]; lucky?: boolean; greedy?: boolean; banes?: number }, forceRift = false, tplId?: string): EventState {
-  const pool = EVENT_TPLS.filter((e) => !e.unlock || unlocked.includes(e.unlock))
-  const tpl = forceRift ? RIFT_EVENT : (tplId && pool.find((e) => e.id === tplId)) || rng.pick(pool)
+  const pool = EVENT_TPLS.filter((e) => (!e.unlock || unlocked.includes(e.unlock)) && !e.final)
+  const tpl = forceRift ? RIFT_EVENT : (tplId && EVENT_TPLS.find((e) => e.id === tplId && (!e.unlock || unlocked.includes(e.unlock)))) || rng.pick(pool)
   const seed = Math.floor(rng.next() * 2 ** 31)
   const built = tpl.build(rng, ctx)
   const extra = (KEY_CHOICES[tpl.id] ?? []).map((k) => {

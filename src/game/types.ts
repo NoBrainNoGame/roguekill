@@ -642,6 +642,8 @@ export interface RunState {
   seed: number
   quick?: QuickConfig
   act: number
+  act3Done?: boolean
+  act3Vets?: Aspect[]
   step: number
   screen: Screen
   heroChoices?: HeroDef[]

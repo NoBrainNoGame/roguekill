@@ -275,7 +275,8 @@ export abstract class Scene extends Composite {
 
   protected _onTick(): void {
     this.roulette?.tick()
-    setRainbow(this.rainbowWanted())
+    const finale = G.run?.act === 4 && !G.run.quick
+    setRainbow(this.rainbowWanted() || finale, this.rainbowWanted() ? 1 : 0.4)
     setGhostFx(this.ghostWanted())
     setScan(!!this.roulette)
   }

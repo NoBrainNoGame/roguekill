@@ -37,7 +37,7 @@ import { autoName } from "../game/automata"
 import { fxUnlocked } from "../game/unlocks"
 import { unlockedAspects } from "../game/meta"
 import { Rng, seedFrom } from "../engine/rng"
-import { canSell, finishEngraving, MAX_SALES, salesLeft, sellItem, sellPrice, type SellKind } from "../game/run"
+import { actSteps, canSell, finalActOpen, finishEngraving, MAX_SALES, salesLeft, sellItem, sellPrice, type SellKind } from "../game/run"
 import { canCraft, CONSUMED_KEYS, craft, CRAFTABLE, inventory, KEYS, RESOURCES, resText, type KeyId, type ResourceId } from "../game/inventory"
 import { itemTexture } from "../gfx/sprites"
 import { REACTION } from "../game/text"
@@ -274,13 +274,16 @@ const DOOR_LABEL: Record<string, UiKey> = {
   treasure: "doorTreasure",
   rift: "doorRift",
   boss: "doorBoss",
+  guardian: "doorGuardian",
 }
+
+const shownDoor = (d: { type: string }): string => ((G.run?.act ?? 1) >= 4 ? (d.type === "combat" ? "elite" : d.type === "elite" ? "guardian" : d.type) : d.type)
 
 export class DoorsScene extends MapScene {
   private track(y: number): void {
     const run = G.run!
-    const n = 7
-    const gap = 40
+    const n = actSteps(run.act) + 1
+    const gap = Math.min(40, 300 / (n - 1))
     const x0 = W / 2 - ((n - 1) * gap) / 2
     const g = new Graphics()
     g.rect(x0, y - 1, (n - 1) * gap, 2).fill({ color: SHADOW })
@@ -302,7 +305,7 @@ export class DoorsScene extends MapScene {
         this.root.addChild(d)
       }
     }
-    const lbl = txt(`${t("act", { n: run.act })}/3`, { size: 15, ax: 0.5, color: 0x8a877f })
+    const lbl = txt(`${t("act", { n: run.act })}/${run.act >= 4 || finalActOpen(run) ? 4 : 3}`, { size: 15, ax: 0.5, color: 0x8a877f })
     lbl.position.set(W / 2, y + 12)
     this.root.addChild(lbl)
   }
@@ -388,17 +391,17 @@ export class DoorsScene extends MapScene {
         }
         return c
       }
-      const label = txt(d.veiled ? t("doorVeiled") : (title ?? t(DOOR_LABEL[d.type])), { size: title ? 17 : 20, lineHeight: title ? 17 : undefined, ax: 0.5, color: d.type === "boss" || d.type === "elite" ? palette.accent : PAPER, align: "center", wrap: dw + gap - 4 })
+      const label = txt(d.veiled ? t("doorVeiled") : (title ?? t(DOOR_LABEL[shownDoor(d)])), { size: title ? 17 : 20, lineHeight: title ? 17 : undefined, ax: 0.5, color: d.type === "boss" || d.type === "elite" || shownDoor(d) === "elite" ? palette.accent : PAPER, align: "center", wrap: dw + gap - 4 })
       label.position.set(dw / 2, s.height + 6)
       c.addChild(label)
-      const hintKey = (d.veiled ? "doorVeiledHint" : DOOR_LABEL[d.type] + "Hint") as UiKey
+      const hintKey = (d.veiled ? "doorVeiledHint" : DOOR_LABEL[shownDoor(d)] + "Hint") as UiKey
       const hint = txt(t(hintKey), { size: 15, ax: 0.5, color: 0xa9a59b, align: "center", wrap: dw + gap - 6, lineHeight: 14 })
       hint.position.set(dw / 2, s.height + 10 + label.height)
       c.addChild(hint)
       return c
     }
     doors.forEach((d, i) => {
-      const hintKey = (d.veiled ? "doorVeiledHint" : DOOR_LABEL[d.type] + "Hint") as UiKey
+      const hintKey = (d.veiled ? "doorVeiledHint" : DOOR_LABEL[shownDoor(d)] + "Hint") as UiKey
       const rv = reveal(d)
       const title = knownTitle(d)
       const c = rv ? doorView({ ...d, veiled: false }, rv) : doorView(d, undefined, title)
@@ -409,13 +412,13 @@ export class DoorsScene extends MapScene {
           buzz(20)
           triggerGlitch(0.5, 180)
           enterDoor(run, i)
-          if (d.veiled) gainFx(run.event ? loc(run.event.title) : t(DOOR_LABEL[d.type]), palette.accent, G.H * 0.35, getLang() === "fr" ? "Derrière le voile…" : "Behind the veil…")
+          if (d.veiled) gainFx(run.event ? loc(run.event.title) : t(DOOR_LABEL[shownDoor(d)]), palette.accent, G.H * 0.35, getLang() === "fr" ? "Derrière le voile…" : "Behind the veil…")
           this.go()
         },
         long: () =>
           rv
-            ? inspect(rv.title[getLang()], [`${t(DOOR_LABEL[d.type])} — ✦ ${KEYS[rv.key].name[getLang()]}`, ...(rv.choice ? [`${rv.choice.label[getLang()]}${getLang() === "fr" ? " : " : ": "}${rv.choice.hint[getLang()]}`] : [])])
-            : inspect(d.veiled ? t("doorVeiled") : (title ?? t(DOOR_LABEL[d.type])), [t(hintKey)]),
+            ? inspect(rv.title[getLang()], [`${t(DOOR_LABEL[shownDoor(d)])} — ✦ ${KEYS[rv.key].name[getLang()]}`, ...(rv.choice ? [`${rv.choice.label[getLang()]}${getLang() === "fr" ? " : " : ": "}${rv.choice.hint[getLang()]}`] : [])])
+            : inspect(d.veiled ? t("doorVeiled") : (title ?? t(DOOR_LABEL[shownDoor(d)])), [t(hintKey)]),
       })
       this.root.addChild(c)
       const keyed = rv?.key

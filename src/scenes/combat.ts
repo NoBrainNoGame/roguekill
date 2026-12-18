@@ -51,7 +51,7 @@ import {
 } from "../game/combat"
 import { BALANCE, rageBonus, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
-import { loseCombat, winCombat } from "../game/run"
+import { actSteps, loseCombat, ROMAN, winCombat } from "../game/run"
 import { pairSynergies, synergyText } from "../game/synergies"
 import { KEYS } from "../game/inventory"
 import { cardHasAspect } from "../game/types"
@@ -305,12 +305,14 @@ export class CombatScene extends Scene {
     band.rotation = -0.07
     const title = sp.name[lang].toUpperCase()
     const nsize = title.length > 26 ? 20 : title.length > 16 ? 24 : 30
-    const sub = txt(lang === "fr" ? `GARDIEN DE L'ACTE ${"I".repeat(this.run.act)}` : `ACT ${"I".repeat(this.run.act)} GUARDIAN`, { size: 14, ax: 0.5, ay: 0, color: palette.accent, title: true })
+    const finalAct = this.run.act >= 4
+    const subText = finalAct ? (this.run.step >= actSteps(this.run.act) ? (lang === "fr" ? "SOUVERAIN DU VIDE" : "VOID SOVEREIGN") : lang === "fr" ? "ANCIEN GARDIEN" : "PAST GUARDIAN") : lang === "fr" ? `GARDIEN DE L'ACTE ${ROMAN[this.run.act - 1]}` : `ACT ${ROMAN[this.run.act - 1]} GUARDIAN`
+    const sub = txt(subText, { size: 14, ax: 0.5, ay: 0, color: palette.accent, title: true })
     const name = txt(title, { size: nsize, ax: 0.5, ay: 0, color: PAPER, title: true, wrap: W - 40, align: "center" })
     const nameSh = txt(title, { size: nsize, ax: 0.5, ay: 0, color: palette.accent, title: true, wrap: W - 40, align: "center" })
     const pixelText = pixelLine(lang, n, pix.w, pix.h)
     const quipT = txt(pixelText, { size: 15, ax: 0.5, ay: 0, color: 0xa9a59b, wrap: W - 60, align: "center" })
-    this.sceneLog(`✦ ${lang === "fr" ? `Gardien de l'acte ${"I".repeat(this.run.act)}` : `Act ${"I".repeat(this.run.act)} guardian`} : ${sp.name[lang]}. ${pixelText} — ${lang === "fr" ? "Présentation du gardien au début du combat de fin d'acte." : "Guardian introduction at the start of the act's final fight."}`, "bad")
+    this.sceneLog(`✦ ${lang === "fr" ? `Gardien de l'acte ${ROMAN[this.run.act - 1]}` : `Act ${ROMAN[this.run.act - 1]} guardian`} : ${sp.name[lang]}. ${pixelText} — ${lang === "fr" ? "Présentation du gardien au début du combat de fin d'acte." : "Guardian introduction at the start of the act's final fight."}`, "bad")
     for (const l of lines) this.sceneLog(l.text, "info")
     let yy = 0
     sub.position.set(0, yy)
