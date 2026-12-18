@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.51.1",
+    "date": "2026-12-18",
+    "fr": [
+      "La flèche de charge n'affiche plus de chiffre : elle pointe la case visée, hachurée selon les dégâts."
+    ],
+    "en": [
+      "The charge arrow no longer shows a number: it points at the targeted cell, hatched by damage."
+    ]
+  },
+  {
     "version": "0.51.0",
     "date": "2026-12-18",
     "fr": [

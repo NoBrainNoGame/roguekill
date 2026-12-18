@@ -1233,14 +1233,14 @@ export class CombatScene extends Scene {
     if (this.focusId && !cs.enemies.some((u) => u.id === this.focusId)) this.focusId = null
     const focus = this.focusId ?? undefined
     const danger = dangerMap(cs, focus)
-    const arrows: { from: Hex; to: Hex; dmg: number }[] = []
+    const arrows: { from: Hex; to: Hex }[] = []
     for (const u of cs.enemies) {
       if (u.stun > 0 || isJammed(cs, u) || (focus && u.id !== focus)) continue
       for (const it of u.intents) {
         const a = intentArea(cs, u, it)
         if (it.k === "charge") {
           const to = a.path[a.path.length - 1] ?? a.cells[0]
-          if (to) arrows.push({ from: u.pos, to, dmg: a.dmg })
+          if (to) arrows.push({ from: u.pos, to })
           continue
         }
         for (const h of a.path) if (!a.cells.some((c) => eq(c, h))) put(h, "path")
@@ -1252,7 +1252,7 @@ export class CombatScene extends Scene {
       const a = Math.max(0.2, Math.min(1, d.dmg / hp)) * (cs.cells[k]?.t === "void" ? 0.4 : 1)
       put({ q, r }, d.tracking ? "track" : "danger", d.dmg > 0 ? a : 0.2)
     }
-    for (const ar of arrows) this.drawChargeArrow(ar.from, ar.to, ar.dmg)
+    for (const ar of arrows) this.drawChargeArrow(ar.from, ar.to)
     for (const b of this.dangerBadges) this.intents.addChild(b)
     for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl)) put(h, "danger", 0.9)
     if (cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1) for (const h of pulseCells(cs)) put(h, "fall", 0.9)
@@ -1282,15 +1282,15 @@ export class CombatScene extends Scene {
 
   private focusId: string | null = null
 
-  private drawChargeArrow(from: Hex, to: Hex, dmg: number): void {
+  private drawChargeArrow(from: Hex, to: Hex): void {
     const a = this.px(from)
     const b = this.px(to)
     const ang = Math.atan2(b.y - a.y, b.x - a.x)
     const col = palette.accent
     const sx = a.x + Math.cos(ang) * 14
     const sy = a.y + Math.sin(ang) * 14
-    const ex = b.x - Math.cos(ang) * 20
-    const ey = b.y - Math.sin(ang) * 20
+    const ex = b.x + Math.cos(ang) * 6
+    const ey = b.y + Math.sin(ang) * 6
     const g = new Graphics()
     g.moveTo(sx, sy).lineTo(ex, ey).stroke({ color: INK, width: 7, alpha: 0.8 })
     g.moveTo(sx, sy).lineTo(ex, ey).stroke({ color: col, width: 3 })
@@ -1298,17 +1298,6 @@ export class CombatScene extends Scene {
     g.poly(tip).fill({ color: col }).stroke({ color: INK, width: 1 })
     g.eventMode = "none"
     this.overlays.addChild(g)
-    if (dmg > 0) {
-      const box = new Container()
-      const tt = txt(String(dmg), { size: 15, ax: 0.5, ay: 0.5, color: PAPER })
-      const bg = new Graphics()
-      const w = tt.width + 8
-      bg.rect(-w / 2, -9, w, 18).fill({ color: INK, alpha: 0.9 }).stroke({ color: col, width: 2 })
-      box.addChild(bg, tt)
-      box.position.set(b.x, b.y)
-      box.eventMode = "none"
-      this.dangerBadges.push(box)
-    }
   }
 
   private pushCache: { k: string; moves: { from: Hex; to: Hex; fell: boolean }[] } | null = null
