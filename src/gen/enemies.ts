@@ -146,6 +146,7 @@ function generateBestiaryInner(rng: Rng, act: number, unlocked?: string[]): Best
   const bossTraits: Trait[] = [rng.pick(tf(["heavy", "flying"]))]
   boss.traits = bossTraits
   boss.mech = rng.pick(act === 1 ? BOSS_MECHS_ACT1 : BOSS_MECHS)
+  if (boss.mech === "abyss") boss.traits = []
   return { species, minion, boss }
 }
 

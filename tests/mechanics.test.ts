@@ -1204,3 +1204,30 @@ describe("every ulti", () => {
     }
   })
 })
+
+describe("abyss guardian", () => {
+  it("takes 20% damage and dies on its third fall into a black hole", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.species.t.tier = "boss"
+    cs.species.t.mech = "abyss"
+    cs.species.t.traits = []
+    const boss = cs.enemies[0]
+    boss.pos = { q: 1, r: 1 }
+    boss.maxHp = boss.hp = 90
+    boss.block = 0
+    playCard(cs, run, card([{ k: "dmg", n: 10 }]), { q: 1, r: 1 })
+    expect(boss.hp).toBe(88)
+    for (let i = 1; i <= 3; i++) {
+      boss.pos = { q: 1, r: 1 }
+      cs.cells[key({ q: 2, r: 1 })].t = "void"
+      playCard(cs, run, card([{ k: "push", n: 1 }]), { q: 1, r: 1 })
+      expect(boss.falls).toBe(i)
+      if (i < 3) {
+        expect(boss.hp).toBeGreaterThan(0)
+        expect(cs.cells[key(boss.pos)].t).not.toBe("void")
+      }
+    }
+    expect(boss.hp).toBeLessThanOrEqual(0)
+  })
+})

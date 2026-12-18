@@ -1013,6 +1013,10 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
       swallow(c)
       return
     }
+    if (cell.t === "void" && !flying && u.side === "enemy" && speciesOf(c.cs, u)?.mech === "abyss") {
+      abyssFall(c, u, next)
+      return
+    }
     if (cell.t === "void" && !flying && u.side === "enemy" && speciesOf(c.cs, u)?.tier === "boss") {
       c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
       c.ev.push({ t: "text", at: u.pos, text: { fr: "Se rattrape au bord", en: "Clings to the edge" } })
@@ -2083,7 +2087,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         c.ev.push({ t: "teleport", id: hero.id, from: a, to: b })
         c.ev.push({ t: "teleport", id: u.id, from: b, to: a })
         const cellA = cellAt(cs, a)
-        if (cellA.t === "void" && !hasTrait(cs, u, "flying")) {
+        if (cellA.t === "void" && !hasTrait(cs, u, "flying") && speciesOf(cs, u)?.mech === "abyss") abyssFall(c, u, a, true)
+        else if (cellA.t === "void" && !hasTrait(cs, u, "flying")) {
           c.ev.push({ t: "fall", id: u.id, at: a })
           damage(c, u, 999, { kind: "fall" })
         }
@@ -2665,6 +2670,11 @@ function bossGuard(c: Ctx, boss: Unit, mech: BossMech, n: number, src: DmgSource
         return 0
       }
       return Math.ceil(n * 1.25)
+    case "abyss": {
+      const cut = Math.max(1, Math.floor(n * 0.2))
+      if (cut < n) c.ev.push({ t: "text", at: boss.pos, text: { fr: "Abîme −80 %", en: "Abyss −80%" } })
+      return cut
+    }
     case "back": {
       if (src.kind !== "normal") return n
       if (src.indirect || !src.from || eq(src.from, boss.pos)) return n
@@ -2717,6 +2727,33 @@ const CORE_SPECIES = (act: number): Species => ({ id: "core", name: { fr: "Noyau
 
 const MECH_HP: Partial<Record<BossMech, number>> = { back: 0.82, clockmaker: 0.85, runekeeper: 0.9, devourer: 0.92, cores: 1.08, mirror: 1.08 }
 
+export const ABYSS_FALLS = 3
+
+function abyssFall(c: Ctx, u: Unit, at: Hex, already = false): void {
+  const cs = c.cs
+  if (!already) {
+    c.ev.push({ t: "push", id: u.id, from: { ...u.pos }, to: { ...at } })
+    u.pos = { ...at }
+  }
+  u.falls = (u.falls ?? 0) + 1
+  c.ev.push({ t: "vortex", id: u.id, at: { ...at } })
+  chainHook(c, "fall")
+  clog(c, "good", (l) => (l === "fr" ? `${unitName(cs, u, l)} sombre dans l'abîme (${u.falls}/${ABYSS_FALLS}).` : `${unitName(cs, u, l)} sinks into the abyss (${u.falls}/${ABYSS_FALLS}).`))
+  if (u.falls >= ABYSS_FALLS) {
+    damage(c, u, u.hp + u.block + 999, { kind: "fall", bypass: true })
+    return
+  }
+  damage(c, u, Math.ceil(u.maxHp / ABYSS_FALLS), { kind: "fall", bypass: true })
+  if (u.hp <= 0) return
+  const spots = Object.values(cs.cells)
+    .filter((cl) => WALKABLE.has(cl.t) && cl.t !== "rift" && !unitAt(cs, cl) && dist(cl, cs.hero.pos) >= 3)
+    .sort((a, b) => dist(b, cs.hero.pos) - dist(a, cs.hero.pos))
+  const to = spots[0] ?? Object.values(cs.cells).find((cl) => WALKABLE.has(cl.t) && !unitAt(cs, cl))
+  if (to) u.pos = { q: to.q, r: to.r }
+  c.ev.push({ t: "vortex", id: u.id, at: { ...u.pos }, out: true })
+  c.ev.push({ t: "text", at: u.pos, text: { fr: `Chute ${u.falls}/${ABYSS_FALLS}`, en: `Fall ${u.falls}/${ABYSS_FALLS}` } })
+}
+
 function setupBossMech(c: Ctx, rng: Rng): void {
   const cs = c.cs
   const boss = cs.enemies.find((e) => speciesOf(cs, e)?.tier === "boss")
@@ -2752,6 +2789,16 @@ function setupBossMech(c: Ctx, rng: Rng): void {
     placeSanctums(c, rng)
   }
   if (mech === "runekeeper") placeSanctums(c, rng)
+  if (mech === "abyss") {
+    boss.falls = 0
+    const voids = () => Object.values(cs.cells).filter((cl) => cl.t === "void").length
+    for (const h of spread(Math.max(0, 6 - voids()), [cs.hero.pos, boss.pos])) {
+      const cl = cellAt(cs, h)
+      if (!cl || unitAt(cs, h)) continue
+      cl.t = "void"
+      delete cl.hp
+    }
+  }
   if (mech === "clockmaker") boss.hist = []
   if (mech === "swarm" || mech === "twins") {
     const sp = speciesOf(cs, boss)!

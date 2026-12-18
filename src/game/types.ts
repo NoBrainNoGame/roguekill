@@ -318,8 +318,8 @@ export type Trait =
 export type Tier = "minion" | "normal" | "elite" | "boss"
 export const REACTION_IDS = ["electrocute", "steam", "sporeflare", "prism", "cauterize", "collapse", "mine", "moltenglass", "quagmire", "stalker"] as const
 export type ReactionId = (typeof REACTION_IDS)[number]
-export type BossMech = "cores" | "mirror" | "back" | "cataclysm" | "devourer" | "clockmaker" | "swarm" | "runekeeper" | "tyrant" | "collector" | "lighthouse" | "twins"
-export const BOSS_MECHS: BossMech[] = ["cores", "mirror", "back", "cataclysm", "devourer", "clockmaker", "swarm", "runekeeper", "tyrant", "collector", "lighthouse", "twins"]
+export type BossMech = "cores" | "mirror" | "back" | "cataclysm" | "devourer" | "clockmaker" | "swarm" | "runekeeper" | "tyrant" | "collector" | "lighthouse" | "twins" | "abyss"
+export const BOSS_MECHS: BossMech[] = ["cores", "mirror", "back", "cataclysm", "devourer", "clockmaker", "swarm", "runekeeper", "tyrant", "collector", "lighthouse", "twins", "abyss"]
 export const BOSS_MECHS_ACT1: BossMech[] = ["cores", "mirror", "back", "devourer", "lighthouse", "twins", "collector"]
 
 export interface Species {
@@ -368,6 +368,7 @@ export interface Unit {
   species?: string
   core?: boolean
   cata?: number
+  falls?: number
   collapsed?: boolean
   hist?: number[]
   swarm?: boolean

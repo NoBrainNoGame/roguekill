@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.49.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Nouveau gardien Abîme (actes II et III) : il ne subit que 20 % des dégâts.",
+      "Pour le vaincre, fais-le tomber 3 fois dans un trou noir : chaque chute lui coûte un tiers de ses PV.",
+      "Son plateau compte au moins 6 trous noirs ; il reste tuable sans poussée, mais très lentement."
+    ],
+    "en": [
+      "New Abyss guardian (acts II and III): it takes only 20% of damage.",
+      "To beat it, make it fall into a black hole 3 times: each fall costs it a third of its HP.",
+      "Its board holds at least 6 black holes; it can still be killed without pushing, but very slowly."
+    ]
+  },
+  {
     "version": "0.48.0",
     "date": "2026-12-18",
     "fr": [

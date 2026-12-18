@@ -3822,7 +3822,7 @@ export class CombatScene extends Scene {
       if (sp.tier === "boss") {
         if (sp.mech) kit.push(tip(BOSS_MECH[sp.mech].desc[lang], (lang === "fr" ? "Énigme : " : "Puzzle: ") + BOSS_MECH[sp.mech].name[lang]))
         kit.push(tip(KEYWORDS.bossKit[lang].replace("{c}", String(BALANCE.bossCarapace[this.run.act] ?? 0))))
-        if (!sp.traits.includes("flying")) kit.push(tip(KEYWORDS.bossEdge[lang]))
+        if (!sp.traits.includes("flying") && sp.mech !== "abyss") kit.push(tip(KEYWORDS.bossEdge[lang]))
       }
       lines.push({ text: "", chips: kit })
       if (sp.traits.includes("mirage")) lines.push({ text: t("illusionHint"), size: 14, color: 0xa9a59b })
@@ -3841,6 +3841,8 @@ export class CombatScene extends Scene {
                       ? (lang === "fr" ? `Fragments restants : ${cs.enemies.filter((e) => e.swarm).length}.` : `Fragments left: ${cs.enemies.filter((e) => e.swarm).length}.`)
                       : sp.mech === "tyrant"
                         ? cs.tyrant ? (lang === "fr" ? `Lignée opprimée : ${aspectName(cs.tyrant, lang)} (+1 coût).` : `Oppressed lineage: ${aspectName(cs.tyrant, lang)} (+1 cost).`) : (lang === "fr" ? "Aucune lignée opprimée pour l'instant." : "No lineage oppressed yet.")
+                        : sp.mech === "abyss"
+                          ? (lang === "fr" ? `Chutes : ${u.falls ?? 0}/3. Il ne subit que 20 % des dégâts.` : `Falls: ${u.falls ?? 0}/3. It takes only 20% of damage.`)
                         : sp.mech === "collector" && cs.stolen
                           ? (lang === "fr" ? `A volé : ${cs.stolen.passive ? cs.stolen.passive.name.fr : KEYS[cs.stolen.key!].name.fr}. ${cs.turn <= 6 ? `Tue-le avant la fin du tour 6 (tour ${cs.turn}).` : "Trop tard : il le garde."}` : `Stole: ${cs.stolen.passive ? cs.stolen.passive.name.en : KEYS[cs.stolen.key!].name.en}. ${cs.turn <= 6 ? `Kill it before the end of turn 6 (turn ${cs.turn}).` : "Too late: it keeps it."}`)
                           : sp.mech === "twins" && u.struck === cs.turn && !cs.enemies.some((e) => e.id === u.twin && e.hp > 0 && e.struck === cs.turn)
