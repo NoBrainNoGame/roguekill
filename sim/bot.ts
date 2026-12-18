@@ -168,7 +168,7 @@ function needMet(cs: CombatState, card: Card, target: Hex | null, need: string):
     case "spore": return anyTerrain("spore")
     case "coolant": return anyTerrain("coolant")
     case "terrain": return Object.values(cs.cells).some((c) => c.t !== "floor")
-    case "cloak": return (cs.cloak ?? 0) > 0
+    case "cloak": return (cs.cloak ?? 0) > 0 || !!cs.ambushReady
     case "ally": return (cs.allies ?? []).length > 0
   }
   return true

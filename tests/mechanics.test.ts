@@ -317,15 +317,15 @@ describe("re-aim", () => {
 })
 
 describe("zone and tank perks", () => {
-  it("quake: area cards deal +1 per enemy in the area, +2", () => {
+  it("quake: area cards deal +1 per enemy in the area, +3", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies.push(enemy("e2", 0, 2))
     cs.perks = ["tectonics"]
     playCard(cs, run, card([{ k: "dmg", n: 3 }], { kind: "nova" }), null)
-    expect(cs.enemies.map((e) => e.hp)).toEqual([13, 13])
+    expect(cs.enemies.map((e) => e.hp)).toEqual([12, 12])
     playCard(cs, run, card([{ k: "burn", n: 1 }], { kind: "nova" }), null)
-    expect(cs.empower).toBe(4)
+    expect(cs.empower).toBe(5)
   })
 
   it("bastion: only half the block is lost between turns", () => {

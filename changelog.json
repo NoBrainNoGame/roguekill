@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.44.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Fission : les Désintégrations infligent +2 dégâts et propagent 1 Fracture aux ennemis voisins.",
+      "Tectonique : l'Épicentre ajoute +3 au lieu de +2 aux cartes de zone.",
+      "Biotech : avec l'Incubateur, les éclosions infligent +2 dégâts.",
+      "Furtivité : l'Embuscade garde son bonus si tu étais Camouflé pendant le tour ennemi."
+    ],
+    "en": [
+      "Fission: Disintegrations deal +2 damage and spread 1 Fracture to neighbouring enemies.",
+      "Tectonics: Epicenter adds +3 instead of +2 to area cards.",
+      "Biotech: with Incubator, hatching deals +2 damage.",
+      "Stealth: Ambush keeps its bonus if you were Cloaked during the enemy turn."
+    ]
+  },
+  {
     "version": "0.43.3",
     "date": "2026-12-18",
     "fr": [

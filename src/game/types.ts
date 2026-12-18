@@ -471,6 +471,7 @@ export interface CombatState {
   tempo?: number
   lastCost?: number
   cloak?: number
+  ambushReady?: boolean
   lastSeen?: Hex
   bloodGuard?: number
   observed?: boolean

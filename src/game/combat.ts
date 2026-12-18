@@ -899,6 +899,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
       heal(c, c.cs.hero, 3)
     }
     if (u.fracture > 0) {
+      const crit = hasPerk(c.cs, "fission")
       const cells = neighbors(u.pos).filter((h) => cellAt(c.cs, h))
       c.ev.push({ t: "text", at: u.pos, text: TXT.disintegrate })
       c.ev.push({ t: "blast", cells })
@@ -907,7 +908,9 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
       grouped(c, () => {
         for (const h of cells) {
           const v = unitAt(c.cs, h)
-          if (v && v.side === "enemy") damage(c, v, u.fracture, { kind: "normal", from: u.pos, label: { fr: "Désintégration", en: "Disintegration" } })
+          if (!v || v.side !== "enemy") continue
+          if (crit) addStatus(c, v, "fracture", 1)
+          damage(c, v, u.fracture + (crit ? 2 : 0), { kind: "normal", from: u.pos, label: { fr: "Désintégration", en: "Disintegration" } })
         }
       })
     }
@@ -1390,7 +1393,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   const units = cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u && u !== hero)
   if (hasPerk(cs, "tectonics") && isAreaCard(card)) {
     const k = units.filter((u) => cs.enemies.includes(u)).length
-    zone = k > 0 ? k + 2 : 0
+    zone = k > 0 ? k + 3 : 0
     if (zone && card.tpl !== "ulti") ultiCount(c, "epicenter")
     if (zone && card.tpl !== "ulti") synergyFire(c, "tectonics", undefined, tgt ?? undefined)
   }
@@ -1679,8 +1682,11 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         clog(c, "good", (l) => (l === "fr" ? "Tu te fonds dans l'ombre : les ennemis visent ta dernière position connue." : "You melt into shadow: enemies aim at your last known position."))
         break
       case "ambush":
-        c.fxNote = (cs.cloak ?? 0) > 0 ? { fr: "+50 % Embuscade (tu es Camouflé)", en: "+50% Ambush (you are Cloaked)" } : { fr: "Embuscade : pas Camouflé, pas de bonus", en: "Ambush: not Cloaked, no bonus" }
-        for (const u of alive) dealtTotal += damage(c, u, Math.ceil(hitN(e.n) * ((cs.cloak ?? 0) > 0 ? 1.5 : 1)), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        {
+          const hidden = (cs.cloak ?? 0) > 0 || !!cs.ambushReady
+          c.fxNote = hidden ? { fr: "+50 % Embuscade (tu es Camouflé)", en: "+50% Ambush (you are Cloaked)" } : { fr: "Embuscade : pas Camouflé, pas de bonus", en: "Ambush: not Cloaked, no bonus" }
+          for (const u of alive) dealtTotal += damage(c, u, Math.ceil(hitN(e.n) * (hidden ? 1.5 : 1)), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        }
         break
       case "resonance":
         c.fxNote = { fr: `+${2 * timing(cs)} jauge de timing (${timing(cs)} case(s))`, en: `+${2 * timing(cs)} timing gauge (${timing(cs)} cell(s))` }
@@ -3366,7 +3372,7 @@ function hatch(c: Ctx, cl: Cell, bonus = 0): void {
   c.ev.push({ t: "terrain", at: cl, terrain: "floor" })
   const around = [cl as Hex, ...neighbors(cl)]
   const fire = around.some((h) => cellAt(cs, h)?.t === "plasma" || ((unitAt(cs, h)?.burn ?? 0) > 0 && unitAt(cs, h)?.side === "enemy"))
-  const dmg = BALANCE.sporeBloom + bonus + (fire ? 3 : 0)
+  const dmg = BALANCE.sporeBloom + bonus + (fire ? 3 : 0) + (hasPerk(cs, "biotech") ? 2 : 0)
   chainHook(c, "bloom")
   if (fire) react(c, "sporeflare", cl)
   c.ev.push({ t: "blast", cells: around.filter((h) => cellAt(cs, h)) })
@@ -3721,6 +3727,7 @@ function startPlayerTurn(c: Ctx): void {
   cs.bloodGuard = 0
   cs.rerolled = false
   cs.vectors = []
+  cs.ambushReady = (cs.cloak ?? 0) > 0
   cs.cloak = 0
   if (cs.turn > 1 && hasPerk(cs, "ionics")) addCharge(c, 1)
   cs.energy = ENERGY_BASE + c.mods.maxEnergy + (cs.storedEnergy ?? 0)
