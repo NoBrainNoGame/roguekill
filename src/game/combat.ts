@@ -1196,6 +1196,13 @@ export function gaugeSteps(card: Card): number {
   return (k === "blink" || k === "dash" ? 1 : 0) + card.effects.filter((e) => e.k === "crescendo" || e.k === "swap" || e.k === "recall").length
 }
 
+const NO_OVERDRIVE = new Set(["selfdmg", "chain", "summon", "tutor", "protect", "recoil"])
+
+export function overdriven(e: Effect): Effect {
+  if (NO_OVERDRIVE.has(e.k) || !("n" in e) || typeof e.n !== "number") return e
+  return { ...e, n: e.n * 2 } as Effect
+}
+
 export function willTimeout(cs: CombatState, card: Card): boolean {
   const n = gaugeSteps(card)
   return cs.phase === "player" && n > 0 && timing(cs) + n >= retargetEvery(cs)
@@ -1372,7 +1379,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   if (!valid.length) return []
   if (tgt && !valid.some((h) => eq(h, tgt))) return []
   if (!tgt && card.target.kind !== "self" && card.target.kind !== "nova") return []
+  const overdrive = hasPerk(cs, "frequency") && willTimeout(cs, card)
   c.ev.push({ t: "played", uid: card.uid })
+  if (overdrive) c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Surcharge : effets ×2", en: "Overdrive: effects ×2" } })
   clog(c, "info", (l) => (fromConsumable ? (l === "fr" ? "Tu utilises un consommable : " : "You use a consumable: ") : l === "fr" ? "Tu joues : " : "You play: ") + `${cardArchetype(card, l)} « ${cardText(card, l).replace(/\.$/, "")} »`)
   cs.energy -= cost
   if (!fromConsumable) {
@@ -1464,7 +1473,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   c.cardLoot = card.effects.reduce((n, e) => n + (e.k === "loot" ? e.n : 0), 0) || undefined
   const selfBlast = card.target.kind === "cell" && !!card.target.radius && card.tpl !== "ulti" && cells.some((h) => eq(h, hero.pos))
   const temporals: Card[] = []
-  for (const e of card.effects) {
+  for (const e of overdrive ? card.effects.map(overdriven) : card.effects) {
     c.fxNote = undefined
     c.hit = undefined
     const alive = units.filter((u) => u.hp > 0 && cs.enemies.includes(u))

@@ -46,6 +46,7 @@ import {
   pulsarRays,
   gaugeSteps,
   willTimeout,
+  overdriven,
   hasPerk,
   lineOfSight,
 } from "../game/combat"
@@ -1974,7 +1975,14 @@ export class CombatScene extends Scene {
       const sel = this.selected?.uid === card.uid
       const broke = cost > cs.energy
       const blind = !validTargets(cs, card).length
-      const cv = cardView(card, { cost, mods, playable: cs.hero.hp > 0 && cs.phase !== "lost" && !broke && !blind, tall: this.tall })
+      const od = cs.phase === "player" && hasPerk(cs, "frequency") && willTimeout(cs, card)
+      const shown = od ? { ...card, effects: card.effects.map(overdriven) } : card
+      const cv = cardView(shown, { cost, mods, playable: cs.hero.hp > 0 && cs.phase !== "lost" && !broke && !blind, tall: this.tall })
+      if (od) {
+        const tag = txt("×2", { size: 15, ax: 0.5, ay: 0.5, color: palette.accent })
+        tag.position.set(CARD_W - 36, 10)
+        cv.addChild(tag)
+      }
       if (cs.phase === "player" && cs.hero.hp > 0 && (broke || blind)) {
         const fr = getLang() === "fr"
         const why = txt(broke ? (fr ? `Énergie -${cost - cs.energy}` : `Energy -${cost - cs.energy}`) : fr ? "Aucune cible" : "No target", { size: 12, ax: 0.5, ay: 0.5, color: palette.accent })

@@ -7,6 +7,7 @@ import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
 import { generateCard, pickAspectForReward } from "../src/gen/cards"
 import { devourPlan, edgeCells, pickTarget, planEnemy, retarget } from "../src/game/ai"
+import { retargetEvery } from "../src/game/balance"
 
 function setup(): RunState {
   const run = newRun(777, newMeta())
@@ -816,6 +817,23 @@ describe("tempo lineage", () => {
     playCard(cs, run, card([{ k: "crescendo" }], { kind: "self" }), null)
     expect(cs.moveCount).toBe(0)
     expect(cs.energy).toBe(energy + 1)
+  })
+
+  it("cadence perk: a clock card that times out doubles its effects", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.perks = ["frequency"]
+    cs.notches = 1
+    cs.hero.block = 0
+    cs.moveCount = retargetEvery(cs) - 1
+    playCard(cs, run, card([{ k: "crescendo" }, { k: "block", n: 5 }], { kind: "self" }), null)
+    expect(cs.hero.block).toBe(10)
+    cs.hero.block = 0
+    cs.empower = 0
+    cs.notches = 1
+    cs.moveCount = 0
+    playCard(cs, run, card([{ k: "crescendo" }, { k: "block", n: 5 }], { kind: "self" }), null)
+    expect(cs.hero.block).toBe(5)
   })
 })
 

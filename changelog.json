@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.52.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Fréquence : une carte à horloge qui déclenche le Timeout a ses effets doublés (Surcharge).",
+      "Les cartes concernées affichent « ×2 » et leurs valeurs doublées en main."
+    ],
+    "en": [
+      "Frequency: a clock card that triggers Timeout has its effects doubled (Overdrive).",
+      "Affected cards show \"×2\" and their doubled values in hand."
+    ]
+  },
+  {
     "version": "0.51.3",
     "date": "2026-12-18",
     "fr": [
