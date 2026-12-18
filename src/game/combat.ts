@@ -2397,10 +2397,10 @@ function chargePath(cs: CombatState, u: Unit, d: number, range: number): { path:
   return unitAt(cs, after) ? { path, hit: after } : { path }
 }
 
-export function dangerMap(cs: CombatState): Map<string, { dmg: number; tracking: boolean }> {
+export function dangerMap(cs: CombatState, only?: string): Map<string, { dmg: number; tracking: boolean }> {
   const m = new Map<string, { dmg: number; tracking: boolean }>()
   for (const u of cs.enemies) {
-    if (u.stun > 0 || isJammed(cs, u)) continue
+    if (u.stun > 0 || isJammed(cs, u) || (only && u.id !== only)) continue
     for (const it of u.intents) {
       const a = intentArea(cs, u, it)
       for (const h of a.cells) {

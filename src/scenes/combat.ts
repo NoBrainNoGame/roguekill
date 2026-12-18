@@ -211,7 +211,6 @@ export class CombatScene extends Scene {
     }
     this.animateRifts()
     this.animatePlasma()
-    this.animateDanger()
     this.animateVeil()
     this.intentsReady = true
     this.syncUnits()
@@ -1122,21 +1121,6 @@ export class CombatScene extends Scene {
   }
 
   private plasmaFrame = 0
-  private blinkers: { s: Sprite; a: number; rate: number }[] = []
-
-  private animateDanger(): void {
-    const layer = this.overlays
-    const tick = () => {
-      if (layer.destroyed) {
-        G.app.ticker.remove(tick)
-        return
-      }
-      const t = performance.now() / 1000
-      for (const b of this.blinkers) if (!b.s.destroyed) b.s.alpha = b.a * (0.45 + 0.55 * (0.5 + 0.5 * Math.cos(t * b.rate)))
-    }
-    G.app.ticker.add(tick)
-  }
-
   private animatePlasma(): void {
     const tiles = this.tiles
     const tick = () => {
@@ -1232,8 +1216,8 @@ export class CombatScene extends Scene {
 
   private drawOverlays(): void {
     for (const ch of this.overlays.removeChildren()) ch.destroy()
+    for (const b of this.dangerBadges) b.destroy({ children: true })
     this.dangerBadges = []
-    this.blinkers = []
     const cs = this.cs
     const put = (h: Hex, kind: Parameters<typeof overlayTexture>[0], alpha = 1) => {
       const s = new Sprite(overlayTexture(kind))
@@ -1246,20 +1230,30 @@ export class CombatScene extends Scene {
       return s
     }
     this.drawRiftLinks()
-    const danger = dangerMap(cs)
+    if (this.focusId && !cs.enemies.some((u) => u.id === this.focusId)) this.focusId = null
+    const focus = this.focusId ?? undefined
+    const danger = dangerMap(cs, focus)
+    const arrows: { from: Hex; to: Hex; dmg: number }[] = []
     for (const u of cs.enemies) {
-      if (u.stun > 0 || isJammed(cs, u)) continue
+      if (u.stun > 0 || isJammed(cs, u) || (focus && u.id !== focus)) continue
       for (const it of u.intents) {
         const a = intentArea(cs, u, it)
-        for (const h of a.path) if (!a.cells.some((c) => eq(c, h))) put(h, it.k === "charge" ? "rush" : "path")
+        if (it.k === "charge") {
+          const to = a.path[a.path.length - 1] ?? a.cells[0]
+          if (to) arrows.push({ from: u.pos, to, dmg: a.dmg })
+          continue
+        }
+        for (const h of a.path) if (!a.cells.some((c) => eq(c, h))) put(h, "path")
       }
     }
+    const hp = Math.max(1, cs.hero.hp)
     for (const [k, d] of danger) {
       const [q, r] = k.split(",").map(Number)
-      const a = cs.cells[k]?.t === "void" ? 0.35 : 0.9
-      const s = put({ q, r }, d.tracking ? "track" : "danger", a)
-      if (d.dmg > 0) this.blinkers.push({ s, a, rate: Math.min(16, 2.5 + d.dmg * 0.7) })
+      const a = Math.max(0.2, Math.min(1, d.dmg / hp)) * (cs.cells[k]?.t === "void" ? 0.4 : 1)
+      put({ q, r }, d.tracking ? "track" : "danger", d.dmg > 0 ? a : 0.2)
     }
+    for (const ar of arrows) this.drawChargeArrow(ar.from, ar.to, ar.dmg)
+    for (const b of this.dangerBadges) this.intents.addChild(b)
     for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl)) put(h, "danger", 0.9)
     if (cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1) for (const h of pulseCells(cs)) put(h, "fall", 0.9)
     for (const u of cs.enemies) for (const it of u.intents) if (it.k === "devour") for (const h of it.cells) put(h, "fall")
@@ -1283,6 +1277,37 @@ export class CombatScene extends Scene {
       }
     } else if (cs.phase === "player") {
       for (const h of freeMoveTargets(cs)) put(h, "move")
+    }
+  }
+
+  private focusId: string | null = null
+
+  private drawChargeArrow(from: Hex, to: Hex, dmg: number): void {
+    const a = this.px(from)
+    const b = this.px(to)
+    const ang = Math.atan2(b.y - a.y, b.x - a.x)
+    const col = palette.accent
+    const sx = a.x + Math.cos(ang) * 14
+    const sy = a.y + Math.sin(ang) * 14
+    const ex = b.x - Math.cos(ang) * 20
+    const ey = b.y - Math.sin(ang) * 20
+    const g = new Graphics()
+    g.moveTo(sx, sy).lineTo(ex, ey).stroke({ color: INK, width: 7, alpha: 0.8 })
+    g.moveTo(sx, sy).lineTo(ex, ey).stroke({ color: col, width: 3 })
+    const tip = [ex + Math.cos(ang) * 6, ey + Math.sin(ang) * 6, ex - Math.cos(ang - 0.55) * 10, ey - Math.sin(ang - 0.55) * 10, ex - Math.cos(ang + 0.55) * 10, ey - Math.sin(ang + 0.55) * 10]
+    g.poly(tip).fill({ color: col }).stroke({ color: INK, width: 1 })
+    g.eventMode = "none"
+    this.overlays.addChild(g)
+    if (dmg > 0) {
+      const box = new Container()
+      const tt = txt(String(dmg), { size: 15, ax: 0.5, ay: 0.5, color: PAPER })
+      const bg = new Graphics()
+      const w = tt.width + 8
+      bg.rect(-w / 2, -9, w, 18).fill({ color: INK, alpha: 0.9 }).stroke({ color: col, width: 2 })
+      box.addChild(bg, tt)
+      box.position.set(b.x, b.y)
+      box.eventMode = "none"
+      this.dangerBadges.push(box)
     }
   }
 
@@ -1327,7 +1352,7 @@ export class CombatScene extends Scene {
   }
 
   private drawIntents(): void {
-    for (const ch of this.intents.removeChildren()) ch.destroy({ children: true })
+    for (const ch of this.intents.removeChildren()) if (!this.dangerBadges.includes(ch)) ch.destroy({ children: true })
     const cs = this.cs
     for (const b of this.dangerBadges) this.intents.addChild(b)
     for (const a of cs.allies ?? []) {
@@ -1404,6 +1429,7 @@ export class CombatScene extends Scene {
       g.rect(0, -6, x, 12).stroke({ color: big ? palette.accent : SHADOW, width: big ? 2 : 1 })
       if (x > BAND_W) c.scale.set(BAND_W / x)
       c.position.set(v.c.x - (x * c.scale.x) / 2, v.c.y - 25)
+      if (this.focusId && this.focusId !== u.id) c.alpha = 0.3
       this.intents.addChild(c)
     })
   }
@@ -2346,6 +2372,11 @@ export class CombatScene extends Scene {
     closeInspector()
     if (!h) {
       if (this.activeCard()) this.deselect()
+      else if (this.focusId) {
+        this.focusId = null
+        this.drawOverlays()
+        this.drawIntents()
+      }
       return
     }
     const cs = this.cs
@@ -2392,6 +2423,12 @@ export class CombatScene extends Scene {
       return
     }
     const u = seenUnitAt(cs, h)
+    const nextFocus = u && cs.enemies.includes(u) && this.focusId !== u.id ? u.id : null
+    if (nextFocus !== this.focusId) {
+      this.focusId = nextFocus
+      this.drawOverlays()
+      this.drawIntents()
+    }
     if (u) return this.inspectHex(h)
     const tc = cs.cells[key(h)]?.t
     if (tc && tc !== "floor" && !(tc === "void" && dist(cs.hero.pos, h) === 1)) return this.inspectHex(h)

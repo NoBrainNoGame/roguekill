@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.51.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Les cases menacées ne clignotent plus : leur opacité suit les dégâts prévus par rapport à tes PV (pleine si le coup peut te tuer, 20 % minimum).",
+      "Les charges s'affichent comme une flèche jusqu'à la dernière case de la course, avec les dégâts au bout.",
+      "Touche un ennemi pour n'afficher que son action ; touche ailleurs pour tout revoir."
+    ],
+    "en": [
+      "Threatened cells no longer blink: their opacity follows the predicted damage against your HP (full if the hit can kill you, 20% minimum).",
+      "Charges show as an arrow to the last cell of the rush, with the damage at the tip.",
+      "Tap an enemy to show only its action; tap elsewhere to see everything again."
+    ]
+  },
+  {
     "version": "0.50.1",
     "date": "2026-12-18",
     "fr": [
