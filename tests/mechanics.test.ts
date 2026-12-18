@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { key } from "../src/engine/hex"
+import { eq, key } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
-import { cardCost, createCombat, endTurn, freeMove, freeMoveTargets, playCard, pulsarRays, resetTurn } from "../src/game/combat"
+import { cardCost, createCombat, endTurn, freeMove, freeMoveTargets, playCard, pulsarRays, resetTurn, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
@@ -214,6 +214,19 @@ describe("new lineages", () => {
     playCard(cs, run, card([{ k: "hatch", n: 2 }], { kind: "self" }), null)
     expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
     expect(cs.enemies[0].hp).toBe(14)
+  })
+
+  it("spores sprout at once in coolant, can be planted under units and grow stronger with more spores", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].pos = { q: 3, r: 1 }
+    const sp = card([{ k: "spore" }], { kind: "cell", range: 3, needsEmpty: true })
+    expect(validTargets(cs, sp).some((h) => eq(h, cs.enemies[0].pos))).toBe(true)
+    playCard(cs, run, sp, { q: -1, r: 0 })
+    cs.cells[key({ q: 2, r: 1 })].t = "coolant"
+    playCard(cs, run, sp, { q: 2, r: 1 })
+    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
+    expect(cs.enemies[0].hp).toBe(15)
   })
 
   it("rust: corroded enemies cannot gain block; dissolve turns block into damage", () => {

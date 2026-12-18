@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.46.0",
+    "date": "2026-12-18",
+    "fr": [
+      "Spores : posées dans le caloporteur ou à côté d'une étoile, elles éclosent aussitôt.",
+      "Spores : elles se posent aussi sous un ennemi ou sous ton vaisseau.",
+      "Éclosion : +1 dégât par autre spore posée, en zone sur la spore et autour.",
+      "Plusieurs spores qui éclosent ensemble forment une seule action groupée."
+    ],
+    "en": [
+      "Spores: planted in coolant or next to a star, they hatch at once.",
+      "Spores: they can also be planted under an enemy or under your ship.",
+      "Hatching: +1 damage per other planted spore, in a zone on and around the spore.",
+      "Several spores hatching together form a single grouped action."
+    ]
+  },
+  {
     "version": "0.45.0",
     "date": "2026-12-18",
     "fr": [

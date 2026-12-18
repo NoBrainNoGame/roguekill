@@ -314,7 +314,9 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
       return all.filter((h) => dist(h, hero) <= range && dist(h, hero) >= 1 && (!t.needsEnemy || isTargetAt(cs, card, h)) && lineOfSight(cs, hero, h))
     case "cell":
       return all.filter((h) => {
-        if (dist(h, hero) > range || (dist(h, hero) < 1 && !(t.radius && !t.needsEmpty))) return false
+        const soil = t.needsEmpty && card.effects.some((e) => e.k === "spore")
+        if (dist(h, hero) > range || (dist(h, hero) < 1 && !soil && !(t.radius && !t.needsEmpty))) return false
+        if (soil) return cellAt(cs, h).t === "floor" || cellAt(cs, h).t === "coolant"
         if (t.needsEmpty) return cellAt(cs, h).t === "floor" && !unitAt(cs, h)
         return true
       })
@@ -1610,19 +1612,14 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "spore":
         if (tgt) {
           const cl = cellAt(cs, tgt)
-          if (cl && (cl.t === "floor" || cl.t === "coolant")) {
-            cl.t = "spore"
-            cl.g = hasPerk(cs, "biotech") ? 1 : 0
-            c.ev.push({ t: "terrain", at: tgt, terrain: "spore" })
-            triggerPassives(c, "terrainMade")
-          }
+          if (cl && (cl.t === "floor" || cl.t === "coolant")) plantSpore(c, cl)
         }
         break
       case "catalyze":
         growSpores(c, e.n)
         break
       case "hatch":
-        for (const cl of Object.values(cs.cells)) if (cl.t === "spore") hatch(c, cl, e.n)
+        hatchAll(c, Object.values(cs.cells).filter((cl) => cl.t === "spore"), e.n)
         break
       case "snare":
         for (const u of alive) snareUnit(c, u)
@@ -3372,6 +3369,30 @@ function castUlti(c: Ctx, a: Aspect, n: number): void {
   }
 }
 
+function plantSpore(c: Ctx, cl: Cell): void {
+  const cs = c.cs
+  const quick = cl.t === "coolant" || nearStar(cs, cl)
+  cl.t = "spore"
+  cl.g = hasPerk(cs, "biotech") ? 1 : 0
+  c.ev.push({ t: "terrain", at: { q: cl.q, r: cl.r }, terrain: "spore" })
+  triggerPassives(c, "terrainMade")
+  if (quick) {
+    clog(c, "good", (l) => (l === "fr" ? "La spore germe aussitôt !" : "The spore sprouts at once!"))
+    hatch(c, cl, sporeBonus(cs))
+  }
+}
+
+function hatchAll(c: Ctx, cells: Cell[], bonus = 0): void {
+  const extra = bonus + sporeBonus(c.cs)
+  grouped(c, () => {
+    for (const cl of cells) if (cl.t === "spore") hatch(c, cl, extra)
+  }, cells.length > 1)
+}
+
+export function sporeBonus(cs: CombatState): number {
+  return Math.max(0, Object.values(cs.cells).filter((cl) => cl.t === "spore").length - 1)
+}
+
 function hatch(c: Ctx, cl: Cell, bonus = 0): void {
   const cs = c.cs
   cl.t = "floor"
@@ -3383,7 +3404,7 @@ function hatch(c: Ctx, cl: Cell, bonus = 0): void {
   chainHook(c, "bloom")
   if (fire) react(c, "sporeflare", cl)
   c.ev.push({ t: "blast", cells: around.filter((h) => cellAt(cs, h)) })
-  clog(c, "good", (l) => (l === "fr" ? `Une spore éclot : ${dmg} dégâts autour.` : `A spore hatches: ${dmg} damage around it.`))
+  clog(c, "good", (l) => (l === "fr" ? `Une spore éclot : ${dmg} dégâts sur elle et autour.` : `A spore hatches: ${dmg} damage on and around it.`))
   for (const h of around) {
     const u = unitAt(cs, h)
     if (u && u.side === "enemy") {
@@ -3395,11 +3416,13 @@ function hatch(c: Ctx, cl: Cell, bonus = 0): void {
 }
 
 function growSpores(c: Ctx, by: number): void {
+  const ripe: Cell[] = []
   for (const cl of Object.values(c.cs.cells)) {
     if (cl.t !== "spore") continue
     cl.g = (cl.g ?? 0) + by
-    if (cl.g >= BALANCE.sporeGrowth) hatch(c, cl)
+    if (cl.g >= BALANCE.sporeGrowth) ripe.push(cl)
   }
+  hatchAll(c, ripe)
 }
 
 function measure(c: Ctx, heads: Loc = { fr: "Haut !", en: "Up!" }, tails: Loc = { fr: "Bas…", en: "Down…" }): boolean {
@@ -4370,12 +4393,7 @@ function synergyAct(c: Ctx, cl: SynClause, name: Loc, u?: Unit): void {
     case "spore": {
       const h = u && freeCellNear(cs, u.pos)
       const cell = h && cellAt(cs, h)
-      if (h && cell) {
-        cell.t = "spore"
-        cell.g = hasPerk(cs, "biotech") ? 1 : 0
-        c.ev.push({ t: "terrain", at: { ...h }, terrain: "spore" })
-        triggerPassives(c, "terrainMade")
-      }
+      if (h && cell) plantSpore(c, cell)
       break
     }
     case "bloom":
