@@ -147,7 +147,7 @@ const UI = {
   chooseDoor: { fr: "Choisis une porte", en: "Choose a door" },
   act: { fr: "Acte {n}", en: "Act {n}" },
   step: { fr: "Étape {n}/{m}", en: "Step {n}/{m}" },
-  endTurn: { fr: "FIN DU TOUR", en: "END TURN" },
+  endTurn: { fr: "FIN", en: "END" },
   enemyTurn: { fr: "Tour ennemi", en: "Enemy turn" },
   yourTurn: { fr: "Ton tour", en: "Your turn" },
   reset: { fr: "Rejouer le tour", en: "Reset turn" },

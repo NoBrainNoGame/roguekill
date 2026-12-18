@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.50.1",
+    "date": "2026-12-18",
+    "fr": [
+      "Le bouton « Fin du tour » devient « Fin »."
+    ],
+    "en": [
+      "The \"End turn\" button now reads \"End\"."
+    ]
+  },
+  {
     "version": "0.50.0",
     "date": "2026-12-18",
     "fr": [
