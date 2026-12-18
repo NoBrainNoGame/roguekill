@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.52.2",
+    "date": "2026-12-18",
+    "fr": [
+      "Le détail d'une carte Saut ou Ruée affiche le mot-clé Timing.",
+      "Le mot-clé Saut (et Ruée) précise qu'il contient Timing : la carte remplit un cran de la jauge."
+    ],
+    "en": [
+      "Blink and Rush card details now show the Timing keyword.",
+      "The Blink (and Rush) keyword explains that it contains Timing: the card fills one notch of the gauge."
+    ]
+  },
+  {
     "version": "0.52.1",
     "date": "2026-12-18",
     "fr": [

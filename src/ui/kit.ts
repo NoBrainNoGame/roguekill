@@ -651,7 +651,7 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
   const TARGET_KEYS = new Set(["self", "adjacent", "line", "ranged", "arc", "beam", "nova", "cell", "blink", "dash"])
   const chips: InspectChip[] = []
   for (const e of card.effects) if (e.k === "summon") chips.push({ label: AUTO[e.auto].name[lang], act: () => inspect(AUTO[e.auto].name[lang], [autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang)], { stack: true }) })
-  for (const k of cardKeywords(card)) if (KEYWORDS[k] && !TARGET_KEYS.has(k)) chips.push(tip(KEYWORDS[k][lang]))
+  for (const k of cardKeywords(card)) if (KEYWORDS[k] && (!TARGET_KEYS.has(k) || k === "blink" || k === "dash")) chips.push(tip(KEYWORDS[k][lang]))
   if (chips.length) lines.push({ text: lang === "fr" ? "Mots-clés :" : "Keywords:", color: 0xa9a59b, size: 15, chips })
   const reacts: InspectChip[] = cardReactions(card).map((id) => ({ label: REACTION[id].name[lang], act: () => inspect(REACTION[id].name[lang], [REACTION[id].desc[lang]], { stack: true }) }))
   const owned = G.run?.aspects ?? []

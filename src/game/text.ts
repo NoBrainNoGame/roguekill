@@ -533,8 +533,8 @@ export const KEYWORDS: Record<string, Loc> = {
   beam: L("Rayon : traverse toutes les unités en ligne droite, aussi en diagonale entre deux directions, arrêté par les planètes.", "Beam: pierces every unit in a straight line, also diagonally between two directions, stopped by rocks."),
   nova: L("Nova : les 6 cases autour de toi.", "Nova: the 6 cells around you."),
   cell: L("Zone : une case à distance, sans ligne de vue. « r1 » : touche aussi les 6 cases autour.", "Area: a distant cell, no line of sight needed. \"r1\": also hits the 6 surrounding cells."),
-  blink: L("Saut : téléportation vers une case libre.", "Blink: teleport to a free cell."),
-  dash: L("Ruée : tu fonces en ligne droite et frappes ce qui t'arrête.", "Rush: dash in a straight line and hit whatever stops you."),
+  blink: L("Saut : téléportation vers une case libre. Contient Timing : la carte gagne automatiquement Timing et remplit un cran de ta jauge.", "Blink: teleport to a free cell. Contains Timing: the card automatically gains Timing and fills one notch of your gauge."),
+  dash: L("Ruée : tu fonces en ligne droite et frappes ce qui t'arrête. Contient Timing : la carte gagne automatiquement Timing et remplit un cran de ta jauge.", "Rush: dash in a straight line and hit whatever stops you. Contains Timing: the card automatically gains Timing and fills one notch of your gauge."),
 }
 
 export function cardKeywords(card: Card): string[] {
@@ -543,7 +543,7 @@ export function cardKeywords(card: Card): string[] {
   for (const e of card.effects) if (e.k === "summon") out.add("automaton")
   if (card.effects.some((e) => e.k === "push" || e.k === "pull" || e.k === "dmg")) out.add("push")
   if (!card.effects.some((e) => e.k === "push")) out.delete("push")
-  if (card.effects.some((e) => ["resonance", "phaseshield", "crescendo", "forgetick", "silence"].includes(e.k))) out.add("timing")
+  if (card.target.kind === "blink" || card.target.kind === "dash" || card.effects.some((e) => ["resonance", "phaseshield", "crescendo", "forgetick", "silence"].includes(e.k))) out.add("timing")
   if (card.exhaust && card.tpl !== "consumable") out.add("exhaust")
   if (card.temporal || card.effects.some((e) => e.k === "echo" || e.k === "replay")) out.add("temporal")
   return [...out]
