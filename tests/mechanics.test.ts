@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { eq, key } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
-import { cardCost, createCombat, endTurn, freeMove, freeMoveTargets, playCard, pulsarRays, resetTurn, validTargets } from "../src/game/combat"
+import { cardCost, createCombat, endTurn, freeMove, freeMoveTargets, playCard, pulsarRays, resetTurn, validTargets, waveRings } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
@@ -577,6 +577,8 @@ describe("summons, breach and multi-lineage cards", () => {
     cs2.enemies.push(enemy("e2", 4, 1), enemy("e3", 5, 1), enemy("e4", 6, 1))
     playCard(cs2, run2, card([{ k: "quakeshell", n: 4 }], { kind: "cell", range: 4 }), { q: 4, r: 1 })
     expect(cs2.enemies.map((e) => e.hp)).toEqual([19, 16, 16, 18])
+    const powers = [...new Set(waveRings(cs2, cs2.hero.pos, 5, true).map((w) => w.n))]
+    expect(powers).toEqual([5, 3, 2, 1])
   })
 
   it("the main keyword titles the card and carries its value", async () => {

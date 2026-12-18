@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.54.1",
+    "date": "2026-12-18",
+    "fr": [
+      "L'Armure retirée par la Corrosion, la Dissolution ou la Transfusion se met à jour pendant l'animation, plus à la fin du tour.",
+      "Onde : valeurs plus élevées pour leur coût ; l'Obus sismique coûte plus cher que l'Onde.",
+      "Quand une onde perd la moitié de sa puissance, on arrondit au supérieur.",
+      "La zone d'une onde pâlit selon ses dégâts par rapport au maximum (20 % minimum)."
+    ],
+    "en": [
+      "Block stripped by Corrode, Dissolve or Transfusion now updates during the animation, not at the end of the turn.",
+      "Wave: higher values for their cost; the Seismic shell costs more than the Wave.",
+      "When a wave loses half its power, it now rounds up.",
+      "A wave's area fades according to its damage relative to the maximum (20% minimum)."
+    ]
+  },
+  {
     "version": "0.54.0",
     "date": "2026-12-18",
     "fr": [

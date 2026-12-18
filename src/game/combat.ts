@@ -386,13 +386,15 @@ export function directionFor(cs: CombatState, card: Card, target: Hex): number {
 
 export function waveRings(cs: CombatState, center: Hex, n: number, fromShip: boolean): { h: Hex; n: number }[] {
   const out: { h: Hex; n: number }[] = []
-  const reach = Object.keys(cs.cells).length
-  for (let d = fromShip ? 1 : 0; d <= reach; d++) {
-    const p = Math.floor(n / 2 ** Math.max(0, d - 1))
+  const far = Math.max(0, ...Object.values(cs.cells).map((h) => dist(h, center)))
+  let p = n
+  for (let d = fromShip ? 1 : 0; d <= far; d++) {
+    if (d > 1) {
+      if (p / 2 < 1) break
+      p = Math.ceil(p / 2)
+    }
     if (p < 1) break
-    const cells = ring(center, d).filter((h) => cellAt(cs, h))
-    if (d > 0 && !ring(center, d).some((h) => cellAt(cs, h)) && !spiral(center, d + 2).some((h) => dist(h, center) > d && cellAt(cs, h))) break
-    for (const h of cells) out.push({ h, n: p })
+    for (const h of ring(center, d)) if (cellAt(cs, h)) out.push({ h, n: p })
   }
   return out
 }
@@ -1716,6 +1718,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         if (hero.block > 0) {
           const b = hero.block
           hero.block = 0
+          c.ev.push({ t: "sync", id: hero.id })
           heal(c, hero, b)
         }
         break
@@ -3037,6 +3040,7 @@ function stripBlock(c: Ctx, u: Unit): number {
   if (b <= 0) return 0
   u.block = 0
   c.ev.push({ t: "text", at: u.pos, text: { fr: `-${b} Armure`, en: `-${b} Block` } })
+  c.ev.push({ t: "sync", id: u.id })
   if (u.side === "enemy" && hasPerk(c.cs, "nanites")) gainBlock(c, c.cs.hero, b)
   return b
 }

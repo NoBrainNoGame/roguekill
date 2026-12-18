@@ -1262,21 +1262,23 @@ export class CombatScene extends Scene {
     const card = inWormhole(cs) ? null : this.activeCard()
     if (card) {
       const affordable = this.canAfford(card)
-      for (const h of rangeCells(cs, card)) put(h, "range")
+      const waveNow = affordable ? waveCells(cs, card, card.target.kind === "nova" ? null : this.preview) : null
+      const inWave = new Set((waveNow ?? []).map((w) => key(w.h)))
+      for (const h of rangeCells(cs, card)) if (!inWave.has(key(h))) put(h, "range")
       if (affordable) {
         const valid = validTargets(cs, card)
-        for (const h of valid) put(h, "target")
+        for (const h of valid) if (!inWave.has(key(h))) put(h, "target")
         if (this.preview) {
           const cells = affectedCells(cs, card, this.preview)
-          const wave = waveCells(cs, card, this.preview)
-          if (wave) for (const w of wave) put(w.h, "affect", Math.max(0.2, w.n / wave[0].n))
+          const wave = waveNow
+          if (wave) for (const w of wave) put(w.h, "affect", Math.max(0.2, w.n / Math.max(...wave.map((x) => x.n))))
           else for (const h of cells) put(h, "affect")
           if (surgeReady(cs, card)) for (const v of surgeVictims(cs, cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u), arcReach(card))) put(v.pos, "affect")
           put(this.preview, "select")
           this.drawPushPreview(card, this.preview)
         } else if (card.target.kind === "nova" || card.target.kind === "self") {
-          const wave = waveCells(cs, card, null)
-          if (wave) for (const w of wave) put(w.h, "affect", Math.max(0.2, w.n / wave[0].n))
+          const wave = waveNow
+          if (wave) for (const w of wave) put(w.h, "affect", Math.max(0.2, w.n / Math.max(...wave.map((x) => x.n))))
           else for (const h of affectedCells(cs, card, null)) put(h, "affect")
           put(cs.hero.pos, "select")
         }
