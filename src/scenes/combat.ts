@@ -2334,8 +2334,15 @@ export class CombatScene extends Scene {
 
   private autoTarget(card: Card): Hex | null {
     if (card.target.kind === "self" || card.target.kind === "nova" || !this.canAfford(card)) return null
-    const valid = validTargets(this.cs, card)
-    return valid.length === 1 ? valid[0] : null
+    const cs = this.cs
+    const valid = validTargets(cs, card)
+    if (valid.length === 1) return valid[0]
+    if (!["ranged", "line", "beam"].includes(card.target.kind)) return null
+    const hits = valid
+      .map((h) => ({ h, ids: affectedCells(cs, card, h).map((x) => seenUnitAt(cs, x)).filter((u): u is Unit => !!u && cs.enemies.includes(u)).map((u) => u.id).sort().join(",") }))
+      .filter((x) => x.ids)
+    if (!hits.length || new Set(hits.map((x) => x.ids)).size !== 1) return null
+    return (hits.find((x) => { const u = seenUnitAt(cs, x.h); return !!u && cs.enemies.includes(u) }) ?? hits[0]).h
   }
 
   private onCardTap(card: Card): void {

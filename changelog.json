@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.52.1",
+    "date": "2026-12-18",
+    "fr": [
+      "Un Tir qui ne peut toucher qu'un seul ennemi le vise tout seul : un double appui sur la carte tire directement."
+    ],
+    "en": [
+      "A Shot that can only hit one enemy targets it automatically: double-tap the card to fire at once."
+    ]
+  },
+  {
     "version": "0.52.0",
     "date": "2026-12-18",
     "fr": [
