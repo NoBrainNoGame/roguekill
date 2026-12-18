@@ -186,7 +186,9 @@ function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabl
       return true
     }
     add(`${fr ? `Coût : ${card.cost} énergie` : `Cost: ${card.cost} energy`} · ${targetingText(card.target, lang)}`, PAPER, 16)
+    const targetKeys = new Set(["self", "adjacent", "line", "ranged", "arc", "beam", "nova", "cell", "blink", "dash"])
     for (const k of cardKeywords(card)) {
+      if (targetKeys.has(k)) continue
       const d = KEYWORDS[k]
       if (d && !add(`◆ ${d[lang]}`, 0xa9a59b)) break
     }
@@ -1592,9 +1594,12 @@ export class EventScene extends MapScene {
     if (e.roll) {
       const fr = getLang() === "fr"
       const pct = Math.round(e.roll.p * 100)
-      const rt = txt(e.roll.ok ? (fr ? `RÉUSSITE · ${pct} %` : `SUCCESS · ${pct}%`) : fr ? `ÉCHEC · ${pct} % de réussite` : `FAILURE · ${pct}% to succeed`, { size: 24, title: true, ax: 0.5, ay: 0.5, color: e.roll.ok ? 0x6fd08a : 0xd06a6a })
-      rt.position.set(W / 2, y + 14)
+      const rt = txt(e.roll.ok ? (fr ? "RÉUSSITE" : "SUCCESS") : fr ? "ÉCHEC" : "FAILURE", { size: 28, title: true, ax: 0.5, ay: 0.5, color: e.roll.ok ? 0x6fd08a : 0xd06a6a })
+      rt.position.set(W / 2, y + 16)
       this.root.addChild(rt)
+      const pt = txt(fr ? `${pct} % de chances de réussite` : `${pct}% chance of success`, { size: 16, ax: 0.5, color: 0xa9a59b })
+      pt.position.set(W / 2, y + 36)
+      this.root.addChild(pt)
       if (fresh) {
         const ok = e.roll.ok
         const start = performance.now()
@@ -1613,7 +1618,7 @@ export class EventScene extends MapScene {
         }
         G.app.ticker.add(tick)
       }
-      y += 36
+      y += 62
     }
     if (e.result) {
       const res = txt(loc(e.result), { size: 20, align: "center", ax: 0.5, wrap: W - 40, color: palette.accent })

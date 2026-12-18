@@ -1037,6 +1037,7 @@ export class ArcadeScene extends Scene {
     const go = txt(lang === "fr" ? "Toucher pour t'élancer" : "Tap to charge in", { size: 22, ax: 0.5, color: palette.accent })
     go.position.set(W / 2, gy + 24)
     o.addChild(go)
+    for (const c of o.children) if (c !== bg) c.eventMode = "none"
     bg.on("pointertap", () => {
       o.destroy({ children: true })
       const run = G.run!
@@ -1073,6 +1074,7 @@ export class ArcadeScene extends Scene {
 
   private countdown(): void {
     this.phase = "count"
+    this.game?.update(0, 0)
     const lang = getLang()
     const steps = ["3", "2", "1", lang === "fr" ? "GO !" : "GO!"]
     const veil = new Graphics().rect(0, 0, W, G.H).fill({ color: INK, alpha: 0.45 })

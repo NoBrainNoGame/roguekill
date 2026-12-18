@@ -676,7 +676,7 @@ export function toast(s: string, y = G.H / 2): void {
   bg.position.set(-bg.width / 2, -bg.height / 2)
   c.addChild(bg, tt)
   c.position.set(W / 2, y)
-  G.overlay.addChild(c)
+  G.fx.addChild(c)
   const start = performance.now()
   const tick = () => {
     const e = performance.now() - start
@@ -704,7 +704,7 @@ export function gainFx(s: string, color: number = palette.accent, y = G.H * 0.3,
   }
   c.position.set(W / 2, y)
   c.eventMode = "none"
-  G.overlay.addChild(c)
+  G.fx.addChild(c)
   const start = performance.now()
   const tick = () => {
     const e = performance.now() - start
@@ -729,14 +729,18 @@ export function shardFly(n: number, from: { x: number; y: number }, before: numb
     const s = glyph("gold", "paper", 2)
     s.position.set(from.x + (Math.random() - 0.5) * 60, from.y + (Math.random() - 0.5) * 20)
     s.eventMode = "none"
-    G.overlay.addChild(s)
+    G.fx.addChild(s)
     return { s, x0: s.x, y0: s.y, d: i * 45, arc: 40 + Math.random() * 60 }
   })
-  const plus = txt(`+${n}`, { size: 22, title: true, ax: 0, ay: 0.5, color: palette.accent })
-  plus.position.set(to.x + 46, to.y + 2)
+  const plus = txt(`+${n}`, { size: 18, title: true, ax: 0, ay: 0.5, color: palette.accent })
+  const g0 = (G.scene as { root?: Container } | null)?.root?.getChildByLabel("goldCount", true) as Text | null
+  if (g0 && !g0.destroyed) {
+    const p = G.fx.toLocal(g0.toGlobal({ x: 0, y: 0 }))
+    plus.position.set(p.x + g0.width * (1 - g0.anchor.x) + 12, p.y + g0.height * (0.5 - g0.anchor.y))
+  } else plus.position.set(to.x + 46, to.y + 2)
   plus.alpha = 0
   plus.eventMode = "none"
-  G.overlay.addChild(plus)
+  G.fx.addChild(plus)
   const DUR = 520
   const total = DUR + count * 45
   let ticked = 0

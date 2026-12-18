@@ -10,6 +10,7 @@ export const G = {
   world: null as unknown as Container,
   scenes: null as unknown as Container,
   overlay: null as unknown as Container,
+  fx: null as unknown as Container,
   H: 640,
   scale: 1,
   textRes: 2,

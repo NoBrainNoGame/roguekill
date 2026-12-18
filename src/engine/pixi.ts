@@ -59,7 +59,9 @@ export async function initApp(): Promise<void> {
   G.world = new Container()
   G.scenes = new Container()
   G.overlay = new Container()
-  G.world.addChild(G.scenes, G.overlay)
+  G.fx = new Container()
+  G.fx.eventMode = "none"
+  G.world.addChild(G.scenes, G.overlay, G.fx)
   frameMask = new Graphics()
   app.stage.addChild(G.world, frameMask)
   G.world.mask = frameMask

@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.43.3",
+    "date": "2026-12-18",
+    "fr": [
+      "Arcade : toucher le texte de l'intro lance bien la partie, et le vaisseau et les chasseurs sont visibles pendant le compte à rebours.",
+      "Les gains (PV au repos, éclats…) restent affichés quand l'écran change.",
+      "Événements : le résultat du tirage tient dans l'écran, avec la chance de réussite en dessous.",
+      "Le compteur « +N » des éclats ne chevauche plus l'acte, et le zoom d'une carte ne répète plus son ciblage."
+    ],
+    "en": [
+      "Arcade: tapping the intro text now starts the game, and the ship and hunters show during the countdown.",
+      "Gains (rest HP, shards…) stay on screen when the screen changes.",
+      "Events: the roll result fits the screen, with the success chance below it.",
+      "The shard \"+N\" counter no longer overlaps the act, and a zoomed card no longer repeats its targeting."
+    ]
+  },
+  {
     "version": "0.43.2",
     "date": "2026-12-16",
     "fr": [
