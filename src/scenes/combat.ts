@@ -1286,16 +1286,16 @@ export class CombatScene extends Scene {
     const a = this.px(from)
     const b = this.px(to)
     const ang = Math.atan2(b.y - a.y, b.x - a.x)
-    const col = palette.accent
+    const col = 0xffffff
     const sx = a.x + Math.cos(ang) * 14
     const sy = a.y + Math.sin(ang) * 14
     const ex = b.x + Math.cos(ang) * 6
     const ey = b.y + Math.sin(ang) * 6
     const g = new Graphics()
-    g.moveTo(sx, sy).lineTo(ex, ey).stroke({ color: INK, width: 7, alpha: 0.8 })
-    g.moveTo(sx, sy).lineTo(ex, ey).stroke({ color: col, width: 3 })
-    const tip = [ex + Math.cos(ang) * 6, ey + Math.sin(ang) * 6, ex - Math.cos(ang - 0.55) * 10, ey - Math.sin(ang - 0.55) * 10, ex - Math.cos(ang + 0.55) * 10, ey - Math.sin(ang + 0.55) * 10]
-    g.poly(tip).fill({ color: col }).stroke({ color: INK, width: 1 })
+    g.moveTo(sx, sy).lineTo(ex, ey).stroke({ color: INK, width: 4, alpha: 0.5 })
+    g.moveTo(sx, sy).lineTo(ex, ey).stroke({ color: col, width: 1.5, alpha: 0.7 })
+    const tip = [ex + Math.cos(ang) * 4, ey + Math.sin(ang) * 4, ex - Math.cos(ang - 0.55) * 7, ey - Math.sin(ang - 0.55) * 7, ex - Math.cos(ang + 0.55) * 7, ey - Math.sin(ang + 0.55) * 7]
+    g.poly(tip).fill({ color: col, alpha: 0.7 })
     g.eventMode = "none"
     this.overlays.addChild(g)
   }
