@@ -70,6 +70,8 @@ type ScalKey =
   | "chill"
   | "cryolance"
   | "dissolve"
+  | "spill"
+  | "coolshell"
 
 interface Scal {
   s: ScalKey
@@ -97,7 +99,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65, legendary: 2.1, cosmic: 2.65 }
 
-const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "immerse", "bleed", "redline", "discharge", "acid", "dissolve", "snare", "ambush", "resonance", "geostrike", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "tremor", "ripple", "quakeshell", "magnet", "ricochet", "hunt", "impulse", "breach", "arsenal", "hoard"])
+const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "immerse", "bleed", "redline", "discharge", "acid", "dissolve", "spill", "coolshell", "snare", "ambush", "resonance", "geostrike", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "tremor", "ripple", "quakeshell", "magnet", "ricochet", "hunt", "impulse", "breach", "arsenal", "hoard"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -193,6 +195,8 @@ const UNIT_COST: Record<ScalKey, number> = {
   chill: 2.2,
   cryolance: 1.4,
   dissolve: 1.35,
+  spill: 1,
+  coolshell: 1.1,
 }
 
 function fixedCost(e: Effect, t: Targeting): number {
@@ -420,7 +424,8 @@ export const FX_DEFS: FxDef[] = [
   { id: "selfdmg", aspect: "predation", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "selfdmg", n: r.int(2, 4) }) } },
   { id: "corrupt", aspect: "predation", kind: "skill", rider: { needs: "any", spec: (r) => F({ k: "corrupt", n: r.int(1, 2) }) } },
   { id: "absorb", aspect: "predation", kind: "attack", rider: { needs: "dmg", spec: () => F({ k: "absorb" }) } },
-  { id: "spill", aspect: "hydraulics", kind: "skill", main: { targets: ["area"], specs: () => [F({ k: "spill" }), S("dmg", 1, 0)], costs: [1] } },
+  { id: "spill", aspect: "hydraulics", kind: "skill", main: { targets: ["nova"], specs: () => [S("spill", 1)], costs: [1] } },
+  { id: "coolshell", aspect: "hydraulics", kind: "skill", main: { targets: ["area"], specs: () => [S("coolshell", 1)], costs: [1, 2] } },
   { id: "immerse", aspect: "hydraulics", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("immerse", 1)] } },
   { id: "siphon", aspect: "hydraulics", kind: "skill", main: { targets: ["self"], specs: () => [S("siphon", 0.6, 1, 2), S("block", 0.4, 0)], costs: [1, 2] } },
   { id: "wave", aspect: "hydraulics", kind: "attack", main: { targets: ["beam"], specs: (r) => [S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] } },
@@ -695,6 +700,7 @@ function buildEffects(rng: Rng, specs: FxSpec[], target: Targeting, budget: numb
   let remaining = budget - inherentCost(target)
   for (const sp of specs) if ("fixed" in sp) remaining -= fixedCost(sp.fixed, target)
   for (const sp of specs) if (!("fixed" in sp) && sp.s === "summon" && sp.auto) remaining -= AUTO[sp.auto].base
+  for (const sp of specs) if (!("fixed" in sp) && (sp.s === "spill" || sp.s === "coolshell")) remaining -= 3
   const scals = specs.filter((s): s is Scal => !("fixed" in s))
   const totalW = scals.reduce((s, x) => s + x.w, 0) || 1
   const values = new Map<Scal, { n: number; hits?: number }>()

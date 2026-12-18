@@ -758,7 +758,7 @@ describe("synergy dimension", () => {
     const run = setup()
     const cs = run.combat!
     cs.cells[key({ q: 2, r: 1 })].t = "plasma"
-    playCard(cs, run, card([{ k: "spill" }], { kind: "cell", range: 3, radius: 1 }), { q: 2, r: 1 })
+    playCard(cs, run, card([{ k: "spill", n: 0 }], { kind: "cell", range: 3, radius: 1 }), { q: 2, r: 1 })
     expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
     expect(cs.cloak).toBe(1)
     cs.enemies[0].hp = 20

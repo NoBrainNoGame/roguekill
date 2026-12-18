@@ -7,7 +7,7 @@ export type Element = "shock" | "coolant" | "fire" | "spore" | "crystal" | "blee
 
 const FX_ELEMENTS: Record<string, Element[]> = {
   zap: ["shock"], static: ["shock"], overload: ["shock"], discharge: ["shock"], magnet: ["shock"],
-  spill: ["coolant"], immerse: ["coolant"], siphon: ["coolant"], vectorcoolant: ["coolant"],
+  spill: ["coolant"], coolshell: ["coolant"], immerse: ["coolant"], siphon: ["coolant"], vectorcoolant: ["coolant"],
   burn: ["fire"], plasma: ["fire"], combust: ["fire"], overheat: ["fire"], meltdown: ["fire"], vectorfire: ["fire"],
   spore: ["spore"], catalyze: ["spore"], hatch: ["spore"],
   crystal: ["crystal"], shatter: ["crystal"],

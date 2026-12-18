@@ -148,6 +148,7 @@ function legacyHolder(h: { aspects: string[]; deck: object[]; relics?: object[];
     fixBreach(c as { effects?: { k: string; n?: number }[] })
     fixCoin(c as { effects?: { k: string; n?: number }[] })
     fixFortune(c as { effects?: { k: string; n?: number }[] })
+    fixSpill(c as { effects?: { k: string; n?: number }[] })
     const cc = c as { cost?: number; effects?: { k: string; n?: number }[] }
     if (typeof cc.cost === "number" && cc.effects) foldEnergy(cc as { cost: number; effects: { k: string; n?: number }[] })
   }
@@ -164,7 +165,22 @@ function legacyHolder(h: { aspects: string[]; deck: object[]; relics?: object[];
   }
 }
 
+function fixSpill(c: { effects?: { k: string; n?: number; hits?: number }[]; target?: { kind?: string }; tpl?: string }): void {
+  const fx = c.effects ?? []
+  const i = fx.findIndex((e) => e.k === "spill" && e.n === undefined)
+  if (i < 0) return
+  const k = c.target?.kind === "cell" ? "coolshell" : "spill"
+  if (k === "coolshell" && c.tpl === "spill") c.tpl = "coolshell"
+  const d = fx[i + 1]
+  if (d?.k === "dmg" && !d.hits) {
+    fx[i] = { k, n: d.n ?? 0 }
+    fx.splice(i + 1, 1)
+  } else fx[i] = { k, n: 0 }
+}
+
 function fixTplSpecs(fx: Record<string, unknown>[]): void {
+  const sp = fx.findIndex((x) => (x.fixed as { k?: string } | undefined)?.k === "spill")
+  if (sp >= 0 && fx[sp + 1]?.s === "dmg") fx.splice(sp, 2, { s: "coolshell", w: 1 })
   for (let i = fx.length - 1; i >= 0; i--) {
     const sp = fx[i]
     const fixed = sp.fixed as { k?: string; n?: number } | undefined
@@ -189,10 +205,12 @@ function legacyDeep(o: unknown, seen = new Set<object>()): void {
     fixBreach(c)
     fixCoin(c)
     fixFortune(c)
+    fixSpill(c)
   }
   if (Array.isArray(rec.fx) && rec.fx.every((x) => x && typeof x === "object" && ("s" in x || "fixed" in x))) {
     fixTplSpecs(rec.fx as Record<string, unknown>[])
     if (rec.id === "fortune") rec.id = "flip"
+    if (rec.id === "spill" && (rec.fx as { s?: string }[]).some((x) => x.s === "coolshell")) rec.id = "coolshell"
   }
   for (const v of Object.values(rec)) legacyDeep(v, seen)
 }

@@ -138,3 +138,13 @@ describe("dissolve cards", () => {
     expect(c.effects).toEqual([{ k: "dissolve", n: 5 }])
   })
 })
+
+describe("spill merge", () => {
+  it("merges legacy spill + dmg into Leak X / Coolant shell X", () => {
+    const run = { deck: [{ target: { kind: "cell", radius: 1 }, effects: [{ k: "spill" }, { k: "dmg", n: 3 }, { k: "block", n: 2 }] }, { target: { kind: "nova" }, effects: [{ k: "spill" }] }], tpls: [{ fx: [{ fixed: { k: "spill" } }, { s: "dmg", w: 1, min: 0 }] }] }
+    migrateDeep(run)
+    expect(run.deck[0].effects).toEqual([{ k: "coolshell", n: 3 }, { k: "block", n: 2 }])
+    expect(run.deck[1].effects).toEqual([{ k: "spill", n: 0 }])
+    expect(run.tpls[0].fx).toEqual([{ s: "coolshell", w: 1 }])
+  })
+})

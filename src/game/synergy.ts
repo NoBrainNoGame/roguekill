@@ -28,7 +28,7 @@ export function cardProvides(card: Card): Need[] {
     if (e.k === "summon") out.add("ally")
     if (e.k === "spore") out.add("spore").add("terrain")
     if (e.k === "cloak") out.add("cloak")
-    if (e.k === "spill") out.add("coolant").add("terrain")
+    if (e.k === "spill" || e.k === "coolshell") out.add("coolant").add("terrain")
     if (["trap", "bomb", "blackhole", "planet", "sanctify", "kindle", "pulsar"].includes(e.k)) out.add("terrain")
     if (e.k === "kindle") out.add("burn")
     if (e.k === "push" || e.k === "pull" || e.k === "impulse" || e.k === "magnet" || e.k === "centrifuge" || e.k === "vectorair" || e.k === "siphon" || e.k === "planet") out.add("push")

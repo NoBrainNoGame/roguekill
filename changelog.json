@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.54.3",
+    "date": "2026-12-18",
+    "fr": [
+      "Hydraulique : la Fuite X touche désormais les cases autour du vaisseau, en une seule ligne au lieu de trois.",
+      "Hydraulique : nouvel Obus de caloporteur X, la même chose sur une zone à distance."
+    ],
+    "en": [
+      "Hydraulics: Leak X now hits the cells around the ship, in a single line instead of three.",
+      "Hydraulics: new Coolant shell X, the same on a distant area."
+    ]
+  },
+  {
     "version": "0.54.2",
     "date": "2026-12-18",
     "fr": [

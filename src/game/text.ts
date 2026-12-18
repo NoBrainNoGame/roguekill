@@ -220,6 +220,8 @@ const FX: Dict = {
   overclock: L("Automates +{n} puissance", "Automatons +{n} power"),
   meltdown: L("Double sa Brûlure", "Double its Burn"),
   spill: L("Déverse du caloporteur", "Spill coolant"),
+  spilln: L("Fuite {n}", "Leak {n}"),
+  coolshell: L("Obus de caloporteur {n}", "Coolant shell {n}"),
   immerse: L("Immerge {n}", "Immerse {n}"),
   siphon: L("Siphon {n}", "Siphon {n}"),
   spore: L("Pose une spore", "Plant a spore"),
@@ -340,6 +342,8 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
     case "overload":
       if ((e.x ?? 2) !== 2) return tr(e.k === "meltdown" ? L("{m} sa Brûlure", "{m} its Burn") : L("{m} tes Charges", "{m} your Charges"), lang, { m: multWord(e.x ?? 2, lang) })
       return tr(FX[e.k], lang, {})
+    case "spill":
+      return e.n ? tr(FX.spilln, lang, { n: e.n }) : tr(FX.spill, lang, {})
     case "ulti":
       return tr(ULTI[e.a].fx, lang, { n: e.n })
     default:
@@ -511,7 +515,8 @@ export const KEYWORDS: Record<string, Loc> = {
   irradiate: L("Irradiation : applique de la Fracture à tous les ennemis du plateau.", "Irradiate: applies Fracture to every enemy on the board."),
   overclock: L("Calibrage : tous tes automates gagnent définitivement de la puissance.", "Tune-up: all your automatons permanently gain power."),
   meltdown: L("Fusion : la Brûlure de la cible est doublée.", "Meltdown: the target's Burn is doubled."),
-  spill: L("Fuite de caloporteur : les cases de sol se couvrent de fluide caloporteur. Une unité dans le caloporteur subit +1 dégât par coup et dérive d'une case de plus quand on la pousse.", "Coolant spill: floor cells get covered in coolant. A unit in coolant takes +1 damage per hit and drifts one extra cell when pushed."),
+  spill: L("Fuite X : les cases de sol autour du vaisseau se couvrent de fluide caloporteur, puis la fuite inflige X dégâts. Une unité dans le caloporteur subit +1 dégât par coup et dérive d'une case de plus quand on la pousse.", "Leak X: floor cells around the ship get covered in coolant, then the leak deals X damage. A unit in coolant takes +1 damage per hit and drifts one extra cell when pushed."),
+  coolshell: L("Obus de caloporteur X : les cases de sol de la zone visée se couvrent de fluide caloporteur, puis l'obus inflige X dégâts. Une unité dans le caloporteur subit +1 dégât par coup et dérive d'une case de plus quand on la pousse.", "Coolant shell X: floor cells in the targeted area get covered in coolant, then the shell deals X damage. A unit in coolant takes +1 damage per hit and drifts one extra cell when pushed."),
   immerse: L("Immersion X : X dégâts, doublés si la cible est dans le caloporteur.", "Immerse X: X damage, doubled if the target stands in coolant."),
   siphon: L("Siphon X : attire tous les ennemis de X cases vers toi.", "Siphon X: pulls every enemy X cells toward you."),
   spore: L("Spore : se pose sur un sol libre, même sous une unité. Mûrit d'un cran à chacun de tes tours ; au 3e cran, elle éclot en zone sur elle et autour : 4 dégâts (+1 par autre spore posée) et te répare si tu es dans la zone. Germe aussitôt dans le caloporteur ou près d'une étoile.", "Spore: planted on open ground, even under a unit. Matures one step each of your turns; at step 3 it hatches in a zone on and around it: 4 damage (+1 per other planted spore) and repairs you if you are in the zone. Sprouts at once in coolant or next to a star."),
@@ -651,7 +656,8 @@ export const FX_NAME: Record<string, Loc> = {
   irradiate: L("Irradiation", "Irradiate"),
   overclock: L("Calibrage des automates", "Automaton tune-up"),
   meltdown: L("Fusion", "Meltdown"),
-  spill: L("Fuite de caloporteur", "Coolant spill"),
+  spill: L("Fuite", "Leak"),
+  coolshell: L("Obus de caloporteur", "Coolant shell"),
   immerse: L("Immersion", "Immerse"),
   siphon: L("Siphon", "Siphon"),
   spore: L("Spore", "Spore"),

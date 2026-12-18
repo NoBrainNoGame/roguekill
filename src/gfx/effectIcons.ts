@@ -172,6 +172,7 @@ const EFFECT_SHAPE: Record<string, string> = {
   corrupt: "skull",
   selfdmg: "heart",
   spill: "drop",
+  coolshell: "drop",
   immerse: "drop",
   siphon: "pullArrows",
   spore: "leaf",

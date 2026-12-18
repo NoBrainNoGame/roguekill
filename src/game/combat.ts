@@ -1658,6 +1658,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) if (u.burn > 0) addStatus(c, u, "burn", u.burn * ((e.x ?? 2) - 1))
         break
       case "spill":
+      case "coolshell":
         for (const h of cells) {
           const cl = cellAt(cs, h)
           if (cl?.t === "plasma") douse(c, h)
@@ -1667,6 +1668,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           }
         }
         triggerPassives(c, "terrainMade")
+        if (e.n) for (const u of alive) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       case "immerse":
         for (const u of alive) {
@@ -3025,7 +3027,7 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   return u
 }
 
-const DAMAGING = new Set(["dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "escalate", "tremor", "ripple", "quakeshell", "aftershock", "centrifuge", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
+const DAMAGING = new Set(["spill", "coolshell", "dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "escalate", "tremor", "ripple", "quakeshell", "aftershock", "centrifuge", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
 
 export function isAreaCard(card: Card): boolean {
   const k = card.target.kind

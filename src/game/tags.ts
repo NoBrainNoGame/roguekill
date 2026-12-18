@@ -68,7 +68,7 @@ const ARCH_GROUP: Record<string, string> = {
   phaseshield: "defense", cloak: "defense",
   bleed: "status", acid: "status", snare: "status",
   siphon: "control", silence: "control", pulsar: "terrain",
-  spill: "terrain", spore: "terrain", catalyze: "terrain",
+  spill: "terrain", coolshell: "terrain", spore: "terrain", catalyze: "terrain",
   transfuse: "heal", nanoheal: "heal",
   bifurcate: "attack", snipe: "attack", recoil: "attack", vectorfire: "attack", vectorcoolant: "attack", vectorair: "attack", escalate: "attack",
   superpose: "defense", vectorearth: "defense", persist: "defense", protect: "defense",

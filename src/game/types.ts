@@ -82,7 +82,8 @@ export type Effect =
   | { k: "irradiate"; n: number }
   | { k: "overclock"; n: number }
   | { k: "meltdown"; x?: number }
-  | { k: "spill" }
+  | { k: "spill"; n: number }
+  | { k: "coolshell"; n: number }
   | { k: "immerse"; n: number }
   | { k: "siphon"; n: number }
   | { k: "spore" }
