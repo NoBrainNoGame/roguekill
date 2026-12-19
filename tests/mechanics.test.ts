@@ -615,7 +615,7 @@ describe("summons, breach and multi-lineage cards", () => {
   it("the main keyword titles the card and carries its value", async () => {
     const { cardArchetype, mainValue, skipLead } = await import("../src/game/text")
     const dis = card([{ k: "dissolve", n: 5 }])
-    expect(cardArchetype(dis, "fr")).toBe("Dissolution")
+    expect(cardArchetype(dis, "fr")).toBe("Dissout")
     expect(mainValue(dis)).toBe("5")
     expect(skipLead(dis)).toBe(true)
     const acid = card([{ k: "acid", n: 2 }, { k: "dmg", n: 3 }])

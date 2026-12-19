@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.56.2",
+    "date": "2026-12-19",
+    "fr": [
+      "Titres de cartes raccourcis : Affaiblit, Étourdit, Éclair, Dissout, Téléporte, Station, Récup…",
+      "Affaiblit a une icône claire : une flèche vers le bas."
+    ],
+    "en": [
+      "Shorter card titles: Weaken, Stun, Zap, Dissolve, Teleport, Station, Salvage…",
+      "Weaken has a clear icon: a downward arrow."
+    ]
+  },
+  {
     "version": "0.56.1",
     "date": "2026-12-19",
     "fr": [

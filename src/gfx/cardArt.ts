@@ -186,6 +186,27 @@ function boulder(put: Put, seed: number): void {
   for (let k = 1; k <= 3; k++) put(x + 1 + k, 7 + Math.floor(k / 2), "ink")
 }
 
+function weakArt(put: Put): void {
+  const map = [
+    "..............",
+    ".....PAAD.....",
+    ".....PAAD.....",
+    ".....PAAD.....",
+    ".....PAAD.....",
+    ".....PAAD.....",
+    ".....PAAD.....",
+    "..PPPPAADDDD..",
+    "...PAAAAAAD...",
+    "....PAAAAD....",
+    ".....PAAD.....",
+    "......AD......",
+    "..............",
+    "..............",
+  ]
+  const ink: Record<string, Ink> = { P: "paper", A: "accent", D: "dim" }
+  map.forEach((row, y) => [...row].forEach((ch, x) => ink[ch] && put(x, y + 1, ink[ch])))
+}
+
 function seismic(put: Put): void {
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
@@ -469,6 +490,7 @@ const PAINTERS: Record<string, (put: Put, seed: number) => void> = {
   coolant: (p) => coolant(p),
   flames,
   boulder,
+  weakArt: (p) => weakArt(p),
   seismic: (p) => seismic(p),
   coinArt: (p) => coin(p),
   gearArt: (p) => gear(p),
@@ -507,7 +529,7 @@ export const ART_OF: Record<string, string> = {
   plasma: "flames",
   fracture: "boulder",
   irradiate: "boulder",
-  weaken: "boulder",
+  weaken: "weakArt",
   geostrike: "boulder",
   vectorearth: "boulder",
   tremor: "seismic",
