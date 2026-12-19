@@ -302,6 +302,19 @@ describe("merged lineage effects", () => {
   })
 })
 
+describe("space station", () => {
+  it("ending the turn on a station repairs 10% max HP", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 0, r: 1 })].t = "sanctum"
+    cs.enemies[0].pos = { q: 5, r: 2 }
+    cs.hero.hp = 20
+    cs.hand = []
+    endTurn(cs, run)
+    expect(cs.hero.hp).toBe(24)
+  })
+})
+
 describe("trap storage", () => {
   it("a hit trap stores double damage and releases it over the largest area", () => {
     const run = setup()

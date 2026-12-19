@@ -5,7 +5,7 @@ import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { AUTO } from "../game/automata"
 import { UNLOCKS } from "../game/meta"
-import { aspectName, ASPECT_DESC, BOSS_MECH, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, REACTION, SYNERGY_RULES, TERRAIN, TRAIT, TRIG, triggerHelp } from "../game/text"
+import { ultiText, aspectName, ASPECT_DESC, BOSS_MECH, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, REACTION, SYNERGY_RULES, TERRAIN, TRAIT, TRIG, triggerHelp } from "../game/text"
 import { ALL_ASPECTS, BOSS_MECHS, REACTION_IDS, type AutoKind, type Behavior, type Lang, type Legacy, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
 import {
   ADV_BEHAVIORS,
@@ -445,7 +445,7 @@ function glossaryTab(c: Container): number {
   for (const a of ALL_ASPECTS) {
     const ok = aspectUnlockedIn(u, a)
     const [name, ...rest] = ASPECT_DESC[a][lang].split(":")
-    y = entry(c, y, ok, name, rest.join(":").trim() + "\n" + ASPECT_PERK[a][lang])
+    y = entry(c, y, ok, name, rest.join(":").trim() + "\n" + ASPECT_PERK[a][lang] + "\n" + ultiText(a, lang))
   }
   const all = [...u, ...(G.run?.unlocked ?? [])]
   const found = REACTION_IDS.filter((id) => all.includes(`react:${id}`))

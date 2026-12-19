@@ -17,7 +17,7 @@ import { chosenLineages, maxLineages, recordRun, UNLOCKS, unlockedAspects, unloc
 import { breedHero, DEFAULT_GENES, defaultGenes, type Gene, GENE_SOURCES, GENES, type GeneSrc, type Parent, pantheonParent } from "../game/genesis"
 import { nextUid } from "../game/mods"
 import { accentHue, chooseHero, newRun, rerollHero, rollHero } from "../game/run"
-import { ASPECT_PERK, aspectName, cardText, passiveText } from "../game/text"
+import { ASPECT_PERK, aspectName, cardText, passiveText, ultiText } from "../game/text"
 import { computeMods } from "../game/mods"
 import { ALL_ASPECTS, type Aspect, type Card, type HeroDef, type Legacy, type Loc } from "../game/types"
 import { generateHero } from "../gen/heroes"
@@ -1473,7 +1473,7 @@ export class HeroSelectScene extends Scene {
           add(ch, 6, cy2)
           cy2 += ch.height + 3
         }
-        inspectIt = () => inspect(t("geneLineages"), p.aspects.flatMap((a) => [{ text: aspectName(a, lang), color: palette.accent, size: 17 }, ASPECT_PERK[a]?.[lang] ?? ""]))
+        inspectIt = () => inspect(t("geneLineages"), p.aspects.flatMap((a) => [{ text: aspectName(a, lang), color: palette.accent, size: 17 }, ASPECT_PERK[a]?.[lang] ?? "", ultiText(a, lang)]))
       } else if (g === "passive") {
         const pt = txt(p.passive ? passiveText(p.passive, lang) : "—", { size: 12, color: on ? PAPER : 0xd8d4c8, wrap: inner, lineHeight: 12 })
         add(pt, 6, Math.max(4, cellH / 2 - pt.height / 2))

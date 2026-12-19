@@ -9,7 +9,7 @@ import { AUTO, autoDesc } from "../game/automata"
 import { gaugeSteps } from "../game/combat"
 import { cardReactions } from "../game/reactions"
 import { pairSynergies, synergyText } from "../game/synergies"
-import { ASPECT_DESC, ASPECT_PERK, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, absorbedKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace, keywordLed, skipLead } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, ultiText, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, absorbedKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace, keywordLed, skipLead } from "../game/text"
 import type { Aspect, Card, Rarity } from "../game/types"
 import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
 import { aspectIconTexture, aspectTexture, cardIcon, glyphTexture } from "../gfx/sprites"
@@ -567,7 +567,8 @@ export function inspectAspect(aspect: Aspect | "neutral", showPerk = !G.run || G
   const lang = getLang()
   const d = ASPECT_DESC[aspect][lang].replace(/^[^:]+:\s*/, "")
   const perk = showPerk ? ASPECT_PERK[aspect]?.[lang] : undefined
-  inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : [])], { stack: true, icon: aspectIconTexture(aspect), iconScale: 2 })
+  const ulti = aspect === "neutral" ? "" : ultiText(aspect, lang)
+  inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : []), ...(ulti ? [{ text: ulti, color: palette.accent, size: 16 }] : [])], { stack: true, icon: aspectIconTexture(aspect), iconScale: 2 })
 }
 
 export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; view?: Container; at?: "top" | "bottom"; stack?: boolean; top?: number } = {}): number {

@@ -643,14 +643,24 @@ export function tileTexture(t: Terrain, deco: number, bare = false, frame = 0): 
       for (let x = -3; x <= 2; x++) p.set(cx + x, cy + 3, C.TDIM)
     }
     if (t === "sanctum") {
-      for (let a = 0; a < 32; a++) {
-        const ang = (a / 32) * Math.PI * 2
-        p.set(Math.round(cx - 0.5 + Math.cos(ang) * 6), Math.round(cy - 0.5 + Math.sin(ang) * 6), C.PAPER)
+      for (let y = 0; y < HEX_H; y++)
+        for (let x = 0; x < HEX_W; x++) {
+          const dx = x + 0.5 - cx
+          const dy = (y + 0.5 - cy) * 1.6
+          const d = Math.hypot(dx, dy)
+          if (d > 5.4 && d < 6.6) p.set(x, y, dy < 0 ? C.TER : C.TDIM)
+          else if (d < 2.4) p.set(x, y, d < 1.2 ? C.PAPER : C.TER)
+        }
+      for (const side of [-1, 1]) {
+        for (let k = 3; k <= 5; k++) p.set(cx - 1 + side * k + (side < 0 ? 0 : 1), cy - 1, C.TDIM)
+        for (let px = 0; px < 4; px++)
+          for (let py = -3; py <= 1; py++) {
+            const x = cx - 1 + side * (8 + px) + (side < 0 ? 0 : 1)
+            if (!inMask(x, cy + py)) continue
+            p.set(x, cy + py, py === -3 || py === 1 || px === 0 || px === 3 ? C.TER : (px + py) % 2 ? C.TDIM : C.SHADOW)
+          }
       }
-      p.set(cx - 1, cy - 1, C.PAPER)
-      p.set(cx, cy - 1, C.PAPER)
-      p.set(cx - 1, cy, C.PAPER)
-      p.set(cx, cy, C.PAPER)
+      for (let k = 1; k <= 4; k++) p.set(cx - 1, cy - 2 - k, k === 4 ? C.PAPER : C.TDIM)
     }
     return p
   })

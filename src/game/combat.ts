@@ -2991,7 +2991,7 @@ function fireCataclysm(c: Ctx, boss: Unit, dmg: number): void {
   const cs = c.cs
   const cells = Object.values(cs.cells).filter((cl) => cl.t !== "sanctum").map((cl) => ({ q: cl.q, r: cl.r }))
   c.ev.push({ t: "blast", cells })
-  clog(c, "bad", (l) => (l === "fr" ? `CATACLYSME : ${dmg} dégâts partout hors des Sanctuaires.` : `CATACLYSM: ${dmg} damage everywhere outside the Sanctums.`))
+  clog(c, "bad", (l) => (l === "fr" ? `CATACLYSME : ${dmg} dégâts partout hors des stations spatiales.` : `CATACLYSM: ${dmg} damage everywhere outside the space stations.`))
   for (const u of [cs.hero, ...(cs.allies ?? [])]) if (cellAt(cs, u.pos)?.t !== "sanctum") damage(c, u, dmg, { kind: "normal", unit: boss, indirect: true, label: { fr: "Cataclysme", en: "Cataclysm" } })
   boss.cata = 3
   placeSanctums(c, c.rng)
@@ -3773,6 +3773,10 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   cs.hand = cs.hand.filter((h) => !h.temporal)
   for (let i = 0; i < faded && cs.phase === "player"; i++) triggerPassives(c, "exhaust")
   if (cs.phase !== "player") return done(c)
+  if (cellAt(cs, hero.pos)?.t === "sanctum" && hero.hp < hero.maxHp) {
+    heal(c, hero, Math.max(1, Math.round(hero.maxHp * BALANCE.stationHeal)))
+    clog(c, "good", (l) => (l === "fr" ? "La station spatiale répare ta coque." : "The space station repairs your hull."))
+  }
   tickStatuses(c, hero)
   if (cs.phase !== "player") return done(c)
   spreadBurn(c)
