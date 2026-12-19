@@ -408,7 +408,55 @@ function battery(put: Put): void {
   put(6, 9, "paper")
 }
 
+function laser(put: Put): void {
+  for (let i = 0; i <= 8; i++) {
+    const x = 5 + i
+    const y = 8 - i
+    put(x, y, "paper")
+    put(x - 1, y, "paper")
+    put(x - 1, y - 1, i % 3 === 0 ? "accent" : "dim")
+    put(x + 1, y + 1, i % 3 === 1 ? "accent" : "dim")
+  }
+  for (const [x, y, c] of [[12, 0, "paper"], [13, 1, "accent"], [11, 0, "accent"], [13, 0, "paper"], [10, 1, "accent"], [12, 2, "accent"]] as [number, number, Ink][]) put(x, y, c)
+  for (let y = 8; y <= 12; y++)
+    for (let x = 1; x <= 5; x++) {
+      if ((y === 8 && x < 3) || (y === 12 && x > 4)) continue
+      const edge = x === 1 || y === 12 || x === 5
+      put(x, y, y === 8 || (x === 2 && y < 11) ? "paper" : edge ? "dim" : "accent")
+    }
+  put(4, 9, "paper")
+  put(5, 8, "paper")
+  for (let x = 0; x <= 6; x++) put(x, 13, x % 2 ? "shadow" : "dim")
+}
+
+function sniper(put: Put): void {
+  for (let y = 1; y <= 12; y++) {
+    const w = y === 1 ? 0 : y === 2 ? 1 : y <= 3 ? 1.5 : 2
+    for (let x = 0; x < S; x++) {
+      const dx = x + 0.5 - CX
+      if (Math.abs(dx) > w) continue
+      const c: Ink = y === 9 ? "dim" : y >= 10 ? (dx < 0 ? "accent" : "dim") : dx < -0.6 ? "paper" : dx < 0.6 ? "accent" : "dim"
+      put(x, y, c)
+    }
+  }
+  for (const [x0, y0, dx, dy] of [[0, 0, 1, 1], [13, 0, -1, 1], [0, 13, 1, -1], [13, 13, -1, -1]] as [number, number, number, number][]) {
+    put(x0, y0, "paper")
+    put(x0 + dx, y0, "accent")
+    put(x0, y0 + dy, "accent")
+    put(x0 + 2 * dx, y0, "dim")
+    put(x0, y0 + 2 * dy, "dim")
+  }
+  for (const y of [6]) {
+    put(1, y, "accent")
+    put(2, y, "dim")
+    put(12, y, "accent")
+    put(11, y, "dim")
+  }
+}
+
 const PAINTERS: Record<string, (put: Put, seed: number) => void> = {
+  laser: (p) => laser(p),
+  sniper: (p) => sniper(p),
   planet,
   star: (p) => star(p),
   pulsar: (p) => pulsar(p),
@@ -519,6 +567,8 @@ export const ART_OF: Record<string, string> = {
   recall: "portalArt",
   cloak: "cloak",
   energy: "battery",
+  snipe: "sniper",
+  recoil: "sniper",
 }
 
 export function paintArt(art: string, seed: number, put: Put): boolean {

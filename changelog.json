@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.56.1",
+    "date": "2026-12-19",
+    "fr": [
+      "Nouvelles illustrations pour Laser (une tourelle qui tire un rayon) et Précis (une balle dans un viseur)."
+    ],
+    "en": [
+      "New art for Laser (a turret firing a beam) and Precise (a bullet in a scope)."
+    ]
+  },
+  {
     "version": "0.56.0",
     "date": "2026-12-19",
     "fr": [

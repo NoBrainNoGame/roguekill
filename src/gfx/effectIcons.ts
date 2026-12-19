@@ -333,7 +333,7 @@ export function effectIconCells(seed: number, aspect: string, effects: string[],
     if (x < 0 || y < 0 || x >= size || y >= size) return
     grid.set(`${x},${y}`, c)
   }
-  const art = size === 14 && targetKind !== "blink" && targetKind !== "dash" && effects[0] ? ART_OF[effects[0]] : undefined
+  const art = size === 14 && targetKind !== "blink" && targetKind !== "dash" && effects[0] ? (targetKind === "beam" && effects[0] === "dmg" ? "laser" : ART_OF[effects[0]]) : undefined
   if (!(art && paintArt(art, seed, put))) {
     const yOff = rng.int(0, 1) - (size > 12 ? 0 : 1)
     const mask = new Set<string>()
