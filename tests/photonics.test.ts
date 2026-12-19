@@ -80,8 +80,9 @@ describe("photonic beam geometry", () => {
     expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 3, r: 1 }, 3]])
     expect(p.diffractAt).toEqual([{ q: 3, r: 1 }])
     expect(p.segs[0].at(-1)).toEqual({ q: 6, r: 1 })
-    const back = p.segs.find((s) => s[0].q === 2 && s[0].r === 1)
-    expect(back?.[1]).toEqual({ q: 1, r: 1 })
+    const back = p.segs.find((s, i) => i > 0 && s[0].q === 3 && s[0].r === 1)
+    expect(back?.[1]).toEqual({ q: 2, r: 1 })
+    expect(p.bouncesAt).toContainEqual({ q: 3, r: 1 })
     expect(p.segs.some((s) => s[0].q === 6 && s[1]?.q === 5)).toBe(true)
   })
 
@@ -91,9 +92,9 @@ describe("photonic beam geometry", () => {
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0, 6)
     expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 2, r: 1 }, 3], [{ q: 4, r: 1 }, 2]])
     const q = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 6)
-    const reflected = q.segs.find((s, i) => i > 0 && s[0].q === 1 && s[0].r === 1)
-    expect(reflected).toBeDefined()
-    expect(q.bouncesAt).toContainEqual({ q: 1, r: 1 })
+    const reflected = q.segs.find((s, i) => i > 0 && s[0].q === 2 && s[0].r === 1)
+    expect(reflected?.[1]).toEqual({ q: 1, r: 1 })
+    expect(q.bouncesAt).toContainEqual({ q: 2, r: 1 })
   })
 
   it("has no reflected branch without a bounce left", () => {

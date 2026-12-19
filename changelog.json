@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.57.2",
+    "date": "2026-12-19",
+    "fr": [
+      "Le rayon diffracté rebondit depuis la case de l'ennemi touché."
+    ],
+    "en": [
+      "The diffracted beam now bounces from the hit enemy's cell."
+    ]
+  },
+  {
     "version": "0.57.1",
     "date": "2026-12-19",
     "fr": [

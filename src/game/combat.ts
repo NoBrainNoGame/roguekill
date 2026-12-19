@@ -476,8 +476,8 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
           if (p <= 0) break
           if (left > 0 && branches < PHOTON_MAX_BRANCHES) {
             branches++
-            out.bouncesAt.push(prev)
-            queue.push({ from: prev, d: photonMirror(cs, prev, d, h), left: left - 1, p: p + 1 })
+            out.bouncesAt.push(h)
+            queue.push({ from: h, d: photonMirror(cs, prev, d, h), left: left - 1, p: p + 1 })
           }
         }
       }
