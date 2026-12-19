@@ -410,10 +410,10 @@ const photonBoost = (cs: CombatState, h: Hex) => {
 const photonWall = (cs: CombatState, h: Hex, extra?: Hex) => {
   if (extra && eq(extra, h)) return true
   const cl = cellAt(cs, h)
-  return !cl || isBlockingTerrain(cl.t) || !!cs.allies?.some((a) => a.hp > 0 && eq(a.pos, h))
+  return !!cl && (isBlockingTerrain(cl.t) || !!cs.allies?.some((a) => a.hp > 0 && eq(a.pos, h)))
 }
 
-export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex): number {
+export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex, at: Hex = cur): number {
   const back = (d + 6) % 12
   let sx = 0
   let sy = 0
@@ -427,8 +427,8 @@ export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex):
   if (Math.hypot(sx, sy) < 1e-6) return back
   const n = (Math.round(Math.atan2(sy, sx) / (Math.PI / 6)) + 18) % 12
   const nd = (((2 * n - d + 6) % 12) + 12) % 12
-  const first = rayCells(cur, nd, 2)[0]
-  return first && !photonWall(cs, first, extra) ? nd : back
+  const first = rayCells(at, nd, 2)[0]
+  return first && photonWall(cs, first, extra) ? back : nd
 }
 
 export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: number, dmg = 0): PhotonPath {
@@ -458,12 +458,16 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
             break
           }
         }
+        if (!cellAt(cs, h)) break
         if (photonWall(cs, h)) {
           if (left > 0) {
-            out.bouncesAt.push(cur)
-            d = photonMirror(cs, cur, d)
+            seg.push(h)
+            cells++
+            out.bouncesAt.push(h)
+            d = photonMirror(cs, cur, d, undefined, h)
             left--
             p += photonBoost(cs, h)
+            cur = h
             again = true
           }
           break
@@ -483,7 +487,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
           if (left > 0 && branches < PHOTON_MAX_BRANCHES) {
             branches++
             out.bouncesAt.push(h)
-            queue.push({ from: h, d: photonMirror(cs, prev, d, h), left: left - 1, p })
+            queue.push({ from: h, d: photonMirror(cs, prev, d, h, h), left: left - 1, p })
           }
         }
       }

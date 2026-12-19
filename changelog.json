@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.57.4",
+    "date": "2026-12-19",
+    "fr": [
+      "Rayon : les bords du plateau ne le renvoient plus, il s'arrête en sortant.",
+      "Chaque rebond part de la case de l'obstacle (planète, étoile, automate…)."
+    ],
+    "en": [
+      "Beam: the board edges no longer reflect it, it stops when leaving.",
+      "Every bounce starts from the obstacle's cell (planet, star, automaton…)."
+    ]
+  },
+  {
     "version": "0.57.3",
     "date": "2026-12-19",
     "fr": [
