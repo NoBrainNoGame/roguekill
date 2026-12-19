@@ -7,7 +7,30 @@ import { createServer } from "vite"
 const ICONS = "twa/play-games/icons"
 const DOC = "twa/play-games/ACHIEVEMENTS.md"
 const IDS = "twa/app/src/main/res/values/games-ids.xml"
-const POINTS = 5
+// Barème des points Google Play (plafond 2000 pts, multiples de 5 — voir twa/play-games/ACHIEVEMENTS.md) :
+// 5 pts : découverte, paliers courants et séries par unité (lignée, gardien, ulti, effet, événement)
+// 10 pts : jalons majeurs, gros cumuls et défis sérieux (victoire sous contrainte simple, gros exploits)
+// 15 pts : défis d'endgame (Souverain du Vide, contraintes Acte IV, maîtrise extrême, longs cumuls)
+// 20 pts : exploits ultimes (profondeur 8, Pureté absolue, Souverain prof. 5+, toutes les lignées)
+const TIER_20 = new Set(["feat:depth8", "feat:win:purity", "feat:act4:depth5", "feat:win:alllineages"])
+const TIER_15 = new Set([
+  "feat:sovereign", "feat:kills250", "feat:minimal", "feat:thread", "feat:depth5",
+  "feat:wins25", "feat:runs100", "feat:kills5000", "feat:allguardians", "feat:act3:nohit",
+  "feat:win:banes5", "feat:act4:nojoker", "feat:act4:nobane", "feat:act4:solo",
+])
+const TIER_10 = new Set([
+  "feat:victory", "feat:act4", "feat:massacre", "feat:kills150", "feat:untouched",
+  "feat:trance", "feat:abyss", "feat:ram", "feat:puppeteer", "feat:veteran",
+  "feat:exterminator", "feat:wins5", "feat:wins10", "feat:events20", "feat:ultis250",
+  "feat:alchemist15", "feat:boss5", "feat:elite10", "feat:flawless10", "feat:cards12",
+  "feat:void20", "feat:ram15", "feat:puppet10", "feat:gold1000", "feat:passives20",
+  "feat:hull120", "feat:dmg5000", "feat:soak", "feat:fights30", "feat:marathon",
+  "feat:ascetic", "feat:edge", "feat:sober", "feat:pure", "feat:deep", "feat:pristine",
+  "feat:win:nojoker", "feat:win:nobane", "feat:win:nomutation", "feat:win:noshop",
+  "feat:win:norest", "feat:win:passives3", "feat:boss:nohit", "feat:boss:fast",
+  "feat:act:nohit", "feat:burst6", "feat:nuke400", "feat:streak3",
+])
+const pointsOf = (id) => (TIER_20.has(id) ? 20 : TIER_15.has(id) ? 15 : TIER_10.has(id) ? 10 : 5)
 const base = process.argv[2] ?? "en-US"
 const out = path.resolve(process.argv[3] ?? "twa/play-games/import.zip")
 const [main, alt] = base.startsWith("fr") ? ["fr", "en"] : ["en", "fr"]
@@ -160,7 +183,8 @@ missing.forEach((u, i) => {
   fs.writeFileSync(path.join(ICONS, file), data)
   fs.writeFileSync(path.join(tmp, file), data)
   for (const v of [u.name[main], u.cond[main], u.name[alt], u.cond[alt]]) if (/[,\n]/.test(v)) throw new Error(`comma in ${u.id}`)
-  meta.push([u.name[main], u.cond[main], "False", "", "Revealed", POINTS, first + i].join(","))
+  const pts = pointsOf(u.id)
+  meta.push([u.name[main], u.cond[main], "False", "", "Revealed", pts, first + i].join(","))
   loc.push([u.name[main], u.name[alt], u.cond[alt], altLocale].join(","))
   maps.push([u.name[main], file].join(","))
 })
@@ -174,9 +198,10 @@ fs.rmSync(tmp, { recursive: true })
 const doc = fs.readFileSync(DOC, "utf8").trimEnd().split("\n")
 const known = new Set(doc.map((l) => l.match(/^\| \d+ \| `([^`]+)`/)?.[1]).filter(Boolean))
 missing.forEach((u, i) => {
-  if (!known.has(u.id)) doc.push(`| ${first + i} | \`${u.id}\` | \`${resource(u.id)}\` | ${u.name.fr} | ${u.cond.fr} | ${u.name.en} | ${u.cond.en} | ${POINTS} | \`${iconFile(u.id)}\` |`)
+  if (!known.has(u.id)) doc.push(`| ${first + i} | \`${u.id}\` | \`${resource(u.id)}\` | ${u.name.fr} | ${u.cond.fr} | ${u.name.en} | ${u.cond.en} | ${pointsOf(u.id)} | \`${iconFile(u.id)}\` |`)
 })
 fs.writeFileSync(DOC, doc.join("\n") + "\n")
 await server.close()
-console.log(`${missing.length} achievements, ${missing.length * POINTS} points -> ${out}`)
+const totalPts = missing.reduce((s, u) => s + pointsOf(u.id), 0)
+console.log(`${missing.length} achievements, ${totalPts} points -> ${out}`)
 process.exit(0)

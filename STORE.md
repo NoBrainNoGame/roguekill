@@ -79,7 +79,7 @@ Configuration (Play Console) :
 
 1. Services de jeux Play > Configuration et gestion > Configuration : créer le projet de jeu et le lier à l'app.
 2. Ajouter des identifiants Android : package `fr.nobrainnogame.roguekill`, empreinte SHA-1 de la **clé de signature d'app** (Intégrité de l'application). Ajouter aussi celle de la clé d'importation pour tester un APK signé localement.
-3. Succès : `node scripts/play-achievements.mjs <langue par défaut> [sortie.zip]` génère les icônes, complète `twa/play-games/ACHIEVEMENTS.md` et produit un ZIP avec tous les succès absents de `games-ids.xml`. Dans Succès > « Importer des succès », envoyer ce ZIP. Limites de Play : 400 succès et 2000 points par jeu, multiples de 5.
+3. Succès : `node scripts/play-achievements.mjs <langue par défaut> [sortie.zip]` génère les icônes, complète `twa/play-games/ACHIEVEMENTS.md` et produit un ZIP avec tous les succès absents de `games-ids.xml`. Dans Succès > « Importer des succès », envoyer ce ZIP. Limites de Play : 400 succès et 2000 points par jeu, multiples de 5. Le barème d'attribution des points (paliers 5 / 10 / 15 / 20 pts et règle pour les ajouts futurs) est documenté dans `twa/play-games/ACHIEVEMENTS.md` et encodé dans `scripts/play-achievements.mjs` (`pointsOf`).
 4. « Obtenir les ressources » et reporter `game_services_project_id` et les ID `ach_…` dans `twa/app/src/main/res/values/games-ids.xml`. Tant que l'ID de projet vaut `000000000000`, Play Jeux est désactivé.
 5. Ajouter les comptes testeurs (Services de jeux Play > Testeurs), puis publier le projet de jeu.
 6. Augmenter `appVersionCode` dans `twa/twa-manifest.json` et `twa/app/build.gradle`, construire, publier sur une piste de test.
