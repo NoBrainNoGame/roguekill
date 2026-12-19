@@ -2,6 +2,7 @@ import { ALL_ASPECTS, BOSS_MECHS, type Aspect, type Loc, type RunState } from ".
 import { BOSS_MECH } from "./text"
 import { applyInsight, applyKills, applyVictory, BASE_ASPECT_LIST, nextReveal, nextTrophy, runInsight, syncPacks } from "./unlocks"
 import { MAX_DEPTH } from "./depth"
+import { addCounts, EXTRA_FEATS } from "./feats"
 import { ASPECT_LABEL } from "../gen/lexicon"
 
 export interface MetaState {
@@ -23,6 +24,9 @@ export interface MetaState {
   nextReveal?: string
   nextTrophy?: string
   seenEvents?: string[]
+  ultis?: Record<string, number>
+  fx?: Record<string, number>
+  events?: Record<string, number>
 }
 
 export const BASE_ASPECTS: Aspect[] = BASE_ASPECT_LIST
@@ -32,7 +36,12 @@ export interface Unlock {
   name: Loc
   cond: Loc
   check: (run: RunState, won: boolean, meta: MetaState) => boolean
+  group?: FeatGroup
+  prog?: (meta: MetaState) => [number, number]
 }
+
+export const FEAT_GROUPS = ["feat", "challenge", "lineage", "guardian", "ulti", "effect", "event"] as const
+export type FeatGroup = (typeof FEAT_GROUPS)[number]
 
 export const UNLOCKS: Unlock[] = [
   {
@@ -461,19 +470,22 @@ export const UNLOCKS: Unlock[] = [
       name: { fr: `Champion ${ASPECT_LABEL[a].fr}`, en: `${ASPECT_LABEL[a].en} champion` },
       cond: { fr: `Remporter une run avec la lignée ${ASPECT_LABEL[a].fr}.`, en: `Win a run with the ${ASPECT_LABEL[a].en} lineage.` },
       check: (r, w) => w && r.aspects.includes(a),
+      group: "lineage",
     }),
   ),
   ...BOSS_MECHS.map(
     (b): Unlock => ({
       id: `feat:guardian:${b}`,
       get name() {
-        return BOSS_MECH[b]?.name ?? { fr: b, en: b }
+        const n = BOSS_MECH[b]?.name ?? { fr: b, en: b }
+        return { fr: `Trophée : ${n.fr}`, en: `Trophy: ${n.en}` }
       },
       get cond() {
         const n = BOSS_MECH[b]?.name ?? { fr: b, en: b }
         return { fr: `Vaincre le gardien ${n.fr}.`, en: `Defeat the ${n.en} guardian.` }
       },
       check: (r) => (r.stats.bossMechs ?? []).includes(b),
+      group: "guardian",
     }),
   ),
   ...ALL_ASPECTS.map(
@@ -482,8 +494,10 @@ export const UNLOCKS: Unlock[] = [
       name: { fr: `Maître ${ASPECT_LABEL[a].fr}`, en: `${ASPECT_LABEL[a].en} master` },
       cond: { fr: `Finir l'acte III avec la lignée ${ASPECT_LABEL[a].fr}. La refaire ouvre l'acte IV.`, en: `Finish act III with the ${ASPECT_LABEL[a].en} lineage. Doing it again opens act IV.` },
       check: (r) => !!r.act3Done && r.aspects.includes(a),
+      group: "lineage",
     }),
   ),
+  ...EXTRA_FEATS,
 ]
 
 export const LINEAGE_WINS = [0, 1, 3]
@@ -534,6 +548,9 @@ export function recordRun(meta: MetaState, run: RunState, won: boolean): string[
   meta.bestAct = Math.max(meta.bestAct, run.act)
   meta.kills += run.stats.kills
   meta.seenEvents = [...new Set([...(meta.seenEvents ?? []), ...(run.knownEvents ?? [])])]
+  meta.ultis = addCounts(meta.ultis, run.stats.ultis)
+  meta.fx = addCounts(meta.fx, run.stats.fx)
+  meta.events = addCounts(meta.events, run.stats.events)
   for (const k of run.unlocked) if (k.startsWith("react:") && !meta.unlocked.includes(k)) meta.unlocked.push(k)
   meta.history.unshift({ seed: run.seed, act: run.act, won, hero: run.heroName, date: Date.now() })
   meta.history = meta.history.slice(0, 20)

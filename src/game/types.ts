@@ -465,6 +465,8 @@ export interface CombatState {
   wormExit?: string
   turn: number
   cardsThisTurn: number
+  killsThisTurn?: number
+  dealtThisTurn?: number
   rng: number
   resetAvailable: boolean
   bossIntro?: boolean
@@ -637,6 +639,21 @@ export interface RunStats {
   damageDealt?: number
   combatsWon?: number
   turns: number
+  jokers?: number
+  mutations?: number
+  banes?: number
+  ultis?: Record<string, number>
+  fx?: Record<string, number>
+  events?: Record<string, number>
+  shops?: number
+  rests?: number
+  blitz?: number
+  bossFlawless?: number
+  bossFastest?: number
+  maxKillsInTurn?: number
+  maxDamageInTurn?: number
+  acts?: { act: number; hurt: number; jokers: number }[]
+  actBase?: { hurt: number; jokers: number }
 }
 
 export interface Bestiary {

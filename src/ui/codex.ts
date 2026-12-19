@@ -4,7 +4,7 @@ import { getLang, t } from "../engine/i18n"
 import { kinetic, press } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { AUTO } from "../game/automata"
-import { UNLOCKS } from "../game/meta"
+import { FEAT_GROUPS, UNLOCKS } from "../game/meta"
 import { ultiText, aspectName, ASPECT_DESC, BOSS_MECH, ASPECT_PERK, BEHAVIOR, FX_NAME, KEYWORDS, REACTION, SYNERGY_RULES, TERRAIN, TRAIT, TRIG, triggerHelp } from "../game/text"
 import { ALL_ASPECTS, BOSS_MECHS, REACTION_IDS, type AutoKind, type Behavior, type Lang, type Legacy, type Loc, type Terrain, type Trait, type Trigger } from "../game/types"
 import {
@@ -482,14 +482,19 @@ function featsTab(c: Container): number {
   let y = 6
   const u = G.meta.unlocked
   y = section(c, y, t("cxFeats"), [UNLOCKS.filter((x) => u.includes(x.id)).length, UNLOCKS.length])
-  for (const f of UNLOCKS) {
-    const ok = u.includes(f.id)
-    const tt = txt(`${ok ? "◆" : "◇"} ${f.name[lang]}`, { size: 17, color: ok ? palette.accent : PAPER })
-    tt.position.set(12, y)
-    c.addChild(tt)
-    y += tt.height + 1
-    y = para(c, y, f.cond[lang], { color: GREY, size: 14, x: 28 })
-    y += 4
+  for (const g of FEAT_GROUPS) {
+    const list = UNLOCKS.filter((f) => (f.group ?? "feat") === g)
+    y = section(c, y + 6, t(`cxFeats_${g}`), [list.filter((x) => u.includes(x.id)).length, list.length])
+    for (const f of list) {
+      const ok = u.includes(f.id)
+      const tt = txt(`${ok ? "◆" : "◇"} ${f.name[lang]}`, { size: 17, color: ok ? palette.accent : PAPER })
+      tt.position.set(12, y)
+      c.addChild(tt)
+      y += tt.height + 1
+      const p = ok ? undefined : f.prog?.(G.meta)
+      y = para(c, y, `${f.cond[lang]}${p ? ` (${Math.min(p[0], p[1])}/${p[1]})` : ""}`, { color: GREY, size: 14, x: 28 })
+      y += 4
+    }
   }
   y = para(c, y + 6, t("stats", { r: G.meta.runs, w: G.meta.wins, b: G.meta.bestAct }), { color: GREY, size: 15 })
   return y + 10
