@@ -50,6 +50,7 @@ import {
   overdriven,
   hasPerk,
   lineOfSight,
+  photonPlan,
 } from "../game/combat"
 import { BALANCE, rageBonus, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
@@ -1276,6 +1277,7 @@ export class CombatScene extends Scene {
           if (surgeReady(cs, card)) for (const v of surgeVictims(cs, cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u), arcReach(card))) put(v.pos, "affect")
           put(this.preview, "select")
           this.drawPushPreview(card, this.preview)
+          this.drawPhotonPreview(card, this.preview)
         } else if (card.target.kind === "nova" || card.target.kind === "self") {
           const wave = waveNow
           if (wave) for (const w of wave) put(w.h, "affect", Math.max(0.2, w.n / Math.max(...wave.map((x) => x.n))))
@@ -1306,6 +1308,46 @@ export class CombatScene extends Scene {
     g.poly(tip).fill({ color: col, alpha: 0.7 })
     g.eventMode = "none"
     this.overlays.addChild(g)
+  }
+
+  private drawPhotonPreview(card: Card, at: Hex): void {
+    const plan = photonPlan(this.cs, this.run, card, at)
+    if (!plan) return
+    const pv = new Container()
+    pv.eventMode = "none"
+    const g = new Graphics()
+    const pts = plan.segs.filter((seg) => seg.length > 1).map((seg) => seg.map((h) => this.px(h)))
+    const trace = () => {
+      for (const seg of pts) {
+        g.moveTo(seg[0].x, seg[0].y - 4)
+        for (let i = 1; i < seg.length; i++) g.lineTo(seg[i].x, seg[i].y - 4)
+      }
+    }
+    trace()
+    g.stroke({ width: 7, color: palette.accent, alpha: 0.28 })
+    trace()
+    g.stroke({ width: 2, color: PAPER, alpha: 0.95 })
+    for (const h of plan.bouncesAt) {
+      const p = this.px(h)
+      g.circle(p.x, p.y - 4, 5).fill({ color: INK, alpha: 0.85 }).stroke({ width: 2, color: PAPER })
+    }
+    for (const h of plan.splitsAt) {
+      const p = this.px(h)
+      g.poly([p.x, p.y - 12, p.x + 8, p.y - 4, p.x, p.y + 4, p.x - 8, p.y - 4]).fill({ color: INK, alpha: 0.85 }).stroke({ width: 2, color: palette.accent })
+    }
+    for (const hit of plan.hits) {
+      const p = this.px(hit.h)
+      g.circle(p.x, p.y - 4, 15).stroke({ width: 2, color: palette.accent })
+    }
+    pv.addChild(g)
+    for (const hit of plan.hits) {
+      const p = this.px(hit.h)
+      const label = txt(`-${hit.n}`, { size: 18, color: PAPER, ax: 0.5, ay: 1 })
+      label.position.set(p.x, p.y - 16)
+      pv.addChild(label)
+    }
+    this.intents.addChild(pv)
+    this.dangerBadges.push(pv)
   }
 
   private pushCache: { k: string; moves: { from: Hex; to: Hex; fell: boolean }[] } | null = null
@@ -1533,7 +1575,6 @@ export class CombatScene extends Scene {
 
   private drawGauges(): void {
     const cs = this.cs
-    const run = this.run
     const lang = getLang()
     const fr = lang === "fr"
     const chips: Container[] = []
@@ -1563,11 +1604,10 @@ export class CombatScene extends Scene {
           inspect(fr ? "Charges" : "Charges", [fr ? `Charges ${cs.charge ?? 0}/3 : chaque carte Ionique en ajoute 1. À 3, ta prochaine attaque qui touche déclenche une Surcharge : Chaîne d'éclairs de ${BALANCE.surge} dégâts qui saute d'ennemi en ennemi collé.` : `Charges ${cs.charge ?? 0}/3: every Ionics card adds 1. At 3, your next attack that hits triggers an Overcharge: a ${BALANCE.surge}-damage chain lightning hopping between touching enemies.`]),
         ),
       )
-    const vMax = run.aspects.includes("matrix") ? 3 : 4
-    if (hasPerk(cs, "matrix") || cs.vectors?.length)
+    if (cs.focus)
       chips.push(
-        this.gaugeChip(glyphTexture("crystal"), { n: Math.min(vMax, cs.vectors?.length ?? 0), of: vMax }, "", (cs.vectors?.length ?? 0) >= vMax - 1, () =>
-          inspect(fr ? "Vecteurs" : "Vectors", [fr ? `Vecteurs ${cs.vectors?.length ?? 0}/${vMax} : chaque carte « vecteur » d'un élément différent (feu, eau, terre…) charge un vecteur ce tour. Les vecteurs chargés renforcent tes effets ; la jauge se vide à chaque tour.` : `Vectors ${cs.vectors?.length ?? 0}/${vMax}: each "vector" card of a different element (fire, coolant, earth…) charges one vector this turn. Charged vectors empower your effects; the gauge empties every turn.`]),
+        this.gaugeChip(glyphTexture("crystal"), null, `${fr ? "Focalisation" : "Focus"} +${cs.focus.dmg}`, true, () =>
+          inspect(fr ? "Focalisation" : "Focus", [fr ? `Focalisation : ton prochain Rayon photonique inflige +${cs.focus!.dmg} dégâts et rebondit ${cs.focus!.bounces} fois de plus.` : `Focus: your next Photonic beam deals +${cs.focus!.dmg} damage and bounces ${cs.focus!.bounces} more time${cs.focus!.bounces > 1 ? "s" : ""}.`]),
         ),
       )
     if (cs.empower) chips.push(this.gaugeChip(glyphTexture("power"), null, `+${cs.empower}`, true, () => inspect(fr ? "Puissance" : "Power", [fr ? `Puissance ${cs.empower} : +${cs.empower} sur ta prochaine carte de dégâts ou d'Armure.` : `Power ${cs.empower}: +${cs.empower} on your next damage or Block card.`])))
@@ -2344,7 +2384,7 @@ export class CombatScene extends Scene {
     const cs = this.cs
     const valid = validTargets(cs, card)
     if (valid.length === 1) return valid[0]
-    if (!["ranged", "line", "beam"].includes(card.target.kind)) return null
+    if (!["ranged", "line", "beam", "photon"].includes(card.target.kind)) return null
     const hits = valid
       .map((h) => ({ h, ids: affectedCells(cs, card, h).map((x) => seenUnitAt(cs, x)).filter((u): u is Unit => !!u && cs.enemies.includes(u)).map((u) => u.id).sort().join(",") }))
       .filter((x) => x.ids)
@@ -2464,6 +2504,7 @@ export class CombatScene extends Scene {
     const kind = card.target.kind
     if (!validTargets(cs, card).length) return t("noTarget")
     if ((kind === "adjacent" || kind === "arc") && d > 1) return fr ? "Contact : la cible doit être collée à toi." : "Contact: the target must be next to you."
+    if (kind === "photon") return fr ? "Aucun ennemi touché dans cette direction." : "No enemy hit in that direction."
     if (d > range) return fr ? `Hors de portée : portée ${range}, cible à ${d} cases.` : `Out of range: range ${range}, target ${d} cells away.`
     if ((kind === "ranged" || kind === "line" || kind === "beam") && !lineOfSight(cs, hero, h)) return fr ? "Ligne de tir bloquée : un obstacle ou une unité est sur le chemin." : "Line of fire blocked: an obstacle or a unit is in the way."
     if (kind === "line" || kind === "beam") return fr ? "Tir en ligne droite : la cible doit être alignée avec toi." : "Straight shot: the target must be in line with you."
@@ -2842,6 +2883,23 @@ export class CombatScene extends Scene {
         buzz(strong ? [30, 20, 50] : 25)
       }),
       this.zoomTo(focus, strong ? 1.22 : 1.14, 140, strong ? 520 : 380, 260),
+    ])
+  }
+
+  private rayChip(from: Hex, to: Hex): Chip {
+    const a = this.px(from)
+    const b = this.px(to)
+    const g = new Graphics()
+    g.moveTo(a.x, a.y - 4).lineTo(b.x, b.y - 4).stroke({ width: 7, color: palette.accent, alpha: 0.4 })
+    g.moveTo(a.x, a.y - 4).lineTo(b.x, b.y - 4).stroke({ width: 2, color: PAPER })
+    return new Sequence([
+      safeLambda(() => {
+        audio.play("shoot")
+        this.fx.addChild(g)
+      }),
+      tween(Math.max(90, dist(from, to) * 28), (k) => !g.destroyed && (g.alpha = 1 - k * 0.15), linear),
+      tween(160, (k) => !g.destroyed && (g.alpha = 0.85 * (1 - k))),
+      safeLambda(() => !g.destroyed && g.destroy()),
     ])
   }
 
@@ -3574,6 +3632,8 @@ export class CombatScene extends Scene {
       }
       case "bolt":
         return this.boltChip(e.from, e.to, 70, 110)
+      case "ray":
+        return this.rayChip(e.from, e.to)
       case "chain": {
         const maxD = e.links.reduce((m, l) => Math.max(m, l.depth), 0)
         const step = 220
@@ -3790,7 +3850,7 @@ export class CombatScene extends Scene {
 
     const res: string[] = []
     if (cs.charge) res.push(fr ? `Charges ${cs.charge}/3 : chaque carte Ionique en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (Chaîne d'éclairs : ${BALANCE.surge} dégâts à ses cibles et aux ennemis collés à toi, propagée à chaque ennemi collé à un ennemi touché, tous en même temps) et consomme 3 Charges.` : `Charges ${cs.charge}/3: every Ionics card adds 1; at 3, any attack that hits triggers an Overcharge (Chain lightning: ${BALANCE.surge} damage to its targets and enemies next to you, spreading to every enemy next to a hit enemy, all at once) and spends 3 Charges.`)
-    if (cs.vectors?.length) res.push(fr ? `Vecteurs ${cs.vectors.length}/${run.aspects.includes("matrix") ? 3 : 4} : vecteur(s) différent(s) chargé(s) ce tour.` : `Vectors ${cs.vectors.length}/${run.aspects.includes("matrix") ? 3 : 4}: different vectors charged this turn.`)
+    if (cs.focus) res.push(fr ? `Focalisation : prochain Rayon +${cs.focus.dmg} dégâts, +${cs.focus.bounces} rebond(s).` : `Focus: next Beam +${cs.focus.dmg} damage, +${cs.focus.bounces} bounce(s).`)
     if (cs.observed) res.push(fr ? "Observation : prochaine mesure quantique sur Haut." : "Observe: next quantum measurement lands Up.")
     if (cs.cloak) res.push(fr ? "Camouflé : les ennemis visent ta dernière position connue." : "Cloaked: enemies aim at your last known position.")
     chipRow(fr ? "Ressources :" : "Resources:", res)

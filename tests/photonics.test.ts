@@ -1,0 +1,225 @@
+import { describe, expect, it } from "vitest"
+import { key } from "../src/engine/hex"
+import { Rng } from "../src/engine/rng"
+import { cardCost, photonBounces, photonPath, playCard, validTargets } from "../src/game/combat"
+import { newMeta } from "../src/game/meta"
+import { chooseHero, enterDoor, newRun } from "../src/game/run"
+import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
+import { composeTemplates, engraveCard, upgradeCard } from "../src/gen/cards"
+import { migrateDeep } from "../src/engine/save"
+
+function setup(): RunState {
+  const run = newRun(777, newMeta())
+  chooseHero(run, run.heroChoices![0])
+  run.passives = []
+  run.aspects = []
+  enterDoor(run, Math.max(0, run.doors.findIndex((d) => d.type === "combat")))
+  const cs = run.combat!
+  const cells: Record<string, Cell> = {}
+  for (let q = -1; q <= 6; q++) for (let r = 0; r <= 2; r++) cells[key({ q, r })] = { q, r, t: "floor", deco: 0 }
+  cs.cells = cells
+  cs.hero.pos = { q: 0, r: 1 }
+  cs.hero.hp = 40
+  cs.hero.maxHp = 40
+  cs.energy = 9
+  const sp: Species = { id: "t", name: { fr: "T", en: "T" }, behaviors: ["brute"], traits: [], hp: 20, dmg: 3, range: 1, move: 1, tier: "normal", sprite: 1, body: 0 }
+  cs.species = { t: sp }
+  cs.enemies = []
+  cs.moveCount = 0
+  return run
+}
+
+const enemy = (id: string, q: number, r: number): Unit => ({ id, side: "enemy", species: "t", pos: { q, r }, hp: 20, maxHp: 20, block: 0, burn: 0, fracture: 0, stun: 0, facing: 3, intents: [{ k: "idle" }] })
+
+const card = (effects: Card["effects"], target: Card["target"], cost = 0): Card => ({
+  uid: "x" + Math.random(),
+  tpl: "test",
+  name: { fr: "t", en: "t" },
+  aspect: "neutral",
+  cost,
+  rarity: "common",
+  kind: "attack",
+  target,
+  effects,
+  icon: 1,
+})
+
+const photon = (n: number) => card([{ k: "photon", n }], { kind: "photon" })
+
+describe("photonic beam geometry", () => {
+  it("a straight shot against a planet comes back along the same line", () => {
+    const { combat: cs } = setup()
+    cs!.cells[key({ q: 3, r: 1 })].t = "rock"
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 1)
+    expect(p.bouncesAt).toEqual([{ q: 2, r: 1 }])
+    expect(p.segs[0]).toEqual([{ q: 0, r: 1 }, { q: 1, r: 1 }, { q: 2, r: 1 }])
+    expect(p.segs[1].slice(0, 4)).toEqual([{ q: 2, r: 1 }, { q: 1, r: 1 }, { q: 0, r: 1 }, { q: -1, r: 1 }])
+    expect(p.segs[1]).toHaveLength(4)
+  })
+
+  it("a 60 degree shot against the board edge leaves symmetrically", () => {
+    const { combat: cs } = setup()
+    const p = photonPath(cs!, { q: 0, r: 1 }, 2, 1)
+    expect(p.segs[0]).toEqual([{ q: 0, r: 1 }, { q: 1, r: 0 }])
+    expect(p.bouncesAt).toEqual([{ q: 1, r: 0 }])
+    expect(p.segs[1]).toEqual([{ q: 1, r: 0 }, { q: 1, r: 1 }, { q: 1, r: 2 }])
+  })
+
+  it("stops at the obstacle when no bounce is left", () => {
+    const { combat: cs } = setup()
+    cs!.cells[key({ q: 3, r: 1 })].t = "rock"
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0)
+    expect(p.segs).toHaveLength(1)
+    expect(p.bouncesAt).toEqual([])
+  })
+
+  it("pierces aligned enemies once each", () => {
+    const { combat: cs } = setup()
+    cs!.enemies = [enemy("a", 1, 1), enemy("b", 2, 1)]
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 3, 4)
+    expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 1, r: 1 }, 4], [{ q: 2, r: 1 }, 4]])
+  })
+
+  it("a prism splits the beam in two at plus and minus 60 degrees", () => {
+    const { combat: cs } = setup()
+    cs!.cells[key({ q: 2, r: 1 })].t = "prism"
+    cs!.enemies = [enemy("a", 3, 0), enemy("b", 2, 2)]
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 3)
+    expect(p.splitsAt).toEqual([{ q: 2, r: 1 }])
+    expect(p.hits.map((h) => [h.h, h.n]).sort((x, y) => x[0].q - y[0].q || x[0].r - y[0].r)).toEqual([[{ q: 2, r: 2 }, 4], [{ q: 3, r: 0 }, 4]])
+  })
+
+  it("splits at most three times and never exceeds 60 cells", () => {
+    const { combat: cs } = setup()
+    for (const q of [1, 2, 3, 4, 5]) for (const r of [0, 2]) cs!.cells[key({ q, r })].t = "prism"
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 9)
+    expect(p.splitsAt.length).toBeLessThanOrEqual(3)
+    expect(p.segs.reduce((n, s) => n + s.length - 1, 0)).toBeLessThanOrEqual(60 + p.segs.length)
+  })
+})
+
+describe("photonic cards", () => {
+  it("amplifies the beam by one per bounce", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("a", 1, 2)]
+    playCard(cs, run, photon(3), { q: 1, r: 0 })
+    expect(cs.enemies[0].hp).toBe(16)
+  })
+
+  it("only offers directions that hit something", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("a", 1, 2)]
+    const tg = validTargets(cs, photon(3))
+    expect(tg).toContainEqual({ q: 1, r: 0 })
+    expect(tg).not.toContainEqual({ q: 1, r: 1 })
+  })
+
+  it("Focus adds damage and one bounce to the next beam only", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("a", 1, 2)]
+    playCard(cs, run, card([{ k: "focus", n: 2 }], { kind: "self" }), null)
+    expect(photonBounces(cs)).toBe(3)
+    playCard(cs, run, photon(3), { q: 1, r: 0 })
+    expect(cs.enemies[0].hp).toBe(14)
+    expect(cs.focus).toBeUndefined()
+    expect(photonBounces(cs)).toBe(2)
+  })
+
+  it("the lineage perk adds a bounce and bounces feed the ultimate", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.perks = ["photonics"]
+    expect(photonBounces(cs)).toBe(3)
+    cs.enemies = [enemy("a", 1, 2)]
+    playCard(cs, run, photon(3), { q: 1, r: 0 })
+    expect(cs.ulti?.photonics).toBeGreaterThanOrEqual(1)
+  })
+
+  it("Dazzle weakens every enemy it hits", () => {
+    const run = setup()
+    const cs = run.combat!
+    const e = enemy("a", 1, 1)
+    e.intents = [{ k: "melee", dmg: 5 } as never]
+    cs.enemies = [e]
+    playCard(cs, run, card([{ k: "dazzle", n: 3 }], { kind: "photon" }), { q: 1, r: 1 })
+    expect((cs.enemies[0].intents[0] as { dmg: number }).dmg).toBe(4)
+  })
+
+  it("a crystal splits the beam and shatters", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 2, r: 1 })].t = "crystal"
+    cs.enemies = [enemy("a", 3, 0)]
+    playCard(cs, run, photon(3), { q: 1, r: 1 })
+    expect(cs.cells[key({ q: 2, r: 1 })].t).toBe("floor")
+    expect(cs.enemies[0].hp).toBeLessThan(20)
+  })
+
+  it("Prism places an indestructible-by-damage terrain on an empty cell", () => {
+    const run = setup()
+    const cs = run.combat!
+    playCard(cs, run, card([{ k: "prism" }], { kind: "cell", range: 4, needsEmpty: true }, 1), { q: 3, r: 1 })
+    expect(cs.cells[key({ q: 3, r: 1 })].t).toBe("prism")
+  })
+})
+
+describe("antimatter", () => {
+  it("disintegrates a planet and hurts the enemies around it", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 3, r: 1 })].t = "rock"
+    cs.enemies = [enemy("a", 3, 2)]
+    const am = card([{ k: "antimatter", n: 5 }], { kind: "ranged", range: 4, needsEnemy: true }, 2)
+    expect(cardCost(cs, run, am)).toBe(0)
+    expect(validTargets(cs, am)).toContainEqual({ q: 3, r: 1 })
+    playCard(cs, run, am, { q: 3, r: 1 })
+    expect(cs.cells[key({ q: 3, r: 1 })].t).toBe("floor")
+    expect(cs.enemies[0].hp).toBe(15)
+    expect(cs.energy).toBe(9)
+  })
+
+  it("disintegrates a prism and strikes an enemy directly", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 3, r: 1 })].t = "prism"
+    cs.enemies = [enemy("a", 2, 1)]
+    const am = card([{ k: "antimatter", n: 5 }], { kind: "ranged", range: 4, needsEnemy: true })
+    playCard(cs, run, am, { q: 2, r: 1 })
+    expect(cs.enemies[0].hp).toBe(15)
+    expect(cs.cells[key({ q: 3, r: 1 })].t).toBe("prism")
+  })
+
+  it("keeps a zero cost at every rarity and after an upgrade", () => {
+    for (const rarity of ["rare", "epic", "legendary", "cosmic"] as const) {
+      const c = engraveCard({ aspect: "neutral", main: "antimatter", tk: "anti", cost: 0 }, { uid: "u", rarity, seed: 5 })!
+      expect(c.cost).toBe(0)
+      expect(c.target).toMatchObject({ kind: "ranged", range: 4 })
+      expect(upgradeCard(c).cost).toBe(0)
+    }
+  })
+
+  it("never appears in a lineage template pool", () => {
+    const descs = composeTemplates(new Rng(3), ["photonics", "neutral"], () => true)
+    expect(descs.filter((d) => d.aspect === "photonics").some((d) => d.fx.some((x) => ("fixed" in x ? x.fixed.k : x.s) === "antimatter"))).toBe(false)
+    expect(descs.some((d) => d.aspect === "photonics")).toBe(true)
+  })
+})
+
+describe("matrix migration", () => {
+  it("turns vector cards into photonic ones", () => {
+    const old = (k: string) => ({ uid: k, tpl: k, aspect: "rune", cost: 1, rarity: "common", kind: "attack", target: k === "vectorearth" ? { kind: "self" } : { kind: "adjacent" }, effects: [{ k, n: 2 }], icon: 1 })
+    const run = { aspects: ["rune"], deck: ["vectorfire", "vectorcoolant", "vectorair", "vectorearth"].map(old), unlocked: ["aspect:matrix", "fx:vectorair"], combat: { cells: {}, hero: { id: "h", pos: { q: 0, r: 0 }, hp: 1 }, vectors: ["fire"], perks: ["matrix"] } }
+    migrateDeep(run)
+    const r = run as unknown as Record<string, any>
+    expect(r.aspects).toEqual(["photonics"])
+    expect(r.deck.map((c: Card) => c.effects)).toEqual([[{ k: "photon", n: 2 }], [{ k: "photon", n: 2 }], [{ k: "photon", n: 2 }], [{ k: "prism" }]])
+    expect(r.deck.map((c: Card) => c.target)).toEqual([{ kind: "photon" }, { kind: "photon" }, { kind: "photon" }, { kind: "cell", range: 4, needsEmpty: true }])
+    expect(r.deck.map((c: Card) => c.tpl)).toEqual(["photon", "photon", "photon", "prism"])
+    expect(r.unlocked).toEqual(["aspect:photonics", "fx:prism"])
+    expect(r.combat.vectors).toBeUndefined()
+    expect(r.combat.perks).toEqual(["photonics"])
+  })
+})

@@ -66,7 +66,7 @@ describe("lineage pair synergies", () => {
   })
 
   it("a three-lineage hero has three synergies", () => {
-    expect(pairSynergies(["plasma", "ionics", "matrix"]).map((s) => s.id)).toEqual(["plasma+ionics", "plasma+matrix", "ionics+matrix"])
+    expect(pairSynergies(["plasma", "ionics", "photonics"]).map((s) => s.id)).toEqual(["plasma+ionics", "plasma+photonics", "ionics+photonics"])
   })
 
   it("forcibly moving an enemy with Gravitics + Hemotech makes it bleed, twice per turn at most", () => {

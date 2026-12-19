@@ -60,7 +60,7 @@ export function lineageValue(cs: CombatState): number {
   s += (cs.charge ?? 0) * (has(cs, "ionics") ? 1.8 : 0.6)
   s += (cs.empower ?? 0) * 0.9
   s += (cs.absorb ?? 0) * 2.5
-  s += (cs.vectors?.length ?? 0) * (has(cs, "matrix") ? 4 : 2)
+  s += (cs.focus ? 3 : 0) * (has(cs, "photonics") ? 1.5 : 1)
   s += (cs.cloak ?? 0) * (has(cs, "stealth") ? 3.5 : 1.5)
   if (cs.observed) s += 3
   for (const cl of Object.values(cs.cells)) {
@@ -71,6 +71,7 @@ export function lineageValue(cs: CombatState): number {
     else if (cl.t === "bomb") s += adj * 2.5
     else if (cl.t === "trap") s += 2
     else if (cl.t === "sanctum") s += 1.5
+    else if (cl.t === "prism") s += has(cs, "photonics") ? 3 : 1
     if (has(cs, "terraforming") && cl.t !== "void" && cl.t !== "rock") s += adj * 1.2
   }
   for (const a of cs.allies ?? []) if (a.hp > 0) s += (4 + a.hp * 0.4) * (has(cs, "robotics") ? 1.5 : 1)

@@ -23,7 +23,6 @@ export const BALANCE = {
   plasmaDmg: 2,
   plasmaBurn: 2,
   retargetEvery: 3,
-  convergence: 5,
   trap: 6,
   bombDmg: 6,
   mineDmg: 5,

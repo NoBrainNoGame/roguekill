@@ -844,7 +844,7 @@ const BOON_OF: Record<string, Boon> = {
   gravitics: "veil", stealth: "veil", terraforming: "veil",
   quantum: "dodge", ballistics: "dodge", ionics: "dodge",
   cryogenics: "slow", fission: "slow",
-  psionics: "time", matrix: "time",
+  psionics: "time", photonics: "time",
 }
 
 const BOON_TEXT: Record<Boon, L> = {

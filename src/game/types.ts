@@ -6,7 +6,7 @@ export interface Loc {
   en: string
 }
 
-export const ALL_ASPECTS = ["gravitics", "plasma", "refraction", "fission", "chrono", "psionics", "predation", "robotics", "hydraulics", "biotech", "hemotech", "ionics", "nanites", "stealth", "frequency", "terraforming", "quantum", "ballistics", "matrix", "tectonics", "cryogenics"] as const
+export const ALL_ASPECTS = ["gravitics", "plasma", "refraction", "fission", "chrono", "psionics", "predation", "robotics", "hydraulics", "biotech", "hemotech", "ionics", "nanites", "stealth", "frequency", "terraforming", "quantum", "ballistics", "photonics", "tectonics", "cryogenics"] as const
 
 export const AUTO_KINDS = ["turret", "grapple", "repulsor", "aegis", "mender", "drone", "decoy", "clone", "salamander", "golem", "bramble", "leak", "coil", "shade", "singularity", "totem", "seismic", "relay"] as const
 export type AutoKind = (typeof AUTO_KINDS)[number]
@@ -26,6 +26,7 @@ export type TargetKind =
   | "cell"
   | "blink"
   | "dash"
+  | "photon"
 
 export interface Targeting {
   kind: TargetKind
@@ -120,10 +121,11 @@ export type Effect =
   | { k: "observe" }
   | { k: "snipe"; n: number }
   | { k: "recoil"; n: number }
-  | { k: "vectorfire"; n: number }
-  | { k: "vectorcoolant"; n: number }
-  | { k: "vectorearth"; n: number }
-  | { k: "vectorair"; n: number }
+  | { k: "photon"; n: number }
+  | { k: "prism" }
+  | { k: "focus"; n: number }
+  | { k: "dazzle"; n: number }
+  | { k: "antimatter"; n: number }
   | { k: "bribe" }
   | { k: "escalate"; n: number }
   | { k: "nanoheal"; n: number }
@@ -406,7 +408,7 @@ export interface Unit {
   ghost?: Hex
 }
 
-export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "plasma" | "sanctum" | "coolant" | "spore" | "trap" | "bomb" | "star" | "pulsar"
+export type Terrain = "floor" | "void" | "rock" | "crystal" | "rift" | "plasma" | "sanctum" | "prism" | "coolant" | "spore" | "trap" | "bomb" | "star" | "pulsar"
 
 export interface Cell {
   q: number
@@ -485,7 +487,7 @@ export interface CombatState {
   bloodGuard?: number
   observed?: boolean
   rerolled?: boolean
-  vectors?: string[]
+  focus?: { dmg: number; bounces: number }
   escalation?: number
   keepBlock?: boolean
   moveCount?: number

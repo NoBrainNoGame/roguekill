@@ -284,7 +284,7 @@ describe("merged lineage effects", () => {
     expect(cs.hero.block).toBe(5)
   })
 
-  it("traps spring on pushed enemies; four runes trigger a quintessence", () => {
+  it("traps spring on pushed enemies", () => {
     const run = setup()
     const cs = run.combat!
     playCard(cs, run, card([{ k: "trap" }], { kind: "cell", range: 3, needsEmpty: true }), { q: 2, r: 1 })
@@ -293,12 +293,6 @@ describe("merged lineage effects", () => {
     expect(cs.enemies[0].snare).toBe(1)
     const hp = cs.enemies[0].hp
     cs.enemies[0].pos = { q: 1, r: 1 }
-    playCard(cs, run, card([{ k: "vectorearth", n: 1 }], { kind: "self" }), null)
-    playCard(cs, run, card([{ k: "vectorfire", n: 1 }]), { q: 1, r: 1 })
-    playCard(cs, run, card([{ k: "vectorcoolant", n: 1 }]), { q: 1, r: 1 })
-    playCard(cs, run, card([{ k: "vectorair", n: 1 }]), { q: 1, r: 1 })
-    expect(cs.vectors).toEqual([])
-    expect(cs.enemies[0].hp).toBeLessThanOrEqual(hp - 3 - 5)
   })
 })
 
@@ -547,18 +541,6 @@ describe("cross-lineage hooks", () => {
     cs.hero.pos = { q: 3, r: 2 }
     playCard(cs, run, card([{ k: "recall" }], { kind: "self" }), null)
     expect(cs.hero.pos).toEqual({ q: 0, r: 1 })
-  })
-
-  it("runes mark the battlefield", () => {
-    const run = setup()
-    const cs = run.combat!
-    playCard(cs, run, card([{ k: "vectorcoolant", n: 1 }]), { q: 1, r: 1 })
-    expect(cs.cells[key({ q: 1, r: 1 })].t).toBe("coolant")
-    cs.enemies = [enemy("e1", 1, 0)]
-    playCard(cs, run, card([{ k: "vectorfire", n: 1 }]), { q: 1, r: 0 })
-    expect(cs.cells[key({ q: 1, r: 0 })].t).toBe("plasma")
-    playCard(cs, run, card([{ k: "vectorearth", n: 1 }], { kind: "self" }), null)
-    expect(cs.enemies[0].snare).toBe(1)
   })
 
   it("arc extends the overcharge reach", () => {

@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.57.0",
+    "date": "2026-12-19",
+    "fr": [
+      "Nouvelle lignée Photonique : elle remplace la Matrice et ses vecteurs.",
+      "Rayon : portée infinie, traverse les ennemis, rebondit sur les bords, planètes et automates, +1 dégât par rebond.",
+      "Aperçu du trajet du rayon et de ses rebonds avant de valider la cible.",
+      "Prisme : divise le rayon en deux. Les cristaux aussi, et ils se brisent.",
+      "Nouvelle carte neutre rare Antimatière : gratuite, elle désintègre une planète ou un prisme qui explose.",
+      "Nouvelles icônes de lignées : soleil, radiation, sablier, atome, flocon, seringue, cible…"
+    ],
+    "en": [
+      "New Photonics lineage: it replaces the Matrix and its vectors.",
+      "Beam: infinite range, pierces enemies, bounces off edges, planets and automatons, +1 damage per bounce.",
+      "Preview of the beam path and its bounces before confirming the target.",
+      "Prism: splits the beam in two. Crystals do too, and they shatter.",
+      "New rare neutral card Antimatter: free, it disintegrates a planet or prism that explodes.",
+      "New lineage icons: sun, radiation, hourglass, atom, snowflake, syringe, target…"
+    ]
+  },
+  {
     "version": "0.56.2",
     "date": "2026-12-19",
     "fr": [

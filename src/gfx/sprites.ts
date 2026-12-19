@@ -5,6 +5,7 @@ import { C, type Col, Pix, type Prob, creaturePix, creatureSprite, outline, pass
 export { C, Pix }
 import type { Terrain } from "../game/types"
 import { shipPix } from "./ships"
+import { ASPECT_ART, ASPECT_GLYPHS } from "./aspectArt"
 export { shipPix as heroPix }
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN, TERRAIN_DIM, palette } from "./palette"
 
@@ -344,6 +345,23 @@ export function tileTexture(t: Terrain, deco: number, bare = false, frame = 0): 
           const dy = y + 0.5 - cy
           if (dx * 1.6 + Math.abs(dy) < 9) p.set(x, y, dx * 1.6 + Math.abs(dy) > 7.5 ? C.PAPER : dx < 1 || dy < -3 ? C.TER : C.TDIM)
         }
+    }
+    if (t === "prism") {
+      for (let y = 0; y < HEX_H; y++)
+        for (let x = 0; x < HEX_W; x++) {
+          const dy = y + 0.5 - (cy - 9)
+          const dx = x + 0.5 - cx
+          const half = dy * 0.6
+          if (dy < 0 || dy > 17 || Math.abs(dx) > half) continue
+          const edge = Math.abs(dx) > half - 1.3 || dy > 16
+          const chk = (x + y) % 2 === 0
+          p.set(x, y, edge ? C.PAPER : dx < -0.5 ? (chk ? C.TER : C.TDIM) : dx < 1.5 ? (chk ? C.PAPER : C.TER) : chk ? C.TDIM : C.SHADOW)
+        }
+      for (let i = 0; i < 7; i++) p.set(Math.round(cx - 0.5 - 6 + i), Math.round(cy + 2 - i * 0.2), C.PAPER)
+      for (let i = 1; i <= 4; i++) {
+        p.set(Math.round(cx + 3 + i), Math.round(cy + 1 - i), C.TER)
+        p.set(Math.round(cx + 3 + i), Math.round(cy + 3 + i), C.TER)
+      }
     }
     if (t === "plasma") {
       for (let i = 0; i < 9; i++) {
@@ -693,31 +711,6 @@ export function doorTexture(type: string, veiled: boolean, seed: number): Textur
   })
 }
 
-const ASPECT_GLYPHS: Record<string, string[]> = {
-  gravitics: ["..###..", ".#...#.", "#.....#", "#..#..#", "#.....#", ".#...#.", "..###.."],
-  plasma: ["...#...", "..##...", "..###.#", ".####.#", "#######", "##.#.##", ".#####."],
-  refraction: ["..#....", ".###.#.", ".###.##", "####.##", "####.##", ".###.#.", "..#...."],
-  rift: ["####.##", "###.###", "###..##", "##.####", "##..###", "#.#####", "##.####"],
-  fission: ["#######", "#......", "#.####.", "#.#..#.", "#.#.##.", "#.#....", "#.#####"],
-  chrono: ["..#..#.", ".#..#..", "#..#..#", "#..#..#", "#..#..#", ".#..#..", "..#..#."],
-  psionics: [".......", "..###..", ".#...#.", "#..#..#", ".#...#.", "..###..", "......."],
-  predation: ["#.....#", "#######", ".#.#.#.", ".......", ".#.#.#.", "#######", "#.....#"],
-  robotics: [".####..", "######.", ".####..", "...#...", "...#...", "...#...", "..###.."],
-  hydraulics: ["..##...", ".#..#..", "#....##", ".......", "..##...", ".#..#..", "#....##"],
-  biotech: ["##...##", "###.###", ".##.##.", "...#...", "...#...", "...#...", "..###.."],
-  hemotech: ["...#...", "..###..", ".#####.", "##.####", "#.#####", "#######", ".#####."],
-  ionics: ["...###", "..###.", ".#####", "...##.", "..##..", ".##...", "#....."],
-  nanites: [".#.#.#.", "#######", ".##.##.", "###.###", ".##.##.", "#######", ".#.#.#."],
-  stealth: ["..###..", ".##..#.", "###...#", "###...#", "###...#", ".##..#.", "..###.."],
-  frequency: ["..#####", "..#...#", "..#...#", "..#...#", "###.###", "###.###", "......."],
-  terraforming: ["..###..", ".#####.", "##.####", "#######", "####.##", ".#####.", "..###.."],
-  quantum: ["#######", "#.#...#", "#.....#", "#..#..#", "#.....#", "#...#.#", "#######"],
-  ballistics: ["...#...", ".##.##.", ".#...#.", "##.#.##", ".#...#.", ".##.##.", "...#..."],
-  matrix: ["...#...", "..#.#..", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#."],
-  tectonics: ["...#...", "..##.#.", "#.##.#.", "#######", "..#.##.", "..#.#..", "....#.."],
-  cryogenics: ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
-}
-
 const NEUTRAL_GLYPH = ["...#...", "..#.#..", ".#...#.", "#..#..#", ".#...#.", "..#.#..", "...#..."]
 
 function epx(g: string[]): boolean[][] {
@@ -740,9 +733,22 @@ function epx(g: string[]): boolean[][] {
   return out
 }
 
+const ART_COLORS: Record<string, Col> = { P: C.PAPER, A: C.ACC, D: C.DIM, S: C.SHADOW, K: C.INK }
+
 export function aspectIconTexture(aspect: string): Texture {
+  const art = ASPECT_ART[aspect]
   const g = ASPECT_GLYPHS[aspect] ?? NEUTRAL_GLYPH
   return cached(`aspicon:${aspect}`, () => {
+    if (art) {
+      const p = new Pix(art[0].length, art.length)
+      art.forEach((row, y) =>
+        [...row].forEach((ch, x) => {
+          const c = ART_COLORS[ch]
+          if (c) p.set(x, y, c)
+        }),
+      )
+      return outline(p)
+    }
     const m = epx(g)
     const h = m.length
     const w = m[0].length

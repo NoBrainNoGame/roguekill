@@ -8,7 +8,7 @@ export const ROWS = 9
 
 export const WALKABLE: ReadonlySet<Terrain> = new Set(["floor", "plasma", "rift", "sanctum", "coolant", "spore", "trap", "bomb"])
 
-export const SOLID: ReadonlySet<Terrain> = new Set(["rock", "star", "pulsar"])
+export const SOLID: ReadonlySet<Terrain> = new Set(["rock", "star", "pulsar", "prism"])
 
 export interface Arena {
   cells: Record<string, Cell>

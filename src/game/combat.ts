@@ -32,6 +32,7 @@ export type GameEvent =
   | { t: "attack"; id: string; dir: number }
   | { t: "projectile"; from: Hex; to: Hex; enemy: boolean }
   | { t: "bolt"; from: Hex; to: Hex }
+  | { t: "ray"; from: Hex; to: Hex }
   | { t: "chain"; links: { from: Hex; to: Hex; depth: number }[]; hits: GameEvent[] }
   | { t: "lob"; from: Hex; to: Hex }
   | { t: "blast"; cells: Hex[] }
@@ -247,6 +248,7 @@ export function lineOfSight(cs: CombatState, a: Hex, b: Hex): boolean {
 export function cardCost(cs: CombatState, run: RunState, card: Card): number {
   const m = computeMods(run)
   if (card.tpl === "ulti") return ULTI_COST
+  if (card.effects.some((e) => e.k === "antimatter")) return 0
   const tyr = cs.tyrant && card.tpl !== "consumable" && cardHasAspect(card, cs.tyrant) && cs.enemies.some((e) => speciesOf(cs, e)?.mech === "tyrant") ? 1 : 0
   return Math.max(0, card.cost + tyr + (cs.cardsThisTurn === 0 && card.tpl !== "consumable" ? m.firstCardTax : 0))
 }
@@ -269,13 +271,14 @@ function rayTrace(cs: CombatState, from: Hex, d12: number, range: number, stopAt
 
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
-const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "tremor", "ripple", "quakeshell", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "escalate", "vectorearth", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
-const isTargetAt = (cs: CombatState, card: Card, h: Hex) => (isEnemyAt(cs, h) && !unitAt(cs, h)?.ghost) || cs.enemies.some((e) => e.ghost && eq(e.ghost, h)) || (hurtsCrystals(card) && isCrystalAt(cs, h)) || (isTrapAt(cs, h) && card.effects.some((e) => DAMAGING.has(e.k)))
+const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "tremor", "ripple", "quakeshell", "snipe", "recoil", "photon", "dazzle", "escalate", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
+const isTargetAt = (cs: CombatState, card: Card, h: Hex) => (isEnemyAt(cs, h) && !unitAt(cs, h)?.ghost) || cs.enemies.some((e) => e.ghost && eq(e.ghost, h)) || (hurtsCrystals(card) && isCrystalAt(cs, h)) || (isTrapAt(cs, h) && card.effects.some((e) => DAMAGING.has(e.k))) || (isAntimatterTarget(cs, card, h))
+const isAntimatterTarget = (cs: CombatState, card: Card, h: Hex) => card.effects.some((e) => e.k === "antimatter") && (cellAt(cs, h)?.t === "rock" || cellAt(cs, h)?.t === "prism")
 const isTrapAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "trap" && !unitAt(cs, h)
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
-const hasUnitEffect = (card: Card) => card.effects.some((e) => ["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "weaken", "meltdown"].includes(e.k))
+const hasUnitEffect = (card: Card) => card.effects.some((e) => ["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "bifurcate", "snipe", "recoil", "photon", "dazzle", "antimatter", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "weaken", "meltdown"].includes(e.k))
 
-const ENEMY_FX = new Set(["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "aftershock", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "weaken", "meltdown", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "absorb", "lifesteal", "chain"])
+const ENEMY_FX = new Set(["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "aftershock", "bifurcate", "snipe", "recoil", "photon", "dazzle", "antimatter", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "weaken", "meltdown", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "absorb", "lifesteal", "chain"])
 const COST_FX = new Set(["selfdmg", "corrupt"])
 
 export function needsEnemyInArea(card: Card): boolean {
@@ -285,6 +288,7 @@ export function needsEnemyInArea(card: Card): boolean {
 }
 
 export function validTargets(cs: CombatState, card: Card): Hex[] {
+  if (card.target.kind === "photon") return photonTargets(cs, card)
   const raw = rawTargets(cs, card)
   if (card.effects.some((e) => e.k === "warp") && !(cs.allies ?? []).some((a) => a.hp > 0)) return []
   if (!needsEnemyInArea(card)) return raw
@@ -343,6 +347,8 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
       }
       return out
     }
+    case "photon":
+      return photonDirs(cs).flat()
     case "dash": {
       const out: Hex[] = []
       for (let d = 0; d < 6; d++) {
@@ -374,6 +380,167 @@ function beamPath(cs: CombatState, from: Hex, d12: number, range: number): Hex[]
     out.push(h)
   }
   return out
+}
+
+const PHOTON_MAX_CELLS = 60
+const PHOTON_MAX_SPLITS = 3
+
+export interface PhotonPath {
+  segs: Hex[][]
+  bouncesAt: Hex[]
+  splitsAt: Hex[]
+  crystals: Hex[]
+  hits: { h: Hex; n: number; seg: number }[]
+}
+
+export const photonBounces = (cs: CombatState): number => 2 + (hasPerk(cs, "photonics") ? 1 : 0) + (cs.focus?.bounces ?? 0)
+
+const isSplitter = (cs: CombatState, h: Hex) => {
+  const t = cellAt(cs, h)?.t
+  return t === "prism" || t === "crystal"
+}
+
+const photonWall = (cs: CombatState, h: Hex) => {
+  const cl = cellAt(cs, h)
+  return !cl || isBlockingTerrain(cl.t) || !!cs.allies?.some((a) => a.hp > 0 && eq(a.pos, h))
+}
+
+export function photonMirror(cs: CombatState, cur: Hex, d: number): number {
+  const back = (d + 6) % 12
+  let sx = 0
+  let sy = 0
+  for (let w = 0; w < 6; w++) {
+    if (!photonWall(cs, neighbor(cur, w))) continue
+    const wa = (w * Math.PI) / 3
+    if (Math.cos(wa) * Math.cos((d * Math.PI) / 6) + Math.sin(wa) * Math.sin((d * Math.PI) / 6) <= 0.01) continue
+    sx += Math.cos(wa)
+    sy += Math.sin(wa)
+  }
+  if (Math.hypot(sx, sy) < 1e-6) return back
+  const n = (Math.round(Math.atan2(sy, sx) / (Math.PI / 6)) + 18) % 12
+  const nd = (((2 * n - d + 6) % 12) + 12) % 12
+  const first = rayCells(cur, nd, 2)[0]
+  return first && !photonWall(cs, first) ? nd : back
+}
+
+export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: number, dmg = 0): PhotonPath {
+  const out: PhotonPath = { segs: [], bouncesAt: [], splitsAt: [], crystals: [], hits: [] }
+  const seen = new Set<string>()
+  const queue = [{ from, d: ((d12 % 12) + 12) % 12, left: bounces, amp: 0 }]
+  let cells = 0
+  while (queue.length && cells < PHOTON_MAX_CELLS) {
+    const br = queue.shift()!
+    let cur = br.from
+    let { d, left, amp } = br
+    for (let again = true; again && cells < PHOTON_MAX_CELLS; ) {
+      again = false
+      const seg: Hex[] = [cur]
+      const idx = out.segs.push(seg) - 1
+      for (const h of rayCells(cur, d, PHOTON_MAX_CELLS)) {
+        if (cells >= PHOTON_MAX_CELLS) break
+        if (isSplitter(cs, h)) {
+          if (cellAt(cs, h)!.t === "crystal" && !out.crystals.some((x) => eq(x, h))) out.crystals.push(h)
+          if (left > 0 && out.splitsAt.length < PHOTON_MAX_SPLITS) {
+            seg.push(h)
+            cells++
+            out.splitsAt.push(h)
+            queue.push({ from: h, d: (d + 2) % 12, left: left - 1, amp: amp + 1 }, { from: h, d: (d + 10) % 12, left: left - 1, amp: amp + 1 })
+            break
+          }
+        }
+        if (photonWall(cs, h)) {
+          if (left > 0) {
+            out.bouncesAt.push(cur)
+            d = photonMirror(cs, cur, d)
+            left--
+            amp++
+            again = true
+          }
+          break
+        }
+        seg.push(h)
+        cells++
+        cur = h
+        const e = cs.enemies.find((x) => x.hp > 0 && eq(x.pos, h))
+        if (e && !seen.has(e.id)) {
+          seen.add(e.id)
+          out.hits.push({ h, n: dmg + amp, seg: idx })
+        }
+      }
+    }
+  }
+  return out
+}
+
+function photonDirs(cs: CombatState): Hex[][] {
+  const out: Hex[][] = []
+  for (let d = 0; d < 12; d++) {
+    const ray: Hex[] = []
+    for (const h of rayCells(cs.hero.pos, d, PHOTON_MAX_CELLS)) {
+      const cl = cellAt(cs, h)
+      if (!cl) break
+      if (isSplitter(cs, h)) {
+        ray.push(h)
+        break
+      }
+      if (isBlockingTerrain(cl.t)) break
+      ray.push(h)
+    }
+    out.push(ray)
+  }
+  return out
+}
+
+function photonTargets(cs: CombatState, card: Card): Hex[] {
+  const bounces = photonBounces(cs)
+  const needs = needsEnemyInArea(card)
+  return photonDirs(cs).flatMap((ray, d) => {
+    if (!ray.length) return []
+    if (needs) {
+      const p = photonPath(cs, cs.hero.pos, d, bounces)
+      if (!p.hits.length && !p.crystals.length) return []
+    }
+    return ray
+  })
+}
+
+export function photonPlan(cs: CombatState, run: RunState, card: Card, target: Hex | null): (PhotonPath & { base: number; dazzle: boolean }) | null {
+  const fx = card.effects.find((e): e is Extract<Effect, { k: "photon" | "dazzle" }> => e.k === "photon" || e.k === "dazzle")
+  if (!fx || !target) return null
+  const atk = attackBonusNow(cs, run, computeMods(run)) + ((cs.cloak ?? 0) > 0 && hasPerk(cs, "stealth") ? 2 : 0)
+  const base = fx.n + (cs.focus?.dmg ?? 0) + atk + (cs.empower ?? 0)
+  return { ...photonPath(cs, cs.hero.pos, rayDirFor(cs, target), photonBounces(cs), base), base, dazzle: fx.k === "dazzle" }
+}
+
+function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { dazzle?: boolean; label?: Loc } = {}): number {
+  const cs = c.cs
+  const hero = cs.hero
+  const path = photonPath(cs, hero.pos, d12, bounces, base)
+  let dealt = 0
+  path.segs.forEach((seg, i) => {
+    if (seg.length > 1) c.ev.push({ t: "ray", from: seg[0], to: seg[seg.length - 1] })
+    for (const hit of path.hits) {
+      if (hit.seg !== i) continue
+      const u = cs.enemies.find((e) => e.hp > 0 && eq(e.pos, hit.h))
+      if (!u) continue
+      const amp = hit.n - base
+      if (amp > 0) c.fxNote = { fr: `+${amp} rebond${amp > 1 ? "s" : ""}`, en: `+${amp} bounce${amp > 1 ? "s" : ""}` }
+      else c.fxNote = undefined
+      dealt += damage(c, u, hit.n, { kind: "normal", from: hero.pos, unit: hero, indirect: true, label: o.label })
+      c.fxNote = undefined
+      if (o.dazzle && u.hp > 0) {
+        for (const it of u.intents) if ("dmg" in it && typeof it.dmg === "number") it.dmg = Math.max(0, it.dmg - 1)
+        c.ev.push({ t: "text", at: u.pos, text: { fr: "Affaibli -1", en: "Weakened -1" } })
+      }
+    }
+  })
+  for (const h of path.crystals) breakCrystal(c, h)
+  const n = path.bouncesAt.length + path.splitsAt.length
+  if (n > 0 && cs.phase === "player") {
+    ultiCount(c, "bounce", n)
+    synergyFire(c, "photonics")
+  }
+  return dealt
 }
 
 export function rayDirFor(cs: CombatState, target: Hex): number {
@@ -442,6 +609,11 @@ export function affectedCells(cs: CombatState, card: Card, target: Hex | null): 
     case "beam":
       if (!target) return []
       return beamPath(cs, hero, rayDirFor(cs, target), t.range ?? 3)
+    case "photon": {
+      if (!target) return []
+      const p = photonPath(cs, hero, rayDirFor(cs, target), photonBounces(cs))
+      return [...p.hits.map((x) => x.h), ...p.crystals]
+    }
     case "dash": {
       if (!target) return []
       const d = directionFor(cs, card, target)
@@ -466,6 +638,7 @@ function dashDestination(cs: CombatState, from: Hex, d: number, target: Hex): He
 export function rangeCells(cs: CombatState, card: Card): Hex[] {
   const t = card.target
   if (t.kind === "self" || t.kind === "nova" || t.kind === "adjacent" || t.kind === "arc") return []
+  if (t.kind === "photon") return photonDirs(cs).flat()
   const range = t.range ?? 1
   return Object.values(cs.cells)
     .map((c) => ({ q: c.q, r: c.r }))
@@ -1421,7 +1594,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   }
   const hero = cs.hero
   const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
-  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "phaseshield", "coldshield", "cloak", "centrifuge", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard", "ripple", "quakeshell"].includes(e.k))
+  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["photon", "dazzle", "antimatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "phaseshield", "coldshield", "cloak", "centrifuge", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard", "ripple", "quakeshell"].includes(e.k))
   const power = usesPower ? (cs.empower ?? 0) : 0
   if (power) cs.empower = 0
   const bonus = usesPower && chain ? chain.n * cs.cardsThisTurn : 0
@@ -1874,34 +2047,39 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
         gainMoves(c, 1)
         break
-      case "vectorfire":
-        for (const u of alive) {
-          dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
-          addStatus(c, u, "burn", 2)
-          setTerrainUnder(c, u.pos, "plasma")
-        }
-        addVector(c, "fire")
+      case "photon":
+      case "dazzle": {
+        const fo = cs.focus
+        const base = hitN(e.n + (fo?.dmg ?? 0))
+        const bounces = photonBounces(cs)
+        cs.focus = undefined
+        if (fo) c.ev.push({ t: "text", at: hero.pos, text: { fr: "Focalisation consommée", en: "Focus spent" } })
+        dealtTotal += firePhoton(c, rayDirFor(cs, tgt!), bounces, base, { dazzle: e.k === "dazzle" })
         break
-      case "vectorcoolant":
-        for (const u of alive) {
-          dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
-          setTerrainUnder(c, u.pos, "coolant")
-        }
-        heal(c, hero, 2)
-        addVector(c, "coolant")
+      }
+      case "prism":
+        placeTerrain(c, tgt, "prism")
         break
-      case "vectorearth":
-        gainBlock(c, hero, e.n + power + c.mods.blockBonus)
-        for (const u of cs.enemies) if (dist(u.pos, hero.pos) === 1) snareUnit(c, u)
-        addVector(c, "earth")
+      case "focus":
+        cs.focus = { dmg: (cs.focus?.dmg ?? 0) + e.n + power, bounces: (cs.focus?.bounces ?? 0) + 1 }
+        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Focalisation +${cs.focus.dmg} · +${cs.focus.bounces} rebond${cs.focus.bounces > 1 ? "s" : ""}`, en: `Focus +${cs.focus.dmg} · +${cs.focus.bounces} bounce${cs.focus.bounces > 1 ? "s" : ""}` } })
         break
-      case "vectorair":
-        for (const u of alive) {
-          dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
-          if (u.hp > 0) pushUnit(c, u, pushDir.get(u) ?? dirTo(hero.pos, u.pos), 1, { byHero: true })
-        }
-        addVector(c, "air")
+      case "antimatter": {
+        const cl = tgt ? cellAt(cs, tgt) : undefined
+        if (tgt && cl && (cl.t === "rock" || cl.t === "prism")) {
+          cl.t = "floor"
+          delete cl.hp
+          c.ev.push({ t: "terrain", at: { ...tgt }, terrain: "floor" })
+          const ring = neighbors(tgt).filter((h) => cellAt(cs, h))
+          c.ev.push({ t: "blast", cells: ring })
+          const near = ring.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u && cs.enemies.includes(u))
+          c.fxNote = { fr: "Explosion d'antimatière", en: "Antimatter explosion" }
+          grouped(c, () => {
+            for (const u of near) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: tgt, unit: hero, indirect: true })
+          }, near.length > 1)
+        } else for (const u of alive) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
+      }
       case "bribe":
         for (const u of alive) {
           if (c.run.gold < BALANCE.bribe) {
@@ -3032,7 +3210,7 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   return u
 }
 
-const DAMAGING = new Set(["spill", "coolshell", "dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "escalate", "tremor", "ripple", "quakeshell", "aftershock", "centrifuge", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
+const DAMAGING = new Set(["spill", "coolshell", "dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "antimatter", "escalate", "tremor", "ripple", "quakeshell", "aftershock", "centrifuge", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
 
 export function isAreaCard(card: Card): boolean {
   const k = card.target.kind
@@ -3483,14 +3661,8 @@ function castUlti(c: Ctx, a: Aspect, n: number): void {
       blastAll()
       grouped(c, () => foes().forEach((u) => hit(u, n + 2 * dist(u.pos, hero.pos))), true)
       break
-    case "matrix":
-      blastAll()
-      grouped(c, () => foes().forEach((u) => {
-        hit(u, n)
-        addStatus(c, u, "burn", 3)
-        afflict(c, u, "chill", 2)
-      }), true)
-      for (const u of foes()) if (u.hp > 0) pushUnit(c, u, dirTo(hero.pos, u.pos), 1, { byHero: true })
+    case "photonics":
+      for (let d = 0; d < 12; d += 2) firePhoton(c, d, 3, n, { label: ULTI[a].name })
       break
     case "cryogenics":
       for (const u of foes()) {
@@ -3577,22 +3749,6 @@ function measure(c: Ctx, heads: Loc = { fr: "Haut !", en: "Up!" }, tails: Loc = 
   ultiCount(c, "measure")
   synergyFire(c, "quantum")
   return win
-}
-
-function addVector(c: Ctx, el: string): void {
-  const cs = c.cs
-  const vecs = new Set([...(cs.vectors ?? []), el])
-  cs.vectors = [...vecs]
-  synergyFire(c, "matrix")
-  c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: `Vecteurs ${vecs.size}/${hasPerk(cs, "matrix") ? 3 : 4}`, en: `Vectors ${vecs.size}/${hasPerk(cs, "matrix") ? 3 : 4}` } })
-  if (vecs.size >= (hasPerk(cs, "matrix") ? 3 : 4)) {
-    cs.vectors = []
-    ultiCount(c, "convergence")
-    clog(c, "good", (l) => (l === "fr" ? `Convergence : ${BALANCE.convergence} dégâts à tous les ennemis, pioche 1.` : `Convergence: ${BALANCE.convergence} damage to every enemy, draw 1.`))
-    c.ev.push({ t: "blast", cells: cs.enemies.map((u) => u.pos) })
-    for (const u of [...cs.enemies]) damage(c, u, BALANCE.convergence, { kind: "normal", unit: cs.hero, indirect: true, label: { fr: "Convergence", en: "Convergence" } })
-    drawCards(c, 1)
-  }
 }
 
 function absorbInTraps(c: Ctx, traps: Hex[], e: Effect, hitN: (n: number) => number, waves: { h: Hex; n: number }[] | null, zone = 0): void {
@@ -3924,7 +4080,6 @@ function startPlayerTurn(c: Ctx): void {
   cs.lastCost = undefined
   cs.bloodGuard = 0
   cs.rerolled = false
-  cs.vectors = []
   cs.ambushReady = (cs.cloak ?? 0) > 0
   cs.cloak = 0
   if (cs.turn > 1 && hasPerk(cs, "ionics")) addCharge(c, 1)
@@ -4670,8 +4825,11 @@ function synergyAct(c: Ctx, cl: SynClause, name: Loc, u?: Unit): void {
       grouped(c, () => far.forEach((e) => hit(e, n)), far.length > 1)
       break
     }
-    case "vector":
-      addVector(c, cl.vector!)
+    case "flash":
+      if (u) hit(u, n)
+      break
+    case "lightprism":
+      if (u) placeTerrain(c, freeCellNear(cs, u.pos) ?? null, "prism")
       break
     case "quake": {
       const near = touching()

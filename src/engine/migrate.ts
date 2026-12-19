@@ -4,24 +4,24 @@ type Map = Record<string, string>
 export const OLD_ASPECTS: Map = {
   void: "gravitics", ember: "plasma", crystal: "refraction", entropy: "fission", echo: "chrono", eye: "psionics", hunger: "predation",
   forge: "robotics", tide: "hydraulics", sap: "biotech", blood: "hemotech", thunder: "ionics", rust: "nanites", shadow: "stealth",
-  choir: "frequency", moon: "terraforming", reactor: "terraforming", chance: "quantum", aim: "ballistics", rune: "matrix", quake: "tectonics", frost: "cryogenics",
+  choir: "frequency", moon: "terraforming", reactor: "terraforming", chance: "quantum", aim: "ballistics", rune: "photonics", matrix: "photonics", quake: "tectonics", frost: "cryogenics",
 }
 
 export const OLD_EFFECTS: Map = {
   stoke: "overheat", charm: "hijack", feast: "absorb", ember: "plasma", reveal: "decrypt", decay: "irradiate", inferno: "meltdown",
   undertow: "siphon", sow: "spore", nurture: "catalyze", harvest: "hatch", root: "snare", frenzy: "redline", vanish: "cloak",
   chord: "phaseshield", silver: "geostrike", moontide: "push", icelance: "cryolance", eclipse: "pulsar", moonward: "block",
-  coin: "bifurcate", flip: "superpose", wheel: "fluctuate", loaded: "observe", runefire: "vectorfire", runewater: "vectorcoolant",
-  runeearth: "vectorearth", runeair: "vectorair", wrath: "escalate", mend: "nanoheal", mark: "lockon", bulwark: "persist",
+  coin: "bifurcate", flip: "superpose", wheel: "fluctuate", loaded: "observe", runefire: "photon", runewater: "photon",
+  runeearth: "prism", runeair: "photon", vectorfire: "photon", vectorcoolant: "photon", vectorearth: "prism", vectorair: "photon", wrath: "escalate", mend: "nanoheal", mark: "lockon", bulwark: "persist",
   waltz: "centrifuge", dice: "impulse", rewind: "recall", syncopate: "dephase",
   salvo: "geostrike", pulsewave: "push", coldshield: "block", blackout: "pulsar",
-  flood: "spill", drown: "immerse", vectorwater: "vectorcoolant", "summon:spring": "summon:leak",
+  flood: "spill", drown: "immerse", vectorwater: "photon", "summon:spring": "summon:leak",
 }
 
+const UNLOCK_FX: Map = { vectorair: "prism", runeair: "prism" }
 const TPL: Map = { ...OLD_EFFECTS, shadowstep: "phasestep", quake: "seism", frost: "cryoray" }
 const TERRAIN: Map = { ember: "plasma", seed: "spore", water: "coolant" }
 const AUTO: Map = { spring: "leak" }
-const ELEMENT: Map = { water: "coolant" }
 const DROPPED = new Set(["eclipse", "blackout"])
 const TRAIT: Map = { veiled: "jammed" }
 const TRIGGER: Map = { ghostPlayed: "temporalPlayed", charmed: "hijacked", passive: "always" }
@@ -52,15 +52,20 @@ export function renameUnlock(u: string): string {
   if (!m) return u
   const ns = u.slice(0, i) === "relic" ? "passive" : u.slice(0, i)
   const rest = u.slice(i + 1)
+  if (ns === "fx" && UNLOCK_FX[rest]) return `fx:${UNLOCK_FX[rest]}`
   return `${ns}:${m[rest] ?? rest}`
 }
 
 const dropped = (e: unknown) => !!e && typeof e === "object" && DROPPED.has((e as Rec).k as string)
 
+const VECTOR_FX = new Set(["vectorfire", "vectorcoolant", "vectorair", "runefire", "runewater", "runeair", "vectorwater"])
+const PRISM_FX = new Set(["vectorearth", "runeearth"])
+
 function renEffect(e: unknown): void {
   if (!e || typeof e !== "object") return
   const r = e as Rec
   r.k = ren(OLD_EFFECTS, r.k)
+  if (r.k === "prism") delete r.n
   if (r.k === "summon") r.auto = ren(AUTO, r.auto)
   if (r.k === "superpose") {
     move(r, "heads", "up")
@@ -73,8 +78,8 @@ function renCombat(r: Rec): void {
   delete r.reactorOff
   move(r, "veil", "cloak")
   move(r, "loaded", "observed")
-  move(r, "runes", "vectors")
-  if (Array.isArray(r.vectors)) r.vectors = renList(ELEMENT, r.vectors)
+  delete r.runes
+  delete r.vectors
   move(r, "wrath", "escalation")
   move(r, "feast", "absorb")
   move(r, "accords", "synergies")
@@ -112,6 +117,11 @@ export function renameIds(o: unknown, seen = new Set<object>()): void {
     if (r.effects.some(dropped)) {
       r.effects = r.effects.filter((e) => !dropped(e))
       if (!(r.effects as unknown[]).length) r.effects = [{ k: "block", n: 4 }]
+    }
+    const kinds = (r.effects as Rec[]).map((e) => (e && typeof e === "object" ? e.k : undefined))
+    if (r.target && typeof r.target === "object") {
+      if (kinds.some((k) => PRISM_FX.has(k as string))) r.target = { kind: "cell", range: 4, needsEmpty: true }
+      else if (kinds.some((k) => VECTOR_FX.has(k as string))) r.target = { kind: "photon" }
     }
     ;(r.effects as unknown[]).forEach(renEffect)
     r.tpl = renameTpl(r.tpl)

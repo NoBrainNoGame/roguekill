@@ -54,10 +54,10 @@ type ScalKey =
   | "aftershock"
   | "snipe"
   | "recoil"
-  | "vectorfire"
-  | "vectorcoolant"
-  | "vectorearth"
-  | "vectorair"
+  | "photon"
+  | "focus"
+  | "dazzle"
+  | "antimatter"
   | "escalate"
   | "nanoheal"
   | "lockon"
@@ -99,7 +99,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65, legendary: 2.1, cosmic: 2.65 }
 
-const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "immerse", "bleed", "redline", "discharge", "acid", "dissolve", "spill", "coolshell", "snare", "ambush", "resonance", "geostrike", "bifurcate", "snipe", "recoil", "vectorfire", "vectorcoolant", "vectorair", "bribe", "escalate", "lockon", "tremor", "ripple", "quakeshell", "magnet", "ricochet", "hunt", "impulse", "breach", "arsenal", "hoard"])
+const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "immerse", "bleed", "redline", "discharge", "acid", "dissolve", "spill", "coolshell", "snare", "ambush", "resonance", "geostrike", "bifurcate", "snipe", "recoil", "photon", "dazzle", "antimatter", "bribe", "escalate", "lockon", "tremor", "ripple", "quakeshell", "magnet", "ricochet", "hunt", "impulse", "breach", "arsenal", "hoard"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -121,6 +121,8 @@ function targetMult(t: Targeting): number {
       return t.radius ? 2.3 : 1.2
     case "dash":
       return 1.25
+    case "photon":
+      return 1.9
   }
 }
 
@@ -179,10 +181,10 @@ const UNIT_COST: Record<ScalKey, number> = {
   aftershock: 1.6,
   snipe: 1.0,
   recoil: 1.5,
-  vectorfire: 1.5,
-  vectorcoolant: 1.4,
-  vectorearth: 1.2,
-  vectorair: 1.6,
+  photon: 1,
+  focus: 2.2,
+  dazzle: 1.25,
+  antimatter: 0.75,
   escalate: 0.85,
   nanoheal: 2.05,
   lockon: 2.2,
@@ -258,6 +260,8 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 3
     case "sanctify":
       return 2
+    case "prism":
+      return 3
     case "fluctuate":
       return 6
     case "observe":
@@ -318,7 +322,7 @@ export const TEMPLATES: Tpl[] = [
   { id: "step", aspect: "neutral", kind: "move", costs: [0, 1], target: (r) => ({ kind: "blink", range: r.int(2, 3) }), fx: (r) => (r.chance(0.5) ? [S("block", 1)] : [S("draw", 1, 1, 1)]) },
 ]
 
-type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal" | "snipe" | "phase" | "shell"
+type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal" | "snipe" | "phase" | "shell" | "photon" | "prismcell" | "anti"
 
 export interface TargetSpec {
   kind: Targeting["kind"]
@@ -344,8 +348,11 @@ const TK_SPEC: Record<TK, TargetSpec> = {
   snipe: { kind: "cell", range: [4, 6], needsEnemy: true },
   phase: { kind: "blink", range: [0, 0] },
   shell: { kind: "cell", range: [3, 4] },
+  photon: { kind: "photon" },
+  prismcell: { kind: "cell", range: [4, 4], needsEmpty: true },
+  anti: { kind: "ranged", range: [4, 4], needsEnemy: true },
 }
-const UNIT_TK = new Set<TK>(["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash", "snipe", "shell"])
+const UNIT_TK = new Set<TK>(["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash", "snipe", "shell", "photon", "anti"])
 
 export interface FxDef {
   id: string
@@ -463,10 +470,11 @@ export const FX_DEFS: FxDef[] = [
   { id: "snipe", aspect: "ballistics", kind: "attack", main: { targets: ["snipe"], specs: () => [S("snipe", 1)] } },
   { id: "pierce", aspect: "ballistics", kind: "attack", main: { targets: ["beam"], specs: () => [S("dmg", 1)] } },
   { id: "recoil", aspect: "ballistics", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("recoil", 1)] } },
-  { id: "vectorfire", aspect: "matrix", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("vectorfire", 1)] } },
-  { id: "vectorcoolant", aspect: "matrix", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("vectorcoolant", 1)] } },
-  { id: "vectorearth", aspect: "matrix", kind: "skill", main: { targets: ["self"], specs: () => [S("vectorearth", 1)], costs: [0, 1] } },
-  { id: "vectorair", aspect: "matrix", kind: "attack", main: { targets: ["adjacent", "line"], specs: () => [S("vectorair", 1)] } },
+  { id: "photon", aspect: "photonics", kind: "attack", main: { targets: ["photon"], specs: () => [S("photon", 1)], costs: [1, 2] } },
+  { id: "prism", aspect: "photonics", kind: "skill", main: { targets: ["prismcell"], specs: () => [F({ k: "prism" }), S("block", 1, 0)], costs: [1] } },
+  { id: "focus", aspect: "photonics", kind: "skill", main: { targets: ["self"], specs: () => [S("focus", 1, 1, 3)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("focus", 0.3, 1, 1) } },
+  { id: "dazzle", aspect: "photonics", kind: "attack", main: { targets: ["photon"], specs: () => [S("dazzle", 1)], costs: [1, 2], minRarity: "rare" } },
+  { id: "antimatter", aspect: "neutral", kind: "attack", main: { targets: ["anti"], specs: () => [S("antimatter", 1)], costs: [0], minRarity: "rare" } },
   { id: "bribe", aspect: "predation", kind: "skill", main: { targets: ["ranged"], specs: () => [F({ k: "bribe" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
   { id: "escalate", aspect: "hemotech", kind: "attack", main: { targets: ["adjacent", "arc"], specs: () => [S("escalate", 1)] } },
   { id: "nanoheal", aspect: "biotech", kind: "skill", main: { targets: ["self"], specs: () => [S("nanoheal", 1)], costs: [1] } },
@@ -558,7 +566,8 @@ function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => bo
   const neutral = FX_DEFS.filter((d) => d.aspect === "neutral" && fxOk(d))
   const ownMains = own.filter((d) => d.main)
   const ownRiders = own.filter((d) => d.rider)
-  const mains = aspect === "neutral" ? neutral.filter((d) => d.main) : [...ownMains, ...ownMains, ...(ownRiders.length ? neutral.filter((d) => d.main) : [])]
+  const neutralMains = neutral.filter((d) => d.main && (aspect === "neutral" || d.id !== "antimatter"))
+  const mains = aspect === "neutral" ? neutralMains : [...ownMains, ...ownMains, ...(ownRiders.length ? neutralMains : [])]
   if (!mains.length) return null
   const main = rng.pick(mains)
   const tk = rng.pick(main.main!.targets)
@@ -576,7 +585,7 @@ function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => bo
   const summon = isSummonSpecs(specs)
   if (summon && needOwn) return null
   if (needOwn) riders.push(rng.pick(ownPool))
-  const extra = summon ? 0 : specs.length >= 2 ? 0.25 : 0.55
+  const extra = summon || main.id === "antimatter" ? 0 : specs.length >= 2 ? 0.25 : 0.55
   if (rng.chance(extra)) {
     const more = pool.filter((d) => !riders.includes(d) && !riders.some((r) => keyOf(r.rider!.spec(new Rng(1))) === keyOf(d.rider!.spec(new Rng(1)))))
     if (more.length) riders.push(rng.pick(more))
@@ -806,7 +815,7 @@ export function foldEnergy<T extends { cost: number; effects: { k: string; n?: n
   return card
 }
 
-const SCALABLE = new Set(["dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter", "combust", "overheat", "impact", "execute", "hijack"])
+const SCALABLE = new Set(["photon", "dazzle", "focus", "antimatter", "dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter", "combust", "overheat", "impact", "execute", "hijack"])
 
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))
@@ -914,6 +923,9 @@ export const TK_LABEL: Record<string, { fr: string; en: string }> = {
   blink: { fr: "Saut", en: "Jump" },
   empty: { fr: "Sur une case vide", en: "On an empty cell" },
   portal: { fr: "Sur une case vide lointaine", en: "On a far empty cell" },
+  photon: { fr: "Rayon infini", en: "Infinite beam" },
+  prismcell: { fr: "Sur une case vide proche", en: "On a nearby empty cell" },
+  anti: { fr: "Cible à distance", en: "Ranged target" },
 }
 
 export function engraveOptions(rng: Rng, step: EngraveStep, st: EngraveState, o: { heroAspects: Aspect[]; unlocked: Aspect[]; fxOk: (d: FxDef) => boolean }): string[] {
@@ -940,6 +952,7 @@ export function engraveOptions(rng: Rng, step: EngraveStep, st: EngraveState, o:
     return [...pick(ok.map((d) => d.id), 3), "none"]
   }
   const costs = main?.main?.costs ?? [1, 2]
+  if (costs.every((c) => c === 0)) return ["0"]
   return [...new Set([...costs, Math.min(3, Math.max(...costs) + 1)])].sort().map(String)
 }
 

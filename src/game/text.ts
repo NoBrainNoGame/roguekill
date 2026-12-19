@@ -24,6 +24,7 @@ const TARGET: Dict = {
   cellr: L("Zone · {r}", "Area · {r}"),
   blink: L("Case libre · {r}", "Free cell · {r}"),
   dash: L("Ligne libre · {r}", "Clear line · {r}"),
+  photon: L("Rayon · infini", "Beam · infinite"),
 }
 
 
@@ -52,6 +53,8 @@ export function targetingText(t: Targeting, lang: Lang): string {
     case "blink":
       if (t.range === 0) return fr ? "Saut vers une case libre, portée égale aux crans chargés de ta jauge de timing." : "Jump to a free cell, range equal to the charged notches of your timing gauge."
       return fr ? `${po} : saut vers une case libre.` : `${po}: jump to a free cell.`
+    case "photon":
+      return fr ? "Portée infinie · Rayon photonique : traverse les ennemis, rebondit sur les planètes, les automates et les bords, et se divise sur les prismes et les cristaux. Choisis la direction (12 possibles)." : "Infinite range · Photonic beam: pierces enemies, bounces off planets, automatons and edges, and splits on prisms and crystals. Pick the direction (12 possible)."
     case "dash":
       return fr ? `${po} · Ruée : tu fonces en ligne droite et frappes ce qui t'arrête.` : `${po} · Rush: dash in a straight line and hit whatever stops you.`
   }
@@ -148,7 +151,11 @@ const TITLE_OVERRIDE: Record<string, Loc> = {
   decrypt: L("Décryptage", "Decrypt"),
   static: L("Statique", "Static"),
   shatter: L("Brisure", "Shatter"),
-  vectorfire: L("V. feu", "Fire V."),
+  photon: L("Rayon", "Beam"),
+  prism: L("Prisme", "Prism"),
+  focus: L("Focalise", "Focus"),
+  dazzle: L("Éblouit", "Dazzle"),
+  antimatter: L("Antimatière", "Antimatter"),
   irradiate: L("Irradie", "Irradiate"),
   plasma: L("Plasma", "Plasma"),
   transfuse: L("Transfuse", "Transfuse"),
@@ -163,9 +170,6 @@ const TITLE_OVERRIDE: Record<string, Loc> = {
   fluctuate: L("Fluctue", "Fluctuate"),
   observe: L("Observe", "Observe"),
   recoil: L("Recul", "Recoil"),
-  vectorcoolant: L("V. calo", "Cool V."),
-  vectorearth: L("V. terre", "Earth V."),
-  vectorair: L("V. air", "Air V."),
   nanoheal: L("Nanosoin", "Nanoheal"),
   lockon: L("Verrou", "Lock-on"),
   centrifuge: L("Centrifuge", "Centrifuge"),
@@ -183,11 +187,11 @@ export function keywordTitle(k: string | undefined, lang: Lang): string | null {
 }
 
 export function targetFooter(t: Targeting): { lead: string | null; range: string | null; aoe: string | null } {
-  const lead: Record<string, string | null> = { self: null, adjacent: null, arc: null, nova: null, ranged: null, line: null, beam: null, cell: null, blink: null, dash: null }
+  const lead: Record<string, string | null> = { self: null, adjacent: null, arc: null, nova: null, ranged: null, line: null, beam: null, cell: null, blink: null, dash: null, photon: null }
   const max = t.kind === "self" || t.kind === "nova" ? null : t.kind === "adjacent" || t.kind === "arc" ? 1 : (t.range ?? 1)
   const range = max === null ? null : t.minRange && t.minRange > 1 && t.minRange < max ? `${t.minRange}-${max}` : String(max)
   const aoe = t.kind === "arc" ? "aoeArc" : t.kind === "nova" ? "aoeNova" : t.kind === "beam" ? "aoeBeam" : t.kind === "cell" && t.radius ? "aoeBlast" : null
-  return { lead: lead[t.kind] ?? null, range, aoe }
+  return { lead: lead[t.kind] ?? null, range: t.kind === "photon" ? "Max" : range, aoe }
 }
 
 export function targetLabel(t: Targeting, lang: Lang): string {
@@ -279,10 +283,11 @@ const FX: Dict = {
   observe: L("Observe l'état", "Observe the state"),
   snipe: L("Tir précis {n}", "Snipe {n}"),
   recoil: L("Recul {n}", "Recoil {n}"),
-  vectorfire: L("V. feu {n}", "Fire V. {n}"),
-  vectorcoolant: L("V. calo {n}", "Cool V. {n}"),
-  vectorearth: L("V. terre {n}", "Earth V. {n}"),
-  vectorair: L("V. air {n}", "Air V. {n}"),
+  photon: L("Rayon {n}", "Beam {n}"),
+  prism: L("Pose un prisme", "Place a prism"),
+  focus: L("Focalisation {n}", "Focus {n}"),
+  dazzle: L("Éblouit {n}", "Dazzle {n}"),
+  antimatter: L("Antimatière {n}", "Antimatter {n}"),
   bribe: L("Pot-de-vin", "Bribe"),
   escalate: L("Escalade {n}", "Escalation {n}"),
   nanoheal: L("Nanosoin {n}", "Nanoheal {n}"),
@@ -586,10 +591,11 @@ export const KEYWORDS: Record<string, Loc> = {
   observe: L("Observation : ta prochaine mesure quantique (Superposition, Bifurcation…) donne forcément Haut.", "Observe: your next quantum measurement (Superposition, Bifurcation…) is guaranteed Up."),
   snipe: L("Tir précis X : X dégâts, +1 par case de distance. Sans ligne de vue : vise par-dessus les obstacles.", "Snipe X: X damage, +1 per cell of distance. No line of sight needed: aims over obstacles."),
   recoil: L("Tir de recul X : X dégâts et +1 déplacement.", "Recoil shot X: X damage and +1 move."),
-  vectorfire: L("Vecteurs : chaque carte Matrice charge son vecteur (feu, caloporteur, terre, air). Les 4 vecteurs dans un tour déclenchent une Convergence : 5 dégâts à tous les ennemis et pioche 1. Vecteur de feu : dégâts, Brûlure 2 et répand du plasma sous la cible.", "Vectors: every Matrix card charges its vector (fire, coolant, earth, air). All 4 in one turn trigger a Convergence: 5 damage to every enemy and draw 1. Fire vector: damage, Burn 2 and spills plasma under the target."),
-  vectorcoolant: L("Vecteur caloporteur : dégâts, te répare de 2 et répand du caloporteur sur la case de la cible.", "Coolant vector: damage, repairs you for 2 and spills coolant on the target's cell."),
-  vectorearth: L("Vecteur de terre : Armure et englue les ennemis au contact.", "Earth vector: Block and snares adjacent enemies."),
-  vectorair: L("Vecteur d'air : dégâts et repousse de 1.", "Air vector: damage and pushes 1."),
+  photon: L("Rayon photonique X : X dégâts en ligne droite, portée infinie. Le rayon traverse les ennemis, rebondit sur les planètes, les automates et les bords du plateau (+1 dégât par rebond), et se divise en deux sur les prismes et les cristaux. 2 rebonds de base.", "Photonic beam X: X damage in a straight line, infinite range. The beam pierces enemies, bounces off planets, automatons and the board edge (+1 damage per bounce), and splits in two on prisms and crystals. 2 bounces by default."),
+  prism: L("Prisme : pose un prisme sur une case vide. Il bloque les passages et les tirs, divise en deux les Rayons photoniques et reste jusqu'à la fin du combat. Seule l'Antimatière le détruit.", "Prism: places a prism on an empty cell. It blocks movement and shots, splits Photonic beams in two and stays until the end of the combat. Only Antimatter destroys it."),
+  focus: L("Focalisation X : ton prochain Rayon photonique inflige +X dégâts et rebondit 1 fois de plus.", "Focus X: your next Photonic beam deals +X damage and bounces 1 more time."),
+  dazzle: L("Éblouissement X : Rayon photonique de X dégâts ; chaque ennemi touché est en plus Affaibli de 1.", "Dazzle X: Photonic beam of X damage; every enemy hit is also Weakened by 1."),
+  antimatter: L("Antimatière : ne coûte pas d'Énergie. Désintègre une planète ou un prisme ciblé, qui explose sur ses voisins.", "Antimatter: costs no Energy. Disintegrates a targeted planet or prism, which explodes on its neighbors."),
   bribe: L("Pot-de-vin : dépense 20 éclats, la cible passe son prochain tour.", "Bribe: spend 20 shards, the target skips its next turn."),
   escalate: L("Escalade X : X dégâts, +3 à chaque fois que tu joues une Escalade dans ce combat.", "Escalation X: X damage, +3 every time you play an Escalation this combat."),
   nanoheal: L("Nanoréparation X : te répare de X ainsi que tous tes alliés.", "Nanorepair X: repairs you and all your allies for X."),
@@ -728,10 +734,11 @@ export const FX_NAME: Record<string, Loc> = {
   snipe: L("Tir précis", "Snipe"),
   pierce: L("Obus perforant", "Piercing shell"),
   recoil: L("Tir de recul", "Recoil shot"),
-  vectorfire: L("Vecteur de feu", "Fire vector"),
-  vectorcoolant: L("Vecteur caloporteur", "Coolant vector"),
-  vectorearth: L("Vecteur de terre", "Earth vector"),
-  vectorair: L("Vecteur d'air", "Air vector"),
+  photon: L("Rayon photonique", "Photonic beam"),
+  prism: L("Prisme", "Prism"),
+  focus: L("Focalisation", "Focus"),
+  dazzle: L("Éblouissement", "Dazzle"),
+  antimatter: L("Antimatière", "Antimatter"),
   bribe: L("Pot-de-vin", "Bribe"),
   escalate: L("Escalade", "Escalation"),
   nanoheal: L("Nanoréparation", "Nanorepair"),
@@ -792,7 +799,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   terraforming: L("Atout Terraformeur : les terrains ne te blessent plus et jouent pour toi. Plasma : tu l'éteins en y entrant et il jaillit autour de toi. Pulsar : son rayon te traverse et repart dans les 6 directions. Étoile : 2 Charges par Timeout au lieu de 1, et le plasma qui la touche brûle deux fois plus les ennemis. Station spatiale : pioche 2 de plus. Trou noir : tu y entres, deviens trou de ver et peux sauter vers n'importe quel autre trou noir. Planète : collisions doublées. Caloporteur : ne te gêne pas, +2 aux ennemis dedans. Bombes : sans effet sur toi.", "Terraformer perk: terrain no longer hurts you and works for you. Plasma: you snuff it out on entry and it bursts around you. Pulsar: its beam passes through you and fires back in all 6 directions. Star: 2 Charges per Timeout instead of 1, and plasma touching it burns enemies twice as hard. Space station: draw 2 extra. Black hole: you enter it, become a wormhole and can jump to any other black hole. Planet: collisions doubled. Coolant: never hinders you, +2 to enemies in it. Bombs: no effect on you."),
   quantum: L("Atout Intrication : une fois par tour, une mesure quantique perdue est remesurée. Événements : +20 % de chances d'issue favorable.", "Entanglement perk: once per turn, a lost quantum measurement is measured again. Events: +20% chance of a favorable outcome."),
   ballistics: L("Atout Œil de lynx : tes coups infligent +1 dégât par case de distance.", "Hawkeye perk: your hits deal +1 damage per cell of distance."),
-  matrix: L("Atout Compression : la Convergence ne demande que 3 vecteurs différents.", "Compression perk: Convergence needs only 3 different vectors."),
+  photonics: L("Atout Cohérence : tes Rayons rebondissent 1 fois de plus.", "Coherence perk: your Beams bounce 1 more time."),
   tectonics: L("Atout Épicentre : tes cartes de zone (arc, nova, rayon, explosion) infligent +1 dégât par ennemi dans la zone, +3. Une carte de zone qui n'inflige pas de dégâts te donne autant de Puissance.", "Epicenter perk: your area cards (arc, nova, beam, blast) deal +1 damage per enemy in the area, +3. An area card that deals no damage grants that much Power instead."),
   cryogenics: L("Atout Zéro absolu : 2 Givre suffisent pour geler, et un ennemi gelé subit 4 dégâts perçants.", "Absolute zero perk: 2 Frost are enough to freeze, and a frozen enemy takes 4 piercing damage."),
   predation: L("Atout Recycleur : tu commences chaque combat avec 2 Absorption, et chaque ennemi détruit te donne +1 Absorption (+1 dégât à toutes tes attaques ce combat) et te répare de 3. Tout ce qui se paie en éclats coûte 30 % de moins.", "Recycler perk: you start every combat with 2 Absorb, and each enemy destroyed grants +1 Absorb (+1 damage to all your attacks this combat) and repairs you for 3. Everything paid in shards costs 30% less."),
@@ -817,7 +824,7 @@ export const ASPECT_DESC: Record<string, Loc> = {
   terraforming: L("Terraformation : ingénieurs planétaires ancestraux qui façonnent le champ de bataille. Peu d'attaques et peu d'Armure : tu crées des trous noirs, des planètes, des étoiles, des pulsars et des stations spatiales, et chaque terrain travaille pour toi. La Frappe tellurique cogne fort au milieu des terrains.", "Terraforming: ancestral planetary engineers who reshape the battlefield. Few attacks and little Block: you create black holes, planets, stars, pulsars and space stations, and every terrain works for you. Telluric strike hits hard amid terrain."),
   quantum: L("Quantique : armes ancestrales à superposition d'états. Des attaques en Bifurcation, des Superpositions à deux issues, des Fluctuations imprévisibles, des Ricochets qui sautent d'ennemi en ennemi, des Impulsions qui envoient valser, et l'Observation pour fixer l'état.", "Quantum: ancestral state-superposition weapons. Bifurcation attacks, two-outcome Superpositions, unpredictable Fluctuations, Ricochets that hop from enemy to enemy, Impulses that send foes flying, and Observe to fix the state."),
   ballistics: L("Balistique : artillerie ancestrale à longue portée. Tirs précis plus forts avec la distance, obus qui traversent les rangs et tirs de recul pour garder ses distances.", "Ballistics: ancestral long-range artillery. Snipes that grow with distance, shells that pierce through ranks and recoil shots to keep your distance."),
-  matrix: L("Matrice : vecteurs élémentaires d'une ingénierie ancestrale. Feu, caloporteur, terre et air ont chacun leur effet et marquent le terrain (plasma, caloporteur, engluement, poussée) ; chargés dans un même tour, ils déclenchent une Convergence.", "Matrix: elemental vectors from an ancestral engineering. Fire, coolant, earth and air each have their effect and mark the battlefield (plasma, coolant, snare, push); charged in one turn, they trigger a Convergence."),
+  photonics: L("Photonique : optique de combat d'une civilisation de lumière. Tes Rayons ont une portée infinie, traversent les ennemis et rebondissent sur les planètes, les automates et les bords ; chaque rebond les amplifie. Les Prismes divisent le faisceau en deux.", "Photonics: combat optics of a civilization of light. Your Beams have infinite range, pierce enemies and bounce off planets, automatons and edges; every bounce amplifies them. Prisms split the beam in two."),
   tectonics: L("Tectonique : marteaux sismiques ancestraux. Arcs, novas, rayons et explosions, plus forts quand la zone est pleine ; Secousse fracture tout ce qu'elle touche et Contrecoup blesse les ennemis tout autour.", "Tectonics: ancestral seismic hammers. Arcs, novas, beams and blasts, stronger when the area is packed; Tremor fractures everything it hits and Aftershock hurts enemies all around."),
   cryogenics: L("Cryogénie : rayons cryogéniques ancestraux. Accumule le Givre pour figer l'ennemi un tour, puis brise-le à la Lance cryo.", "Cryogenics: ancestral cryo rays. Stack Frost to lock the enemy for a turn, then shatter it with a Cryo lance."),
   neutral: L("Neutre : équipement standard de la flotte, sans technologie ancestrale. Ces cartes ne déclenchent pas les passifs liés à une lignée.", "Neutral: standard fleet equipment, no ancestral tech. These cards do not trigger lineage passives."),
@@ -1121,6 +1128,7 @@ export const TERRAIN: Record<Terrain, { name: Loc; desc: Loc }> = {
   bomb: { name: L("Bombe", "Bomb"), desc: L("Explose à la fin de ton 2e tour : 6 dégâts autour, toi compris.", "Explodes at the end of your 2nd turn: 6 damage around, you included.") },
   star: { name: L("Étoile", "Star"), desc: L("Bloque les passages et les tirs. Tant que tu es à côté, tes Charges se rechargent deux fois plus vite, et les nappes de plasma qui la touchent brûlent deux fois plus fort. À chaque Timeout, elle te donne 1 Charge si tu es à côté.", "Blocks movement and shots. While you stand next to it, your Charges refill twice as fast, and plasma pools touching it burn twice as hard. On each Timeout it gives you 1 Charge if you are next to it.") },
   pulsar: { name: L("Pulsar", "Pulsar"), desc: L("Bloque les passages et les tirs. Il tire un double rayon (deux diagonales opposées, 3 cases de portée chacune) à la fin de ton tour : 4 dégâts à tout ce qui s'y trouve, toi compris. À chaque Timeout, son rayon passe à la diagonale suivante : sa zone, toujours visible, se décale.", "Blocks movement and shots. It fires a double beam (two opposite diagonals, 3 cells range each) at the end of your turn: 4 damage to everything in it, you included. On each Timeout its beam turns to the next diagonal: its always-visible zone shifts.") },
+  prism: { name: L("Prisme", "Prism"), desc: L("Divise les rayons photoniques en deux. Bloque les passages.", "Splits photonic beams in two. Blocks movement.") },
   sanctum: { name: L("Station spatiale", "Space station"), desc: L("Commencer ton tour dessus : pioche 1 carte de plus. Y finir ton tour : répare 10 % de tes PV max.", "Starting your turn on it: draw 1 extra card. Ending your turn on it: repairs 10% of your max HP.") },
 }
 

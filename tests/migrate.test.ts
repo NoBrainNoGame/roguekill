@@ -48,14 +48,14 @@ describe("save migration to the new ids", () => {
     expect(r.cardTpls[0]).toEqual({ id: "terraforming-1-42", aspect: "terraforming", fx: [{ s: "block", w: 1 }] })
     expect(r.bestiary[0].species[0].traits).toEqual(["jammed", "swift"])
     expect(r.unlocked).toEqual(["aspect:terraforming", "fx:geostrike", "passive:temporalPlayed", "terrain:plasma", "trait:jammed", "card:phasestep", "fx:summon:grapple"])
-    expect(r.newUnlocks).toEqual(["fx:vectorfire"])
+    expect(r.newUnlocks).toEqual(["fx:photon"])
     const cs = r.combat
     expect(cs.cells["1,0"].t).toBe("plasma")
     expect(cs.cells["2,0"].t).toBe("void")
     expect(cs.hero.ghost).toEqual({ q: 1, r: 1 })
     expect(cs.units[0]).toMatchObject({ lockon: 2, hijack: 1, decrypted: true, intent: { k: "rewind", n: 2 } })
     expect(cs.hand[0]).toMatchObject({ temporal: true, tpl: "lockon", effects: [{ k: "lockon", n: 2 }] })
-    expect(cs).toMatchObject({ cloak: 2, observed: true, vectors: ["fire"], absorb: 3, synergies: ["terraforming+quantum"] })
+    expect(cs).toMatchObject({ cloak: 2, observed: true, absorb: 3, synergies: ["terraforming+quantum"] })
     expect(cs).toMatchObject({ perks: ["terraforming", "quantum"], tyrant: "plasma", aspectCounts: { terraforming: 2 }, turnAspects: { quantum: 1 } })
     expect(cs.passiveCounters).toEqual({ r1: 2 })
     expect(cs.stolen.passive.trigger).toBe("hijacked")
@@ -78,7 +78,7 @@ describe("save migration to the new ids", () => {
     }
     migrateDeep(meta)
     const m = meta as unknown as Record<string, any>
-    expect(m.unlocked).toEqual(["aspect:matrix", "aspect:tectonics", "fx:escalate", "passive:hijacked", "feat:x", "family:collision"])
+    expect(m.unlocked).toEqual(["aspect:photonics", "aspect:tectonics", "fx:escalate", "passive:hijacked", "feat:x", "family:collision"])
     expect(m.nextReveal).toBe("fx:dephase")
     expect(m.nextTrophy).toBe("passive:temporalPlayed")
     expect(m.pantheon[0]).toMatchObject({ aspects: ["cryogenics", "ballistics"], deck: [{ tpl: "cryolance", effects: [{ k: "cryolance", n: 2 }] }], passives: [{ trigger: "hijacked" }] })
@@ -101,7 +101,7 @@ describe("save migration to the new ids", () => {
       [{ k: "block", n: 2 }],
       [{ k: "block", n: 4 }],
       [{ k: "block", n: 4 }],
-      [{ k: "immerse", n: 2 }, { k: "spill" }, { k: "vectorcoolant", n: 1 }],
+      [{ k: "immerse", n: 2 }, { k: "spill" }, { k: "photon", n: 1 }],
       [{ k: "summon", auto: "leak", n: 1 }],
     ])
     expect(r.cardTpls[0]).toEqual({ id: "summon:leak", aspect: "hydraulics", fx: [{ s: "summon", w: 1, auto: "leak" }] })
@@ -109,7 +109,7 @@ describe("save migration to the new ids", () => {
     expect(r.combat.cells["0,0"].t).toBe("coolant")
     expect(r.combat.allies[0].auto).toBe("leak")
     expect(r.combat.reactorOff).toBeUndefined()
-    expect(r.combat.vectors).toEqual(["coolant", "fire"])
+    expect(r.combat.vectors).toBeUndefined()
     expect(r.combat.perks).toEqual(["terraforming"])
   })
 

@@ -475,6 +475,57 @@ function sniper(put: Put): void {
   }
 }
 
+function prismArt(put: Put): void {
+  for (let y = 2; y <= 11; y++) {
+    const w = (y - 2) * 0.5 + 0.5
+    for (let x = 0; x < S; x++) {
+      const dx = x + 0.5 - CX
+      if (Math.abs(dx) > w) continue
+      const edge = Math.abs(dx) > w - 1 || y === 11
+      put(x, y, edge ? "paper" : dx < -0.4 ? "accent" : dx < 0.6 ? "paper" : "dim")
+    }
+  }
+  for (let x = 0; x <= 4; x++) put(x, 8, x < 3 ? "paper" : "accent")
+  for (let i = 0; i < 3; i++) {
+    put(10 + i, 7 - i, "paper")
+    put(10 + i, 9 + i, "paper")
+    put(11 + i, 7 - i, "accent")
+    put(11 + i, 9 + i, "accent")
+  }
+  put(13, 4, "paper")
+  put(13, 12, "paper")
+}
+
+function beamArt(put: Put): void {
+  for (let x = 0; x < S; x++) put(x, 12, x % 2 ? "dim" : "shadow")
+  for (let i = 0; i <= 10; i++) {
+    put(i, 2 + i, "paper")
+    put(i + 1, 2 + i, i % 2 ? "accent" : "dim")
+  }
+  for (let i = 1; i <= 3; i++) {
+    put(10 + i, 12 - i, "paper")
+    put(10 + i, 13 - i, i % 2 ? "accent" : "dim")
+  }
+  put(10, 11, "paper")
+  put(9, 12, "paper")
+  put(11, 12, "paper")
+  put(10, 13, "accent")
+  put(0, 1, "accent")
+}
+
+function antimatterArt(put: Put): void {
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const dx = x + 0.5 - CX
+      const dy = y + 0.5 - CY
+      const d = Math.hypot(dx, dy)
+      const ang = Math.atan2(dy, dx)
+      if (d < 3.3) put(x, y, d < 2.2 ? "ink" : "shadow")
+      else if (d < 5.2) put(x, y, d < 4.1 && (dx + dy < 0 ? true : Math.sin(ang * 2) > 0.2) ? (dx + dy < -1 ? "paper" : "accent") : "dim")
+      else if (d < 6.7 && Math.sin(ang * 4) > 0.75) put(x, y, "accent")
+    }
+}
+
 const PAINTERS: Record<string, (put: Put, seed: number) => void> = {
   laser: (p) => laser(p),
   sniper: (p) => sniper(p),
@@ -507,6 +558,9 @@ const PAINTERS: Record<string, (put: Put, seed: number) => void> = {
   portalArt: portal,
   cloak: (p) => cloak(p),
   battery: (p) => battery(p),
+  prismArt: (p) => prismArt(p),
+  beamArt: (p) => beamArt(p),
+  antimatterArt: (p) => antimatterArt(p),
 }
 
 export const ART_OF: Record<string, string> = {
@@ -525,13 +579,16 @@ export const ART_OF: Record<string, string> = {
   catalyze: "sprout",
   spill: "coolant",
   coolshell: "coolant",
-  vectorcoolant: "coolant",
   plasma: "flames",
   fracture: "boulder",
   irradiate: "boulder",
   weaken: "weakArt",
   geostrike: "boulder",
-  vectorearth: "boulder",
+  photon: "beamArt",
+  dazzle: "beamArt",
+  prism: "prismArt",
+  focus: "crosshair",
+  antimatter: "antimatterArt",
   tremor: "seismic",
   ripple: "seismic",
   aftershock: "seismic",

@@ -40,7 +40,7 @@ const FRAME: Record<string, Frame> = {
   nanites: "organic",
   plasma: "organic",
   quantum: "twin",
-  matrix: "twin",
+  photonics: "twin",
 }
 
 class Grid {
@@ -290,9 +290,15 @@ function signature(g: Grid, rng: Rng, a: string, b: Body, eyeY: number, primary:
       for (let y = 1; y < (b.wingTop < N ? b.wingTop : mid); y++) g.symIfEmpty(x, y, y === 1 ? M.Glow : M.Shadow)
       break
     }
-    case "matrix":
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if ((g.get(x, y) === M.Hull || g.get(x, y) === M.Wing) && (x < 8 ? x : 15 - x) % 3 === 0 && y % 3 === 0) g.set(x, y, M.Glow)
+    case "photonics": {
+      const y = Math.max(0, b.nose)
+      g.sym(7, y, M.Glow)
+      g.sym(6, y + 1, M.Glow)
+      g.sym(7, y + 1, M.Accent)
+      g.sym(5, y + 2, M.Accent)
+      for (let yy = y + 3; yy <= b.tail; yy += 3) if (g.solid(7, yy)) g.sym(7, yy, M.Glow)
       break
+    }
     case "tectonics": {
       for (let y = Math.max(0, b.nose - 2); y < b.nose; y++) g.sym(7, y, M.Shadow)
       g.sym(6, b.nose, M.Shadow)

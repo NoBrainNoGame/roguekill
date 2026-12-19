@@ -17,7 +17,7 @@ export const ADV_FX = new Set([
   "absorb", "execute", "corrupt",
   "weaken", "spikes", "plunder", "irradiate", "overclock", "meltdown",
   "siphon", "hatch", "transfuse", "discharge", "dissolve", "ambush", "silence", "pulsar",
-  "observe", "recoil", "vectorair", "bribe", "escalate", "nanoheal", "lockon", "trap", "bomb", "persist", "aftershock", "cryolance",
+  "observe", "recoil", "prism", "antimatter", "bribe", "escalate", "nanoheal", "lockon", "trap", "bomb", "persist", "aftershock", "cryolance",
 ])
 
 export const ADV_TRIGGERS = new Set<Trigger>(["bump", "reshuffle", "zeroCost", "consumable", "stunned", "crystalBreak", "terrainMade", "voidFall", "illusion", "contagion", "disintegrate", "riftUsed", "temporalPlayed", "hijacked"])
@@ -70,6 +70,7 @@ export const REVEALS: Unlockable[] = [
   { id: "fx:weaken" },
   { id: "fx:spikes" },
   { id: "fx:plunder" },
+  { id: "fx:antimatter" },
   { id: "passive:terrainMade" },
   { id: "fx:siphon", aspect: "hydraulics" },
   { id: "fx:hatch", aspect: "biotech" },
@@ -81,7 +82,7 @@ export const REVEALS: Unlockable[] = [
   { id: "fx:pulsar", aspect: "terraforming" },
   { id: "fx:observe", aspect: "quantum" },
   { id: "fx:recoil", aspect: "ballistics" },
-  { id: "fx:vectorair", aspect: "matrix" },
+  { id: "fx:prism", aspect: "photonics" },
   { id: "fx:persist", aspect: "refraction" },
   { id: "fx:bomb", aspect: "plasma" },
   { id: "fx:trap", aspect: "stealth" },
@@ -150,7 +151,7 @@ const LEGACY_PACKS: Record<string, string[]> = {
   "p-moon2": ["fx:pulsar"],
   "p-chance2": ["fx:observe"],
   "p-aim2": ["fx:recoil"],
-  "p-rune2": ["fx:vectorair"],
+  "p-rune2": ["fx:prism"],
   "p-bastion3": ["fx:persist"],
   "p-ember3": ["fx:bomb"],
   "p-shadow3": ["fx:trap"],
@@ -179,7 +180,7 @@ const LEGACY_PACKS: Record<string, string[]> = {
 }
 
 export const BASE_ASPECT_LIST: Aspect[] = []
-export const ASPECT_ORDER: Aspect[] = ["gravitics", "plasma", "refraction", "fission", "robotics", "chrono", "psionics", "predation", "hydraulics", "biotech", "hemotech", "ionics", "nanites", "stealth", "frequency", "terraforming", "quantum", "ballistics", "matrix", "tectonics", "cryogenics"]
+export const ASPECT_ORDER: Aspect[] = ["gravitics", "plasma", "refraction", "fission", "robotics", "chrono", "psionics", "predation", "hydraulics", "biotech", "hemotech", "ionics", "nanites", "stealth", "frequency", "terraforming", "quantum", "ballistics", "photonics", "tectonics", "cryogenics"]
 
 export function aspectKillThreshold(i: number): number {
   return Math.round(5 * Math.pow(i + 1, 1.45))

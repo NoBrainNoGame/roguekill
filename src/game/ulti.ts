@@ -1,6 +1,6 @@
 import type { Aspect, Effect, Loc, Targeting, Trigger } from "./types"
 
-export type UltiCounter = Trigger | "epicenter" | "terrainKinds" | "charge" | "measure" | "longshot" | "convergence" | "freeze"
+export type UltiCounter = Trigger | "epicenter" | "terrainKinds" | "charge" | "measure" | "longshot" | "bounce" | "freeze"
 
 export interface UltiDef {
   name: Loc
@@ -181,14 +181,14 @@ export const ULTI: Record<Aspect, UltiDef> = {
     effects: [U("ballistics", 20)],
     fx: L("{n} dégâts +2 par case de distance à tous les ennemis", "{n} damage +2 per cell of distance to every enemy"),
   },
-  matrix: {
-    name: L("Singularité vectorielle", "Vector singularity"),
-    goal: 1,
-    counter: "convergence",
-    need: L("Déclenche une Convergence", "Trigger a Convergence"),
+  photonics: {
+    name: L("Supernova", "Supernova"),
+    goal: 6,
+    counter: "bounce",
+    need: L("Fais rebondir tes Rayons {g} fois", "Make your Beams bounce {g} times"),
     target: SELF,
-    effects: [U("matrix", 20)],
-    fx: L("Tous les vecteurs à la fois : {n} dégâts, Brûlure 3, Givre 2 et repousse de 1 tous les ennemis", "Every vector at once: {n} damage, Burn 3, Frost 2 and push every enemy 1"),
+    effects: [U("photonics", 10)],
+    fx: L("Tire un Rayon de {n} dégâts dans les 6 directions, 3 rebonds chacun", "Fires a {n}-damage Beam in all 6 directions, 3 bounces each"),
   },
   tectonics: {
     name: L("Faille continentale", "Continental rift"),
