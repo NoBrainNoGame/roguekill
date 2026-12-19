@@ -166,7 +166,7 @@ missing.forEach((u, i) => {
 })
 fs.writeFileSync(path.join(tmp, "AchievementsMetadata.csv"), meta.join("\n") + "\n")
 fs.writeFileSync(path.join(tmp, "AchievementsLocalizations.csv"), loc.join("\n") + "\n")
-fs.writeFileSync(path.join(tmp, "AchievementsIconMappings.csv"), maps.join("\n") + "\n")
+fs.writeFileSync(path.join(tmp, "AchievementsIconsMappings.csv"), maps.join("\n") + "\n")
 fs.rmSync(out, { force: true })
 execFileSync("zip", ["-q", "-X", "-j", out, ...fs.readdirSync(tmp).map((f) => path.join(tmp, f))])
 fs.rmSync(tmp, { recursive: true })
