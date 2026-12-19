@@ -1,4 +1,5 @@
 import { Rng } from "../engine/rng"
+import { ART_OF, paintArt } from "./cardArt"
 
 export type Shape = (x: number, y: number) => boolean
 
@@ -272,6 +273,8 @@ const MINI: Record<string, string[]> = {
   note: [".##", ".#.", "##."],
 }
 
+export const EFFECT_KEYS = Object.keys(EFFECT_SHAPE)
+
 export function shapeOf(k: string): string {
   return EFFECT_SHAPE[k] ?? "burst"
 }
@@ -330,17 +333,25 @@ export function effectIconCells(seed: number, aspect: string, effects: string[],
     if (x < 0 || y < 0 || x >= size || y >= size) return
     grid.set(`${x},${y}`, c)
   }
-  const jitter = 0
-  const yOff = rng.int(0, 1) - (size > 12 ? 0 : 1)
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < half; x++) {
-      const cx = half - 1 - x + 0.5 + jitter
-      if (!shape(cx, y - yOff)) continue
-      if (tex.holes && rng.chance(tex.holes)) continue
-      const c: IconCell["c"] = rng.chance(tex.accent) ? "accent" : "paper"
-      put(x, y, c)
-      put(size - 1 - x, y, c)
+  const art = size === 14 && targetKind !== "blink" && targetKind !== "dash" && effects[0] ? ART_OF[effects[0]] : undefined
+  if (!(art && paintArt(art, seed, put))) {
+    const yOff = rng.int(0, 1) - (size > 12 ? 0 : 1)
+    const mask = new Set<string>()
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < half; x++) {
+        if (!shape(half - 1 - x + 0.5, y - yOff)) continue
+        if (tex.holes && rng.chance(tex.holes)) continue
+        mask.add(`${x},${y}`)
+        mask.add(`${size - 1 - x},${y}`)
+      }
+    const has = (x: number, y: number) => mask.has(`${x},${y}`)
+    for (const k of mask) {
+      const [x, y] = k.split(",").map(Number)
+      const lit = !has(x - 1, y) || !has(x, y - 1)
+      const dark = !has(x + 1, y) || !has(x, y + 1)
+      put(x, y, lit && !dark ? "paper" : dark && !lit ? "dim" : x < half ? "paper" : "accent")
     }
+  }
   if (tex.core) {
     put(half - 1, Math.floor(size / 2), "ink")
     put(half, Math.floor(size / 2), "ink")

@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.56.0",
+    "date": "2026-12-19",
+    "fr": [
+      "Le Sanctuaire devient la Station spatiale : y finir ton tour répare 10 % de tes PV max.",
+      "Les détails de chaque lignée décrivent maintenant son ulti, y compris dans le générateur de héros.",
+      "Nouveaux vaisseaux : chaque lignée a sa propre silhouette (soucoupe, delta, cuirassé, jumeaux…).",
+      "Nouvelles illustrations de cartes : planète, étoile, pulsar, trou noir, station, caloporteur, piège et bien d'autres.",
+      "Les cartes ulti affichent l'emblème de leur lignée."
+    ],
+    "en": [
+      "The Sanctum becomes the Space station: ending your turn on it repairs 10% of your max HP.",
+      "Each lineage detail now describes its ulti, including in the hero generator.",
+      "New ships: each lineage has its own silhouette (saucer, delta, battleship, twins…).",
+      "New card art: planet, star, pulsar, black hole, station, coolant, trap and many more.",
+      "Ulti cards show their lineage emblem."
+    ]
+  },
+  {
     "version": "0.55.0",
     "date": "2026-12-18",
     "fr": [
