@@ -134,7 +134,17 @@ describe("photonic beam geometry", () => {
 })
 
 describe("photonic cards", () => {
-  it("amplifies the beam by one per bounce", () => {
+  it("only energetic terrain amplifies a bounce", () => {
+    for (const [t, n] of [["star", 5], ["pulsar", 5], ["rock", 3]] as const) {
+      const { combat: cs } = setup()
+      cs!.enemies = [enemy("a", 1, 1)]
+      cs!.cells[key({ q: 5, r: 1 })].t = t
+      const p = photonPath(cs!, { q: 3, r: 1 }, 0, 2, 6)
+      expect(p.hits.map((h) => h.n)).toEqual([n])
+    }
+  })
+
+  it("an unbounced beam deals half its power", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies = [enemy("a", 1, 2)]

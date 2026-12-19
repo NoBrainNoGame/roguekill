@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.57.3",
+    "date": "2026-12-19",
+    "fr": [
+      "Rayon : rebondir sur une étoile ou un pulsar lui donne +3 de puissance ; planètes, prismes, bords et ennemis ne font que le renvoyer.",
+      "Chaque ennemi touché absorbe la moitié de la puissance du rayon."
+    ],
+    "en": [
+      "Beam: bouncing off a star or pulsar gives it +3 power; planets, prisms, edges and enemies only reflect it.",
+      "Each enemy hit absorbs half the beam's power."
+    ]
+  },
+  {
     "version": "0.57.2",
     "date": "2026-12-19",
     "fr": [

@@ -401,6 +401,12 @@ const isSplitter = (cs: CombatState, h: Hex) => {
   return t === "prism" || t === "crystal"
 }
 
+export const PHOTON_BOOST = 3
+const photonBoost = (cs: CombatState, h: Hex) => {
+  const t = cellAt(cs, h)?.t
+  return t === "star" || t === "pulsar" ? PHOTON_BOOST : 0
+}
+
 const photonWall = (cs: CombatState, h: Hex, extra?: Hex) => {
   if (extra && eq(extra, h)) return true
   const cl = cellAt(cs, h)
@@ -448,7 +454,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
             cells++
             out.splitsAt.push(h)
             branches += 2
-            queue.push({ from: h, d: (d + 2) % 12, left: left - 1, p: p + 1 }, { from: h, d: (d + 10) % 12, left: left - 1, p: p + 1 })
+            queue.push({ from: h, d: (d + 2) % 12, left: left - 1, p }, { from: h, d: (d + 10) % 12, left: left - 1, p })
             break
           }
         }
@@ -457,7 +463,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
             out.bouncesAt.push(cur)
             d = photonMirror(cs, cur, d)
             left--
-            p++
+            p += photonBoost(cs, h)
             again = true
           }
           break
@@ -477,7 +483,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
           if (left > 0 && branches < PHOTON_MAX_BRANCHES) {
             branches++
             out.bouncesAt.push(h)
-            queue.push({ from: h, d: photonMirror(cs, prev, d, h), left: left - 1, p: p + 1 })
+            queue.push({ from: h, d: photonMirror(cs, prev, d, h), left: left - 1, p })
           }
         }
       }
