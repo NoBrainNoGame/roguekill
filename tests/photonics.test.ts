@@ -73,11 +73,44 @@ describe("photonic beam geometry", () => {
     expect(p.bouncesAt).toEqual([])
   })
 
-  it("pierces aligned enemies once each", () => {
+  it("an enemy takes half the power and diffracts the rest forward and backward", () => {
     const { combat: cs } = setup()
-    cs!.enemies = [enemy("a", 1, 1), enemy("b", 2, 1)]
-    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 3, 4)
-    expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 1, r: 1 }, 4], [{ q: 2, r: 1 }, 4]])
+    cs!.enemies = [enemy("a", 3, 1)]
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 6)
+    expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 3, r: 1 }, 3]])
+    expect(p.diffractAt).toEqual([{ q: 3, r: 1 }])
+    expect(p.segs[0].at(-1)).toEqual({ q: 6, r: 1 })
+    const back = p.segs.find((s) => s[0].q === 2 && s[0].r === 1)
+    expect(back?.[1]).toEqual({ q: 1, r: 1 })
+    expect(p.segs.some((s) => s[0].q === 6 && s[1]?.q === 5)).toBe(true)
+  })
+
+  it("the reflected branch gains a bounce bonus and the second enemy takes half of the rest", () => {
+    const { combat: cs } = setup()
+    cs!.enemies = [enemy("a", 2, 1), enemy("b", 4, 1)]
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0, 6)
+    expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 2, r: 1 }, 3], [{ q: 4, r: 1 }, 2]])
+    const q = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 6)
+    const reflected = q.segs.find((s, i) => i > 0 && s[0].q === 1 && s[0].r === 1)
+    expect(reflected).toBeDefined()
+    expect(q.bouncesAt).toContainEqual({ q: 1, r: 1 })
+  })
+
+  it("has no reflected branch without a bounce left", () => {
+    const { combat: cs } = setup()
+    cs!.enemies = [enemy("a", 2, 1)]
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0, 6)
+    expect(p.segs).toHaveLength(1)
+    expect(p.bouncesAt).toEqual([])
+    expect(p.hits).toHaveLength(1)
+  })
+
+  it("hits each enemy only once per shot", () => {
+    const { combat: cs } = setup()
+    cs!.enemies = [enemy("a", 2, 1)]
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 4, 20)
+    expect(p.hits).toHaveLength(1)
+    expect(p.diffractAt).toHaveLength(1)
   })
 
   it("a prism splits the beam in two at plus and minus 60 degrees", () => {
@@ -86,14 +119,15 @@ describe("photonic beam geometry", () => {
     cs!.enemies = [enemy("a", 3, 0), enemy("b", 2, 2)]
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 3)
     expect(p.splitsAt).toEqual([{ q: 2, r: 1 }])
-    expect(p.hits.map((h) => [h.h, h.n]).sort((x, y) => x[0].q - y[0].q || x[0].r - y[0].r)).toEqual([[{ q: 2, r: 2 }, 4], [{ q: 3, r: 0 }, 4]])
+    expect(p.hits.map((h) => [h.h, h.n]).sort((x, y) => x[0].q - y[0].q || x[0].r - y[0].r)).toEqual([[{ q: 2, r: 2 }, 2], [{ q: 3, r: 0 }, 2]])
   })
 
-  it("splits at most three times and never exceeds 60 cells", () => {
+  it("never exceeds 12 branches nor 60 cells", () => {
     const { combat: cs } = setup()
     for (const q of [1, 2, 3, 4, 5]) for (const r of [0, 2]) cs!.cells[key({ q, r })].t = "prism"
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 9)
-    expect(p.splitsAt.length).toBeLessThanOrEqual(3)
+    expect(p.splitsAt.length).toBeLessThanOrEqual(10)
+    expect(p.segs.length).toBeLessThanOrEqual(12 + 12)
     expect(p.segs.reduce((n, s) => n + s.length - 1, 0)).toBeLessThanOrEqual(60 + p.segs.length)
   })
 })
@@ -104,7 +138,7 @@ describe("photonic cards", () => {
     const cs = run.combat!
     cs.enemies = [enemy("a", 1, 2)]
     playCard(cs, run, photon(3), { q: 1, r: 0 })
-    expect(cs.enemies[0].hp).toBe(16)
+    expect(cs.enemies[0].hp).toBe(18)
   })
 
   it("only offers directions that hit something", () => {
@@ -123,7 +157,7 @@ describe("photonic cards", () => {
     playCard(cs, run, card([{ k: "focus", n: 2 }], { kind: "self" }), null)
     expect(photonBounces(cs)).toBe(3)
     playCard(cs, run, photon(3), { q: 1, r: 0 })
-    expect(cs.enemies[0].hp).toBe(14)
+    expect(cs.enemies[0].hp).toBe(17)
     expect(cs.focus).toBeUndefined()
     expect(photonBounces(cs)).toBe(2)
   })

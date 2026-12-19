@@ -1339,11 +1339,19 @@ export class CombatScene extends Scene {
       const p = this.px(hit.h)
       g.circle(p.x, p.y - 4, 15).stroke({ width: 2, color: palette.accent })
     }
+    for (const h of plan.diffractAt) {
+      const p = this.px(h)
+      g.poly([p.x, p.y - 14, p.x + 8, p.y - 6, p.x, p.y + 2, p.x - 8, p.y - 6]).fill({ color: INK, alpha: 0.85 }).stroke({ width: 2, color: palette.accent })
+    }
     pv.addChild(g)
     for (const hit of plan.hits) {
       const p = this.px(hit.h)
-      const label = txt(`-${hit.n}`, { size: 18, color: PAPER, ax: 0.5, ay: 1 })
-      label.position.set(p.x, p.y - 16)
+      const label = txt(`-${hit.n}`, { size: 18, color: PAPER, ax: 0.5, ay: 0.5 })
+      const w = label.width + 12
+      const bg = new Graphics()
+      bg.roundRect(p.x - w / 2, p.y - 54, w, 26, 6).fill({ color: INK, alpha: 0.92 }).stroke({ width: 1.5, color: palette.accent })
+      label.position.set(p.x, p.y - 41)
+      pv.addChild(bg)
       pv.addChild(label)
     }
     this.intents.addChild(pv)

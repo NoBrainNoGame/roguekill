@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.57.1",
+    "date": "2026-12-19",
+    "fr": [
+      "Diffraction : chaque ennemi touché par un Rayon subit la moitié de sa puissance ; le reste le traverse et rebondit aussi sur lui.",
+      "L'aperçu du Rayon montre toutes les branches et des dégâts prévus lisibles."
+    ],
+    "en": [
+      "Diffraction: each enemy hit by a Beam takes half its power; the rest passes through and also bounces off it.",
+      "The Beam preview shows every branch and readable predicted damage."
+    ]
+  },
+  {
     "version": "0.57.0",
     "date": "2026-12-19",
     "fr": [
