@@ -379,13 +379,36 @@ export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
   }
 }
 
-export function ultiText(a: string, lang: Lang): string {
+export interface UltiParts {
+  title: string
+  condLabel: string
+  cond: string
+  note: string
+  fxLabel: string
+  fx: string
+}
+
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
+
+export function ultiParts(a: string, lang: Lang): UltiParts | null {
   const d = ULTI[a as keyof typeof ULTI]
-  if (!d) return ""
-  const fx = d.effects.map((e) => effectText(e, lang).replace(/\.$/, "")).join(lang === "fr" ? ". " : ". ")
-  const raw = d.need[lang].replace("{g}", String(d.goal))
-  const need = raw.charAt(0).toLowerCase() + raw.slice(1)
-  return lang === "fr" ? `Ulti « ${d.name.fr} » : ${need}, puis l'ulti rejoint ta main (une fois par combat). ${fx}.` : `Ulti "${d.name.en}": ${need}, then the ulti joins your hand (once per combat). ${fx}.`
+  if (!d) return null
+  const fr = lang === "fr"
+  const fx = d.effects.map((e) => effectText(e, lang).replace(/\.$/, "")).join(". ")
+  return {
+    title: fr ? `Ulti « ${d.name.fr} »` : `Ulti "${d.name.en}"`,
+    condLabel: "Condition",
+    cond: `${cap(d.need[lang].replace("{g}", String(d.goal)))}.`,
+    note: fr ? "L'Ulti rejoint ta main (une fois par combat)." : "The Ulti joins your hand (once per combat).",
+    fxLabel: fr ? "Effet" : "Effect",
+    fx: `${cap(fx)}.`,
+  }
+}
+
+export function ultiText(a: string, lang: Lang): string {
+  const u = ultiParts(a, lang)
+  if (!u) return ""
+  return [u.title, `${u.condLabel}${lang === "fr" ? " : " : ": "}${u.cond}`, u.note, `${u.fxLabel}${lang === "fr" ? " : " : ": "}${u.fx}`].join("\n")
 }
 
 function superposeLines(e: Extract<Effect, { k: "superpose" }>, lang: Lang, mods?: Mods): string[] {

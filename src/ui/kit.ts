@@ -9,7 +9,7 @@ import { AUTO, autoDesc } from "../game/automata"
 import { gaugeSteps } from "../game/combat"
 import { cardReactions } from "../game/reactions"
 import { pairSynergies, synergyText } from "../game/synergies"
-import { ASPECT_DESC, ASPECT_PERK, ultiText, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, absorbedKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace, keywordLed, skipLead } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, ultiParts, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, absorbedKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace, keywordLed, skipLead } from "../game/text"
 import type { Aspect, Card, Rarity } from "../game/types"
 import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
 import { aspectIconTexture, aspectTexture, cardIcon, glyphTexture } from "../gfx/sprites"
@@ -537,6 +537,7 @@ export interface InspectLine {
   color?: number
   size?: number
   chips?: InspectChip[]
+  gap?: number
 }
 
 export function tip(text: string, label?: string): InspectChip {
@@ -567,8 +568,19 @@ export function inspectAspect(aspect: Aspect | "neutral", showPerk = !G.run || G
   const lang = getLang()
   const d = ASPECT_DESC[aspect][lang].replace(/^[^:]+:\s*/, "")
   const perk = showPerk ? ASPECT_PERK[aspect]?.[lang] : undefined
-  const ulti = aspect === "neutral" ? "" : ultiText(aspect, lang)
-  inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : []), ...(ulti ? [{ text: ulti, color: palette.accent, size: 16 }] : [])], { stack: true, icon: aspectIconTexture(aspect), iconScale: 2 })
+  const u = aspect === "neutral" ? null : ultiParts(aspect, lang)
+  const colon = lang === "fr" ? " :" : ":"
+  const ultiLines: InspectLine[] = u
+    ? [
+        { text: u.title, color: palette.accent, size: 17, gap: 8 },
+        { text: u.condLabel + colon, color: 0xf2c14e, size: 14 },
+        { text: u.cond, size: 16 },
+        { text: u.note, color: 0xa9a59b, size: 13, gap: 2 },
+        { text: u.fxLabel + colon, color: 0x6fd3c8, size: 14, gap: 6 },
+        { text: u.fx, size: 16 },
+      ]
+    : []
+  inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : []), ...ultiLines], { stack: true, icon: aspectIconTexture(aspect), iconScale: 2 })
 }
 
 export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; view?: Container; at?: "top" | "bottom"; stack?: boolean; top?: number } = {}): number {
@@ -603,6 +615,7 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
   if (!o.view) y = Math.max(y, headH)
   for (const l of lines) {
     const line = typeof l === "string" ? { text: l } : l
+    y += line.gap ?? 0
     const side = o.view && y < headH ? x0 : 0
     let x = side
     let rowH = 0
