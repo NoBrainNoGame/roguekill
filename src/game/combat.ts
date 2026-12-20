@@ -1188,9 +1188,9 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
       return 0
     }
   }
-  if (target.side === "enemy" && (target.corrode ?? 0) > 0 && src.unit === c.cs.hero && hasPerk(c.cs, "nanites")) {
-    n += 3
-    P("+3 Oxyde (Corrodé)", "+3 Oxide (Corroded)")
+  if (target.side === "enemy" && (target.corrode ?? 0) > 0 && src.unit === c.cs.hero && hasPerk(c.cs, "fission")) {
+    n += 2
+    P("+2 Fission (Corrodé)", "+2 Fission (Corroded)")
   }
   if (src.pierce) P("perce l'Armure et les boucliers", "pierces Block and shields")
   let blocked = 0
@@ -1202,7 +1202,6 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   target.hp -= dealt
   if (target.side === "enemy" && dealt > 0 && !c.enemyTurn) target.struck = c.cs.turn
   if (dealt > 0 && target.side === "enemy" && !c.enemyTurn && speciesOf(c.cs, target)?.mech === "cataclysm") breakFocus(c, target, dealt)
-  if (blocked > 0 && target.side === "enemy" && src.unit === c.cs.hero && hasPerk(c.cs, "nanites")) gainBlock(c, c.cs.hero, blocked)
   if (target === c.cs.hero && dealt > 0 && !c.enemyTurn && hasPerk(c.cs, "hemotech") && (c.cs.bloodGuard ?? 0) < 15) {
     const g = Math.min(dealt, 15 - (c.cs.bloodGuard ?? 0))
     c.cs.bloodGuard = (c.cs.bloodGuard ?? 0) + g
@@ -1232,7 +1231,11 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   }
   if (target.illusion && n > 0) target.hp = 0
   if (target === c.cs.hero && src.unit && src.unit !== target && dealt + blocked > 0 && src.kind === "normal") triggerPassives(c, "damaged", { source: src.unit })
-  if (target === c.cs.hero && c.cs.spikes && src.unit && src.unit.side === "enemy" && src.unit.hp > 0 && src.kind === "normal" && dist(src.unit.pos, target.pos) === 1) damage(c, src.unit, c.cs.spikes, { kind: "normal", label: { fr: "Épines", en: "Spikes" } })
+  if (target === c.cs.hero && c.cs.spikes && src.unit && src.unit.side === "enemy" && src.unit.hp > 0 && src.kind === "normal" && dist(src.unit.pos, target.pos) === 1) {
+    const charge = c.cs.spikes
+    c.cs.spikes = 0
+    damage(c, src.unit, charge, { kind: "normal", label: { fr: "Charge réactive", en: "Reactive Charge" } })
+  }
   const after = () => {
     if (src.el === "shock" && target.side === "enemy" && !c.reacting && target.hp > 0) shockReactions(c, target)
     if (target !== c.cs.hero && src.kind === "normal" && !src.unit?.illusion && hasTrait(c.cs, target, "thorns") && src.unit === c.cs.hero && dist(target.pos, c.cs.hero.pos) === 1) {
@@ -1998,7 +2001,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       case "spikes":
         cs.spikes = (cs.spikes ?? 0) + e.n
-        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Épines ${cs.spikes}`, en: `Spikes ${cs.spikes}` } })
+        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Charge réactive ${cs.spikes}`, en: `Reactive Charge ${cs.spikes}` } })
         break
       case "plunder": {
         const hit = units.filter((u) => cs.enemies.includes(u) || u.hp <= 0).length
@@ -3415,7 +3418,6 @@ function stripBlock(c: Ctx, u: Unit): number {
   u.block = 0
   c.ev.push({ t: "text", at: u.pos, text: { fr: `-${b} Armure`, en: `-${b} Block` } })
   c.ev.push({ t: "sync", id: u.id })
-  if (u.side === "enemy" && hasPerk(c.cs, "nanites")) gainBlock(c, c.cs.hero, b)
   return b
 }
 
@@ -3806,11 +3808,6 @@ function castUlti(c: Ctx, a: Aspect, n: number): void {
       grouped(c, () => foes().forEach((u) => hit(u, k)), true)
       break
     }
-    case "nanites":
-      for (const u of foes()) afflict(c, u, "corrode", 5)
-      blastAll()
-      grouped(c, () => foes().forEach((u) => hit(u, n)), true)
-      break
     case "frequency":
       for (let i = 0; i < n && cs.phase === "player"; i++) {
         blastAll()
@@ -4278,7 +4275,6 @@ function startPlayerTurn(c: Ctx): void {
   cs.freeMoves = 1 + c.mods.freeMoves + c.mods.hasteMoves + (cs.storedMoves ?? 0)
   cs.storedMoves = 0
   const blockLeft = cs.hero.block
-  cs.spikes = Math.max(0, (cs.spikes ?? 0) - 1)
   if (cs.keepBlock) cs.keepBlock = false
   else if (hasPerk(cs, "refraction")) cs.hero.block = Math.floor(cs.hero.block / 2)
   else cs.hero.block = 0
@@ -5040,7 +5036,7 @@ const SYN_HOOK: Partial<Record<Trigger, Aspect>> = { displaced: "gravitics", bur
 
 function synergyHook(c: Ctx, trig: Trigger, info: { aspect?: string; source?: Unit; subject?: Unit; at?: Hex }): void {
   if (trig === "aspectPlayed") {
-    if (info.aspect === "nanites" || info.aspect === "stealth") synergyFire(c, info.aspect)
+    if (info.aspect === "stealth") synergyFire(c, info.aspect)
     return
   }
   const on = SYN_HOOK[trig]

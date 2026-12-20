@@ -46,11 +46,11 @@ const card = (effects: Card["effects"], target: Card["target"] = { kind: "adjace
 })
 
 describe("lineage pair synergies", () => {
-  it("every one of the 210 pairs has its own named synergy with two clauses", () => {
-    expect(SYNERGIES.length).toBe(210)
+  it("every one of the 190 pairs has its own named synergy with two clauses", () => {
+    expect(SYNERGIES.length).toBe(190)
     const names = new Set(SYNERGIES.map((s) => s.name.fr))
-    expect(names.size).toBe(210)
-    expect(new Set(SYNERGIES.map((s) => s.name.en)).size).toBe(210)
+    expect(names.size).toBe(190)
+    expect(new Set(SYNERGIES.map((s) => s.name.en)).size).toBe(190)
     for (let i = 0; i < ALL_ASPECTS.length; i++)
       for (let j = i + 1; j < ALL_ASPECTS.length; j++) {
         const s = synergyOf(ALL_ASPECTS[i], ALL_ASPECTS[j])!

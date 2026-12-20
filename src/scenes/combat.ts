@@ -1721,7 +1721,7 @@ export class CombatScene extends Scene {
     if (cs.cloak) chips.push(this.gaugeChip(glyphTexture("veiled"), null, fr ? "Camouflé" : "Cloaked", true, () => inspect(fr ? "Camouflé" : "Cloaked", [fr ? "Les ennemis visent ta dernière position connue." : "Enemies aim at your last known position."])))
     if (cs.observed) chips.push(this.gaugeChip(glyphTexture("gold"), null, fr ? "Observé" : "Observed", true, () => inspect(fr ? "Observation" : "Observe", [fr ? "Prochaine mesure quantique sur Haut." : "Next quantum measurement lands Up."])))
     if (cs.protect) chips.push(this.gaugeChip(glyphTexture("shield"), null, `${fr ? "Protection" : "Protection"} ${cs.protect}`, false, () => inspect("Protection", [fr ? `Les ${cs.protect} prochaines instances de dégâts que tu subis sont annulées.` : `The next ${cs.protect} instances of damage you take are cancelled.`])))
-    if (cs.spikes) chips.push(this.gaugeChip(glyphTexture("fang"), null, `${fr ? "Épines" : "Spikes"} ${cs.spikes}`, false, () => inspect(fr ? "Épines" : "Spikes", [fr ? `Chaque ennemi qui te frappe subit ${cs.spikes}, puis -1 par tour.` : `Every enemy that hits you takes ${cs.spikes}, then -1 per turn.`])))
+    if (cs.spikes) chips.push(this.gaugeChip(glyphTexture("fang"), null, `${fr ? "Charge réactive" : "Reactive Charge"} ${cs.spikes}`, false, () => inspect(fr ? "Charge réactive" : "Reactive Charge", [fr ? `Le prochain ennemi qui te frappe au corps à corps subit ${cs.spikes}, puis la charge est consommée.` : `The next enemy that hits you in melee takes ${cs.spikes}, then the charge is used up.`])))
     if (cs.storedEnergy || cs.bonusDraw || cs.storedMoves)
       chips.push(
         this.gaugeChip(glyphTexture("calendar"), null, fr ? "Prochain tour" : "Next turn", false, () =>
@@ -4138,7 +4138,7 @@ export class CombatScene extends Scene {
     if (u.fracture) status.push(fr ? `Fracture ${u.fracture} : +${u.fracture} dégâts sur chaque coup reçu.` : `Fracture ${u.fracture}: +${u.fracture} damage from every hit taken.`)
     if (u.stun) status.push(fr ? `Étourdi (${u.stun})` : `Stunned (${u.stun})`)
     if (cs.protect) status.push(fr ? `Protection ${cs.protect} : annule les ${cs.protect} prochaines instances de dégâts subis.` : `Protection ${cs.protect}: cancels the next ${cs.protect} instances of damage taken.`)
-    if (cs.spikes) status.push(fr ? `Épines ${cs.spikes} : chaque ennemi qui te frappe subit ${cs.spikes}, puis -1 par tour.` : `Spikes ${cs.spikes}: every enemy that hits you takes ${cs.spikes}, then -1 per turn.`)
+    if (cs.spikes) status.push(fr ? `Charge réactive ${cs.spikes} : le prochain ennemi qui te frappe au corps à corps subit ${cs.spikes}, puis la charge est consommée.` : `Reactive Charge ${cs.spikes}: the next enemy that hits you in melee takes ${cs.spikes}, then the charge is used up.`)
     const chipRow = (label: string, xs: string[]) => xs.length && lines.push({ text: label, color: palette.accent, size: 15, chips: xs.map((x) => tip(x)) })
     chipRow(fr ? "Statuts :" : "Statuses:", status)
 

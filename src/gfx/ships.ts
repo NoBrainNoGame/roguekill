@@ -37,7 +37,6 @@ const FRAME: Record<string, Frame> = {
   chrono: "delta",
   biotech: "organic",
   hydraulics: "organic",
-  nanites: "organic",
   plasma: "organic",
   quantum: "twin",
   photonics: "twin",
@@ -255,14 +254,6 @@ function signature(g: Grid, rng: Rng, a: string, b: Body, eyeY: number, primary:
       g.symIfEmpty(x + 1, y0 - 4, M.Accent)
       break
     }
-    case "nanites":
-      for (let i = 0; i < 4; i++) {
-        const x = rng.int(0, 7)
-        const y = rng.int(b.nose, b.tail)
-        if (g.solid(x, y)) g.sym(x, y, i % 2 ? M.Shadow : M.Dim)
-        else if (primary) g.sym(x, y, M.Accent)
-      }
-      break
     case "stealth":
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (g.get(x, y) === M.Wing || (g.get(x, y) === M.Hull && ((x < 8 ? x : 15 - x) + y) % 3 === 0)) g.set(x, y, M.Shadow)
       g.sym(7, eyeY, M.Dim)

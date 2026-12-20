@@ -77,7 +77,7 @@ export const REVEALS: Unlockable[] = [
   { id: "fx:hatch", aspect: "biotech" },
   { id: "fx:transfuse", aspect: "hemotech" },
   { id: "fx:discharge", aspect: "ionics" },
-  { id: "fx:dissolve", aspect: "nanites" },
+  { id: "fx:dissolve", aspect: "fission" },
   { id: "fx:ambush", aspect: "stealth" },
   { id: "fx:silence", aspect: "frequency" },
   { id: "fx:pulsar", aspect: "terraforming" },
@@ -181,7 +181,7 @@ const LEGACY_PACKS: Record<string, string[]> = {
 }
 
 export const BASE_ASPECT_LIST: Aspect[] = []
-export const ASPECT_ORDER: Aspect[] = ["gravitics", "plasma", "refraction", "fission", "robotics", "chrono", "psionics", "predation", "hydraulics", "biotech", "hemotech", "ionics", "nanites", "stealth", "frequency", "terraforming", "quantum", "ballistics", "photonics", "tectonics", "cryogenics"]
+export const ASPECT_ORDER: Aspect[] = ["gravitics", "plasma", "refraction", "fission", "robotics", "chrono", "psionics", "predation", "hydraulics", "biotech", "hemotech", "ionics", "stealth", "frequency", "terraforming", "quantum", "ballistics", "photonics", "tectonics", "cryogenics"]
 
 export function aspectKillThreshold(i: number): number {
   return Math.round(5 * Math.pow(i + 1, 1.45))

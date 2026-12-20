@@ -127,15 +127,6 @@ export const ULTI: Record<Aspect, UltiDef> = {
     effects: [U("ionics", 20)],
     fx: L("{n} dégâts +2 par Charge à tous les ennemis (tu gardes tes Charges)", "{n} damage +2 per Charge to every enemy (you keep your Charges)"),
   },
-  nanites: {
-    name: L("Gelée grise", "Grey goo"),
-    goal: 7,
-    counter: "aspectPlayed",
-    need: L("Joue {g} cartes Nanites", "Play {g} Nanites cards"),
-    target: SELF,
-    effects: [U("nanites", 20)],
-    fx: L("Corrosion 5 puis {n} dégâts à tous les ennemis", "Corrode 5 then {n} damage to every enemy"),
-  },
   stealth: {
     name: L("Assassinat", "Assassination"),
     goal: 9,

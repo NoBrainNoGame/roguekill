@@ -101,7 +101,7 @@ export const SHAPES: Record<string, Shape> = {
     const d = Math.hypot(x, y - 6.5)
     return (d < 5.6 && d > 3.9) || d < 1.9 || (Math.abs(y - 6.5) < 0.6 && x < 5.6)
   },
-  spikes: (x, y) => (between(y, 9, 12) && x < 5.6) || [0.5, 3.2, 5.6].some((px) => between(y, 2, 9) && Math.abs(x - px) < (y - 2) * 0.2 + 0.4),
+  spikes: (x, y) => (between(y, 2, 11) && x < 5.6 && (y < 3.6 || y > 9.4 || x > 4.2)) || (x < 1.6 && between(y, 2, 11)) || (between(y, 5.5, 7.5) && x < 5.6 && x > 2.2),
   coin: (x, y) => {
     const d = Math.hypot(x, y - 6.5)
     return (d < 5.3 && d > 3.8) || (x < 0.7 && between(y, 4, 9))
@@ -256,7 +256,7 @@ const MINI: Record<string, string[]> = {
   crystal: [".#.", "###", ".#."],
   eye: [".#.", "#.#", ".#."],
   bolt: [".##", ".#.", "##."],
-  spikes: ["#.#", "###", "..."],
+  spikes: ["###", "###", "#.#"],
   coin: [".#.", "#.#", ".#."],
   skull: ["###", "#.#", ".#."],
   ring: ["###", "#.#", "###"],
@@ -312,7 +312,6 @@ const ASPECT_TEXTURE: Record<string, { accent: number; holes?: number; ghost?: b
   biotech: { accent: 0.25 },
   hemotech: { accent: 0.3, holes: 0.04 },
   ionics: { accent: 0.3 },
-  nanites: { accent: 0.1, holes: 0.1 },
   stealth: { accent: 0.08, ghost: true },
   frequency: { accent: 0.2 },
   terraforming: { accent: 0.15, core: true },

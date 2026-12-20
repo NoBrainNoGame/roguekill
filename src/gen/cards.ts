@@ -132,7 +132,7 @@ function inherentCost(t: Targeting): number {
   return 0
 }
 
-const UNIT_COST: Record<ScalKey, number> = {
+export const UNIT_COST: Record<ScalKey, number> = {
   dmg: 1,
   block: 1,
   burn: 1.1,
@@ -155,7 +155,7 @@ const UNIT_COST: Record<ScalKey, number> = {
   execute: 0.55,
   move: 3,
   weaken: 1.3,
-  spikes: 0.9,
+  spikes: 0.45,
   plunder: 0.6,
   irradiate: 3.2,
   overclock: 2.6,
@@ -449,8 +449,8 @@ export const FX_DEFS: FxDef[] = [
   { id: "static", aspect: "ionics", kind: "skill", rider: { needs: "any", spec: () => F({ k: "static" }) } },
   { id: "overload", aspect: "ionics", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "overload" }), S("draw", 1, 0, 1)], costs: [0, 1] } },
   { id: "discharge", aspect: "ionics", kind: "attack", main: { targets: ["ranged", "adjacent"], specs: () => [S("discharge", 1, 1, 3)], costs: [1, 2], minRarity: "rare" } },
-  { id: "acid", aspect: "nanites", kind: "skill", main: { targets: ["ranged", "adjacent", "area", "arc"], specs: () => [S("acid", 0.6, 1, 3), S("dmg", 0.4, 0)] }, rider: { needs: "unit", spec: () => S("acid", 0.3, 1, 2) } },
-  { id: "dissolve", aspect: "nanites", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [S("dissolve", 1)] } },
+  { id: "acid", aspect: "fission", kind: "skill", main: { targets: ["ranged", "adjacent", "area", "arc"], specs: () => [S("acid", 0.6, 1, 3), S("dmg", 0.4, 0)] }, rider: { needs: "unit", spec: () => S("acid", 0.3, 1, 2) } },
+  { id: "dissolve", aspect: "fission", kind: "attack", main: { targets: ["adjacent", "ranged"], specs: () => [S("dissolve", 1)] } },
   { id: "cloak", aspect: "stealth", kind: "skill", main: { targets: ["self"], specs: () => [S("cloak", 1, 1)], costs: [1] } },
   { id: "phasestep", aspect: "stealth", kind: "move", main: { targets: ["blink"], specs: () => [S("cloak", 1, 1)], costs: [1, 2] } },
   { id: "ambush", aspect: "stealth", kind: "attack", main: { targets: ["adjacent", "dash"], specs: () => [S("ambush", 1)] } },
@@ -501,7 +501,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "impulse", aspect: "quantum", kind: "attack", main: { targets: ["adjacent", "line"], specs: () => [S("dmg", 1), F({ k: "impulse", n: 1 })] }, rider: { needs: "unit", spec: () => F({ k: "impulse", n: 1 }) } },
   { id: "hunt", aspect: "predation", kind: "attack", main: { targets: ["adjacent", "ranged", "dash"], specs: () => [S("hunt", 1)] } },
   { id: "recall", aspect: "chrono", kind: "move", main: { targets: ["self"], specs: (r) => [F({ k: "recall" }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
-  { id: "acidpush", aspect: "nanites", kind: "attack", main: { targets: ["adjacent", "line"], specs: (r) => [S("acid", 0.4, 1, 2), S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] } },
+  { id: "acidpush", aspect: "fission", kind: "attack", main: { targets: ["adjacent", "line"], specs: (r) => [S("acid", 0.4, 1, 2), S("dmg", 0.6), F({ k: "push", n: r.int(1, 2) })] } },
   { id: "execute", aspect: "predation", kind: "attack", main: { targets: ["adjacent"], specs: () => [S("dmg", 0.45), S("execute", 0.55, 3)] } },
 ]
 

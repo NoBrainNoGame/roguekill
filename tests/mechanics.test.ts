@@ -5,7 +5,7 @@ import { cardCost, createCombat, endTurn, freeMove, freeMoveTargets, playCard, p
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, RunState, Species, Unit } from "../src/game/types"
-import { generateCard, pickAspectForReward } from "../src/gen/cards"
+import { generateCard, pickAspectForReward, UNIT_COST } from "../src/gen/cards"
 import { devourPlan, edgeCells, pickTarget, planEnemy, retarget } from "../src/game/ai"
 import { retargetEvery } from "../src/game/balance"
 
@@ -178,6 +178,38 @@ describe("new effects", () => {
     cs.enemies[0].burn = 3
     playCard(cs, run, card([{ k: "meltdown" }]), { q: 1, r: 1 })
     expect(cs.enemies[0].burn).toBe(6)
+  })
+})
+
+describe("reactive charge", () => {
+  it("is consumed by the first melee hit and does not trigger again", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies[0].intents = [{ k: "strike", dir: 3, dmg: 2 }]
+    playCard(cs, run, card([{ k: "spikes", n: 5 }], { kind: "self" }), null)
+    expect(cs.spikes).toBe(5)
+    cs.hand = []
+    endTurn(cs, run)
+    expect(cs.enemies[0].hp).toBe(15)
+    expect(cs.spikes).toBe(0)
+  })
+
+  it("triggers once when two enemies hit in the same turn", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies.push(enemy("e2", 0, 2))
+    for (const e of cs.enemies) e.intents = [{ k: "strike", dir: 3, dmg: 2 }]
+    cs.enemies[1].intents = [{ k: "strike", dir: 0, dmg: 2 }]
+    playCard(cs, run, card([{ k: "spikes", n: 4 }], { kind: "self" }), null)
+    cs.hand = []
+    endTurn(cs, run)
+    const hurt = cs.enemies.filter((e) => e.hp < 20).length
+    expect(hurt).toBeLessThanOrEqual(1)
+    expect(cs.spikes).toBe(0)
+  })
+
+  it("generated cards roll about twice the amount", () => {
+    expect(UNIT_COST.spikes).toBe(0.45)
   })
 })
 

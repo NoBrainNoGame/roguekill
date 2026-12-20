@@ -36,7 +36,7 @@ const FX_TAGS: Record<string, Loc> = {
   selfdmg: L("Sacrifice", "Sacrifice"),
   summon: L("Invocation", "Summon"),
   weaken: L("Affaiblit", "Weaken"),
-  spikes: L("Épines", "Spikes"),
+  spikes: L("Charge réactive", "Reactive Charge"),
   plunder: L("Pille", "Plunder"),
   irradiate: L("Irradiation", "Irradiate"),
   meltdown: L("Fusion", "Meltdown"),

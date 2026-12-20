@@ -3,7 +3,7 @@ type Map = Record<string, string>
 
 export const OLD_ASPECTS: Map = {
   void: "gravitics", ember: "plasma", crystal: "refraction", entropy: "fission", echo: "chrono", eye: "psionics", hunger: "predation",
-  forge: "robotics", tide: "hydraulics", sap: "biotech", blood: "hemotech", thunder: "ionics", rust: "nanites", shadow: "stealth",
+  forge: "robotics", tide: "hydraulics", sap: "biotech", blood: "hemotech", thunder: "ionics", rust: "fission", nanites: "fission", shadow: "stealth",
   choir: "frequency", moon: "terraforming", reactor: "terraforming", chance: "quantum", aim: "ballistics", rune: "photonics", matrix: "photonics", quake: "tectonics", frost: "cryogenics",
 }
 
@@ -38,7 +38,17 @@ export function renameTpl(id: unknown): unknown {
   return i > 0 && OLD_ASPECTS[id.slice(0, i)] ? OLD_ASPECTS[id.slice(0, i)] + id.slice(i) : id
 }
 const renList = (m: Map, a: unknown[]) => [...new Set(a.map((x) => ren(m, x)))]
-const renKeys = (m: Map, o: Rec) => Object.fromEntries(Object.entries(o).map(([k, v]) => [m[k] ?? k, v]))
+const renKeys = (m: Map, o: Rec) => {
+  const out: Rec = {}
+  for (const [k, v] of Object.entries(o)) {
+    const nk = m[k] ?? k
+    out[nk] = typeof v === "number" && typeof out[nk] === "number" ? (out[nk] as number) + v : v
+  }
+  return out
+}
+const MERGED = new Set(["nanites"])
+const SYN_KEYS = ["synTurn", "synAcc", "synFired"]
+const FEAT_PREFIX = /^feat:(win|act3|act4|ulti):/
 
 function move(o: Rec, from: string, to: string): void {
   if (!(from in o)) return
@@ -49,6 +59,10 @@ function move(o: Rec, from: string, to: string): void {
 export function renameUnlock(u: string): string {
   const i = u.indexOf(":")
   const m = i > 0 ? NS[u.slice(0, i)] : undefined
+  if (FEAT_PREFIX.test(u)) {
+    const j = u.lastIndexOf(":")
+    return u.slice(j + 1) === "nanites" ? `${u.slice(0, j)}:fission` : u
+  }
   if (!m) return u
   const ns = u.slice(0, i) === "relic" ? "passive" : u.slice(0, i)
   const rest = u.slice(i + 1)
@@ -86,7 +100,9 @@ function renCombat(r: Rec): void {
   if (Array.isArray(r.perks)) r.perks = renList(OLD_ASPECTS, r.perks)
   r.tyrant = ren(OLD_ASPECTS, r.tyrant)
   for (const k of ["aspectCounts", "turnAspects"]) if (r[k] && typeof r[k] === "object") r[k] = renKeys(OLD_ASPECTS, r[k] as Rec)
-  if (Array.isArray(r.synergies)) r.synergies = r.synergies.map((s) => (typeof s === "string" ? s.split("+").map((a) => OLD_ASPECTS[a] ?? a).join("+") : s))
+  for (const k of SYN_KEYS) if (r[k] && typeof r[k] === "object") r[k] = Object.fromEntries(Object.entries(r[k] as Rec).filter(([id]) => !id.split("+").some((a) => MERGED.has(a))))
+  if (Array.isArray(r.synergies)) r.synergies = r.synergies.filter((s) => typeof s !== "string" || !s.split("+").some((a) => MERGED.has(a))).map((s) => (typeof s === "string" ? s.split("+").map((a) => OLD_ASPECTS[a] ?? a).join("+") : s))
+  if (r.ulti && typeof r.ulti === "object" && !Array.isArray(r.ulti)) r.ulti = renKeys(OLD_ASPECTS, r.ulti as Rec)
   if (typeof r.snapshot === "string") {
     try {
       const snap = JSON.parse(r.snapshot)
@@ -172,6 +188,16 @@ export function renameIds(o: unknown, seen = new Set<object>()): void {
     }
   }
   if (Array.isArray(r.choices)) for (const c of r.choices as Rec[]) if (c && c.id === "relic") c.id = "passive"
+  if (Array.isArray(r.pickedAspects)) {
+    const seenA = new Set<unknown>()
+    r.pickedAspects = r.pickedAspects.map((a) => {
+      const v = ren(OLD_ASPECTS, a)
+      if (!v || seenA.has(v)) return ""
+      seenA.add(v)
+      return v
+    })
+  }
+  if (r.ultis && typeof r.ultis === "object" && !Array.isArray(r.ultis)) r.ultis = renKeys(OLD_ASPECTS, r.ultis as Rec)
   for (const k of ["unlocked", "newUnlocks"]) if (Array.isArray(r[k])) r[k] = [...new Set((r[k] as unknown[]).map((u) => (typeof u === "string" ? renameUnlock(u) : u)))]
   for (const k of ["nextReveal", "nextTrophy"]) if (typeof r[k] === "string") r[k] = renameUnlock(r[k] as string)
   for (const k of ["aspect", "tyrant", "family"]) if (r[k] === undefined) delete r[k]
