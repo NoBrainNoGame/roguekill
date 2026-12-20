@@ -524,7 +524,7 @@ function hexGlyph(filled: [number, number][], hero: [number, number] | null): st
 
 const RING: [number, number][] = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
 
-const GLYPHS: Record<string, string[]> = {
+export const GLYPHS: Record<string, string[]> = {
   tgAdj: hexGlyph([[1, 0]], [0, 0]),
   aoeArc: hexGlyph([[0, -1], [1, -1], [1, 0]], [0, 0]),
   aoeNova: hexGlyph(RING, [0, 0]),
@@ -596,7 +596,7 @@ const GLYPHS: Record<string, string[]> = {
   back: ["..#..", ".#...", "#####", ".#...", "..#.."],
 }
 
-const AUTO_ART: Record<string, string[]> = {
+export const AUTO_ART: Record<string, string[]> = {
   mine: ["....#.....", ".#..#..#..", "..######..", "..#aaaa#..", "###a##a###", "..#a##a#..", "..#aaaa#..", "..######..", ".#..#..#..", "....#....."],
   turret: ["..........", "...####...", "..#aaaa#..", "..#a##a###", "..#aaaa#..", "...####...", "..######..", ".#.#..#.#.", ".########.", ".........."],
   grapple: ["....##....", "...#..#...", "....##....", "....##....", "...####...", "..#aaaa#..", "..#a##a#..", "..######..", ".#......#.", ".########."],
@@ -619,7 +619,7 @@ const AUTO_ART: Record<string, string[]> = {
   totem: ["..######..", "..#a##a#..", "..#aaaa#..", "..######..", "..#a##a#..", "..#aaaa#..", "..######..", "..#aaaa#..", "#.######.#", "##########"],
 }
 
-const ITEM_ART: Record<string, string[]> = {
+export const ITEM_ART: Record<string, string[]> = {
   chestLid0: ["..##########..",  ".#dddddddddd#.",  "#dddddddddddd#",  "##############"],
   chestBase0: ["##############",  "#dddddd#ddddd#",  "#ddddd##ddddd#",  "#ddddd##ddddd#",  "#dddddddddddd#",  "#dddddddddddd#",  "##############"],
   chestLid1: ["..############..",  ".#a#aaaaaaaa#a#.",  "#aa#aaaaaaaa#aa#",  "#aa#aaa##aaa#aa#",  "################"],

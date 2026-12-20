@@ -3,3 +3,4 @@ dist
 .vercel
 *.log
 sim/out/
+twa/play-games/import.zip

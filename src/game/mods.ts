@@ -50,6 +50,8 @@ export function nextUid(run: RunState, prefix = "u"): string {
 
 export function applyMutation(run: RunState, mu: Mutation): void {
   run.mutations.push(mu)
+  run.stats.mutations = (run.stats.mutations ?? 0) + 1
+  if (mu.bane) run.stats.banes = (run.stats.banes ?? 0) + 1
   journal(run, "corruption", mu.boon ? "info" : "bad", (l) => `Mutation : ${mu.name[l]} — ${mutationText(mu, l).join(" · ")}`)
   for (const s of [mu.boon, mu.bane]) {
     if (!s) continue

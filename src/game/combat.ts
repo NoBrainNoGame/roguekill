@@ -10,6 +10,7 @@ import { MAX_ALLIES, MAX_AUTO_LEVEL, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
 import { aspectName as aspectNameOf, cardArchetype, cardText, passiveEffectShort, REACTION } from "./text"
 import { clauseText, pairSynergies, SYN_TRIGGER, type Affliction, type SynClause } from "./synergies"
+import { addCounts } from "./feats"
 import { ULTI, ULTI_COST, type UltiCounter } from "./ulti"
 import { dropFor, inventory, RESOURCE_IDS, RESOURCES, type ResourceId } from "./inventory"
 import type { Aspect, BossMech, ReactionId, AutoKind, Card, CombatLogEntry, CombatState, Effect, Intent, Lang, Loc, Passive, RunState, Scale, Species, Terrain, Trigger, Unit, Cell } from "./types"
@@ -1070,6 +1071,8 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     const real = Math.max(0, dealt + Math.min(0, target.hp))
     c.cs.damageDealt = (c.cs.damageDealt ?? 0) + real
     c.run.stats.damageDealt = (c.run.stats.damageDealt ?? 0) + real
+    c.cs.dealtThisTurn = (c.cs.dealtThisTurn ?? 0) + real
+    c.run.stats.maxDamageInTurn = Math.max(c.run.stats.maxDamageInTurn ?? 0, c.cs.dealtThisTurn)
   }
   if (target.illusion && n > 0) target.hp = 0
   if (target === c.cs.hero && src.unit && src.unit !== target && dealt + blocked > 0 && src.kind === "normal") triggerPassives(c, "damaged", { source: src.unit })
@@ -1125,6 +1128,8 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
     if (!u.core) dropLoot(c, u)
     if (u.species) (c.cs.slain ??= {})[u.species] = (c.cs.slain[u.species] ?? 0) + 1
     c.run.stats.kills += 1
+    c.cs.killsThisTurn = (c.cs.killsThisTurn ?? 0) + 1
+    c.run.stats.maxKillsInTurn = Math.max(c.run.stats.maxKillsInTurn ?? 0, c.cs.killsThisTurn)
     if (src.kind === "fall") {
       c.run.stats.voidKills += 1
       triggerPassives(c, "voidFall")
@@ -2405,6 +2410,8 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       }
     }
     run.stats.maxCardsInTurn = Math.max(run.stats.maxCardsInTurn, cs.cardsThisTurn)
+    if (card.tpl === "ulti") run.stats.ultis = addCounts(run.stats.ultis, { [card.aspect]: 1 })
+    else run.stats.fx = addCounts(run.stats.fx, Object.fromEntries(card.effects.map((e) => [e.k, 1])))
     lineageRhythm(c, card)
     for (const a of cardAspects(card)) if (a !== "neutral") triggerPassives(c, "aspectPlayed", { aspect: a })
     triggerPassives(c, "cardsPlayed")
@@ -4089,6 +4096,8 @@ function startPlayerTurn(c: Ctx): void {
   c.run.stats.turns += 1
   clog(c, "info", (l) => (l === "fr" ? `— Tour ${cs.turn} —` : `— Turn ${cs.turn} —`))
   cs.cardsThisTurn = 0
+  cs.killsThisTurn = 0
+  cs.dealtThisTurn = 0
   cs.turnPos = { ...cs.hero.pos }
   cs.bossBurst = 0
   for (const u of cs.enemies) if (u.hist) u.hist.push(u.hp)
@@ -4156,6 +4165,7 @@ export function resetTurn(run: RunState): boolean {
   run.mutations = snap.mutations
   run.maxHp = snap.maxHp
   run.stats = snap.stats
+  run.stats.jokers = (run.stats.jokers ?? 0) + 1
   return true
 }
 

@@ -1,12 +1,36 @@
 [
   {
-    "version": "0.57.5",
+    "version": "0.58.2",
     "date": "2026-12-20",
     "fr": [
       "Rayon : rebondir sur une étoile ou un pulsar double sa puissance."
     ],
     "en": [
       "Beam: bouncing off a star or pulsar doubles its power."
+    ]
+  },
+  {
+    "version": "0.58.1",
+    "date": "2026-12-19",
+    "fr": [
+      "Les nouveaux exploits sont prêts pour Google Play : ils s'y débloqueront avec la prochaine version de l'app Android."
+    ],
+    "en": [
+      "The new feats are ready for Google Play: they will unlock there with the next version of the Android app."
+    ]
+  },
+  {
+    "version": "0.58.0",
+    "date": "2026-12-19",
+    "fr": [
+      "Une centaine de nouveaux exploits : finir l'acte IV avec chaque lignée, lancer les ultis, jouer les effets, revoir les mêmes rencontres.",
+      "Défis difficiles : finir un acte sans perdre de PV, gagner sans joker, sans mutation néfaste, sans la moindre mutation…",
+      "Les exploits sont rangés par catégorie et affichent ta progression."
+    ],
+    "en": [
+      "About a hundred new feats: finish act IV with every lineage, cast ultis, play effects, meet the same encounters again.",
+      "Tough challenges: finish an act without losing HP, win without a joker, without a harmful mutation, without any mutation…",
+      "Feats are sorted by category and show your progress."
     ]
   },
   {

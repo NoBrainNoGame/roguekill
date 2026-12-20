@@ -12,6 +12,7 @@ import { fxUnlocked } from "./unlocks"
 import { createCombat } from "./combat"
 import { aspectName, cardArchetype, cardText } from "./text"
 import { cardLabel, enemyNames, journal, killerName, logCard, logPassive, logRemove, logReplace, logUpgrade } from "./journal"
+import { addCounts, closeAct } from "./feats"
 import { chosenLineages, type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, countBanes, nextUid, purgeAllBanes, purgeBane } from "./mods"
 import { ALL_ASPECTS, type ArcadeKind, type Aspect, type Card, type Mutation, type Door, type Legacy, type DoorType, type HeroDef, type Loc, type QuickConfig, type Passive, type RewardState, type RunState, type ShopItem } from "./types"
@@ -165,17 +166,20 @@ export function enterDoor(run: RunState, index: number): void {
       break
     case "rest":
       run.screen = "rest"
+      run.stats.rests = (run.stats.rests ?? 0) + 1
       journal(run, "heart", "info", (l) => (l === "fr" ? "Trouve un feu de camp." : "Finds a campfire."))
       break
     case "shop":
       run.shop = generateShop(run, rng)
       run.screen = "shop"
+      run.stats.shops = (run.stats.shops ?? 0) + 1
       journal(run, "gold", "info", (l) => (l === "fr" ? `Entre au bazar avec ${run.gold} éclats.` : `Enters the bazaar with ${run.gold} shards.`))
       break
     case "event":
     case "rift":
       run.event = generateEvent(rng, run.unlocked, { hp: run.hp, gold: run.gold, deckSize: run.deck.length, keys: inventory(run).keys, lucky: run.aspects.includes("quantum"), greedy: isGreedy(run), banes: countBanes(run) }, d.type === "rift", d.event)
       run.screen = "event"
+      run.stats.events = addCounts(run.stats.events, { [run.event.tpl]: 1 })
       if (d.type === "event" && d.event && !(run.knownEvents ??= []).includes(d.event)) run.knownEvents.push(d.event)
       {
         const ev = run.event
@@ -237,6 +241,7 @@ export function winCombat(run: RunState): void {
   run.hp = Math.max(0, cs.hero.hp)
   if (cs.damageTaken === 0) run.stats.flawless += 1
   run.stats.combatsWon = (run.stats.combatsWon ?? 0) + 1
+  if (cs.turn <= 1) run.stats.blitz = (run.stats.blitz ?? 0) + 1
   {
     const lost = Math.max(0, hpBefore - run.hp)
     const kind = cs.kind
@@ -259,6 +264,8 @@ export function winCombat(run: RunState): void {
     reward.passives = [newPassive(run, rng, rng.chance(0.4) ? "rare" : "common")]
   } else {
     run.stats.bossesKilled += 1
+    if (cs.damageTaken === 0) run.stats.bossFlawless = (run.stats.bossFlawless ?? 0) + 1
+    run.stats.bossFastest = Math.min(run.stats.bossFastest ?? cs.turn, cs.turn)
     const mech = Object.values(cs.species).find((s) => s.tier === "boss" && s.mech)?.mech
     if (mech) (run.stats.bossMechs ??= []).push(mech)
     reward.gold = rng.int(50, 60) + mods.goldBonus
@@ -447,6 +454,7 @@ function advanceInner(run: RunState): void {
   const wasBoss = run.currentDoor?.type === "boss"
   delete run.currentDoor
   if (wasBoss) {
+    closeAct(run)
     if (run.act === ACTS) run.act3Done = true
     if (run.act >= ACTS + 1 || (run.act === ACTS && !finalActOpen(run))) {
       journal(run, "power", "good", (l) => (l === "fr" ? "Le dernier gardien tombe. Le vide se tait." : "The last guardian falls. The void falls silent."))
