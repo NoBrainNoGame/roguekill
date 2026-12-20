@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.63.4",
+    "date": "2026-12-20",
+    "fr": [
+      "La Puissance s'applique à toutes les cartes de dégâts et d'Armure : Tir précis, Recul, Escalade, Lance cryo, Camouflage…",
+      "Les cartes affichent leur valeur réelle avec la Puissance, Rayon compris."
+    ],
+    "en": [
+      "Power now applies to every damage and Block card: Snipe, Recoil, Escalation, Cryo lance, Cloak…",
+      "Cards show their real value with Power, Beam included."
+    ]
+  },
+  {
     "version": "0.63.3",
     "date": "2026-12-20",
     "fr": [
