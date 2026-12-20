@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.63.0",
+    "date": "2026-12-20",
+    "fr": [
+      "Le Prisme devient une invocation : il décompose un Rayon en 3 faisceaux colorés.",
+      "Juste après, il explose et inflige 6 dégâts aux ennemis voisins."
+    ],
+    "en": [
+      "The Prism is now a summon: it splits a Beam into 3 colored beams.",
+      "Right after, it explodes and deals 6 damage to neighbouring enemies."
+    ]
+  },
+  {
     "version": "0.62.1",
     "date": "2026-12-20",
     "fr": [
