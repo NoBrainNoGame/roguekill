@@ -608,16 +608,11 @@ function photonDirs(cs: CombatState): Hex[][] {
   return out
 }
 
-function photonTargets(cs: CombatState, card: Card): Hex[] {
-  const bounces = photonBounces(cs)
-  const needs = needsEnemyInArea(card)
+function photonTargets(cs: CombatState, _card: Card): Hex[] {
   return photonDirs(cs).flatMap((ray, d) => {
-    if (!ray.length) return []
-    if (needs) {
-      const p = photonPath(cs, cs.hero.pos, d, bounces, 99)
-      if (!p.hits.length && !p.crystals.length && !p.absorbs.length) return []
-    }
-    return ray
+    if (ray.length) return ray
+    const first = rayCells(cs.hero.pos, d, 2)[0]
+    return first && cellAt(cs, first) ? [first] : []
   })
 }
 

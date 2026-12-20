@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { eq, key } from "../src/engine/hex"
+import { eq, key, rayCells, rayDir } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
 import { cardCost, photonBounces, photonPath, playCard, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
@@ -250,13 +250,13 @@ describe("photonic cards", () => {
     expect(cs.enemies[0].hp).toBe(18)
   })
 
-  it("only offers directions that hit something", () => {
+  it("offers directions that hit nothing too", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies = [enemy("a", 2, 2)]
     const tg = validTargets(cs, photon(3))
     expect(tg).toContainEqual({ q: 1, r: 0 })
-    expect(tg).not.toContainEqual({ q: 1, r: 1 })
+    expect(tg).toContainEqual({ q: 1, r: 1 })
   })
 
   it("Focus adds power and doubles the first bounce of the next beam only", () => {
@@ -279,6 +279,16 @@ describe("photonic cards", () => {
     expect(photonPath(cs!, { q: 0, r: 1 }, 0, 0, 8).hits.map((h) => h.n)).toEqual([4, 2])
     cs!.perks = ["photonics"]
     expect(photonPath(cs!, { q: 0, r: 1 }, 0, 0, 8).hits.map((h) => h.n)).toEqual([4, 3])
+  })
+
+  it("the beam can be aimed in every direction, even into an adjacent planet or at nothing", () => {
+    const { combat: cs } = setup()
+    cs!.cells[key({ q: 1, r: 1 })].t = "rock"
+    const ts = validTargets(cs!, photon(3))
+    const dirs = new Set(ts.map((h) => rayDir(cs!.hero.pos, h)))
+    const open = [...Array(12).keys()].filter((d) => cs!.cells[key(rayCells(cs!.hero.pos, d, 2)[0])])
+    expect([...dirs].sort()).toEqual(open.sort())
+    expect(ts.some((h) => eq(h, { q: 1, r: 1 }))).toBe(true)
   })
 
   it("bounces feed the ultimate", () => {
