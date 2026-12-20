@@ -188,16 +188,18 @@ describe("photonic cards", () => {
     expect(tg).not.toContainEqual({ q: 1, r: 1 })
   })
 
-  it("Focus adds damage and one bounce to the next beam only", () => {
+  it("Focus adds power and doubles the first bounce of the next beam only", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies = [enemy("a", 2, 2)]
     playCard(cs, run, card([{ k: "focus", n: 2 }], { kind: "self" }), null)
-    expect(photonBounces(cs)).toBe(6)
-    playCard(cs, run, photon(3), { q: 1, r: 0 })
-    expect(cs.enemies[0].hp).toBe(17)
-    expect(cs.focus).toBeUndefined()
     expect(photonBounces(cs)).toBe(5)
+    playCard(cs, run, photon(3), { q: 1, r: 0 })
+    expect(cs.enemies[0].hp).toBe(15)
+    expect(cs.focus).toBeUndefined()
+    cs.enemies[0].hp = 20
+    playCard(cs, run, photon(3), { q: 1, r: 0 })
+    expect(cs.enemies[0].hp).toBe(18)
   })
 
   it("the lineage perk keeps more power through enemies", () => {

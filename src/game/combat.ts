@@ -396,7 +396,7 @@ export interface PhotonPath {
   hits: { h: Hex; n: number; seg: number; p: number }[]
 }
 
-export const photonBounces = (cs: CombatState): number => 5 + (cs.focus?.bounces ?? 0)
+export const photonBounces = (_cs: CombatState): number => 5
 
 const isSplitter = (cs: CombatState, h: Hex) => {
   const t = cellAt(cs, h)?.t
@@ -432,7 +432,8 @@ export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex, 
   return first && photonWall(cs, first, extra) ? back : nd
 }
 
-export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: number, dmg = 0): PhotonPath {
+export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: number, dmg = 0, lens = false): PhotonPath {
+  let lensLeft = lens
   const out: PhotonPath = { segs: [], segPower: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [] }
   const seen = new Set<string>()
   const queue = [{ from, d: ((d12 % 12) + 12) % 12, left: bounces, p: dmg }]
@@ -469,6 +470,10 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
             const nd = photonMirror(cs, cur, d, undefined, h)
             left--
             if (photonEnergetic(cs, h)) p *= 2
+            if (lensLeft) {
+              lensLeft = false
+              p *= 2
+            }
             if (nd === (d + 6) % 12 && branches + 1 <= PHOTON_MAX_BRANCHES) {
               branches++
               queue.push({ from: h, d: (d + 4) % 12, left, p }, { from: h, d: (d + 8) % 12, left, p })
@@ -546,13 +551,13 @@ export function photonPlan(cs: CombatState, run: RunState, card: Card, target: H
   if (!fx || !target) return null
   const atk = attackBonusNow(cs, run, computeMods(run)) + ((cs.cloak ?? 0) > 0 && hasPerk(cs, "stealth") ? 2 : 0)
   const base = fx.n + (cs.focus?.dmg ?? 0) + atk + (cs.empower ?? 0)
-  return { ...photonPath(cs, cs.hero.pos, rayDirFor(cs, target), photonBounces(cs), base), base, dazzle: fx.k === "dazzle" }
+  return { ...photonPath(cs, cs.hero.pos, rayDirFor(cs, target), photonBounces(cs), base, !!cs.focus), base, dazzle: fx.k === "dazzle" }
 }
 
-function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { dazzle?: boolean; label?: Loc } = {}): number {
+function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { dazzle?: boolean; label?: Loc; lens?: boolean } = {}): number {
   const cs = c.cs
   const hero = cs.hero
-  const path = photonPath(cs, hero.pos, d12, bounces, base)
+  const path = photonPath(cs, hero.pos, d12, bounces, base, !!o.lens)
   let dealt = 0
   path.segs.forEach((seg, i) => {
     if (seg.length > 1) c.ev.push({ t: "ray", from: seg[0], to: seg[seg.length - 1], p: path.segPower[i] ?? base })
@@ -2095,15 +2100,15 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         const bounces = photonBounces(cs)
         cs.focus = undefined
         if (fo) c.ev.push({ t: "text", at: hero.pos, text: { fr: "Focalisation consommée", en: "Focus spent" } })
-        dealtTotal += firePhoton(c, rayDirFor(cs, tgt!), bounces, base, { dazzle: e.k === "dazzle" })
+        dealtTotal += firePhoton(c, rayDirFor(cs, tgt!), bounces, base, { dazzle: e.k === "dazzle", lens: !!fo })
         break
       }
       case "prism":
         placeTerrain(c, tgt, "prism")
         break
       case "focus":
-        cs.focus = { dmg: (cs.focus?.dmg ?? 0) + e.n + power, bounces: (cs.focus?.bounces ?? 0) + 1 }
-        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Focalisation +${cs.focus.dmg} · +${cs.focus.bounces} rebond${cs.focus.bounces > 1 ? "s" : ""}`, en: `Focus +${cs.focus.dmg} · +${cs.focus.bounces} bounce${cs.focus.bounces > 1 ? "s" : ""}` } })
+        cs.focus = { dmg: (cs.focus?.dmg ?? 0) + e.n + power }
+        c.ev.push({ t: "text", at: hero.pos, text: { fr: `Focalisation +${cs.focus.dmg} · lentille`, en: `Focus +${cs.focus.dmg} · lens` } })
         break
       case "antimatter": {
         const cl = tgt ? cellAt(cs, tgt) : undefined

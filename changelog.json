@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.59.0",
+    "date": "2026-12-20",
+    "fr": [
+      "Rayon : 5 rebonds, 10 pour l'ulti Supernova ; il file jusqu'à sortir du plateau et s'éteint quand sa puissance tombe à 0.",
+      "Un obstacle touché de face divise le rayon en deux, de chaque côté.",
+      "Le rayon s'éclaircit à mesure qu'il perd de la puissance.",
+      "Tir animé plus vif : chaque segment part 50 ms après le précédent, sous le vaisseau, et l'aperçu s'efface au tir.",
+      "Atout Cohérence : un ennemi traversé ne retire qu'un quart de la puissance du rayon.",
+      "Focalisation : +X de puissance, et le premier rebond double la puissance du rayon."
+    ],
+    "en": [
+      "Beam: 5 bounces, 10 for the Supernova ulti; it flies until it leaves the board and fades out when its power reaches 0.",
+      "An obstacle hit head-on splits the beam in two, one on each side.",
+      "The beam grows fainter as it loses power.",
+      "Snappier shot animation: each segment starts 50 ms after the previous one, under the ship, and the preview clears on fire.",
+      "Coherence perk: an enemy hit only drains a quarter of the beam's power.",
+      "Focus: +X power, and the first bounce doubles the beam's power."
+    ]
+  },
+  {
     "version": "0.58.2",
     "date": "2026-12-20",
     "fr": [

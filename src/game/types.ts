@@ -489,7 +489,7 @@ export interface CombatState {
   bloodGuard?: number
   observed?: boolean
   rerolled?: boolean
-  focus?: { dmg: number; bounces: number }
+  focus?: { dmg: number }
   escalation?: number
   keepBlock?: boolean
   moveCount?: number

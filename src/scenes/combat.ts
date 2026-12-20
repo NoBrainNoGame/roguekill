@@ -1623,7 +1623,7 @@ export class CombatScene extends Scene {
     if (cs.focus)
       chips.push(
         this.gaugeChip(glyphTexture("crystal"), null, `${fr ? "Focalisation" : "Focus"} +${cs.focus.dmg}`, true, () =>
-          inspect(fr ? "Focalisation" : "Focus", [fr ? `Focalisation : ton prochain Rayon photonique inflige +${cs.focus!.dmg} dégâts et rebondit ${cs.focus!.bounces} fois de plus.` : `Focus: your next Photonic beam deals +${cs.focus!.dmg} damage and bounces ${cs.focus!.bounces} more time${cs.focus!.bounces > 1 ? "s" : ""}.`]),
+          inspect(fr ? "Focalisation" : "Focus", [fr ? `Focalisation : ton prochain Rayon photonique gagne +${cs.focus!.dmg} de puissance, et son premier rebond double sa puissance.` : `Focus: your next Photonic beam gains +${cs.focus!.dmg} power, and its first bounce doubles its power.`]),
         ),
       )
     if (cs.empower) chips.push(this.gaugeChip(glyphTexture("power"), null, `+${cs.empower}`, true, () => inspect(fr ? "Puissance" : "Power", [fr ? `Puissance ${cs.empower} : +${cs.empower} sur ta prochaine carte de dégâts ou d'Armure.` : `Power ${cs.empower}: +${cs.empower} on your next damage or Block card.`])))
@@ -4027,7 +4027,7 @@ export class CombatScene extends Scene {
 
     const res: string[] = []
     if (cs.charge) res.push(fr ? `Charges ${cs.charge}/3 : chaque carte Ionique en ajoute 1 ; à 3, n'importe quelle attaque qui touche déclenche une Surcharge (Chaîne d'éclairs : ${BALANCE.surge} dégâts à ses cibles et aux ennemis collés à toi, propagée à chaque ennemi collé à un ennemi touché, tous en même temps) et consomme 3 Charges.` : `Charges ${cs.charge}/3: every Ionics card adds 1; at 3, any attack that hits triggers an Overcharge (Chain lightning: ${BALANCE.surge} damage to its targets and enemies next to you, spreading to every enemy next to a hit enemy, all at once) and spends 3 Charges.`)
-    if (cs.focus) res.push(fr ? `Focalisation : prochain Rayon +${cs.focus.dmg} dégâts, +${cs.focus.bounces} rebond(s).` : `Focus: next Beam +${cs.focus.dmg} damage, +${cs.focus.bounces} bounce(s).`)
+    if (cs.focus) res.push(fr ? `Focalisation : prochain Rayon +${cs.focus.dmg} de puissance, premier rebond doublé.` : `Focus: next Beam +${cs.focus.dmg} power, first bounce doubled.`)
     if (cs.observed) res.push(fr ? "Observation : prochaine mesure quantique sur Haut." : "Observe: next quantum measurement lands Up.")
     if (cs.cloak) res.push(fr ? "Camouflé : les ennemis visent ta dernière position connue." : "Cloaked: enemies aim at your last known position.")
     chipRow(fr ? "Ressources :" : "Resources:", res)
