@@ -683,7 +683,7 @@ function ensureEnablers(rng: Rng, out: TplDesc[], a: Aspect, fxOk: (d: FxDef) =>
     let provider: TplDesc | null = null
     for (let i = 0; i < 60 && !provider; i++) {
       const d = composeOne(rng, a, fxOk, `${a}-en${round}-${Math.floor(rng.next() * 1e6)}`)
-      if (d && tplProvides(d).includes(need) && !tplNeeds(d).length) provider = d
+      if (d && tplProvides(d).includes(need) && tplNeeds(d).every((n) => tplProvides(d).includes(n))) provider = d
     }
     if (!provider) break
     const useful = new Set(scope().flatMap(tplNeeds))

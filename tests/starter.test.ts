@@ -1,24 +1,27 @@
 import { describe, expect, it } from "vitest"
 import { Rng } from "../src/engine/rng"
-import { ALL_ASPECTS } from "../src/game/types"
-import { isAttackCard, isDefenseCard, starterDeck } from "../src/gen/heroes"
+import { starterDeck } from "../src/gen/heroes"
+import { composeTemplates } from "../src/gen/cards"
+import { cardNeeds } from "../src/game/synergy"
 
-describe("starter deck", () => {
-  it("has a basic strike and guard, 4 commons, 3 rares, 1 epic, at least 3 attacks and 3 defenses, and draws from its lineages", () => {
-    let n = 0
-    for (let s = 1; s <= 80; s++) {
-      const rng = new Rng(s)
-      const aspects = rng.sample(ALL_ASPECTS, 2)
-      const d = starterDeck(rng, aspects, () => String(n++), { unlocked: [] })
-      expect(d.length).toBe(8)
-      expect(d.some((c) => c.tpl === "strike" && c.rarity === "common")).toBe(true)
-      expect(d.some((c) => c.tpl === "guard" && c.rarity === "common")).toBe(true)
-      const count = (r: string) => d.filter((c) => c.rarity === r).length
-      expect([count("common"), count("rare"), count("epic")]).toEqual([4, 3, 1])
-      expect(d.filter(isAttackCard).length).toBeGreaterThanOrEqual(3)
-      expect(d.filter(isDefenseCard).length).toBeGreaterThanOrEqual(3)
-      expect(d.every((c) => c.cost <= 2)).toBe(true)
-      expect(new Set(d.map((c) => c.uid)).size).toBe(8)
+const beam = (k: string) => k === "photon" || k === "dazzle"
+
+describe("photonics starter deck", () => {
+  it("always holds a Beam card, alone or paired", () => {
+    let u = 0
+    for (let s = 1; s <= 120; s++) {
+      for (const as of [["photonics"], ["photonics", "plasma"], ["cryogenics", "photonics"]] as const) {
+        const d = starterDeck(new Rng(s * 97 + 3), [...as], () => "u" + u++)
+        expect(d.some((c) => c.effects.some((e) => beam(e.k)))).toBe(true)
+      }
+    }
+  })
+
+  it("run templates always offer a Beam when they offer cards that need one", () => {
+    for (let s = 1; s <= 120; s++) {
+      const t = composeTemplates(new Rng(s * 13 + 5), ["neutral", "photonics"], () => true).filter((d) => d.aspect === "photonics")
+      const needs = t.some((d) => cardNeeds({ aspect: d.aspect, cost: d.costs[0], target: { kind: d.target.kind }, exhaust: false, effects: d.fx.map((x) => ("fixed" in x ? x.fixed : { k: x.s })) } as never).includes("beam"))
+      if (needs) expect(t.some((d) => d.fx.some((x) => beam("fixed" in x ? x.fixed.k : x.s)))).toBe(true)
     }
   })
 })

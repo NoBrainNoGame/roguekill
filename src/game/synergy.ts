@@ -1,7 +1,7 @@
 import type { Card, Passive } from "./types"
 import { deckReactions } from "./reactions"
 
-export type Need = "crystal" | "burn" | "fracture" | "ally" | "push" | "terrain" | "stun" | "hijack" | "temporal" | "exhaust" | "move" | "zero" | "spore" | "cloak" | "coolant"
+export type Need = "crystal" | "burn" | "fracture" | "ally" | "push" | "terrain" | "stun" | "hijack" | "temporal" | "exhaust" | "move" | "zero" | "spore" | "cloak" | "coolant" | "beam"
 
 export function cardNeeds(card: Card): Need[] {
   const out = new Set<Need>()
@@ -14,6 +14,7 @@ export function cardNeeds(card: Card): Need[] {
     if (e.k === "ambush") out.add("cloak")
     if (e.k === "immerse") out.add("coolant")
     if (e.k === "geostrike") out.add("terrain")
+    if (e.k === "focus" || e.k === "prism" || (e.k === "summon" && e.auto === "condenser")) out.add("beam")
   }
   return [...out]
 }
@@ -33,6 +34,7 @@ export function cardProvides(card: Card): Need[] {
     if (e.k === "kindle") out.add("burn")
     if (e.k === "push" || e.k === "pull" || e.k === "impulse" || e.k === "magnet" || e.k === "centrifuge" || e.k === "siphon" || e.k === "planet") out.add("push")
     if (e.k === "stun") out.add("stun")
+    if (e.k === "photon" || e.k === "dazzle") out.add("beam")
     if (e.k === "hijack") out.add("hijack")
     if (e.k === "echo" || e.k === "replay") out.add("temporal").add("exhaust").add("zero")
   }

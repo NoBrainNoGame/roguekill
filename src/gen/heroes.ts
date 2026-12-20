@@ -13,7 +13,8 @@ type Src = Aspect | "neutral"
 const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, cosmic: 4 }
 const STARTER_RARITIES: Rarity[] = ["common", "rare", "rare", "rare", "epic"]
 const STARTER_ROLES: Role[] = ["atk", "atk", "def", "def", "free"]
-const ATK_KEYS = new Set(["dmg", "blockdmg"])
+const ATK_KEYS = new Set(["dmg", "blockdmg", "photon", "dazzle"])
+const CORE_KEYS: Partial<Record<Aspect, string[]>> = { photonics: ["photon", "dazzle"] }
 const DEF_KEYS = new Set(["block", "spikes", "heal", "nanoheal", "persist", "cloak"])
 
 const specKey = (x: FxSpec) => ("fixed" in x ? x.fixed.k : x.s)
@@ -64,15 +65,28 @@ export function starterDeck(rng: Rng, aspects: Aspect[], uid: () => string, o: S
     s.src = fresh.length ? fresh[0] : able.length && srcRng.chance(0.7) ? srcRng.pick(able) : "neutral"
     covered.add(s.src)
   }
+  const core = new Map<(typeof slots)[number], string[]>()
+  for (const a of aspects) {
+    const keys = CORE_KEYS[a]
+    if (!keys || slots.some((s) => s.card?.effects.some((e) => keys.includes(e.k)))) continue
+    const hasCore = (x: (typeof slots)[number]) => !x.card && !core.has(x) && candidates(a, "free", x.rarity).some((d) => d.fx.some((f) => keys.includes(specKey(f))))
+    const s = (["atk", "free", "def"] as Role[]).map((role) => slots.find((x) => x.role === role && hasCore(x))).find((x) => x)
+    if (!s) continue
+    s.src = a
+    core.set(s, keys)
+  }
   const deck: Card[] = [generateCard(rng.fork("strike"), { tpl: "strike", rarity: "common", cost: 1, uid: "" }), generateCard(rng.fork("guard"), { tpl: "guard", rarity: "common", cost: 1, uid: "" }), ...slots.filter((s) => s.card).map((s) => s.card!)]
-  slots.forEach((s, i) => {
+  const gen = [...slots.keys()].sort((a, b) => Number(core.has(slots[b])) - Number(core.has(slots[a])))
+  gen.forEach((i) => {
+    const s = slots[i]
     if (s.card) return
     const r = rng.fork("slot" + i)
-    const tpls = candidates(s.src, s.role, s.rarity)
+    const keys = core.get(s)
+    const tpls = candidates(s.src, keys ? "free" : s.role, s.rarity).filter((d) => !keys || d.fx.some((f) => keys.includes(specKey(f))))
     let card: Card | null = null
     for (let t = 0; t < 16 && !card && tpls.length; t++) {
       const c = generateCard(r.fork(t), { tpls, rarity: s.rarity, uid: "", deck })
-      const ok = c.rarity === s.rarity && c.cost <= 2 && cardFits(c, s.role) && cardSupported(c, [...deck, c]) && (s.role === "free" || (!c.exhaust && !c.effects.some((e) => e.k === "summon")))
+      const ok = c.rarity === s.rarity && c.cost <= 2 && (!!keys || (cardFits(c, s.role) && cardSupported(c, [...deck, c]))) && (s.role === "free" || (!c.exhaust && !c.effects.some((e) => e.k === "summon"))) && (!keys || c.effects.some((e) => keys.includes(e.k)))
       if (ok) card = c
     }
     card ??= generateCard(r.fork("fallback"), { tpl: s.role === "def" ? "guard" : "strike", rarity: s.rarity, cost: 1, uid: "" })
