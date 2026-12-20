@@ -174,7 +174,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
   },
   photonics: {
     name: L("Supernova", "Supernova"),
-    goal: 6,
+    goal: 20,
     counter: "bounce",
     need: L("Fais rebondir tes Rayons {g} fois", "Make your Beams bounce {g} times"),
     target: SELF,
