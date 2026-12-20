@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.63.2",
+    "date": "2026-12-20",
+    "fr": [
+      "En diagonale, le Rayon passe de nouveau entre deux planètes sans rebondir."
+    ],
+    "en": [
+      "Diagonally, the Beam slips between two planets again without bouncing."
+    ]
+  },
+  {
     "version": "0.63.1",
     "date": "2026-12-20",
     "fr": [
