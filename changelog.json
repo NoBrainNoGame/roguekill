@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.62.0",
+    "date": "2026-12-20",
+    "fr": [
+      "Fission et Nanites fusionnent : Fission gagne la Corrosion et la Dissolution. Il y a maintenant 20 lignées.",
+      "Les Épines deviennent la Charge réactive : elle frappe le premier ennemi qui te touche, puis se consomme. Les cartes en donnent deux fois plus.",
+      "Profondeur : un bouton ouvre la liste des profondeurs avec leurs effets.",
+      "Choix des lignées en grille de 5 × 4.",
+      "Détails des lignées : la condition et l'effet de l'ulti sont séparés.",
+      "Nouveaux logos pour Furtivité, Hydraulique, Gravitique, Fréquence, Plasma et Terraformation.",
+      "Chaque carte d'ulti affiche le logo de sa lignée.",
+      "L'écran de mise à jour affiche simplement « Mise à jour »."
+    ],
+    "en": [
+      "Fission and Nanites merge: Fission gains Corrode and Dissolve. There are now 20 lineages.",
+      "Spikes become Reactive Charge: it hits the first enemy that strikes you, then is spent. Cards grant twice as much.",
+      "Depth: a button opens the list of depths with their effects.",
+      "Lineage picker in a 5 × 4 grid.",
+      "Lineage details: the ulti condition and effect are separated.",
+      "New logos for Stealth, Hydraulics, Gravitics, Frequency, Plasma and Terraforming.",
+      "Every ulti card shows its lineage logo.",
+      "The update screen simply says \"Update\"."
+    ]
+  },
+  {
     "version": "0.61.0",
     "date": "2026-12-20",
     "fr": [
