@@ -4,3 +4,4 @@ dist
 *.log
 sim/out/
 twa/play-games/import.zip
+sim/out-*/
