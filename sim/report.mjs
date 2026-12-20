@@ -43,6 +43,7 @@ const rows = files.map((f) => {
     unsupportedPassives: +(runs.reduce((s, r) => s + r.unsupportedPassives, 0) / n).toFixed(2),
     deaths,
     needs,
+    cond: d.tel.cond,
     fx: fx.sort((a, b) => b.inHand - a.inHand),
     audit: d.audit,
   }
@@ -82,6 +83,8 @@ L.push("\n## Effects (all lineages)\n")
 L.push("| Effect | In hand | Play rate | Gain/play |")
 L.push("|---|---|---|---|")
 for (const [id, a] of Object.entries(FXS).sort((x, y) => y[1].inHand - x[1].inHand)) L.push(`| ${id} | ${a.inHand} | ${pct(a.played, a.inHand)}% | ${a.played ? (a.gain / a.played).toFixed(1) : "-"} |`)
+L.push("\n## Condenser\n")
+for (const r of rows) if (r.cond && r.cond.summoned) L.push(`- **${r.aspect}**: summoned ${r.cond.summoned}, alive-turns ${r.cond.turnsAlive}, beams fed ${r.cond.fed}, releases ${r.cond.releases}, release dmg ${r.cond.releaseDmg}, blast dmg ${r.cond.boomDmg}`)
 L.push("\n## Deaths\n")
 for (const r of rows) L.push(`- **${r.aspect}**: ${Object.entries(r.deaths).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ")}`)
 L.push("\n## Synergy checks\n")
