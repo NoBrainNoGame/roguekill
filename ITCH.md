@@ -4,6 +4,13 @@ RogueKill peut être distribué sur **itch.io** à la fois en **HTML5 jouable di
 
 ## 1. Construire les paquets
 
+Tout empaqueter d'un coup (HTML5, succès Steam, desktop Mac/Win/Linux et Android si configuré) :
+
+```bash
+npm run pack:all
+# options : --current-os, --skip-desktop, --skip-android, --skip-steam, --skip-web, --dry-run
+```
+
 ### Version HTML5 (navigateur)
 
 ```bash
