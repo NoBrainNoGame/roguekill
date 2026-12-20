@@ -48,10 +48,10 @@ Pour générer les **3 plateformes d'un coup** (et le ZIP HTML5) sans avoir les 
 ## 3. Descriptions prêtes à copier
 
 **FR** :
-> Pousse, attire et piège tes ennemis sur une grille hexagonale. Construis ton deck au fil d'une ascension procédurale : cartes, ennemis, héros, passifs, gardiens et même la musique sont générés à chaque partie. 21 lignées à combiner, des réactions en chaîne, des automates à faire monter de niveau, 219 exploits à débloquer, et aucune progression de puissance entre les parties : seulement plus de variété. Sans publicité, sans achat intégré, sans collecte de données.
+> Pousse, attire et piège tes ennemis sur une grille hexagonale. Construis ton deck au fil d'une ascension procédurale : cartes, ennemis, héros, passifs, gardiens et même la musique sont générés à chaque partie. 20 lignées à combiner, des réactions en chaîne, des automates à faire monter de niveau, 215 exploits à débloquer, et aucune progression de puissance entre les parties : seulement plus de variété. Sans publicité, sans achat intégré, sans collecte de données.
 
 **EN** :
-> Push, pull, and trap enemies on a hex grid. Build your deck through a fully procedural ascent: cards, enemies, heroes, passives, guardians, and even the music are generated every run. 21 lineages to combine, chain reactions, levelable automata, 219 feats to unlock, and zero meta-power creep — only more variety. No ads, no microtransactions, no data collection.
+> Push, pull, and trap enemies on a hex grid. Build your deck through a fully procedural ascent: cards, enemies, heroes, passives, guardians, and even the music are generated every run. 20 lineages to combine, chain reactions, levelable automata, 215 feats to unlock, and zero meta-power creep — only more variety. No ads, no microtransactions, no data collection.
 
 ## 4. Mises à jour rapides en ligne de commande (`butler`)
 

@@ -1,7 +1,7 @@
 {
   "name": "roguekill-desktop",
   "private": true,
-  "version": "0.58.2",
+  "version": "0.63.6",
   "description": "RogueKill — tactical hex-grid roguelike deckbuilder (Desktop / Steam / Itch.io)",
   "author": "NoBrainNoGame (Ghom)",
   "license": "GPL-3.0-or-later",

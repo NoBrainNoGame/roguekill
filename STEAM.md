@@ -1,6 +1,6 @@
 # Publication Steam
 
-L'application desktop dans `desktop/` embarque le build standalone de RogueKill dans **Electron** (Windows, macOS, Linux) avec intégration optionnelle de **Steamworks** (`steamworks.js`) pour débloquer automatiquement les **219 succès Steam**.
+L'application desktop dans `desktop/` embarque le build standalone de RogueKill dans **Electron** (Windows, macOS, Linux) avec intégration optionnelle de **Steamworks** (`steamworks.js`) pour débloquer automatiquement les **215 succès Steam**.
 
 - Si `desktop/steam_appid.txt` vaut `0` (ou si Steam n'est pas lancé), le jeu démarre normalement **sans DRM** (pratique pour itch.io et le dev local).
 - Dès qu'un AppID Steam valide est renseigné dans `desktop/steam_appid.txt`, `desktop/steam.cjs` initialise Steamworks, active l'overlay Steam et synchronise `G.meta.unlocked` vers les succès Steam (`ach_<id>`).
@@ -20,15 +20,15 @@ L'application desktop dans `desktop/` embarque le build standalone de RogueKill 
    - `desktop/steam/depot_mac.vdf`
    - `desktop/steam/depot_linux.vdf`
 
-## 3. Générer et importer les 219 succès Steam
+## 3. Générer et importer les 215 succès Steam
 
 ```bash
 npm run steam:achievements
 ```
 
 Génère dans `release/steam-achievements/` :
-- **438 icônes 256×256 PNG** (`icons/ach_*.png` en couleur pour l'état débloqué + `icons/ach_*_locked.png` assombries/monochromes pour l'état verrouillé).
-- `achievements.json` : table complète des 219 succès (`apiName`, titres et descriptions FR + EN, chemins des icônes).
+- **430 icônes 256×256 PNG** (`icons/ach_*.png` en couleur pour l'état débloqué + `icons/ach_*_locked.png` assombries/monochromes pour l'état verrouillé).
+- `achievements.json` : table complète des 215 succès (`apiName`, titres et descriptions FR + EN, chemins des icônes).
 - `achievements_loc.vdf` : fichier de localisation Steamworks (anglais + français).
 
 Les noms d'API (`ach_<id>`, ex. `ach_feat_win_purity`) sont strictement identiques à ceux utilisés par `desktop/steam.cjs` et `twa/app/src/main/res/values/games-ids.xml`.

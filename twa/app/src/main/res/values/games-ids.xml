@@ -85,6 +85,7 @@
     <string name="ach_feat_win_biotech" translatable="false">CgkImNzC7JIJEAIQoAE</string>
     <string name="ach_feat_win_hemotech" translatable="false">CgkImNzC7JIJEAIQMQ</string>
     <string name="ach_feat_win_ionics" translatable="false">CgkImNzC7JIJEAIQsQE</string>
+    <!-- Archived (Nanites merged into Fission in v0.62.0): kept for Play Console reference -->
     <string name="ach_feat_win_nanites" translatable="false">CgkImNzC7JIJEAIQVQ</string>
     <string name="ach_feat_win_stealth" translatable="false">CgkImNzC7JIJEAIQOw</string>
     <string name="ach_feat_win_frequency" translatable="false">CgkImNzC7JIJEAIQiQE</string>
@@ -119,6 +120,7 @@
     <string name="ach_feat_act3_biotech" translatable="false">CgkImNzC7JIJEAIQjgE</string>
     <string name="ach_feat_act3_hemotech" translatable="false">CgkImNzC7JIJEAIQnAE</string>
     <string name="ach_feat_act3_ionics" translatable="false">CgkImNzC7JIJEAIQJA</string>
+    <!-- Archived (Nanites merged into Fission in v0.62.0): kept for Play Console reference -->
     <string name="ach_feat_act3_nanites" translatable="false">CgkImNzC7JIJEAIQbA</string>
     <string name="ach_feat_act3_stealth" translatable="false">CgkImNzC7JIJEAIQzAE</string>
     <string name="ach_feat_act3_frequency" translatable="false">CgkImNzC7JIJEAIQyAE</string>
@@ -166,6 +168,7 @@
     <string name="ach_feat_act4_biotech" translatable="false">CgkImNzC7JIJEAIQrgE</string>
     <string name="ach_feat_act4_hemotech" translatable="false">CgkImNzC7JIJEAIQigE</string>
     <string name="ach_feat_act4_ionics" translatable="false">CgkImNzC7JIJEAIQhwE</string>
+    <!-- Archived (Nanites merged into Fission in v0.62.0): kept for Play Console reference -->
     <string name="ach_feat_act4_nanites" translatable="false">CgkImNzC7JIJEAIQogE</string>
     <string name="ach_feat_act4_stealth" translatable="false">CgkImNzC7JIJEAIQNQ</string>
     <string name="ach_feat_act4_frequency" translatable="false">CgkImNzC7JIJEAIQrwE</string>
@@ -187,6 +190,7 @@
     <string name="ach_feat_ulti_biotech" translatable="false">CgkImNzC7JIJEAIQHg</string>
     <string name="ach_feat_ulti_hemotech" translatable="false">CgkImNzC7JIJEAIQcQ</string>
     <string name="ach_feat_ulti_ionics" translatable="false">CgkImNzC7JIJEAIQLw</string>
+    <!-- Archived (Nanites merged into Fission in v0.62.0): kept for Play Console reference -->
     <string name="ach_feat_ulti_nanites" translatable="false">CgkImNzC7JIJEAIQIQ</string>
     <string name="ach_feat_ulti_stealth" translatable="false">CgkImNzC7JIJEAIQdQ</string>
     <string name="ach_feat_ulti_frequency" translatable="false">CgkImNzC7JIJEAIQSQ</string>
