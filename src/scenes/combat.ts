@@ -599,7 +599,7 @@ export class CombatScene extends Scene {
     const body = new Sprite(tex)
     body.anchor.set(0.5, 0.5)
     body.scale.set(2)
-    body.position.set(0, boss ? -4 : u.auto === "condenser" ? -8 : -2)
+    body.position.set(0, boss ? -4 : u.auto === "condenser" || u.auto === "prism" ? -6 : -2)
     if (u.side === "enemy" || u.auto === "condenser") body.rotation = DIR_ANG[u.facing] + Math.PI / 2
     const skin = new Container()
     skin.addChild(body)
@@ -1380,7 +1380,7 @@ export class CombatScene extends Scene {
     }
     for (const h of plan.splitsAt) {
       const p = this.px(h)
-      if (cellAt(this.cs, h)?.t === "prism") {
+      if (cellAt(this.cs, h)?.t === "prism" || this.cs.allies?.some((a) => a.hp > 0 && a.auto === "prism" && eq(a.pos, h))) {
         g.circle(p.x, p.y - 4, 8).fill({ color: INK, alpha: 0.85 })
         plan.segs.forEach((sg, i) => {
           const col = plan.segColor[i]
@@ -1508,7 +1508,7 @@ export class CombatScene extends Scene {
       const ic = sprite(glyphTexture(AUTO[a.auto ?? "turret"].glyph, "mech"), 1, 0, 0.5)
       ic.position.set(2, 0)
       const p = (a.power ?? 0) + computeMods(this.run).automatonPower
-      const tt = txt(a.auto === "decoy" ? "!" : a.auto === "condenser" ? "" : String(p), { size: 12, ay: 0.5, color: PAPER })
+      const tt = txt(a.auto === "decoy" ? "!" : a.auto === "condenser" || a.auto === "prism" ? "" : String(p), { size: 12, ay: 0.5, color: PAPER })
       tt.position.set(ic.width + 4, -1)
       const wdt = ic.width + tt.width + 7
       if (wdt > BAND_W) c.scale.set(BAND_W / wdt)

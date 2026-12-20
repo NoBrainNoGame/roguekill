@@ -322,11 +322,21 @@ describe("photonic cards", () => {
     expect(cs.enemies[0].hp).toBeLessThan(20)
   })
 
-  it("Prism places an indestructible-by-damage terrain on an empty cell", () => {
+  it("Prism summons a prism that splits the next beam, then explodes on neighbouring enemies", () => {
     const run = setup()
     const cs = run.combat!
+    cs.enemies = [enemy("n", 4, 1), enemy("far", 6, 2)]
     playCard(cs, run, card([{ k: "prism" }], { kind: "cell", range: 4, needsEmpty: true }, 1), { q: 3, r: 1 })
-    expect(cs.cells[key({ q: 3, r: 1 })].t).toBe("prism")
+    expect(cs.cells[key({ q: 3, r: 1 })].t).toBe("floor")
+    const pr = cs.allies!.find((a) => a.auto === "prism")!
+    expect(pr.pos).toEqual({ q: 3, r: 1 })
+    const p = photonPath(cs, cs.hero.pos, 0, 5, 3)
+    expect(p.splitsAt).toContainEqual({ q: 3, r: 1 })
+    expect(p.prisms).toEqual([{ q: 3, r: 1 }])
+    const hpBefore = cs.enemies[0].hp
+    playCard(cs, run, photon(3), { q: 1, r: 1 })
+    expect(cs.allies!.some((a) => a.hp > 0 && a.auto === "prism")).toBe(false)
+    expect(hpBefore - cs.enemies[0].hp).toBeGreaterThanOrEqual(6)
   })
 })
 

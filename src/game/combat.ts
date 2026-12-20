@@ -399,6 +399,7 @@ export interface PhotonPath {
   hits: { h: Hex; n: number; seg: number; p: number; color: PhotonColor }[]
   absorbs: { h: Hex; p: number; seg: number }[]
   releases: PhotonRelease[]
+  prisms: Hex[]
 }
 
 export interface PhotonRelease {
@@ -415,6 +416,10 @@ export interface PhotonRelease {
 export const CONDENSER_BLAST = 6
 
 const condenserAt = (cs: CombatState, h: Hex): Unit | undefined => cs.allies?.find((a) => a.hp > 0 && a.auto === "condenser" && eq(a.pos, h))
+
+export const PRISM_BLAST = 6
+
+export const prismAt = (cs: CombatState, h: Hex): Unit | undefined => cs.allies?.find((a) => a.hp > 0 && a.auto === "prism" && eq(a.pos, h))
 
 function bandRun(cs: CombatState, start: Hex, d: number, includeStart: boolean): Hex[] {
   const out: Hex[] = []
@@ -463,7 +468,7 @@ export const photonBounces = (_cs: CombatState): number => 5
 
 const isSplitter = (cs: CombatState, h: Hex) => {
   const t = cellAt(cs, h)?.t
-  return t === "prism" || t === "crystal"
+  return t === "prism" || t === "crystal" || !!prismAt(cs, h)
 }
 
 const photonEnergetic = (cs: CombatState, h: Hex) => {
@@ -474,7 +479,7 @@ const photonEnergetic = (cs: CombatState, h: Hex) => {
 const photonWall = (cs: CombatState, h: Hex, extra?: Hex) => {
   if (extra && eq(extra, h)) return true
   const cl = cellAt(cs, h)
-  return !!cl && (isBlockingTerrain(cl.t) || !!cs.allies?.some((a) => a.hp > 0 && a.auto !== "condenser" && eq(a.pos, h)))
+  return !!cl && (isBlockingTerrain(cl.t) || !!cs.allies?.some((a) => a.hp > 0 && a.auto !== "condenser" && a.auto !== "prism" && eq(a.pos, h)))
 }
 
 export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex, at: Hex = cur): number {
@@ -497,7 +502,7 @@ export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex, 
 
 export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: number, dmg = 0, lens = false): PhotonPath {
   let lensLeft = lens
-  const out: PhotonPath = { segs: [], segPower: [], segColor: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [], absorbs: [], releases: [] }
+  const out: PhotonPath = { segs: [], segPower: [], segColor: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [], absorbs: [], releases: [], prisms: [] }
   const seen = new Set<string>()
   const queue: { from: Hex; d: number; left: number; p: number; color: PhotonColor }[] = [{ from, d: ((d12 % 12) + 12) % 12, left: bounces, p: dmg, color: "white" }]
   let branches = 1
@@ -517,12 +522,14 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
         if (cells >= PHOTON_MAX_CELLS) break
         const h = (d % 2 && left > 0 && [neighbor(cur, (d - 1) / 2), neighbor(cur, ((d + 1) / 2) % 6)].find((f) => photonWall(cs, f))) || h0
         if (isSplitter(cs, h) && !out.splitsAt.some((x) => eq(x, h))) {
-          const prism = cellAt(cs, h)!.t === "prism"
+          const prismUnit = !!prismAt(cs, h)
+          const prism = prismUnit || cellAt(cs, h)!.t === "prism"
           if (!prism && !out.crystals.some((x) => eq(x, h))) out.crystals.push(h)
           if (left > 0 && branches + 2 <= PHOTON_MAX_BRANCHES) {
             seg.push(h)
             cells++
             out.splitsAt.push(h)
+            if (prismUnit) out.prisms.push(h)
             branches += 2
             if (prism) queue.push({ from: h, d: (d + 10) % 12, left: left - 1, p, color: "red" }, { from: h, d, left: left - 1, p, color: "violet" }, { from: h, d: (d + 2) % 12, left: left - 1, p, color: "blue" })
             else queue.push({ from: h, d: (d + 2) % 12, left: left - 1, p, color }, { from: h, d: (d + 10) % 12, left: left - 1, p, color })
@@ -652,6 +659,12 @@ function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { daz
     }
   })
   for (const h of path.crystals) breakCrystal(c, h)
+  for (const h of path.prisms) {
+    const a = prismAt(cs, h)
+    if (!a) continue
+    clog(c, "good", (l) => (l === "fr" ? "Prisme : il explose après avoir décomposé le Rayon." : "Prism: it explodes after splitting the Beam."))
+    dealt += selfDestruct(c, a, PRISM_BLAST, { fr: "Prisme", en: "Prism" })
+  }
   for (const ab of path.absorbs) {
     const a = condenserAt(cs, ab.h)
     if (a) a.store = (a.store ?? 0) + ab.p
@@ -662,6 +675,21 @@ function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { daz
     ultiCount(c, "bounce", n)
     synergyFire(c, "photonics")
   }
+  return dealt
+}
+
+function selfDestruct(c: Ctx, a: Unit, n: number, label: Loc): number {
+  const cs = c.cs
+  let dealt = 0
+  const ring = neighbors(a.pos).filter((h) => cellAt(cs, h))
+  c.ev.push({ t: "blast", cells: ring })
+  const near = ring.map((h) => cs.enemies.find((e) => e.hp > 0 && eq(e.pos, h))).filter((u): u is Unit => !!u)
+  c.fxNote = { fr: `Explosion : ${label.fr}`, en: `Explosion: ${label.en}` }
+  grouped(c, () => {
+    for (const u of near) dealt += damage(c, u, n, { kind: "normal", from: a.pos, unit: cs.hero, indirect: true, label })
+  }, near.length > 1)
+  c.fxNote = undefined
+  kill(c, a, { kind: "self" })
   return dealt
 }
 
@@ -705,15 +733,7 @@ function releaseCondensers(c: Ctx, plan?: PhotonRelease[]): number {
     }
     items.sort((x, y) => x.d - y.d).forEach((it) => it.run())
     clog(c, "good", (l) => (l === "fr" ? `Condensateur : décharge de ${p} en faisceau large.` : `Condenser: discharges ${p} in a wide beam.`))
-    const ring = neighbors(r.from).filter((h) => cellAt(cs, h))
-    c.ev.push({ t: "blast", cells: ring })
-    const near = ring.map((h) => cs.enemies.find((e) => e.hp > 0 && eq(e.pos, h))).filter((u): u is Unit => !!u)
-    c.fxNote = { fr: "Explosion du Condensateur", en: "Condenser explosion" }
-    grouped(c, () => {
-      for (const u of near) dealt += damage(c, u, CONDENSER_BLAST, { kind: "normal", from: r.from, unit: cs.hero, indirect: true, label: { fr: "Condensateur", en: "Condenser" } })
-    }, near.length > 1)
-    c.fxNote = undefined
-    kill(c, a, { kind: "self" })
+    dealt += selfDestruct(c, a, CONDENSER_BLAST, { fr: "Condensateur", en: "Condenser" })
   }
   return dealt
 }
@@ -2241,7 +2261,10 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         break
       }
       case "prism":
-        placeTerrain(c, tgt, "prism")
+        if (tgt && canStand(cs, tgt)) {
+          spawnAlly(c, "prism", 1, tgt)
+          triggerPassives(c, "summoned")
+        }
         break
       case "focus":
         cs.focus = { dmg: (cs.focus?.dmg ?? 0) + e.n + power }
@@ -4539,7 +4562,7 @@ function nearestEnemy(cs: CombatState, from: Hex, filter: (e: Unit) => boolean =
 function tuneAllies(c: Ctx): void {
   const cs = c.cs
   for (const a of cs.allies ?? []) {
-    if (a.hp <= 0 || !a.auto || a.auto === "condenser" || dist(a.pos, cs.hero.pos) !== 1 || (a.lvl ?? 1) >= MAX_AUTO_LEVEL) continue
+    if (a.hp <= 0 || !a.auto || a.auto === "condenser" || a.auto === "prism" || dist(a.pos, cs.hero.pos) !== 1 || (a.lvl ?? 1) >= MAX_AUTO_LEVEL) continue
     a.lvl = (a.lvl ?? 1) + 1
     const extra = Math.max(1, Math.round(a.maxHp * 0.25))
     a.maxHp += extra
@@ -5011,7 +5034,10 @@ function synergyAct(c: Ctx, cl: SynClause, name: Loc, u?: Unit): void {
       if (u) hit(u, n)
       break
     case "lightprism":
-      if (u) placeTerrain(c, freeCellNear(cs, u.pos) ?? null, "prism")
+      if (u) {
+        const at = freeCellNear(cs, u.pos)
+        if (at) spawnAlly(c, "prism", 1, at)
+      }
       break
     case "quake": {
       const near = touching()

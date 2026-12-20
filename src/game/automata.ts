@@ -201,6 +201,16 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     glyph: "spark",
     up: L("", ""),
   },
+  prism: {
+    name: L("Prisme", "Prism"),
+    stat: L("décompose les Rayons", "splits Beams"),
+    desc: L("Prisme : bloque les passages, décompose un Rayon photonique en 3 faisceaux colorés (rouge : Brûlure 2, violet : Fracture 1, bleu : Givre 1), puis explose et inflige 6 dégâts aux cases voisines.", "Prism: blocks movement, splits a Photonic beam into 3 colored beams (red: Burn 2, violet: Fracture 1, blue: Frost 1), then explodes and deals 6 damage to neighbouring cells."),
+    hp: () => 4,
+    base: 0,
+    per: 1,
+    glyph: "spark",
+    up: L("", ""),
+  },
   seismic: {
     name: L("Sismique", "Seismic"),
     stat: L("séisme {n}", "quake {n}"),
@@ -225,7 +235,7 @@ export const MAX_AUTO_LEVEL = 3
 
 export function autoDesc(k: AutoKind, n: number | string, lang: Lang, lvl = 1): string {
   const base = AUTO[k].desc[lang].replace(/\{n\}/g, String(n))
-  if (k === "condenser") return base
+  if (k === "condenser" || k === "prism") return base
   const up = AUTO[k].up[lang]
   const tune = lang === "fr"
     ? ` Accordage : niveau ${lvl}/${MAX_AUTO_LEVEL}. Finis ton tour collé à lui pour monter d'un niveau (+1 puissance, +25 % de PV max, ${up}).`
