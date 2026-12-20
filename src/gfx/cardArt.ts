@@ -492,8 +492,7 @@ function prismArt(put: Put): void {
     put(11 + i, 7 - i, "accent")
     put(11 + i, 9 + i, "accent")
   }
-  put(13, 4, "paper")
-  put(13, 12, "paper")
+  for (let x = 10; x <= 13; x++) put(x, 8, x < 12 ? "paper" : "accent")
 }
 
 function beamArt(put: Put): void {

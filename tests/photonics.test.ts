@@ -141,13 +141,74 @@ describe("photonic beam geometry", () => {
     expect(p.diffractAt).toHaveLength(1)
   })
 
-  it("a prism splits the beam in two at plus and minus 60 degrees", () => {
+  it("a prism decomposes the beam into three colored beams at d, d+2 and d-2", () => {
     const { combat: cs } = setup()
     cs!.cells[key({ q: 2, r: 1 })].t = "prism"
-    cs!.enemies = [enemy("a", 3, 0), enemy("b", 2, 2)]
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 3)
     expect(p.splitsAt).toEqual([{ q: 2, r: 1 }])
-    expect(p.hits.map((h) => [h.h, h.n]).sort((x, y) => x[0].q - y[0].q || x[0].r - y[0].r)).toEqual([[{ q: 2, r: 2 }, 2], [{ q: 3, r: 0 }, 2]])
+    const from = p.segs.map((s, i) => ({ s, c: p.segColor[i] })).filter((x) => x.s.length > 1 && eq(x.s[0], { q: 2, r: 1 }))
+    const byColor = Object.fromEntries(from.map((x) => [x.c, x.s[1]]))
+    expect(from).toHaveLength(3)
+    expect(byColor.violet).toEqual({ q: 3, r: 1 })
+    expect(byColor.blue).toEqual({ q: 3, r: 0 })
+    expect(byColor.red).toEqual({ q: 2, r: 2 })
+    expect(p.segColor[0]).toBe("white")
+  })
+
+  it("enemies on the red, violet and blue beams get Burn, Fracture and Frost", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.cells[key({ q: 2, r: 1 })].t = "prism"
+    cs.enemies = [enemy("red", 2, 2), enemy("violet", 4, 1), enemy("blue", 3, 0)]
+    playCard(cs, run, photon(6), { q: 1, r: 1 })
+    const red = cs.enemies.find((e) => e.id === "red")!
+    const violet = cs.enemies.find((e) => e.id === "violet")!
+    const blue = cs.enemies.find((e) => e.id === "blue")!
+    expect(red.burn).toBe(2)
+    expect(red.fracture).toBe(0)
+    expect(violet.fracture).toBe(1)
+    expect(violet.burn).toBe(0)
+    expect(blue.chill).toBe(1)
+    expect(blue.burn).toBe(0)
+  })
+
+  it("the color is inherited after a bounce", () => {
+    const { combat: cs } = setup()
+    cs!.cells[key({ q: 2, r: 1 })].t = "prism"
+    cs!.cells[key({ q: 4, r: 1 })].t = "rock"
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 3, 3)
+    const after = p.segs.map((s, i) => ({ s, c: p.segColor[i] })).filter((x) => x.s.length > 1 && eq(x.s[0], { q: 4, r: 1 }))
+    expect(after.length).toBeGreaterThan(0)
+    expect(after.some((x) => x.c === "violet")).toBe(true)
+    expect(after.some((x) => x.c === "white")).toBe(false)
+  })
+
+  it("a prism decomposes only once per shot", () => {
+    const { combat: cs } = setup()
+    cs!.cells[key({ q: 2, r: 1 })].t = "prism"
+    cs!.cells[key({ q: 5, r: 1 })].t = "rock"
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 6, 3)
+    expect(p.splitsAt).toEqual([{ q: 2, r: 1 }])
+    expect(p.segColor.filter((c, i) => c !== "white" && eq(p.segs[i][0], { q: 2, r: 1 }))).toHaveLength(3)
+  })
+
+  it("passes through a prism when no bounce is left", () => {
+    const { combat: cs } = setup()
+    cs!.cells[key({ q: 2, r: 1 })].t = "prism"
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0, 3)
+    expect(p.splitsAt).toEqual([])
+    expect(p.segs).toHaveLength(1)
+    expect(p.segs[0].at(-1)).toEqual({ q: 6, r: 1 })
+    expect(p.segColor).toEqual(["white"])
+  })
+
+  it("a crystal still splits into two white beams", () => {
+    const { combat: cs } = setup()
+    cs!.cells[key({ q: 2, r: 1 })].t = "crystal"
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 1, 3)
+    expect(p.splitsAt).toEqual([{ q: 2, r: 1 }])
+    expect(p.segs).toHaveLength(3)
+    expect(p.segColor).toEqual(["white", "white", "white"])
   })
 
   it("never exceeds 12 branches nor 60 cells", () => {

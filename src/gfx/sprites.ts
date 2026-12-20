@@ -357,10 +357,18 @@ export function tileTexture(t: Terrain, deco: number, bare = false, frame = 0): 
           const chk = (x + y) % 2 === 0
           p.set(x, y, edge ? C.PAPER : dx < -0.5 ? (chk ? C.TER : C.TDIM) : dx < 1.5 ? (chk ? C.PAPER : C.TER) : chk ? C.TDIM : C.SHADOW)
         }
-      for (let i = 0; i < 7; i++) p.set(Math.round(cx - 0.5 - 6 + i), Math.round(cy + 2 - i * 0.2), C.PAPER)
+      for (let i = 0; i < 8; i++) {
+        p.set(Math.round(cx - 0.5 - 10 + i), Math.round(cy + 2 - i * 0.2), C.PAPER)
+        p.set(Math.round(cx - 0.5 - 10 + i), Math.round(cy + 3 - i * 0.2), C.TER)
+      }
       for (let i = 1; i <= 4; i++) {
-        p.set(Math.round(cx + 3 + i), Math.round(cy + 1 - i), C.TER)
-        p.set(Math.round(cx + 3 + i), Math.round(cy + 3 + i), C.TER)
+        p.set(Math.round(cx + 6 + i), Math.round(cy + 1 - i * 0.9), C.PAPER)
+        p.set(Math.round(cx + 6 + i), Math.round(cy + 2), C.PAPER)
+        p.set(Math.round(cx + 6 + i), Math.round(cy + 3 + i * 0.9), C.PAPER)
+      }
+      for (let i = 1; i <= 3; i++) {
+        p.set(Math.round(cx + 6 + i), Math.round(cy + 2 - i * 0.9), C.TER)
+        p.set(Math.round(cx + 6 + i), Math.round(cy + 4 + i * 0.9), C.TER)
       }
     }
     if (t === "plasma") {

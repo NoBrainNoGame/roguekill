@@ -33,7 +33,7 @@ export type GameEvent =
   | { t: "attack"; id: string; dir: number }
   | { t: "projectile"; from: Hex; to: Hex; enemy: boolean }
   | { t: "bolt"; from: Hex; to: Hex }
-  | { t: "ray"; from: Hex; to: Hex; p: number }
+  | { t: "ray"; from: Hex; to: Hex; p: number; color: PhotonColor }
   | { t: "chain"; links: { from: Hex; to: Hex; depth: number }[]; hits: GameEvent[] }
   | { t: "lob"; from: Hex; to: Hex }
   | { t: "blast"; cells: Hex[] }
@@ -386,14 +386,17 @@ function beamPath(cs: CombatState, from: Hex, d12: number, range: number): Hex[]
 const PHOTON_MAX_CELLS = 240
 const PHOTON_MAX_BRANCHES = 12
 
+export type PhotonColor = "white" | "red" | "violet" | "blue"
+
 export interface PhotonPath {
   segs: Hex[][]
   segPower: number[]
+  segColor: PhotonColor[]
   bouncesAt: Hex[]
   splitsAt: Hex[]
   diffractAt: Hex[]
   crystals: Hex[]
-  hits: { h: Hex; n: number; seg: number; p: number }[]
+  hits: { h: Hex; n: number; seg: number; p: number; color: PhotonColor }[]
 }
 
 export const photonBounces = (_cs: CombatState): number => 5
@@ -434,30 +437,34 @@ export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex, 
 
 export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: number, dmg = 0, lens = false): PhotonPath {
   let lensLeft = lens
-  const out: PhotonPath = { segs: [], segPower: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [] }
+  const out: PhotonPath = { segs: [], segPower: [], segColor: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [] }
   const seen = new Set<string>()
-  const queue = [{ from, d: ((d12 % 12) + 12) % 12, left: bounces, p: dmg }]
+  const queue: { from: Hex; d: number; left: number; p: number; color: PhotonColor }[] = [{ from, d: ((d12 % 12) + 12) % 12, left: bounces, p: dmg, color: "white" }]
   let branches = 1
   let cells = 0
   while (queue.length && cells < PHOTON_MAX_CELLS) {
     const br = queue.shift()!
     let cur = br.from
     let { d, left, p } = br
+    const color = br.color
     for (let again = true; again && cells < PHOTON_MAX_CELLS; ) {
       again = false
       const seg: Hex[] = [cur]
       const idx = out.segs.push(seg) - 1
       out.segPower.push(p)
+      out.segColor.push(color)
       for (const h of rayCells(cur, d, PHOTON_MAX_CELLS)) {
         if (cells >= PHOTON_MAX_CELLS) break
         if (isSplitter(cs, h) && !out.splitsAt.some((x) => eq(x, h))) {
-          if (cellAt(cs, h)!.t === "crystal" && !out.crystals.some((x) => eq(x, h))) out.crystals.push(h)
+          const prism = cellAt(cs, h)!.t === "prism"
+          if (!prism && !out.crystals.some((x) => eq(x, h))) out.crystals.push(h)
           if (left > 0 && branches + 2 <= PHOTON_MAX_BRANCHES) {
             seg.push(h)
             cells++
             out.splitsAt.push(h)
             branches += 2
-            queue.push({ from: h, d: (d + 2) % 12, left: left - 1, p }, { from: h, d: (d + 10) % 12, left: left - 1, p })
+            if (prism) queue.push({ from: h, d: (d + 10) % 12, left: left - 1, p, color: "red" }, { from: h, d, left: left - 1, p, color: "violet" }, { from: h, d: (d + 2) % 12, left: left - 1, p, color: "blue" })
+            else queue.push({ from: h, d: (d + 2) % 12, left: left - 1, p, color }, { from: h, d: (d + 10) % 12, left: left - 1, p, color })
             break
           }
         }
@@ -476,7 +483,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
             }
             if (nd === (d + 6) % 12 && branches + 1 <= PHOTON_MAX_BRANCHES) {
               branches++
-              queue.push({ from: h, d: (d + 4) % 12, left, p }, { from: h, d: (d + 8) % 12, left, p })
+              queue.push({ from: h, d: (d + 4) % 12, left, p, color }, { from: h, d: (d + 8) % 12, left, p, color })
               break
             }
             d = nd
@@ -493,7 +500,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
         if (e && p > 0 && !seen.has(e.id)) {
           seen.add(e.id)
           const n = Math.ceil(p / 2)
-          out.hits.push({ h, n, seg: idx, p })
+          out.hits.push({ h, n, seg: idx, p, color })
           out.diffractAt.push(h)
           p -= hasPerk(cs, "photonics") ? Math.ceil(p / 4) : n
           if (p > 0 && left > 0 && branches < PHOTON_MAX_BRANCHES) {
@@ -502,10 +509,10 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
             const nd = photonMirror(cs, prev, d, h, h)
             if (nd === (d + 6) % 12 && branches < PHOTON_MAX_BRANCHES) {
               branches++
-              queue.push({ from: h, d: (d + 4) % 12, left: left - 1, p }, { from: h, d: (d + 8) % 12, left: left - 1, p })
-            } else queue.push({ from: h, d: nd, left: left - 1, p })
+              queue.push({ from: h, d: (d + 4) % 12, left: left - 1, p, color }, { from: h, d: (d + 8) % 12, left: left - 1, p, color })
+            } else queue.push({ from: h, d: nd, left: left - 1, p, color })
           }
-          if (p > 0) queue.push({ from: h, d, left, p })
+          if (p > 0) queue.push({ from: h, d, left, p, color })
           break
         }
       }
@@ -560,7 +567,7 @@ function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { daz
   const path = photonPath(cs, hero.pos, d12, bounces, base, !!o.lens)
   let dealt = 0
   path.segs.forEach((seg, i) => {
-    if (seg.length > 1) c.ev.push({ t: "ray", from: seg[0], to: seg[seg.length - 1], p: path.segPower[i] ?? base })
+    if (seg.length > 1) c.ev.push({ t: "ray", from: seg[0], to: seg[seg.length - 1], p: path.segPower[i] ?? base, color: path.segColor[i] ?? "white" })
     for (const hit of path.hits) {
       if (hit.seg !== i) continue
       const u = cs.enemies.find((e) => e.hp > 0 && eq(e.pos, hit.h))
@@ -573,6 +580,11 @@ function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { daz
       if (o.dazzle && u.hp > 0) {
         for (const it of u.intents) if ("dmg" in it && typeof it.dmg === "number") it.dmg = Math.max(0, it.dmg - 1)
         c.ev.push({ t: "text", at: u.pos, text: { fr: "Affaibli -1", en: "Weakened -1" } })
+      }
+      if (u.hp > 0) {
+        if (hit.color === "red") addStatus(c, u, "burn", 2 + c.mods.burnBonus)
+        else if (hit.color === "violet") addStatus(c, u, "fracture", 1)
+        else if (hit.color === "blue") afflict(c, u, "chill", 1)
       }
     }
   })
