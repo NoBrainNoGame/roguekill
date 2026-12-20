@@ -401,10 +401,9 @@ const isSplitter = (cs: CombatState, h: Hex) => {
   return t === "prism" || t === "crystal"
 }
 
-export const PHOTON_BOOST = 3
-const photonBoost = (cs: CombatState, h: Hex) => {
+const photonEnergetic = (cs: CombatState, h: Hex) => {
   const t = cellAt(cs, h)?.t
-  return t === "star" || t === "pulsar" ? PHOTON_BOOST : 0
+  return t === "star" || t === "pulsar"
 }
 
 const photonWall = (cs: CombatState, h: Hex, extra?: Hex) => {
@@ -466,7 +465,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
             out.bouncesAt.push(h)
             d = photonMirror(cs, cur, d, undefined, h)
             left--
-            p += photonBoost(cs, h)
+            if (photonEnergetic(cs, h)) p *= 2
             cur = h
             again = true
           }

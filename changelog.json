@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.57.5",
+    "date": "2026-12-20",
+    "fr": [
+      "Rayon : rebondir sur une étoile ou un pulsar double sa puissance."
+    ],
+    "en": [
+      "Beam: bouncing off a star or pulsar doubles its power."
+    ]
+  },
+  {
     "version": "0.57.4",
     "date": "2026-12-19",
     "fr": [

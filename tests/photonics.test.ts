@@ -142,7 +142,7 @@ describe("photonic beam geometry", () => {
 
 describe("photonic cards", () => {
   it("only energetic terrain amplifies a bounce", () => {
-    for (const [t, n] of [["star", 5], ["pulsar", 5], ["rock", 3]] as const) {
+    for (const [t, n] of [["star", 6], ["pulsar", 6], ["rock", 3]] as const) {
       const { combat: cs } = setup()
       cs!.enemies = [enemy("a", 1, 1)]
       cs!.cells[key({ q: 5, r: 1 })].t = t
