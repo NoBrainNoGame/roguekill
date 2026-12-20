@@ -6,3 +6,4 @@ release
 sim/out/
 twa/play-games/import.zip
 sim/out-*/
+.DS_Store
