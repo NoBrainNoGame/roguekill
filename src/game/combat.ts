@@ -3865,7 +3865,7 @@ function castUlti(c: Ctx, a: Aspect, n: number): void {
       grouped(c, () => foes().forEach((u) => hit(u, n + 2 * dist(u.pos, hero.pos))), true)
       break
     case "photonics":
-      for (let d = 0; d < 12; d += 2) firePhoton(c, d, 10, n, { label: ULTI[a].name, hold: true })
+      for (let d = 0; d < 12; d++) firePhoton(c, d, 10, n, { label: ULTI[a].name, hold: true })
       releaseCondensers(c)
       break
     case "cryogenics":

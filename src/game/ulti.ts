@@ -179,7 +179,7 @@ export const ULTI: Record<Aspect, UltiDef> = {
     need: L("Fais rebondir tes Rayons {g} fois", "Make your Beams bounce {g} times"),
     target: SELF,
     effects: [U("photonics", 10)],
-    fx: L("Tire un Rayon de {n} dégâts dans les 6 directions, 10 rebonds chacun", "Fires a {n}-damage Beam in all 6 directions, 10 bounces each"),
+    fx: L("Tire un Rayon de {n} dégâts dans les 12 directions, 10 rebonds chacun", "Fires a {n}-damage Beam in all 12 directions, 10 bounces each"),
   },
   tectonics: {
     name: L("Faille continentale", "Continental rift"),
