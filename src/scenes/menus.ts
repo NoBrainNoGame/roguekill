@@ -13,19 +13,19 @@ import { buzz } from "../engine/haptics"
 import { Rng, seedFrom } from "../engine/rng"
 import { G, W, exitQuickBattle, persist } from "../engine/services"
 import { enablePush, markAsked, pushAsked, pushState, pushSupported } from "../engine/push"
-import { chosenLineages, maxLineages, recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/meta"
+import { chosenLineages, forcedFrom, LINEAGE_WINS, maxLineages, slotAspects, recordRun, UNLOCKS, unlockedAspects, unlockedFamilies } from "../game/meta"
 import { breedHero, DEFAULT_GENES, defaultGenes, type Gene, GENE_SOURCES, GENES, type GeneSrc, type Parent, pantheonParent } from "../game/genesis"
 import { nextUid } from "../game/mods"
 import { accentHue, chooseHero, newRun, rerollHero, rollHero } from "../game/run"
 import { ASPECT_PERK, aspectName, cardText, passiveText, ultiText } from "../game/text"
 import { computeMods } from "../game/mods"
-import { ALL_ASPECTS, type Aspect, type Card, type HeroDef, type Legacy, type Loc } from "../game/types"
+import { ALL_ASPECTS, type Aspect, type Card, type HeroDef, type Legacy, type Loc, type RunState } from "../game/types"
 import { generateHero } from "../gen/heroes"
 import { INK, PAPER, SHADOW, palette, setAccentHue, setGhost } from "../gfx/palette"
-import { glyphTexture, heroTexture, potionTex, passiveTex, speciesTexture } from "../gfx/sprites"
-import { abandonRun, inspectPassive, showDeck, showMenu } from "../ui/hud"
+import { aspectIconTexture, glyphTexture, heroTexture, potionTex, passiveTex, speciesTexture } from "../gfx/sprites"
+import { abandonRun, inspectPassive, overlayBase, showDeck, showMenu } from "../ui/hud"
 import { enterQuickBattle, showQuickBattle } from "../ui/quick"
-import { aspectChip, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, closeInspector, inspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
+import { aspectChip, box, button, cardView, CARD_H, CARD_ROW_GAP, CARD_W, closeInspector, inspect, inspectAspect, inspectCard, sprite, TALL_H, txt } from "../ui/kit"
 import { inspectConsumable } from "./map"
 import { pairSynergies, synergyText } from "../game/synergies"
 import { setRainbow } from "../ui/screenfx"
@@ -1307,27 +1307,19 @@ export class HeroSelectScene extends Scene {
       }
       steppers.push((x, w, compact) => stepper(x, w, compact, chosen ? t("depth", { n: chosen }) : t("depthNone"), !!chosen, () => set(chosen - 1), () => set(chosen + 1), chosen > 0, chosen < maxD, () => showDepthInfo(chosen)))
     }
-    if (maxL > 1) {
-      const chosen = chosenLineages(G.meta)
-      const set = (n: number) => {
-        if (this.spinning) this.skip()
-        G.meta.lineages = Math.max(1, Math.min(maxL, n))
-        run.lineages = chosenLineages(G.meta)
-        run.heroChoices = [rollHero(run)]
-        REVEALED.add(this.rollKey())
-        persist()
-        audio.play("glitch")
-        triggerGlitch(0.4, 140)
-        this.rebuild()
-      }
-      steppers.push((x, w, compact) => stepper(x, w, compact, `${t("lineageCount")} ${chosen}`, true, () => set(chosen - 1), () => set(chosen + 1), chosen > 1, chosen < maxL))
-    }
-    const sw = (W - 20 - (steppers.length - 1) * 10) / Math.max(1, steppers.length)
-    steppers.forEach((mk, i) => {
-      const row = mk(10 + i * (sw + 10), sw, steppers.length > 1)
+    const slotsOn = !run.legacy
+    const slotW = 50
+    const extraBtns = slotsOn ? (chosenLineages(G.meta) < maxL ? 1 : 0) + (maxLineages(G.meta) < LINEAGE_WINS.length ? 1 : 0) : 0
+    const slotCount = slotsOn ? chosenLineages(G.meta) : 0
+    const used = slotCount + extraBtns
+    const areaX = used ? W - 10 - slotCount * (slotW + 6) - extraBtns * (36 + 6) : W - 10
+    const sw = areaX - 10 - (used ? 4 : 0)
+    steppers.forEach((mk) => {
+      const row = mk(10, sw, true)
       row.y = G.H - 98
       this.root.addChild(row)
     })
+    if (slotsOn) this.lineageSlots(run, areaX, maxL)
     const goX = canGenesis ? 134 : 170
     const go = button(t("start"), W - goX - 10, 48, () => {
       if (this.spinning) return this.skip()
@@ -1583,6 +1575,120 @@ export class HeroSelectScene extends Scene {
     }, { accent: true, icon: "dna" })
     create.position.set(72, G.H - 60)
     this.root.addChild(create)
+  }
+
+  private applyLineages(run: RunState, slots: (Aspect | "")[]): void {
+    if (this.spinning) this.skip()
+    G.meta.lineages = slots.length
+    G.meta.pickedAspects = slots
+    run.lineages = chosenLineages(G.meta)
+    run.forcedAspects = forcedFrom(slotAspects(G.meta))
+    run.heroChoices = [rollHero(run)]
+    REVEALED.add(this.rollKey())
+    persist()
+    audio.play("glitch")
+    triggerGlitch(0.4, 140)
+    this.rebuild()
+  }
+
+  private lineageSlots(run: RunState, x0: number, maxL: number): void {
+    const slots = slotAspects(G.meta)
+    const y = G.H - 98
+    const slotW = 50
+    let x = x0
+    slots.forEach((a, i) => {
+      const b = box(slotW, 32, { border: a ? palette.accent : PAPER })
+      b.position.set(x, y)
+      const c = new Container()
+      if (a) {
+        const ic = sprite(aspectIconTexture(a), 1.5)
+        ic.position.set(slotW / 2, 16)
+        c.addChild(ic)
+      } else {
+        const q = txt("?", { size: 20, ax: 0.5, ay: 0.5, align: "center", color: 0xa9a59b })
+        q.position.set(slotW / 2, 16)
+        c.addChild(q)
+      }
+      c.position.set(x, y)
+      const hit = new Container()
+      hit.hitArea = new Rectangle(x, y, slotW, 32)
+      const open = () => {
+        if (this.spinning) this.skip()
+        audio.play("ui")
+        this.openSlotPick(run, slots, i)
+      }
+      press(hit, { tap: open, long: open })
+      this.root.addChild(b, c, hit)
+      x += slotW + 6
+    })
+    if (slots.length < maxL) {
+      const plus = button("+", 36, 32, () => this.applyLineages(run, [...slots, ""]), { size: 22 })
+      plus.position.set(x, y)
+      this.root.addChild(plus)
+      x += 42
+    }
+    if (maxLineages(G.meta) < LINEAGE_WINS.length) {
+      const next = maxLineages(G.meta) + 1
+      const lock = button("", 36, 32, () => {
+        const w = LINEAGE_WINS[next - 1]
+        inspect(t("lineageLock", { n: next }), [{ text: t("lineageLockHint", { w, c: G.meta.wins ?? 0 }), color: 0xa9a59b, size: 16 }], { icon: glyphTexture("lock", "paper"), iconScale: 4 })
+      }, { icon: "lock" })
+      lock.position.set(x, y)
+      this.root.addChild(lock)
+    }
+  }
+
+  private openSlotPick(run: RunState, slots: (Aspect | "")[], idx: number): void {
+    const lang = getLang()
+    const others = slots.filter((_, i) => i !== idx)
+    const pool = unlockedAspects(run.unlocked).filter((a) => !others.includes(a))
+    const { layer, close } = overlayBase()
+    const head = txt(t("pickLineages", { n: idx + 1 }), { size: 22, color: palette.accent, ax: 0.5, align: "center", wrap: W - 20 })
+    head.position.set(W / 2, 12)
+    layer.addChild(head)
+    const hint = txt(t("pickLineagesHint"), { size: 14, color: 0xa9a59b, ax: 0.5, align: "center", wrap: W - 32 })
+    hint.position.set(W / 2, 14 + head.height + 6)
+    layer.addChild(hint)
+    const cols = 4
+    const gap = 6
+    const tw = (W - 20 - (cols - 1) * gap) / cols
+    const th = 66
+    const top = hint.y + hint.height + 14
+    const choose = (a: Aspect | "") => {
+      close()
+      const next = [...slots]
+      next[idx] = a
+      this.applyLineages(run, next)
+    }
+    pool.forEach((a, i) => {
+      const on = slots[idx] === a
+      const tile = new Container()
+      tile.position.set(10 + (i % cols) * (tw + gap), top + Math.floor(i / cols) * (th + gap))
+      tile.addChild(box(tw, th, { border: on ? palette.accent : SHADOW, fill: on ? palette.accentDim : INK }))
+      const ic = sprite(aspectIconTexture(a), 2)
+      ic.position.set(tw / 2, 24)
+      tile.addChild(ic)
+      const nm = txt(aspectName(a, lang), { size: 12, ax: 0.5, ay: 0.5, align: "center", color: on ? palette.accent : PAPER, wrap: tw - 4 })
+      nm.position.set(tw / 2, th - 12)
+      tile.addChild(nm)
+      press(tile, { tap: () => choose(a), long: () => inspectAspect(a, false), allowWhenLocked: true })
+      layer.addChild(tile)
+    })
+    const canRemove = idx >= 1
+    const bw = canRemove ? (W - 30) / 3 : (W - 20) / 2
+    const back = button("‹", 48, 48, close)
+    back.position.set(10, G.H - 60)
+    const rnd = button(t("pickRandom"), bw, 48, () => choose(""), { icon: "dice", accent: !slots[idx] })
+    rnd.position.set(66, G.H - 60)
+    layer.addChild(back, rnd)
+    if (canRemove) {
+      const rm = button(t("slotRemove"), W - 66 - rnd.width - 14 - 10 + 4, 48, () => {
+        close()
+        this.applyLineages(run, slots.filter((_, i) => i !== idx))
+      })
+      rm.position.set(66 + rnd.width + 8, G.H - 60)
+      layer.addChild(rm)
+    }
   }
 
   private rollKey(): string {

@@ -675,6 +675,7 @@ export interface RunState {
   heroChoices?: HeroDef[]
   heroRoll?: number
   lineages?: number
+  forcedAspects?: Aspect[]
   genesisRoll?: number
   heroName: Loc
   heroSprite: number

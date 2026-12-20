@@ -21,6 +21,7 @@ export interface MetaState {
   bossWins?: Record<string, number>
   seed?: number
   lineages?: number
+  pickedAspects?: string[]
   nextReveal?: string
   nextTrophy?: string
   seenEvents?: string[]
@@ -520,6 +521,21 @@ export function newMeta(): MetaState {
 
 export function newMetaSeed(): number {
   return (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1
+}
+
+export function slotAspects(meta: Pick<MetaState, "wins" | "lineages" | "unlocked" | "pickedAspects">): (Aspect | "")[] {
+  const pool = unlockedAspects(meta.unlocked ?? [])
+  const n = chosenLineages(meta)
+  const out: (Aspect | "")[] = []
+  for (let i = 0; i < n; i++) {
+    const a = (meta.pickedAspects ?? [])[i] as Aspect | undefined
+    out.push(a && pool.includes(a) && !out.includes(a) ? a : "")
+  }
+  return out
+}
+
+export function forcedFrom(slots: (Aspect | "")[]): Aspect[] {
+  return slots.filter((a): a is Aspect => !!a)
 }
 
 export function unlockedAspects(unlocked: string[]): Aspect[] {

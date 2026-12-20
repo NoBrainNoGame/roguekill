@@ -104,8 +104,10 @@ export function heroPassive(rng: Rng, aspects: Aspect[], families: string[], dec
   return passive
 }
 
-export function generateHero(rng: Rng, aspects: Aspect[], families: string[], uid: () => string, count = 2, tpls?: TplDesc[], legacy?: Legacy, unlocked?: string[]): HeroDef {
-  const sampled = rng.sample(aspects, Math.max(0, Math.min(aspects.length, count)))
+export function generateHero(rng: Rng, aspects: Aspect[], families: string[], uid: () => string, count = 2, tpls?: TplDesc[], legacy?: Legacy, unlocked?: string[], forced: Aspect[] = []): HeroDef {
+  const want = Math.max(0, Math.min(aspects.length, count))
+  const fixed = [...new Set(forced)].filter((a) => aspects.includes(a)).slice(0, want)
+  const sampled = [...fixed, ...rng.sample(aspects.filter((a) => !fixed.includes(a)), want - fixed.length)]
   const pair = legacy ? [...legacy.aspects] : sampled
   const passiveUid = uid()
   const passiveRare = rng.chance(0.25)

@@ -13,7 +13,7 @@ import { createCombat } from "./combat"
 import { aspectName, cardArchetype, cardText } from "./text"
 import { cardLabel, enemyNames, journal, killerName, logCard, logPassive, logRemove, logReplace, logUpgrade } from "./journal"
 import { addCounts, closeAct } from "./feats"
-import { chosenLineages, type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
+import { chosenLineages, forcedFrom, slotAspects, type MetaState, unlockedAspects, unlockedFamilies } from "./meta"
 import { addCorruption, applyMutation, computeMods, countBanes, nextUid, purgeAllBanes, purgeBane } from "./mods"
 import { ALL_ASPECTS, type ArcadeKind, type Aspect, type Card, type Mutation, type Door, type Legacy, type DoorType, type HeroDef, type Loc, type QuickConfig, type Passive, type RewardState, type RunState, type ShopItem } from "./types"
 
@@ -59,6 +59,7 @@ export function newRun(seed: number, meta: MetaState, legacy?: Legacy): RunState
   }
   if (legacy) run.legacy = legacy
   run.lineages = chosenLineages(meta)
+  if (!legacy) run.forcedAspects = forcedFrom(slotAspects(meta))
   run.cardTpls = runTemplates(run)
   run.heroRoll = 0
   run.heroChoices = [rollHero(run)]
@@ -78,7 +79,7 @@ export function cardTpls(run: RunState): TplDesc[] {
 export function rollHero(run: RunState): HeroDef {
   const aspects = unlockedAspects(run.unlocked)
   const families = unlockedFamilies(run.unlocked)
-  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.lineages ?? 2, cardTpls(run), run.legacy, run.unlocked)
+  return generateHero(new Rng(seedFrom(run.seed, "hero", run.heroRoll ?? 0)), aspects, families, () => nextUid(run, "c"), run.lineages ?? 2, cardTpls(run), run.legacy, run.unlocked, run.forcedAspects)
 }
 
 export function rerollHero(run: RunState): HeroDef {
