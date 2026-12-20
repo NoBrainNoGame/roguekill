@@ -69,6 +69,16 @@ describe("photonic beam geometry", () => {
     expect(p.segs[1]).toEqual([{ q: 2, r: -1 }, { q: 2, r: 0 }, { q: 2, r: 1 }, { q: 2, r: 2 }])
   })
 
+  it("a diagonal beam grazing a planet bounces off it instead of slipping past", () => {
+    const { combat: cs } = setup()
+    cs!.cells[key({ q: 1, r: 0 })].t = "rock"
+    const p = photonPath(cs!, { q: 0, r: 1 }, 1, 1, 4)
+    expect(p.bouncesAt[0]).toEqual({ q: 1, r: 0 })
+    expect(p.segs[0]).toEqual([{ q: 0, r: 1 }, { q: 1, r: 0 }])
+    const free = photonPath(cs!, { q: 0, r: 1 }, 1, 0, 4)
+    expect(free.segs[0][1]).toEqual({ q: 2, r: 0 })
+  })
+
   it("the board edge does not reflect the beam", () => {
     const { combat: cs } = setup()
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 2)
