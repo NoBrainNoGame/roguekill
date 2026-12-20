@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.60.0",
+    "date": "2026-12-20",
+    "fr": [
+      "Prisme : décompose un Rayon en 3 faisceaux. Rouge : Brûlure 2. Violet : Fracture 1. Bleu : Givre 1.",
+      "La couleur d'un faisceau le suit à travers ses rebonds.",
+      "Nouvelle invocation Photonique : le Condensateur absorbe les Rayons qui le touchent.",
+      "Il relâche ensuite toute leur puissance en un faisceau large qui traverse tout et désintègre les planètes.",
+      "Il tire dans la direction où pointait ton vaisseau à son invocation, puis explose et inflige 6 dégâts autour de lui.",
+      "Un Rayon en diagonale qui frôle une planète rebondit dessus au lieu de passer à côté."
+    ],
+    "en": [
+      "Prism: splits a Beam into 3 rays. Red: Burn 2. Violet: Fracture 1. Blue: Frost 1.",
+      "A ray keeps its color through its bounces.",
+      "New Photonics summon: the Condenser absorbs the Beams that hit it.",
+      "It then releases all their power in a wide beam that passes through everything and disintegrates planets.",
+      "It fires where your ship pointed when you summoned it, then explodes for 6 damage around it.",
+      "A diagonal Beam that grazes a planet now bounces off it instead of slipping past."
+    ]
+  },
+  {
     "version": "0.59.0",
     "date": "2026-12-20",
     "fr": [
