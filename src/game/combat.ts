@@ -520,7 +520,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
       out.segColor.push(color)
       for (const h0 of rayCells(cur, d, PHOTON_MAX_CELLS)) {
         if (cells >= PHOTON_MAX_CELLS) break
-        const h = (d % 2 && left > 0 && [neighbor(cur, (d - 1) / 2), neighbor(cur, ((d + 1) / 2) % 6)].find((f) => photonWall(cs, f))) || h0
+        const h = h0
         if (isSplitter(cs, h) && !out.splitsAt.some((x) => eq(x, h))) {
           const prismUnit = !!prismAt(cs, h)
           const prism = prismUnit || cellAt(cs, h)!.t === "prism"

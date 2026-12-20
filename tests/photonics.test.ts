@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { eq, key, rayCells, rayDir } from "../src/engine/hex"
+import { eq, key, neighbor, rayCells, rayDir } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
 import { cardCost, photonBounces, photonPath, playCard, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
@@ -69,14 +69,13 @@ describe("photonic beam geometry", () => {
     expect(p.segs[1]).toEqual([{ q: 2, r: -1 }, { q: 2, r: 0 }, { q: 2, r: 1 }, { q: 2, r: 2 }])
   })
 
-  it("a diagonal beam grazing a planet bounces off it instead of slipping past", () => {
+  it("a diagonal beam slips between two planets without bouncing", () => {
     const { combat: cs } = setup()
-    cs!.cells[key({ q: 1, r: 0 })].t = "rock"
-    const p = photonPath(cs!, { q: 0, r: 1 }, 1, 1, 4)
-    expect(p.bouncesAt[0]).toEqual({ q: 1, r: 0 })
-    expect(p.segs[0]).toEqual([{ q: 0, r: 1 }, { q: 1, r: 0 }])
-    const free = photonPath(cs!, { q: 0, r: 1 }, 1, 0, 4)
-    expect(free.segs[0][1]).toEqual({ q: 2, r: 0 })
+    for (const f of [neighbor({ q: 0, r: 1 }, 0), neighbor({ q: 0, r: 1 }, 1)]) cs!.cells[key(f)].t = "rock"
+    const p = photonPath(cs!, { q: 0, r: 1 }, 1, 3, 4)
+    expect(p.bouncesAt[0]).not.toEqual(neighbor({ q: 0, r: 1 }, 0))
+    expect(p.bouncesAt[0]).not.toEqual(neighbor({ q: 0, r: 1 }, 1))
+    expect(p.segs[0][1]).toEqual({ q: 2, r: 0 })
   })
 
   it("the board edge does not reflect the beam", () => {
