@@ -148,8 +148,8 @@ export function cardIconTexture(seed: number, aspect: string, effects: string[] 
   })
 }
 
-export function cardIcon(card: { icon: number; aspect: string; effects: { k: string; auto?: string }[]; target: { kind: string; range?: number | [number, number]; radius?: number } }): Texture {
-  if (card.effects.some((e) => e.k === "ulti") && card.aspect !== "neutral") return aspectIconTexture(card.aspect)
+export function cardIcon(card: { icon: number; tpl?: string; aspect: string; effects: { k: string; auto?: string }[]; target: { kind: string; range?: number | [number, number]; radius?: number } }): Texture {
+  if ((card.tpl === "ulti" || card.effects.some((e) => e.k === "ulti")) && card.aspect !== "neutral") return aspectIconTexture(card.aspect)
   return cardIconTexture(card.icon, card.aspect, card.effects.map((e) => (e.k === "summon" && e.auto === "condenser" ? "summon:condenser" : e.k)), card.target.kind, card.target.range, card.target.radius)
 }
 
