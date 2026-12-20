@@ -16,7 +16,7 @@ export function showVersions(onlyPending = false, back?: () => void): void {
   const fr = getLang() === "fr"
   const info = updateInfo()
   const pending = info?.pending ?? []
-  const head = txt(onlyPending && info ? (fr ? "Mise à jour disponible" : "Update available") : "Versions", { size: 26, title: true, ax: 0.5, color: palette.accent })
+  const head = txt(onlyPending && info ? (fr ? "Mise à jour" : "Update") : "Versions", { size: 26, title: true, ax: 0.5, color: palette.accent })
   head.position.set(W / 2, 14)
   layer.addChild(head)
   const sub = txt(info ? `v${VERSION} → v${info.version}` : `v${BUILD}`, { size: 16, ax: 0.5, color: GREY })
