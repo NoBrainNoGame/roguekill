@@ -409,7 +409,10 @@ export interface PhotonRelease {
   band: Hex[]
   hits: { h: Hex; n: number }[]
   rocks: Hex[]
+  boom: { h: Hex; n: number }[]
 }
+
+export const CONDENSER_BLAST = 6
 
 const condenserAt = (cs: CombatState, h: Hex): Unit | undefined => cs.allies?.find((a) => a.hp > 0 && a.auto === "condenser" && eq(a.pos, h))
 
@@ -429,6 +432,8 @@ export function condenserBand(cs: CombatState, from: Hex, d: number): { line: He
   return { line, band }
 }
 
+export const condenserFacing = (cs: CombatState, at: Hex): number => dirTo(cs.hero.pos, at)
+
 export function condenserReleases(cs: CombatState, stores: { h: Hex; p: number }[]): PhotonRelease[] {
   const merged: { h: Hex; p: number }[] = []
   for (const s of stores) {
@@ -437,27 +442,19 @@ export function condenserReleases(cs: CombatState, stores: { h: Hex; p: number }
     else merged.push({ h: s.h, p: s.p })
   }
   const foes = cs.enemies.filter((e) => e.hp > 0)
-  const friends = [cs.hero, ...(cs.allies ?? []).filter((a) => a.hp > 0)]
   const out: PhotonRelease[] = []
   for (const m of merged) {
     if (m.p <= 0) continue
-    let best: { d: number; line: Hex[]; band: Hex[]; foes: number; friends: number } | null = null
-    for (let d = 0; d < 6; d++) {
-      const { line, band } = condenserBand(cs, m.h, d)
-      if (!line.length) continue
-      const inBand = (u: Unit) => band.some((b) => eq(b, u.pos))
-      const nf = foes.filter(inBand).length
-      const na = friends.filter((u) => !eq(u.pos, m.h) && inBand(u)).length
-      if (!best || nf > best.foes || (nf === best.foes && na < best.friends)) best = { d, line, band, foes: nf, friends: na }
-    }
-    if (!best) continue
-    const bandCells = best.band
+    const d = condenserAt(cs, m.h)?.facing ?? 0
+    const { line, band } = condenserBand(cs, m.h, d)
+    if (!line.length) continue
     const hits = foes
-      .filter((u) => bandCells.some((b) => eq(b, u.pos)))
+      .filter((u) => band.some((b) => eq(b, u.pos)))
       .sort((a, b) => dist(m.h, a.pos) - dist(m.h, b.pos))
       .map((u) => ({ h: u.pos, n: m.p }))
-    const rocks = bandCells.filter((b) => cellAt(cs, b)?.t === "rock")
-    out.push({ from: m.h, dir: best.d, p: m.p, line: best.line, band: bandCells, hits, rocks })
+    const rocks = band.filter((b) => cellAt(cs, b)?.t === "rock")
+    const boom = neighbors(m.h).flatMap((h) => (foes.some((u) => eq(u.pos, h)) ? [{ h, n: CONDENSER_BLAST }] : []))
+    out.push({ from: m.h, dir: d, p: m.p, line, band, hits, rocks, boom })
   }
   return out
 }
@@ -712,6 +709,15 @@ function releaseCondensers(c: Ctx, plan?: PhotonRelease[]): number {
     }
     items.sort((x, y) => x.d - y.d).forEach((it) => it.run())
     clog(c, "good", (l) => (l === "fr" ? `Condensateur : décharge de ${p} en faisceau large.` : `Condenser: discharges ${p} in a wide beam.`))
+    const ring = neighbors(r.from).filter((h) => cellAt(cs, h))
+    c.ev.push({ t: "blast", cells: ring })
+    const near = ring.map((h) => cs.enemies.find((e) => e.hp > 0 && eq(e.pos, h))).filter((u): u is Unit => !!u)
+    c.fxNote = { fr: "Explosion du Condensateur", en: "Condenser explosion" }
+    grouped(c, () => {
+      for (const u of near) dealt += damage(c, u, CONDENSER_BLAST, { kind: "normal", from: r.from, unit: cs.hero, indirect: true, label: { fr: "Condensateur", en: "Condenser" } })
+    }, near.length > 1)
+    c.fxNote = undefined
+    kill(c, a, { kind: "self" })
   }
   return dealt
 }
@@ -1934,6 +1940,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "summon":
         if (tgt && canStand(cs, tgt)) {
           spawnAlly(c, e.auto, e.n, tgt)
+          if (e.auto === "condenser") cs.allies![cs.allies!.length - 1].facing = condenserFacing(cs, tgt)
           if (hasPerk(cs, "robotics")) alliesAct(c, cs.allies![cs.allies!.length - 1])
           triggerPassives(c, "summoned")
         }

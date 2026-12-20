@@ -51,6 +51,8 @@ import {
   hasPerk,
   lineOfSight,
   photonPlan,
+  condenserBand,
+  condenserFacing,
 } from "../game/combat"
 import { BALANCE, rageBonus, retargetEvery } from "../game/balance"
 import { computeMods } from "../game/mods"
@@ -597,8 +599,8 @@ export class CombatScene extends Scene {
     const body = new Sprite(tex)
     body.anchor.set(0.5, 0.5)
     body.scale.set(2)
-    body.position.set(0, boss ? -4 : -2)
-    if (u.side === "enemy") body.rotation = DIR_ANG[u.facing] + Math.PI / 2
+    body.position.set(0, boss ? -4 : u.auto === "condenser" ? -8 : -2)
+    if (u.side === "enemy" || u.auto === "condenser") body.rotation = DIR_ANG[u.facing] + Math.PI / 2
     const skin = new Container()
     skin.addChild(body)
     c.addChild(skin)
@@ -1296,6 +1298,7 @@ export class CombatScene extends Scene {
           put(this.preview, "select")
           this.drawPushPreview(card, this.preview)
           this.drawPhotonPreview(card, this.preview)
+          this.drawCondenserFacing(card, this.preview)
         } else if (card.target.kind === "nova" || card.target.kind === "self") {
           const wave = waveNow
           if (wave) for (const w of wave) put(w.h, "affect", Math.max(0.2, w.n / Math.max(...wave.map((x) => x.n))))
@@ -1325,6 +1328,26 @@ export class CombatScene extends Scene {
     const tip = [ex + Math.cos(ang) * 4, ey + Math.sin(ang) * 4, ex - Math.cos(ang - 0.55) * 7, ey - Math.sin(ang - 0.55) * 7, ex - Math.cos(ang + 0.55) * 7, ey - Math.sin(ang + 0.55) * 7]
     g.poly(tip).fill({ color: col, alpha: 0.7 })
     g.eventMode = "none"
+    this.overlays.addChild(g)
+  }
+
+  private drawCondenserFacing(card: Card, at: Hex): void {
+    if (!card.effects.some((e) => e.k === "summon" && e.auto === "condenser")) return
+    const d = condenserFacing(this.cs, at)
+    const { line } = condenserBand(this.cs, at, d)
+    const g = new Graphics()
+    g.eventMode = "none"
+    if (line.length) {
+      const wide = this.beamGeo([{ from: at, to: line[line.length - 1], p: 1, color: "white", wide: true }])[0]
+      this.wideStroke(g, wide.a, wide.b, wide.wide, 0.55, true)
+    }
+    const o = this.px(at)
+    const ang = DIR_ANG[d]
+    const tx = o.x + Math.cos(ang) * 26
+    const ty = o.y - 4 + Math.sin(ang) * 26
+    g.moveTo(o.x, o.y - 4).lineTo(tx, ty).stroke({ width: 5, color: INK, alpha: 0.85 })
+    g.moveTo(o.x, o.y - 4).lineTo(tx, ty).stroke({ width: 2, color: PAPER })
+    g.poly([tx + Math.cos(ang) * 9, ty + Math.sin(ang) * 9, tx + Math.cos(ang + 2.4) * 8, ty + Math.sin(ang + 2.4) * 8, tx + Math.cos(ang - 2.4) * 8, ty + Math.sin(ang - 2.4) * 8]).fill({ color: PAPER }).stroke({ width: 1.5, color: INK })
     this.overlays.addChild(g)
   }
 
@@ -1381,12 +1404,16 @@ export class CombatScene extends Scene {
     for (const r of plan.releases) {
       const p = this.px(r.from)
       g.circle(p.x, p.y - 4, 13).stroke({ width: 2.5, color: PAPER })
+      g.moveTo(p.x - 7, p.y - 11).lineTo(p.x + 7, p.y + 3).stroke({ width: 6, color: INK })
+      g.moveTo(p.x + 7, p.y - 11).lineTo(p.x - 7, p.y + 3).stroke({ width: 6, color: INK })
+      g.moveTo(p.x - 7, p.y - 11).lineTo(p.x + 7, p.y + 3).stroke({ width: 3, color: palette.accent })
+      g.moveTo(p.x + 7, p.y - 11).lineTo(p.x - 7, p.y + 3).stroke({ width: 3, color: palette.accent })
       for (const h of r.rocks) {
         const q = this.px(h)
         g.moveTo(q.x - 8, q.y - 12).lineTo(q.x + 8, q.y + 4).stroke({ width: 3, color: PAPER })
         g.moveTo(q.x + 8, q.y - 12).lineTo(q.x - 8, q.y + 4).stroke({ width: 3, color: PAPER })
       }
-      for (const hit of r.hits) {
+      for (const hit of [...r.hits, ...r.boom]) {
         const q = this.px(hit.h)
         g.circle(q.x, q.y - 4, 15).stroke({ width: 2, color: PAPER })
       }
@@ -1394,7 +1421,7 @@ export class CombatScene extends Scene {
     pv.addChild(g)
     const labels = plan.hits.map((hit) => ({ h: hit.h, n: hit.n, color: hit.color }))
     for (const r of plan.releases) {
-      for (const hit of r.hits) {
+      for (const hit of [...r.hits, ...r.boom]) {
         const at = labels.find((l) => eq(l.h, hit.h))
         if (at) at.n += hit.n
         else labels.push({ h: hit.h, n: hit.n, color: "white" })

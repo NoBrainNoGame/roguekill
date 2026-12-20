@@ -194,7 +194,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   condenser: {
     name: L("Condensateur", "Condenser"),
     stat: L("absorbe les Rayons", "absorbs Beams"),
-    desc: L("Condensateur : absorbe les Rayons qui le touchent, puis relâche toute leur puissance en un faisceau large qui traverse tout et désintègre les planètes.", "Condenser: absorbs the Beams that touch it, then releases all their power in a wide beam that passes through everything and disintegrates planets."),
+    desc: L("Condensateur : absorbe les Rayons qui le touchent, puis relâche toute leur puissance en un faisceau large dans la direction où pointait ton vaisseau à son invocation, puis explose et inflige 6 dégâts aux cases voisines. Le faisceau traverse tout et désintègre les planètes.", "Condenser: absorbs the Beams that touch it, then releases all their power in a wide beam in the direction your ship pointed when it was summoned, then explodes and deals 6 damage to neighbouring cells. The beam passes through everything and disintegrates planets."),
     hp: (n) => 5 + n,
     base: 0,
     per: 1,
