@@ -578,7 +578,7 @@ function composeOne(rng: Rng, aspect: Aspect | "neutral", fxOk: (d: FxDef) => bo
   const unit = UNIT_TK.has(tk)
   const keyOf = (x: FxSpec) => ("fixed" in x ? x.fixed.k : x.s)
   const has = new Set(specs.map(keyOf))
-  const riderOk = (d: FxDef) => d.rider && d.id !== main.id && !has.has(keyOf(d.rider.spec(new Rng(1)))) && riderFits(d, unit, specs)
+  const riderOk = (d: FxDef) => d.rider && d.id !== main.id && !(main.id === "dazzle" && d.id === "weaken") && !has.has(keyOf(d.rider.spec(new Rng(1)))) && riderFits(d, unit, specs)
   const needOwn = aspect !== "neutral" && main.aspect === "neutral"
   const pool = [...own, ...neutral].filter(riderOk)
   const ownPool = own.filter(riderOk)

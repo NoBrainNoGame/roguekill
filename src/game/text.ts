@@ -54,7 +54,7 @@ export function targetingText(t: Targeting, lang: Lang): string {
       if (t.range === 0) return fr ? "Saut vers une case libre, portée égale aux crans chargés de ta jauge de timing." : "Jump to a free cell, range equal to the charged notches of your timing gauge."
       return fr ? `${po} : saut vers une case libre.` : `${po}: jump to a free cell.`
     case "photon":
-      return fr ? "Portée infinie · Rayon photonique : rebondit sur les planètes, les étoiles et les automates (pas sur les bords ; de face, il se divise de chaque côté ; sans rebond restant, il traverse), se divise sur les cristaux et se décompose en 3 faisceaux colorés sur les prismes. Chaque ennemi touché absorbe la moitié de la puissance du rayon et le diffracte : le reste le traverse et rebondit aussi sur lui. Choisis la direction (12 possibles)." : "Infinite range · Photonic beam: bounces off planets, stars and automatons (not the edges; head-on, it splits to each side; with no bounce left, it passes through), splits on crystals and breaks into 3 colored beams on prisms. Each enemy hit absorbs half the beam's power and diffracts it: the rest passes through and also bounces off it. Pick the direction (12 possible)."
+      return fr ? "Portée infinie · Rayon photonique : choisis une direction (12 possibles)." : "Infinite range · Photonic beam: pick a direction (12 possible)."
     case "dash":
       return fr ? `${po} · Ruée : tu fonces en ligne droite et frappes ce qui t'arrête.` : `${po} · Rush: dash in a straight line and hit whatever stops you.`
   }
