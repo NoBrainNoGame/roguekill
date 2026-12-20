@@ -1295,18 +1295,7 @@ export class HeroSelectScene extends Scene {
     this.root.addChild(home)
     const maxD = G.meta.maxDepth ?? 0
     const maxL = run.legacy ? 1 : maxLineages(G.meta)
-    const steppers: ((x: number, w: number, compact: boolean) => Container)[] = []
-    if (maxD > 0) {
-      const chosen = Math.min(maxD, G.meta.depth ?? 0)
-      run.depth = chosen
-      const set = (d: number) => {
-        G.meta.depth = Math.max(0, Math.min(maxD, d))
-        persist()
-        audio.play("ui")
-        this.rebuild()
-      }
-      steppers.push((x, w, compact) => stepper(x, w, compact, chosen ? t("depth", { n: chosen }) : t("depthNone"), !!chosen, () => set(chosen - 1), () => set(chosen + 1), chosen > 0, chosen < maxD, () => showDepthInfo(chosen)))
-    }
+    if (maxD > 0) run.depth = Math.min(maxD, G.meta.depth ?? 0)
     const slotsOn = !run.legacy
     const slotW = 50
     const extraBtns = slotsOn ? (chosenLineages(G.meta) < maxL ? 1 : 0) + (maxLineages(G.meta) < LINEAGE_WINS.length ? 1 : 0) : 0
@@ -1314,11 +1303,16 @@ export class HeroSelectScene extends Scene {
     const used = slotCount + extraBtns
     const areaX = used ? W - 10 - slotCount * (slotW + 6) - extraBtns * (36 + 6) : W - 10
     const sw = areaX - 10 - (used ? 4 : 0)
-    steppers.forEach((mk) => {
-      const row = mk(10, sw, true)
-      row.y = G.H - 98
-      this.root.addChild(row)
-    })
+    if (maxD > 0) {
+      const chosen = run.depth ?? 0
+      const db = button(chosen ? t("depth", { n: chosen }) : t("depthSurface"), sw, 32, () => {
+        if (this.spinning) this.skip()
+        audio.play("ui")
+        this.openDepthPick(maxD)
+      }, { size: 16, icon: "skull", accent: chosen > 0 })
+      db.position.set(10, G.H - 98)
+      this.root.addChild(db)
+    }
     if (slotsOn) this.lineageSlots(run, areaX, maxL)
     const goX = canGenesis ? 134 : 170
     const go = button(t("start"), W - goX - 10, 48, () => {
@@ -1649,10 +1643,10 @@ export class HeroSelectScene extends Scene {
     const hint = txt(t("pickLineagesHint"), { size: 14, color: 0xa9a59b, ax: 0.5, align: "center", wrap: W - 32 })
     hint.position.set(W / 2, 14 + head.height + 6)
     layer.addChild(hint)
-    const cols = 4
-    const gap = 6
+    const cols = 5
+    const gap = 5
     const tw = (W - 20 - (cols - 1) * gap) / cols
-    const th = 66
+    const th = 70
     const top = hint.y + hint.height + 14
     const choose = (a: Aspect | "") => {
       close()
@@ -1668,8 +1662,9 @@ export class HeroSelectScene extends Scene {
       const ic = sprite(aspectIconTexture(a), 2)
       ic.position.set(tw / 2, 24)
       tile.addChild(ic)
-      const nm = txt(aspectName(a, lang), { size: 12, ax: 0.5, ay: 0.5, align: "center", color: on ? palette.accent : PAPER, wrap: tw - 4 })
-      nm.position.set(tw / 2, th - 12)
+      const nm = txt(aspectName(a, lang), { size: 11, ax: 0.5, ay: 0.5, align: "center", color: on ? palette.accent : PAPER })
+      if (nm.width > tw - 6) nm.scale.set((tw - 6) / nm.width)
+      nm.position.set(tw / 2, th - 13)
       tile.addChild(nm)
       press(tile, { tap: () => choose(a), long: () => inspectAspect(a, false), allowWhenLocked: true })
       layer.addChild(tile)
@@ -1689,6 +1684,62 @@ export class HeroSelectScene extends Scene {
       rm.position.set(66 + rnd.width + 8, G.H - 60)
       layer.addChild(rm)
     }
+  }
+
+  private openDepthPick(maxD: number): void {
+    const lang = getLang()
+    const cur = Math.min(maxD, G.meta.depth ?? 0)
+    const { layer, close } = overlayBase()
+    const head = txt(t("depthTitle"), { size: 22, color: palette.accent, ax: 0.5, align: "center", wrap: W - 20 })
+    head.position.set(W / 2, 12)
+    layer.addChild(head)
+    const hint = txt(t("depthHint"), { size: 14, color: 0xa9a59b, ax: 0.5, align: "center", wrap: W - 32 })
+    hint.position.set(W / 2, 14 + head.height + 6)
+    layer.addChild(hint)
+    const top = hint.y + hint.height + 12
+    const last = Math.min(MAX_DEPTH, maxD + 1)
+    scrollPanel(layer, top, G.H - 72, (c) => {
+      let y = 0
+      for (let d = 0; d <= last; d++) {
+        const locked = d > maxD
+        const on = d === cur
+        const title = d ? t("depth", { n: d }) : t("depthNone")
+        const body = locked ? t("depthLockHint") : d ? DEPTH_MODS[d - 1][lang] : t("depthNoMod")
+        const tc = locked ? 0x77746c : on ? palette.accent : PAPER
+        const row = new Container()
+        const nm = txt(title, { size: 17, color: tc, wrap: W - 80 })
+        nm.position.set(locked ? 44 : 12, 7)
+        const ds = txt(body, { size: 14, color: locked ? 0x77746c : 0xa9a59b, wrap: W - (locked ? 80 : 50) })
+        ds.position.set(locked ? 44 : 12, 9 + nm.height)
+        const h = Math.max(locked ? 44 : 0, Math.ceil(ds.y + ds.height + 8))
+        row.addChild(box(W - 24, h, { border: on ? palette.accent : SHADOW, fill: on ? palette.accentDim : INK }), nm, ds)
+        if (locked) {
+          const lk = sprite(glyphTexture("lock", "paper"), 3, 0.5, 0.5)
+          lk.position.set(22, h / 2)
+          lk.alpha = 0.6
+          row.addChild(lk)
+        }
+        row.position.set(12, y)
+        if (!locked) {
+          press(row, {
+            tap: () => {
+              close()
+              G.meta.depth = d
+              persist()
+              audio.play("ui")
+              this.rebuild()
+            },
+            long: () => showDepthInfo(d),
+          })
+        }
+        c.addChild(row)
+        y += h + 6
+      }
+      return y
+    })
+    const back = button("‹", 48, 48, close)
+    back.position.set(10, G.H - 60)
+    layer.addChild(back)
   }
 
   private rollKey(): string {
@@ -2075,25 +2126,6 @@ function iconButton(icon: string, w: number, h: number, onTap: () => void, o: { 
   const b = button("", w, h, onTap, { icon, ...o })
   b.children[b.children.length - 1].x = w / 2
   return b
-}
-
-function stepper(x: number, w: number, compact: boolean, label: string, lit: boolean, dec: () => void, inc: () => void, canDec: boolean, canInc: boolean, info?: () => void): Container {
-  const row = new Container()
-  const bw = compact ? 34 : 44
-  const minus = button("‹", bw, 32, dec, { size: 20, disabled: !canDec })
-  minus.x = x
-  const plus = button("›", bw, 32, inc, { size: 20, disabled: !canInc })
-  plus.x = x + w - bw
-  const tl = txt(label, { size: compact ? 15 : 18, ax: 0.5, ay: 0.5, align: "center", wrap: w - 2 * bw - 8, color: lit ? palette.accent : PAPER })
-  tl.position.set(x + w / 2, 16)
-  row.addChild(minus, plus, tl)
-  if (info) {
-    const hit = new Container()
-    hit.hitArea = new Rectangle(x + bw, 0, w - 2 * bw, 32)
-    press(hit, { tap: info, long: info })
-    row.addChild(hit)
-  }
-  return row
 }
 
 function showDepthInfo(d: number): void {
