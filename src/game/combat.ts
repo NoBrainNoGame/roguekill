@@ -447,7 +447,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
       const idx = out.segs.push(seg) - 1
       for (const h of rayCells(cur, d, PHOTON_MAX_CELLS)) {
         if (cells >= PHOTON_MAX_CELLS) break
-        if (isSplitter(cs, h)) {
+        if (isSplitter(cs, h) && !out.splitsAt.some((x) => eq(x, h))) {
           if (cellAt(cs, h)!.t === "crystal" && !out.crystals.some((x) => eq(x, h))) out.crystals.push(h)
           if (left > 0 && branches + 2 <= PHOTON_MAX_BRANCHES) {
             seg.push(h)
@@ -464,9 +464,15 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
             seg.push(h)
             cells++
             out.bouncesAt.push(h)
-            d = photonMirror(cs, cur, d, undefined, h)
+            const nd = photonMirror(cs, cur, d, undefined, h)
             left--
             if (photonEnergetic(cs, h)) p *= 2
+            if (nd === (d + 6) % 12 && branches + 1 <= PHOTON_MAX_BRANCHES) {
+              branches++
+              queue.push({ from: h, d: (d + 4) % 12, left, p }, { from: h, d: (d + 8) % 12, left, p })
+              break
+            }
+            d = nd
             cur = h
             again = true
           }
@@ -487,7 +493,11 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
           if (left > 0 && branches < PHOTON_MAX_BRANCHES) {
             branches++
             out.bouncesAt.push(h)
-            queue.push({ from: h, d: photonMirror(cs, prev, d, h, h), left: left - 1, p })
+            const nd = photonMirror(cs, prev, d, h, h)
+            if (nd === (d + 6) % 12 && branches < PHOTON_MAX_BRANCHES) {
+              branches++
+              queue.push({ from: h, d: (d + 4) % 12, left: left - 1, p }, { from: h, d: (d + 8) % 12, left: left - 1, p })
+            } else queue.push({ from: h, d: nd, left: left - 1, p })
           }
         }
       }

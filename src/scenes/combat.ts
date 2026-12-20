@@ -2585,6 +2585,8 @@ export class CombatScene extends Scene {
     this.drawHand()
     this.drawBar()
     this.drawHud()
+    this.drawOverlays()
+    this.drawIntents()
     if (card.effects.some((e) => e.k === "spill" || e.k === "immerse" || e.k === "siphon")) wavePulse("coolant", 1300, "coolant")
     else if (card.effects.some((e) => e.k === "corrupt")) wavePulse("trip", 1800, "corrupt")
     await this.animate(ev, "play")
@@ -2894,20 +2896,63 @@ export class CombatScene extends Scene {
     ])
   }
 
+  private rayCtx: { n: number; i: number; segs: { a: { x: number; y: number }; b: { x: number; y: number } }[]; g: Graphics | null } = { n: 0, i: 0, segs: [], g: null }
+
   private rayChip(from: Hex, to: Hex): Chip {
+    const ctx = this.rayCtx
+    const idx = ctx.i++
+    const last = idx >= ctx.n - 1
     const a = this.px(from)
     const b = this.px(to)
-    const g = new Graphics()
-    g.moveTo(a.x, a.y - 4).lineTo(b.x, b.y - 4).stroke({ width: 7, color: palette.accent, alpha: 0.4 })
-    g.moveTo(a.x, a.y - 4).lineTo(b.x, b.y - 4).stroke({ width: 2, color: PAPER })
+    const per = Math.min(120, 1500 / Math.max(1, ctx.n))
+    const drawBeam = (k: number) => {
+      const g = ctx.g
+      if (!g || g.destroyed) return
+      g.clear()
+      const all = [...ctx.segs, { a, b: { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k } }]
+      for (const s of all) g.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4)
+      g.stroke({ width: 7, color: palette.accent, alpha: 0.4 })
+      for (const s of all) g.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4)
+      g.stroke({ width: 2, color: PAPER })
+    }
+    const spark = new Graphics()
+    spark.circle(0, 0, 11).fill({ color: palette.accent, alpha: 0.5 })
+    spark.circle(0, 0, 5).fill({ color: PAPER })
+    spark.position.set(b.x, b.y - 4)
     return new Sequence([
       safeLambda(() => {
         audio.play("shoot")
-        this.fx.addChild(g)
+        if (!ctx.g || ctx.g.destroyed) {
+          ctx.g = new Graphics()
+          ctx.segs = []
+          this.fx.addChild(ctx.g)
+        }
       }),
-      tween(Math.max(90, dist(from, to) * 28), (k) => !g.destroyed && (g.alpha = 1 - k * 0.15), linear),
-      tween(160, (k) => !g.destroyed && (g.alpha = 0.85 * (1 - k))),
-      safeLambda(() => !g.destroyed && g.destroy()),
+      tween(per, (k) => drawBeam(k), linear),
+      safeLambda(() => {
+        ctx.segs.push({ a, b })
+        drawBeam(1)
+        if (!last) this.fx.addChild(spark)
+      }),
+      new Parallel([
+        tween(per * 2, (k) => {
+          if (spark.destroyed) return
+          spark.alpha = 1 - k
+          spark.scale.set(1 + k * 1.2)
+        }),
+        last
+          ? new Sequence([
+              new Wait(80),
+              tween(320, (k) => ctx.g && !ctx.g.destroyed && (ctx.g.alpha = 1 - k)),
+              safeLambda(() => {
+                if (ctx.g && !ctx.g.destroyed) ctx.g.destroy()
+                ctx.g = null
+                ctx.segs = []
+              }),
+            ])
+          : new Wait(0),
+      ]),
+      safeLambda(() => !spark.destroyed && spark.destroy()),
     ])
   }
 
@@ -2992,6 +3037,7 @@ export class CombatScene extends Scene {
     this.passiveCombo = 0
     this.tallyState = { foe: 0, foeHits: 0, hero: 0, heroHits: 0, pts: [] }
     const chips: Chip[] = []
+    this.rayCtx = { n: ev.filter((e) => e.t === "ray").length, i: 0, segs: [], g: null }
     const drama = this.planDrama(ev, src)
     ev.forEach((e, i) => {
       const c = this.eventChip(e)

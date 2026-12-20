@@ -47,13 +47,18 @@ const card = (effects: Card["effects"], target: Card["target"], cost = 0): Card 
 const photon = (n: number) => card([{ k: "photon", n }], { kind: "photon" })
 
 describe("photonic beam geometry", () => {
-  it("a straight shot against a planet comes back along the same line", () => {
+  it("a head-on shot against a planet splits into two beams leaving each side", () => {
     const { combat: cs } = setup()
     cs!.cells[key({ q: 3, r: 1 })].t = "rock"
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 1)
     expect(p.bouncesAt).toEqual([{ q: 3, r: 1 }])
     expect(p.segs[0]).toEqual([{ q: 0, r: 1 }, { q: 1, r: 1 }, { q: 2, r: 1 }, { q: 3, r: 1 }])
-    expect(p.segs[1]).toEqual([{ q: 3, r: 1 }, { q: 2, r: 1 }, { q: 1, r: 1 }, { q: 0, r: 1 }, { q: -1, r: 1 }])
+    expect(p.segs).toHaveLength(3)
+    const exits = p.segs.slice(1).map((s) => s[1])
+    expect(p.segs.slice(1).every((s) => s[0].q === 3 && s[0].r === 1)).toBe(true)
+    expect(exits).not.toContainEqual({ q: 2, r: 1 })
+    expect(exits).toContainEqual({ q: 3, r: 0 })
+    expect(exits).toContainEqual({ q: 2, r: 2 })
   })
 
   it("a 60 degree shot against a row of planets bounces from the planet cell", () => {
@@ -87,8 +92,9 @@ describe("photonic beam geometry", () => {
     expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 3, r: 1 }, 3]])
     expect(p.diffractAt).toEqual([{ q: 3, r: 1 }])
     expect(p.segs[0].at(-1)).toEqual({ q: 6, r: 1 })
-    const back = p.segs.find((s, i) => i > 0 && s[0].q === 3 && s[0].r === 1)
-    expect(back?.[1]).toEqual({ q: 2, r: 1 })
+    const back = p.segs.filter((s, i) => i > 0 && s[0].q === 3 && s[0].r === 1).map((s) => s[1])
+    expect(back).toHaveLength(2)
+    expect(back).not.toContainEqual({ q: 2, r: 1 })
     expect(p.bouncesAt).toContainEqual({ q: 3, r: 1 })
     expect(p.segs.some((s) => s[0].q === 6)).toBe(false)
   })
@@ -99,8 +105,8 @@ describe("photonic beam geometry", () => {
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0, 6)
     expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 2, r: 1 }, 3], [{ q: 4, r: 1 }, 2]])
     const q = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 6)
-    const reflected = q.segs.find((s, i) => i > 0 && s[0].q === 2 && s[0].r === 1)
-    expect(reflected?.[1]).toEqual({ q: 1, r: 1 })
+    const reflected = q.segs.filter((s, i) => i > 0 && s[0].q === 2 && s[0].r === 1)
+    expect(reflected).toHaveLength(2)
     expect(q.bouncesAt).toContainEqual({ q: 2, r: 1 })
   })
 
@@ -144,9 +150,9 @@ describe("photonic cards", () => {
   it("only energetic terrain amplifies a bounce", () => {
     for (const [t, n] of [["star", 6], ["pulsar", 6], ["rock", 3]] as const) {
       const { combat: cs } = setup()
-      cs!.enemies = [enemy("a", 1, 1)]
-      cs!.cells[key({ q: 5, r: 1 })].t = t
-      const p = photonPath(cs!, { q: 3, r: 1 }, 0, 2, 6)
+      cs!.enemies = [enemy("a", 2, 1)]
+      cs!.cells[key({ q: 2, r: -1 })].t = t
+      const p = photonPath(cs!, { q: 0, r: 1 }, 2, 2, 6)
       expect(p.hits.map((h) => h.n)).toEqual([n])
     }
   })
