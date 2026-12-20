@@ -23,7 +23,7 @@ import * as fx from "./ui/screenfx"
 import { showColors, showDeck, showMenu } from "./ui/hud"
 import { showScales } from "./ui/scales"
 import { showVersions } from "./ui/versions"
-import { showVersionTag, VERSION, watchUpdates } from "./engine/version"
+import { showVersionTag, STANDALONE, VERSION, watchUpdates } from "./engine/version"
 
 async function boot(): Promise<void> {
   await Promise.all([document.fonts.load("16px VT323"), document.fonts.load("16px Silkscreen")]).catch(() => undefined)
@@ -111,8 +111,10 @@ async function boot(): Promise<void> {
   if (location.search.includes("debug")) Object.assign(window, { __rk: G, __rkx: { go: (s: string) => sm.changeState(s as never), runlib, combatlib, fx, audio, showMenu, showScales, showColors, cardView, showDeck, generateCard, Rng, inspectCard, engraveOverlay } })
 }
 
-registerSW({ immediate: true })
+if (!STANDALONE) {
+  registerSW({ immediate: true })
+  watchUpdates(() => showVersions(true))
+  void pushBoot(VERSION)
+}
 showVersionTag()
-watchUpdates(() => showVersions(true))
-void pushBoot(VERSION)
 void boot()

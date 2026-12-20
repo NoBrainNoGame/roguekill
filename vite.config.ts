@@ -14,8 +14,11 @@ const sha = (process.env.VERCEL_GIT_COMMIT_SHA ?? (() => {
 })()).slice(0, 7)
 const BUILD = `${pkg.version}+${sha}`
 
+const standalone = process.env.VITE_STANDALONE === "1"
+
 export default defineConfig({
-  define: { __BUILD__: JSON.stringify(BUILD) },
+  base: standalone ? "./" : "/",
+  define: { __BUILD__: JSON.stringify(BUILD), __STANDALONE__: JSON.stringify(standalone) },
   build: { target: "es2022", chunkSizeWarningLimit: 1500 },
   plugins: [
     {
@@ -25,6 +28,7 @@ export default defineConfig({
       },
     },
     VitePWA({
+      disable: standalone,
       registerType: "autoUpdate",
       includeAssets: ["icons/*.png"],
       manifest: {

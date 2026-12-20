@@ -2,7 +2,9 @@ import log from "../../changelog.json"
 import { getLang } from "./i18n"
 
 declare const __BUILD__: string
+declare const __STANDALONE__: boolean
 export const BUILD: string = __BUILD__
+export const STANDALONE: boolean = typeof __STANDALONE__ !== "undefined" && __STANDALONE__
 
 export type ChangeEntry = { version: string; date: string; fr: string[]; en: string[]; store?: number; push?: { fr: string; en: string } }
 export type UpdateInfo = { build: string; version: string; pending: ChangeEntry[]; store: boolean }

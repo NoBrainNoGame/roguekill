@@ -1,0 +1,72 @@
+name: Desktop & Itch.io Builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      steam_app_id:
+        description: "Steam AppID (0 = DRM-free / itch.io)"
+        required: false
+        default: "0"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  itch-html5:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:itch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roguekill-html5
+          path: release/roguekill-html5.zip
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: pack:win
+            name: windows
+          - os: macos-latest
+            target: pack:mac
+            name: macos
+          - os: ubuntu-latest
+            target: pack:linux
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:itch
+      - name: Set Steam AppID (optional)
+        if: ${{ inputs.steam_app_id && inputs.steam_app_id != '0' }}
+        shell: bash
+        run: echo "${{ inputs.steam_app_id }}" > desktop/steam_appid.txt
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+      - name: Package desktop (${{ matrix.name }})
+        working-directory: desktop
+        run: npm run ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roguekill-${{ matrix.name }}
+          path: |
+            release/desktop/*.dmg
+            release/desktop/*.zip
+            release/desktop/*.exe
+            release/desktop/*.AppImage
+            release/desktop/*.tar.gz

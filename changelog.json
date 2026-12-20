@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.63.6",
+    "date": "2026-12-20",
+    "fr": [
+      "Préparation des versions itch.io (HTML5 + desktop) et Steam avec prise en charge des 215 succès (alignés sur les 20 lignées)."
+    ],
+    "en": [
+      "Prepared itch.io (HTML5 + desktop) and Steam builds with support for all 215 achievements (aligned with the 20 lineages)."
+    ]
+  },
+  {
     "version": "0.63.5",
     "date": "2026-12-20",
     "fr": [

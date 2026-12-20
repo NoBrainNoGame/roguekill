@@ -2,12 +2,27 @@ import { G } from "./services"
 import { achievementIds } from "../game/meta"
 import { isAndroidApp } from "./version"
 
-// Google Play Games bridge: the Android shell opens a TWA postMessage channel and hands us a port.
+// Bridges achievements to Google Play Games (Android TWA postMessage) and Steam (Electron preload).
 type State = { available: boolean; auth: boolean }
+export type DesktopBridge = {
+  platform: string
+  openExternal?: (url: string) => void
+  steam?: {
+    available: boolean
+    unlock: (ids: string[]) => void
+  }
+}
+
+declare global {
+  interface Window {
+    rkDesktop?: DesktopBridge
+  }
+}
 
 let port: MessagePort | null = null
 const state: State = { available: false, auth: false }
 const listeners = new Set<() => void>()
+const steamSynced = new Set<string>()
 
 const send = (msg: object) => port?.postMessage(JSON.stringify(msg))
 
@@ -27,6 +42,7 @@ function onMessage(e: MessageEvent): void {
 }
 
 export function initPlayGames(): void {
+  if (window.rkDesktop?.steam?.available) syncAchievements()
   if (!isAndroidApp()) return
   window.addEventListener("message", (e) => {
     const p = e.ports?.[0]
@@ -39,8 +55,16 @@ export function initPlayGames(): void {
 }
 
 export function syncAchievements(): void {
-  if (!port || !state.auth) return
-  send({ t: "unlock", ids: G.meta ? achievementIds(G.meta) : [] })
+  const ids = G.meta ? achievementIds(G.meta) : []
+  if (port && state.auth) send({ t: "unlock", ids })
+  const steam = window.rkDesktop?.steam
+  if (steam?.available) {
+    const fresh = ids.filter((id) => !steamSynced.has(id))
+    if (fresh.length) {
+      for (const id of fresh) steamSynced.add(id)
+      steam.unlock(fresh)
+    }
+  }
 }
 
 const openUi = (path: "achievements" | "signin"): void => {

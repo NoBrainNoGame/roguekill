@@ -1,4 +1,5 @@
 import { getLang } from "./i18n"
+import { STANDALONE } from "./version"
 
 const VAPID_PUBLIC = "BFqq4OTrcGSqiMdQPxWWPWtFdBMZ4YmTEzWwQS0vH5ORDHvYP_tNjDTnFF5POjI9Cc-Nyv92EzqYP2NLgQmyS0M"
 const SCOPE = "/push/"
@@ -18,7 +19,7 @@ const b64 = (s: string): Uint8Array<ArrayBuffer> => {
   return out
 }
 
-export const pushSupported = (): boolean => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:"
+export const pushSupported = (): boolean => !STANDALONE && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:"
 
 async function registration(): Promise<ServiceWorkerRegistration> {
   const r = (await navigator.serviceWorker.getRegistration(SCOPE)) ?? (await navigator.serviceWorker.register("/push/sw.js", { scope: SCOPE }))

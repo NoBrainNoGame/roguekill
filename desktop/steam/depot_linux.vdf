@@ -1,0 +1,10 @@
+"DepotBuild"
+{
+	"DepotID" "3" // Remplacer par ton DepotID Linux (souvent AppID + 3)
+	"FileMapping"
+	{
+		"LocalPath" "linux-unpacked/*"
+		"DepotPath" "."
+		"Recursive" "1"
+	}
+}

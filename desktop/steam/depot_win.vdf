@@ -1,0 +1,11 @@
+"DepotBuild"
+{
+	"DepotID" "1" // Remplacer par ton DepotID Windows (souvent AppID + 1)
+	"FileMapping"
+	{
+		"LocalPath" "win-unpacked/*"
+		"DepotPath" "."
+		"Recursive" "1"
+	}
+	"FileExclusion" "*.pdb"
+}

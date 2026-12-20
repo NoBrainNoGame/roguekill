@@ -1,0 +1,11 @@
+"DepotBuild"
+{
+	"DepotID" "2" // Remplacer par ton DepotID macOS (souvent AppID + 2)
+	"FileMapping"
+	{
+		"LocalPath" "mac-arm64/*"
+		"DepotPath" "."
+		"Recursive" "1"
+	}
+	"FileExclusion" "*.dSYM"
+}

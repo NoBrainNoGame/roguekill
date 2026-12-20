@@ -1,7 +1,7 @@
 import { syncAchievements } from "../engine/playgames"
 import { disablePush, enablePush, pushNow, pushSupported } from "../engine/push"
 import { applyRunAccent } from "../scenes/menus"
-import { BUILD, updateInfo } from "../engine/version"
+import { BUILD, STANDALONE, updateInfo } from "../engine/version"
 import { showVersions } from "./versions"
 import { Container, Graphics, Rectangle } from "pixi.js"
 import { audio } from "../engine/audio"
@@ -490,7 +490,11 @@ export function showCredits(back: () => void): void {
   layer.addChild(info)
   let y = info.y + info.height + 20
   const link = (label: string, page: string) => {
-    const b = button(label, 240, 38, () => window.open(`/legal/${page}.html`, "_blank", "noopener"), { size: 17 })
+    const open = () => {
+      if (window.rkDesktop?.openExternal) window.rkDesktop.openExternal(`https://roguekill.nobrainnogame.ghom.fr/legal/${page}.html`)
+      else window.open(STANDALONE ? `./legal/${page}.html` : `/legal/${page}.html`, "_blank", "noopener")
+    }
+    const b = button(label, 240, 38, open, { size: 17 })
     b.position.set(W / 2 - 120, y)
     layer.addChild(b)
     y += 46
