@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.62.1",
+    "date": "2026-12-20",
+    "fr": [
+      "Le Rayon photonique peut viser les 12 directions, même sans cible ou droit sur une planète voisine.",
+      "Supernova : il faut maintenant 20 rebonds de Rayon pour la déclencher.",
+      "Fiche du Rayon allégée ; une carte Éblouit ne reçoit plus d'Affaiblit en double."
+    ],
+    "en": [
+      "The Photonic beam can aim in all 12 directions, even with no target or straight into an adjacent planet.",
+      "Supernova: it now takes 20 Beam bounces to trigger.",
+      "Shorter Beam card text; a Dazzle card no longer gets a duplicate Weaken."
+    ]
+  },
+  {
     "version": "0.62.0",
     "date": "2026-12-20",
     "fr": [
