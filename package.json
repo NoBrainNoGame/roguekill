@@ -1,7 +1,7 @@
 {
   "name": "roguekill",
   "private": true,
-  "version": "0.63.7",
+  "version": "0.63.8",
   "license": "GPL-3.0-or-later",
   "author": "NoBrainNoGame (Ghom)",
   "type": "module",
@@ -12,6 +12,7 @@
     "build:itch": "node scripts/itch-pack.mjs",
     "build:desktop": "node scripts/itch-pack.mjs --desktop",
     "pack:all": "node scripts/pack-all.mjs",
+    "release:check": "node scripts/release-check.mjs",
     "steam:achievements": "node scripts/steam-achievements.mjs",
     "preview": "vite preview --host",
     "test": "vitest run",

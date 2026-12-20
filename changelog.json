@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.63.8",
+    "date": "2026-12-20",
+    "fr": [
+      "Guide et script de vérification pour publier une nouvelle version sur toutes les plateformes."
+    ],
+    "en": [
+      "Release guide and check script for publishing a new version across every platform."
+    ]
+  },
+  {
     "version": "0.63.7",
     "date": "2026-12-20",
     "fr": [
