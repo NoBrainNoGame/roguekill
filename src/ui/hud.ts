@@ -9,7 +9,7 @@ import { setHaptics } from "../engine/haptics"
 import { getLang, setLang, t } from "../engine/i18n"
 import { applyLayout, kinetic, press } from "../engine/pixi"
 import { G, W, persist } from "../engine/services"
-import { newMeta, recordRun } from "../game/meta"
+import { disableGod, enableGod, newMeta, recordRun } from "../game/meta"
 import { computeMods } from "../game/mods"
 import { actSteps, ROMAN } from "../game/run"
 import { aspectName, mutationText, passiveHelp, passiveText } from "../game/text"
@@ -467,12 +467,28 @@ export function showCredits(back: () => void): void {
     "VT323 · SIL OFL 1.1",
     "Silkscreen · SIL OFL 1.1",
     "",
-    `v${BUILD}  ·  © 2026 NoBrainNoGame · GPL-3.0`,
   ]
   const body = txt(lines.join("\n"), { size: 18, ax: 0.5, align: "center", color: PAPER, wrap: W - 40 })
   body.position.set(W / 2, 64)
   layer.addChild(body)
-  let y = 64 + body.height + 20
+  const info = txt(`v${BUILD}  ·  © 2026 NoBrainNoGame · GPL-3.0`, { size: 18, ax: 0.5, align: "center", color: PAPER, wrap: W - 40 })
+  info.position.set(W / 2, 64 + body.height + 4)
+  info.eventMode = "static"
+  let taps: number[] = []
+  info.on("pointertap", () => {
+    const now = performance.now()
+    taps = [...taps.filter((x) => now - x < 3000), now]
+    if (taps.length >= 7) {
+      taps = []
+      if (G.meta.god) disableGod(G.meta)
+      else enableGod(G.meta)
+      persist()
+      syncAchievements()
+      toast(G.meta.god ? (fr ? "Mode dieu activé : tout est débloqué." : "God mode on: everything unlocked.") : fr ? "Mode dieu désactivé." : "God mode off.", G.H - 140)
+    } else if (taps.length >= 4) toast(fr ? `Encore ${7 - taps.length}…` : `${7 - taps.length} more…`, G.H - 140)
+  })
+  layer.addChild(info)
+  let y = info.y + info.height + 20
   const link = (label: string, page: string) => {
     const b = button(label, 240, 38, () => window.open(`/legal/${page}.html`, "_blank", "noopener"), { size: 17 })
     b.position.set(W / 2 - 120, y)

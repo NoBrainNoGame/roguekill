@@ -1,6 +1,6 @@
 import { ALL_ASPECTS, BOSS_MECHS, type Aspect, type Loc, type RunState } from "./types"
 import { BOSS_MECH } from "./text"
-import { applyInsight, applyKills, applyVictory, BASE_ASPECT_LIST, nextReveal, nextTrophy, runInsight, syncPacks } from "./unlocks"
+import { applyInsight, applyKills, applyVictory, BASE_ASPECT_LIST, nextReveal, nextTrophy, REVEALS, runInsight, syncPacks, TROPHIES } from "./unlocks"
 import { MAX_DEPTH } from "./depth"
 import { addCounts, EXTRA_FEATS } from "./feats"
 import { ASPECT_LABEL } from "../gen/lexicon"
@@ -27,6 +27,9 @@ export interface MetaState {
   ultis?: Record<string, number>
   fx?: Record<string, number>
   events?: Record<string, number>
+  god?: boolean
+  godAdded?: string[]
+  godPrev?: { wins: number; maxDepth: number; lineages?: number; base: number }
 }
 
 export const BASE_ASPECTS: Aspect[] = BASE_ASPECT_LIST
@@ -542,6 +545,27 @@ export function checkUnlocks(meta: MetaState, run: RunState, won = false): strin
 }
 
 export function recordRun(meta: MetaState, run: RunState, won: boolean): string[] {
+  if (!meta.god) return recordRunReal(meta, run, won)
+  const added = new Set(meta.godAdded ?? [])
+  meta.unlocked = meta.unlocked.filter((u) => !added.has(u))
+  const p = meta.godPrev
+  if (p) {
+    meta.wins = p.wins + Math.max(0, meta.wins - p.base)
+    meta.maxDepth = p.maxDepth
+  }
+  const fresh = recordRunReal(meta, run, won)
+  if (p) {
+    p.maxDepth = meta.maxDepth ?? 0
+    p.base = Math.max(meta.wins, 10)
+    p.wins = meta.wins
+    meta.wins = p.base
+    meta.maxDepth = MAX_DEPTH
+  }
+  godRefill(meta)
+  return fresh
+}
+
+function recordRunReal(meta: MetaState, run: RunState, won: boolean): string[] {
   meta.runs += 1
   const lineagesBefore = maxLineages(meta)
   if (won) meta.wins += 1
@@ -593,4 +617,47 @@ export function migrateMeta(meta: MetaState): void {
     if (meta.runs > 0) applyInsight(meta, meta.runs * 6 + meta.wins * 10)
   }
   meta.version = 4
+}
+
+export function godIds(): string[] {
+  return [...new Set([...ALL_ASPECTS.map((a) => `aspect:${a}`), ...REVEALS.map((r) => r.id), ...TROPHIES.map((r) => r.id), ...UNLOCKS.map((u) => u.id)])]
+}
+
+function godRefill(meta: MetaState): void {
+  const have = new Set(meta.unlocked)
+  const add = godIds().filter((id) => !have.has(id))
+  meta.unlocked.push(...add)
+  meta.godAdded = add
+}
+
+export function enableGod(meta: MetaState): void {
+  if (meta.god) return
+  meta.godPrev = { wins: meta.wins, maxDepth: meta.maxDepth ?? 0, lineages: meta.lineages, base: Math.max(meta.wins, 10) }
+  godRefill(meta)
+  meta.god = true
+  meta.wins = meta.godPrev.base
+  meta.maxDepth = MAX_DEPTH
+}
+
+export function disableGod(meta: MetaState): void {
+  if (!meta.god) return
+  const added = new Set(meta.godAdded ?? [])
+  meta.unlocked = meta.unlocked.filter((u) => !added.has(u))
+  const prev = meta.godPrev
+  if (prev) {
+    meta.wins = prev.wins + Math.max(0, meta.wins - prev.base)
+    meta.maxDepth = prev.maxDepth
+    if (prev.lineages === undefined) delete meta.lineages
+    else meta.lineages = prev.lineages
+  }
+  meta.god = false
+  delete meta.godAdded
+  delete meta.godPrev
+  if (meta.lineages !== undefined) meta.lineages = Math.min(meta.lineages, maxLineages(meta))
+  migrateMeta(meta)
+}
+
+export function achievementIds(meta: Pick<MetaState, "unlocked" | "godAdded">): string[] {
+  const hidden = new Set(meta.godAdded ?? [])
+  return meta.unlocked.filter((u) => !hidden.has(u))
 }

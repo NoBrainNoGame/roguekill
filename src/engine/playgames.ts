@@ -1,4 +1,5 @@
 import { G } from "./services"
+import { achievementIds } from "../game/meta"
 import { isAndroidApp } from "./version"
 
 // Google Play Games bridge: the Android shell opens a TWA postMessage channel and hands us a port.
@@ -39,7 +40,7 @@ export function initPlayGames(): void {
 
 export function syncAchievements(): void {
   if (!port || !state.auth) return
-  send({ t: "unlock", ids: G.meta?.unlocked ?? [] })
+  send({ t: "unlock", ids: G.meta ? achievementIds(G.meta) : [] })
 }
 
 const openUi = (path: "achievements" | "signin"): void => {
