@@ -3,7 +3,7 @@ import { type Chip, Functional, Parallel, Sequence, Wait, easeInQuad, easeOutQua
 import { Container, type FederatedPointerEvent, type Filter, Graphics, Rectangle, Sprite, type Text, type Texture } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
 import { buzz } from "../engine/haptics"
-import { type Hex, axialToOffset, dist, eq, key } from "../engine/hex"
+import { type Hex, axialToOffset, dirTo, dist, eq, key, neighbor } from "../engine/hex"
 import { getLang, loc, t } from "../engine/i18n"
 import { Scene, press, toLocal, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { G, W, exitQuickBattle, persist } from "../engine/services"
@@ -91,7 +91,7 @@ const beamTint = (c: keyof typeof BEAM_COLORS | undefined) => {
   const b = base & 255
   return { glow: base, core: (Math.round(r + (255 - r) * 0.3) << 16) | (Math.round(g + (255 - g) * 0.3) << 8) | Math.round(b + (255 - b) * 0.3) }
 }
-type BeamGeo = { color?: keyof typeof BEAM_COLORS; p: number; a: { x: number; y: number }; b: { x: number; y: number }; parent: number; at: number; leaf: boolean; root: number; rel: number; depth: number }
+type BeamGeo = { wide: number; dur: number; color?: keyof typeof BEAM_COLORS; p: number; a: { x: number; y: number }; b: { x: number; y: number }; parent: number; at: number; leaf: boolean; root: number; rel: number; depth: number }
 type RayCtx = { geo: BeamGeo[]; per: number; base: Map<number, number>; clock: number; g: Graphics | null; i: number; done: boolean; ref: number; sparked: Set<number>; sparks: { s: Graphics; t0: number }[] }
 const RS = 36
 const CH = 48
@@ -1334,11 +1334,17 @@ export class CombatScene extends Scene {
     const pv = new Container()
     pv.eventMode = "none"
     const g = new Graphics()
-    const geo = this.beamGeo(plan.segs.flatMap((seg, i) => (seg.length > 1 ? [{ from: seg[0], to: seg[seg.length - 1], p: plan.segPower[i] ?? plan.base, color: plan.segColor[i] }] : [])))
+    const rays: { from: Hex; to: Hex; p: number; color?: keyof typeof BEAM_COLORS; wide?: boolean }[] = plan.segs.flatMap((seg, i) => (seg.length > 1 ? [{ from: seg[0], to: seg[seg.length - 1], p: plan.segPower[i] ?? plan.base, color: plan.segColor[i] }] : []))
+    for (const r of plan.releases) rays.push({ from: r.from, to: r.line[r.line.length - 1], p: r.p, color: "white", wide: true })
+    const geo = this.beamGeo(rays)
     const lines = new Graphics()
     lines.eventMode = "none"
     const ref = geo.find((s) => s.parent < 0)?.p || plan.base || 1
     for (const s of geo) {
+      if (s.wide) {
+        this.wideStroke(lines, s.a, s.b, s.wide, 1, true)
+        continue
+      }
       const k = beamLook(s.p, ref)
       const tint = beamTint(s.color)
       lines.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4).stroke({ width: 7 * k.w, color: tint.glow, alpha: 0.28 * k.a })
@@ -1372,8 +1378,29 @@ export class CombatScene extends Scene {
       const p = this.px(h)
       g.poly([p.x, p.y - 14, p.x + 8, p.y - 6, p.x, p.y + 2, p.x - 8, p.y - 6]).fill({ color: INK, alpha: 0.85 }).stroke({ width: 2, color: palette.accent })
     }
+    for (const r of plan.releases) {
+      const p = this.px(r.from)
+      g.circle(p.x, p.y - 4, 13).stroke({ width: 2.5, color: PAPER })
+      for (const h of r.rocks) {
+        const q = this.px(h)
+        g.moveTo(q.x - 8, q.y - 12).lineTo(q.x + 8, q.y + 4).stroke({ width: 3, color: PAPER })
+        g.moveTo(q.x + 8, q.y - 12).lineTo(q.x - 8, q.y + 4).stroke({ width: 3, color: PAPER })
+      }
+      for (const hit of r.hits) {
+        const q = this.px(hit.h)
+        g.circle(q.x, q.y - 4, 15).stroke({ width: 2, color: PAPER })
+      }
+    }
     pv.addChild(g)
-    for (const hit of plan.hits) {
+    const labels = plan.hits.map((hit) => ({ h: hit.h, n: hit.n, color: hit.color }))
+    for (const r of plan.releases) {
+      for (const hit of r.hits) {
+        const at = labels.find((l) => eq(l.h, hit.h))
+        if (at) at.n += hit.n
+        else labels.push({ h: hit.h, n: hit.n, color: "white" })
+      }
+    }
+    for (const hit of labels) {
       const p = this.px(hit.h)
       const label = txt(`-${hit.n}`, { size: 18, color: PAPER, ax: 0.5, ay: 0.5 })
       const w = label.width + 12
@@ -1387,6 +1414,16 @@ export class CombatScene extends Scene {
         dot.circle(p.x + w / 2 + 8, p.y - 41, 7).fill({ color: BEAM_COLORS[hit.color] }).stroke({ width: 1.5, color: INK })
         pv.addChild(dot)
       }
+    }
+    for (const r of plan.releases) {
+      const p = this.px(r.from)
+      const label = txt(`${r.p}`, { size: 16, color: INK, ax: 0.5, ay: 0.5 })
+      const w = label.width + 14
+      const bg = new Graphics()
+      bg.roundRect(p.x - w / 2, p.y - 46, w, 22, 6).fill({ color: PAPER, alpha: 0.95 }).stroke({ width: 1.5, color: palette.accent })
+      label.position.set(p.x, p.y - 35)
+      pv.addChild(bg)
+      pv.addChild(label)
     }
     this.intents.addChild(pv)
     this.dangerBadges.push(pv)
@@ -1444,7 +1481,7 @@ export class CombatScene extends Scene {
       const ic = sprite(glyphTexture(AUTO[a.auto ?? "turret"].glyph, "mech"), 1, 0, 0.5)
       ic.position.set(2, 0)
       const p = (a.power ?? 0) + computeMods(this.run).automatonPower
-      const tt = txt(a.auto === "decoy" ? "!" : String(p), { size: 12, ay: 0.5, color: PAPER })
+      const tt = txt(a.auto === "decoy" ? "!" : a.auto === "condenser" ? "" : String(p), { size: 12, ay: 0.5, color: PAPER })
       tt.position.set(ic.width + 4, -1)
       const wdt = ic.width + tt.width + 7
       if (wdt > BAND_W) c.scale.set(BAND_W / wdt)
@@ -2930,7 +2967,7 @@ export class CombatScene extends Scene {
     ])
   }
 
-  private beamGeo(rays: { from: Hex; to: Hex; p: number; color?: keyof typeof BEAM_COLORS }[]): BeamGeo[] {
+  private beamGeo(rays: { from: Hex; to: Hex; p: number; color?: keyof typeof BEAM_COLORS; wide?: boolean }[]): BeamGeo[] {
     const pts = rays.map((r) => ({ a: this.px(r.from), b: this.px(r.to) }))
     const geo: BeamGeo[] = []
     const bx = Math.floor((W - BOARD_W) / 2)
@@ -2947,12 +2984,22 @@ export class CombatScene extends Scene {
         const t = ((s.a.x - o.a.x) * dx + (s.a.y - o.a.y) * dy) / len2
         if (t <= 0.02 || t > 1.02) continue
         if (Math.hypot(o.a.x + dx * t - s.a.x, o.a.y + dy * t - s.a.y) > 3) continue
+        if (rays[i].wide && parent >= 0 && geo[j].rel + Math.min(1, t) <= geo[parent].rel + at) continue
         parent = j
         at = Math.min(1, t)
-        break
+        if (!rays[i].wide) break
       }
       const root = parent < 0 ? i : geo[parent].root
-      geo.push({ color: rays[i].color, p: rays[i].p, a: s.a, b: s.b, parent, at, leaf: true, root, rel: parent < 0 ? 0 : geo[parent].rel + at, depth: parent < 0 ? 1 : geo[parent].depth + 1 })
+      let wide = 0
+      if (rays[i].wide) {
+        const r = rays[i]
+        const d = dirTo(r.from, r.to)
+        const u = { x: s.b.x - s.a.x, y: s.b.y - s.a.y }
+        const lat = this.px(neighbor(r.from, d + 1))
+        const o = this.px(r.from)
+        wide = (3 * Math.abs(u.x * (lat.y - o.y) - u.y * (lat.x - o.x))) / (Math.hypot(u.x, u.y) || 1)
+      }
+      geo.push({ wide, dur: wide ? 3 : 1, color: rays[i].color, p: rays[i].p, a: s.a, b: s.b, parent, at, leaf: true, root, rel: parent < 0 ? 0 : geo[parent].rel + at, depth: parent < 0 ? 1 : geo[parent].depth + 1 })
     })
     for (const g of geo) if (g.parent >= 0 && g.at > 0.98) geo[g.parent].leaf = false
     for (const g of geo) {
@@ -3000,7 +3047,7 @@ export class CombatScene extends Scene {
     const g = ctx.geo[cur]
     if (!g) return null
     const id = (e as { id?: string }).id
-    const at = (e as { at?: Hex }).at
+    const at = (e as { at?: Hex }).at ?? (g.wide ? (e as { cells?: Hex[] }).cells?.[0] : undefined)
     const v = id ? this.views.get(id) : undefined
     const p = v && !v.c.destroyed ? { x: v.c.x, y: v.c.y } : at ? this.px(at) : null
     let frac = 1
@@ -3011,10 +3058,10 @@ export class CombatScene extends Scene {
       if (len2 > 1) {
         const t = ((p.x - g.a.x) * dx + (p.y - g.a.y) * dy) / len2
         const off = Math.hypot(g.a.x + dx * t - p.x, g.a.y + dy * t - p.y)
-        if (off < CW * 0.7) frac = Math.max(0, Math.min(1, t))
+        if (off < (g.wide ? g.wide / 2 : CW * 0.7)) frac = Math.max(0, Math.min(1, t))
       }
     }
-    const rel = g.rel + frac
+    const rel = g.rel + frac * g.dur
     return new Functional({
       shouldTerminate: () => {
         const b = ctx.base.get(g.root)
@@ -3023,9 +3070,30 @@ export class CombatScene extends Scene {
     })
   }
 
+  private wideStroke(g: Graphics, a: { x: number; y: number }, b: { x: number; y: number }, w: number, alpha: number, preview = false): void {
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const len = Math.hypot(dx, dy)
+    if (len < 1) return
+    const ux = dx / len
+    const uy = dy / len
+    const k = preview ? 0.7 : 1
+    const ramp = Math.min(len, 36)
+    const band = (f: number, color: number, al: number) => {
+      const h = (w * f) / 2
+      const s = h * 0.2
+      const p1 = { x: a.x + ux * ramp, y: a.y - 4 + uy * ramp }
+      g.poly([a.x - uy * s, a.y - 4 + ux * s, p1.x - uy * h, p1.y + ux * h, b.x - uy * h, b.y - 4 + ux * h, b.x + uy * h, b.y - 4 - ux * h, p1.x + uy * h, p1.y - ux * h, a.x + uy * s, a.y - 4 - ux * s]).fill({ color, alpha: al * alpha * k })
+    }
+    band(1, palette.accent, 0.3)
+    band(0.6, PAPER, 0.3)
+    band(0.22, PAPER, 0.6)
+    g.moveTo(a.x, a.y - 4).lineTo(b.x, b.y - 4).stroke({ width: 5, color: 0xffffff, alpha: alpha * (preview ? 0.9 : 1), cap: "butt" })
+  }
+
   private beamChip(): Chip {
     const ctx = this.rayCtx
-    const groupEnd = (root: number) => (ctx.base.get(root) ?? 0) + Math.max(...ctx.geo.filter((g) => g.root === root).map((g) => g.rel + 1)) * ctx.per
+    const groupEnd = (root: number) => (ctx.base.get(root) ?? 0) + Math.max(...ctx.geo.filter((g) => g.root === root).map((g) => g.rel + g.dur)) * ctx.per
     const FADE_AT = 80
     const FADE = 320
     const draw = () => {
@@ -3036,12 +3104,12 @@ export class CombatScene extends Scene {
         const end = groupEnd(root)
         const alpha = ctx.clock <= end + FADE_AT ? 1 : Math.max(0, 1 - (ctx.clock - end - FADE_AT) / FADE)
         if (alpha <= 0) continue
-        const segs: { a: { x: number; y: number }; b: { x: number; y: number }; look: { a: number; w: number }; tint: { glow: number; core: number } }[] = []
+        const segs: { a: { x: number; y: number }; b: { x: number; y: number }; look: { a: number; w: number }; tint: { glow: number; core: number }; wide: number }[] = []
         ctx.geo.forEach((s, i) => {
           if (s.root !== root) return
-          const k = Math.max(0, Math.min(1, (ctx.clock - (base + s.rel * ctx.per)) / ctx.per))
+          const k = Math.max(0, Math.min(1, (ctx.clock - (base + s.rel * ctx.per)) / (ctx.per * s.dur)))
           if (k <= 0) return
-          segs.push({ look: beamLook(s.p, ctx.ref), tint: beamTint(s.color), a: s.a, b: { x: s.a.x + (s.b.x - s.a.x) * k, y: s.a.y + (s.b.y - s.a.y) * k } })
+          segs.push({ wide: s.wide, look: s.wide ? { a: 1, w: 1 } : beamLook(s.p, ctx.ref), tint: beamTint(s.color), a: s.a, b: { x: s.a.x + (s.b.x - s.a.x) * k, y: s.a.y + (s.b.y - s.a.y) * k } })
           if (k >= 1 && !s.leaf && !ctx.sparked.has(i)) {
             ctx.sparked.add(i)
             const sp = new Graphics()
@@ -3053,6 +3121,10 @@ export class CombatScene extends Scene {
           }
         })
         for (const s of segs) {
+          if (s.wide) {
+            this.wideStroke(g, s.a, s.b, s.wide, alpha)
+            continue
+          }
           g.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4).stroke({ width: 7 * s.look.w, color: s.tint.glow, alpha: 0.4 * alpha * s.look.a })
           g.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4).stroke({ width: 2 * s.look.w, color: s.tint.core, alpha: alpha * s.look.a })
         }

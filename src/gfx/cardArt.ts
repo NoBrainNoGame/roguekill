@@ -512,6 +512,21 @@ function beamArt(put: Put): void {
   put(0, 1, "accent")
 }
 
+function condenserArt(put: Put): void {
+  for (let x = 0; x <= 3; x++) put(x, 7, x % 2 ? "accent" : "paper")
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const dx = x + 0.5 - 6.5
+      const dy = y + 0.5 - 7
+      const d = Math.hypot(dx, dy)
+      if (d > 3.6) continue
+      const k = -0.5 * dx - 0.6 * dy + 0.6 * Math.sqrt(Math.max(0, 1 - (d / 3.6) ** 2))
+      put(x, y, d > 2.8 ? "paper" : k > 0.5 ? "paper" : k > 0.1 ? "accent" : "dim")
+    }
+  for (const y of [4, 7, 10]) for (let x = 10; x < S; x++) put(x, y, x % 2 ? "accent" : "paper")
+  for (const y of [5, 6, 8, 9]) for (let x = 11; x < S; x++) put(x, y, "dim")
+}
+
 function antimatterArt(put: Put): void {
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
@@ -560,6 +575,7 @@ const PAINTERS: Record<string, (put: Put, seed: number) => void> = {
   prismArt: (p) => prismArt(p),
   beamArt: (p) => beamArt(p),
   antimatterArt: (p) => antimatterArt(p),
+  condenserArt: (p) => condenserArt(p),
 }
 
 export const ART_OF: Record<string, string> = {
@@ -600,6 +616,7 @@ export const ART_OF: Record<string, string> = {
   superpose: "coinArt",
   observe: "coinArt",
   summon: "gearArt",
+  "summon:condenser": "condenserArt",
   activate: "gearArt",
   repair: "gearArt",
   overclock: "gearArt",

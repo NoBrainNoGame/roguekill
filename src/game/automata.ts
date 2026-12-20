@@ -191,6 +191,16 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     glyph: "boom",
     up: L("+1 case de déplacement", "+1 move cell"),
   },
+  condenser: {
+    name: L("Condensateur", "Condenser"),
+    stat: L("absorbe les Rayons", "absorbs Beams"),
+    desc: L("Condensateur : absorbe les Rayons qui le touchent, puis relâche toute leur puissance en un faisceau large qui traverse tout et désintègre les planètes.", "Condenser: absorbs the Beams that touch it, then releases all their power in a wide beam that passes through everything and disintegrates planets."),
+    hp: (n) => 5 + n,
+    base: 0,
+    per: 1,
+    glyph: "spark",
+    up: L("", ""),
+  },
   seismic: {
     name: L("Sismique", "Seismic"),
     stat: L("séisme {n}", "quake {n}"),
@@ -215,6 +225,7 @@ export const MAX_AUTO_LEVEL = 3
 
 export function autoDesc(k: AutoKind, n: number | string, lang: Lang, lvl = 1): string {
   const base = AUTO[k].desc[lang].replace(/\{n\}/g, String(n))
+  if (k === "condenser") return base
   const up = AUTO[k].up[lang]
   const tune = lang === "fr"
     ? ` Accordage : niveau ${lvl}/${MAX_AUTO_LEVEL}. Finis ton tour collé à lui pour monter d'un niveau (+1 puissance, +25 % de PV max, ${up}).`

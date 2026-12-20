@@ -33,7 +33,7 @@ export type GameEvent =
   | { t: "attack"; id: string; dir: number }
   | { t: "projectile"; from: Hex; to: Hex; enemy: boolean }
   | { t: "bolt"; from: Hex; to: Hex }
-  | { t: "ray"; from: Hex; to: Hex; p: number; color: PhotonColor }
+  | { t: "ray"; from: Hex; to: Hex; p: number; color: PhotonColor; wide?: boolean }
   | { t: "chain"; links: { from: Hex; to: Hex; depth: number }[]; hits: GameEvent[] }
   | { t: "lob"; from: Hex; to: Hex }
   | { t: "blast"; cells: Hex[] }
@@ -397,6 +397,69 @@ export interface PhotonPath {
   diffractAt: Hex[]
   crystals: Hex[]
   hits: { h: Hex; n: number; seg: number; p: number; color: PhotonColor }[]
+  absorbs: { h: Hex; p: number; seg: number }[]
+  releases: PhotonRelease[]
+}
+
+export interface PhotonRelease {
+  from: Hex
+  dir: number
+  p: number
+  line: Hex[]
+  band: Hex[]
+  hits: { h: Hex; n: number }[]
+  rocks: Hex[]
+}
+
+const condenserAt = (cs: CombatState, h: Hex): Unit | undefined => cs.allies?.find((a) => a.hp > 0 && a.auto === "condenser" && eq(a.pos, h))
+
+function bandRun(cs: CombatState, start: Hex, d: number, includeStart: boolean): Hex[] {
+  const out: Hex[] = []
+  let h = includeStart ? start : neighbor(start, d)
+  for (let i = 0; i < 64 && cellAt(cs, h); i++) {
+    out.push(h)
+    h = neighbor(h, d)
+  }
+  return out
+}
+
+export function condenserBand(cs: CombatState, from: Hex, d: number): { line: Hex[]; band: Hex[] } {
+  const line = bandRun(cs, from, d, false)
+  const band = [...line, ...bandRun(cs, neighbor(from, d - 1), d, true), ...bandRun(cs, neighbor(from, d + 1), d, true)]
+  return { line, band }
+}
+
+export function condenserReleases(cs: CombatState, stores: { h: Hex; p: number }[]): PhotonRelease[] {
+  const merged: { h: Hex; p: number }[] = []
+  for (const s of stores) {
+    const m = merged.find((x) => eq(x.h, s.h))
+    if (m) m.p += s.p
+    else merged.push({ h: s.h, p: s.p })
+  }
+  const foes = cs.enemies.filter((e) => e.hp > 0)
+  const friends = [cs.hero, ...(cs.allies ?? []).filter((a) => a.hp > 0)]
+  const out: PhotonRelease[] = []
+  for (const m of merged) {
+    if (m.p <= 0) continue
+    let best: { d: number; line: Hex[]; band: Hex[]; foes: number; friends: number } | null = null
+    for (let d = 0; d < 6; d++) {
+      const { line, band } = condenserBand(cs, m.h, d)
+      if (!line.length) continue
+      const inBand = (u: Unit) => band.some((b) => eq(b, u.pos))
+      const nf = foes.filter(inBand).length
+      const na = friends.filter((u) => !eq(u.pos, m.h) && inBand(u)).length
+      if (!best || nf > best.foes || (nf === best.foes && na < best.friends)) best = { d, line, band, foes: nf, friends: na }
+    }
+    if (!best) continue
+    const bandCells = best.band
+    const hits = foes
+      .filter((u) => bandCells.some((b) => eq(b, u.pos)))
+      .sort((a, b) => dist(m.h, a.pos) - dist(m.h, b.pos))
+      .map((u) => ({ h: u.pos, n: m.p }))
+    const rocks = bandCells.filter((b) => cellAt(cs, b)?.t === "rock")
+    out.push({ from: m.h, dir: best.d, p: m.p, line: best.line, band: bandCells, hits, rocks })
+  }
+  return out
 }
 
 export const photonBounces = (_cs: CombatState): number => 5
@@ -414,7 +477,7 @@ const photonEnergetic = (cs: CombatState, h: Hex) => {
 const photonWall = (cs: CombatState, h: Hex, extra?: Hex) => {
   if (extra && eq(extra, h)) return true
   const cl = cellAt(cs, h)
-  return !!cl && (isBlockingTerrain(cl.t) || !!cs.allies?.some((a) => a.hp > 0 && eq(a.pos, h)))
+  return !!cl && (isBlockingTerrain(cl.t) || !!cs.allies?.some((a) => a.hp > 0 && a.auto !== "condenser" && eq(a.pos, h)))
 }
 
 export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex, at: Hex = cur): number {
@@ -437,7 +500,7 @@ export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex, 
 
 export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: number, dmg = 0, lens = false): PhotonPath {
   let lensLeft = lens
-  const out: PhotonPath = { segs: [], segPower: [], segColor: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [] }
+  const out: PhotonPath = { segs: [], segPower: [], segColor: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [], absorbs: [], releases: [] }
   const seen = new Set<string>()
   const queue: { from: Hex; d: number; left: number; p: number; color: PhotonColor }[] = [{ from, d: ((d12 % 12) + 12) % 12, left: bounces, p: dmg, color: "white" }]
   let branches = 1
@@ -469,6 +532,12 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
           }
         }
         if (!cellAt(cs, h)) break
+        if (condenserAt(cs, h)) {
+          seg.push(h)
+          cells++
+          if (p > 0) out.absorbs.push({ h, p, seg: idx })
+          break
+        }
         if (photonWall(cs, h)) {
           if (left > 0) {
             seg.push(h)
@@ -518,6 +587,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
       }
     }
   }
+  if (out.absorbs.length) out.releases = condenserReleases(cs, out.absorbs)
   return out
 }
 
@@ -547,7 +617,7 @@ function photonTargets(cs: CombatState, card: Card): Hex[] {
     if (!ray.length) return []
     if (needs) {
       const p = photonPath(cs, cs.hero.pos, d, bounces, 99)
-      if (!p.hits.length && !p.crystals.length) return []
+      if (!p.hits.length && !p.crystals.length && !p.absorbs.length) return []
     }
     return ray
   })
@@ -561,7 +631,7 @@ export function photonPlan(cs: CombatState, run: RunState, card: Card, target: H
   return { ...photonPath(cs, cs.hero.pos, rayDirFor(cs, target), photonBounces(cs), base, !!cs.focus), base, dazzle: fx.k === "dazzle" }
 }
 
-function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { dazzle?: boolean; label?: Loc; lens?: boolean } = {}): number {
+function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { dazzle?: boolean; label?: Loc; lens?: boolean; hold?: boolean } = {}): number {
   const cs = c.cs
   const hero = cs.hero
   const path = photonPath(cs, hero.pos, d12, bounces, base, !!o.lens)
@@ -589,10 +659,59 @@ function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { daz
     }
   })
   for (const h of path.crystals) breakCrystal(c, h)
+  for (const ab of path.absorbs) {
+    const a = condenserAt(cs, ab.h)
+    if (a) a.store = (a.store ?? 0) + ab.p
+  }
+  if (!o.hold) dealt += releaseCondensers(c, path.releases)
   const n = path.bouncesAt.length + path.splitsAt.length
   if (n > 0 && cs.phase === "player") {
     ultiCount(c, "bounce", n)
     synergyFire(c, "photonics")
+  }
+  return dealt
+}
+
+function releaseCondensers(c: Ctx, plan?: PhotonRelease[]): number {
+  const cs = c.cs
+  const stored = (cs.allies ?? []).filter((a) => a.hp > 0 && a.auto === "condenser" && (a.store ?? 0) > 0)
+  if (!stored.length) return 0
+  const releases = plan?.length ? plan : condenserReleases(cs, stored.map((a) => ({ h: a.pos, p: a.store! })))
+  let dealt = 0
+  for (const r of releases) {
+    const a = condenserAt(cs, r.from)
+    if (!a || !(a.store ?? 0)) continue
+    const p = a.store!
+    a.store = 0
+    const last = r.line[r.line.length - 1]
+    c.ev.push({ t: "ray", from: { ...r.from }, to: { ...last }, p, color: "white", wide: true })
+    const items: { d: number; run: () => void }[] = []
+    for (const h of r.rocks) {
+      items.push({
+        d: dist(r.from, h),
+        run: () => {
+          const cl = cellAt(cs, h)
+          if (!cl || cl.t !== "rock") return
+          cl.t = "floor"
+          delete cl.hp
+          c.ev.push({ t: "terrain", at: { ...h }, terrain: "floor" })
+        },
+      })
+    }
+    for (const hit of r.hits) {
+      items.push({
+        d: dist(r.from, hit.h),
+        run: () => {
+          const u = cs.enemies.find((e) => e.hp > 0 && eq(e.pos, hit.h))
+          if (!u) return
+          c.fxNote = { fr: `Condensateur : ${p} stockés`, en: `Condenser: ${p} stored` }
+          dealt += damage(c, u, p, { kind: "normal", from: r.from, unit: cs.hero, indirect: true, label: { fr: "Condensateur", en: "Condenser" } })
+          c.fxNote = undefined
+        },
+      })
+    }
+    items.sort((x, y) => x.d - y.d).forEach((it) => it.run())
+    clog(c, "good", (l) => (l === "fr" ? `Condensateur : décharge de ${p} en faisceau large.` : `Condenser: discharges ${p} in a wide beam.`))
   }
   return dealt
 }
@@ -3722,7 +3841,8 @@ function castUlti(c: Ctx, a: Aspect, n: number): void {
       grouped(c, () => foes().forEach((u) => hit(u, n + 2 * dist(u.pos, hero.pos))), true)
       break
     case "photonics":
-      for (let d = 0; d < 12; d += 2) firePhoton(c, d, 10, n, { label: ULTI[a].name })
+      for (let d = 0; d < 12; d += 2) firePhoton(c, d, 10, n, { label: ULTI[a].name, hold: true })
+      releaseCondensers(c)
       break
     case "cryogenics":
       for (const u of foes()) {
@@ -4420,7 +4540,7 @@ function nearestEnemy(cs: CombatState, from: Hex, filter: (e: Unit) => boolean =
 function tuneAllies(c: Ctx): void {
   const cs = c.cs
   for (const a of cs.allies ?? []) {
-    if (a.hp <= 0 || !a.auto || dist(a.pos, cs.hero.pos) !== 1 || (a.lvl ?? 1) >= MAX_AUTO_LEVEL) continue
+    if (a.hp <= 0 || !a.auto || a.auto === "condenser" || dist(a.pos, cs.hero.pos) !== 1 || (a.lvl ?? 1) >= MAX_AUTO_LEVEL) continue
     a.lvl = (a.lvl ?? 1) + 1
     const extra = Math.max(1, Math.round(a.maxHp * 0.25))
     a.maxHp += extra

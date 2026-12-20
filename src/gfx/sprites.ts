@@ -148,9 +148,9 @@ export function cardIconTexture(seed: number, aspect: string, effects: string[] 
   })
 }
 
-export function cardIcon(card: { icon: number; aspect: string; effects: { k: string }[]; target: { kind: string; range?: number | [number, number]; radius?: number } }): Texture {
+export function cardIcon(card: { icon: number; aspect: string; effects: { k: string; auto?: string }[]; target: { kind: string; range?: number | [number, number]; radius?: number } }): Texture {
   if (card.effects.some((e) => e.k === "ulti") && card.aspect !== "neutral") return aspectIconTexture(card.aspect)
-  return cardIconTexture(card.icon, card.aspect, card.effects.map((e) => e.k), card.target.kind, card.target.range, card.target.radius)
+  return cardIconTexture(card.icon, card.aspect, card.effects.map((e) => (e.k === "summon" && e.auto === "condenser" ? "summon:condenser" : e.k)), card.target.kind, card.target.range, card.target.radius)
 }
 
 
@@ -623,6 +623,7 @@ export const AUTO_ART: Record<string, string[]> = {
   singularity: ["..#....#..", "...#..#...", "#..####..#", ".##aaaa##.", "..#a##a#..", "..#a##a#..", ".##aaaa##.", "#..####..#", "...#..#...", "..#....#.."],
   core: ["....##....", "...#aa#...", "..#a##a#..", ".#a#aa#a#.", "#a#aaaa#a#", "#a#aaaa#a#", ".#a#aa#a#.", "..#a##a#..", "...#aa#...", "....##...."],
   seismic: ["....##....", "...#aa#...", "..#aaaa#..", ".##a##a##.", "#a######a#", "..#aaaa#..", "..#a##a#..", "..######..", "#.#....#.#", "##########"],
+  condenser: ["..#....#..", "..#.##.#..", ".#.#aa#.#.", "..#aaaa#..", ".#aa##aa#.", ".#aa##aa#.", "..#aaaa#..", "...####...", "..######..", ".########."],
   relay: ["....#.....", "...#a#....", "..#.#.#...", ".#..#..#..", "....#.....", "...###....", "..#aaa#...", "..#a#a#...", ".#aaaaa#..", ".#######.."],
   totem: ["..######..", "..#a##a#..", "..#aaaa#..", "..######..", "..#a##a#..", "..#aaaa#..", "..######..", "..#aaaa#..", "#.######.#", "##########"],
 }

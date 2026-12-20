@@ -322,7 +322,7 @@ export const TEMPLATES: Tpl[] = [
   { id: "step", aspect: "neutral", kind: "move", costs: [0, 1], target: (r) => ({ kind: "blink", range: r.int(2, 3) }), fx: (r) => (r.chance(0.5) ? [S("block", 1)] : [S("draw", 1, 1, 1)]) },
 ]
 
-type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal" | "snipe" | "phase" | "shell" | "photon" | "prismcell" | "anti"
+type TK = "self" | "adjacent" | "line" | "ranged" | "arc" | "nova" | "beam" | "area" | "dash" | "blink" | "empty" | "portal" | "snipe" | "phase" | "shell" | "photon" | "prismcell" | "condcell" | "anti"
 
 export interface TargetSpec {
   kind: Targeting["kind"]
@@ -350,6 +350,7 @@ const TK_SPEC: Record<TK, TargetSpec> = {
   shell: { kind: "cell", range: [3, 4] },
   photon: { kind: "photon" },
   prismcell: { kind: "cell", range: [4, 4], needsEmpty: true },
+  condcell: { kind: "cell", range: [3, 3], needsEmpty: true },
   anti: { kind: "ranged", range: [4, 4], needsEnemy: true },
 }
 const UNIT_TK = new Set<TK>(["adjacent", "line", "ranged", "arc", "nova", "beam", "area", "dash", "snipe", "shell", "photon", "anti"])
@@ -472,6 +473,7 @@ export const FX_DEFS: FxDef[] = [
   { id: "recoil", aspect: "ballistics", kind: "attack", main: { targets: ["ranged", "line"], specs: () => [S("recoil", 1)] } },
   { id: "photon", aspect: "photonics", kind: "attack", main: { targets: ["photon"], specs: () => [S("photon", 1)], costs: [1, 2] } },
   { id: "prism", aspect: "photonics", kind: "skill", main: { targets: ["prismcell"], specs: () => [F({ k: "prism" }), S("block", 1, 0)], costs: [1] } },
+  { id: "summon:condenser", aspect: "photonics", kind: "skill", main: { targets: ["condcell"], specs: () => [SUM("condenser", 1, 1, 1)], costs: [1], minRarity: "rare" } },
   { id: "focus", aspect: "photonics", kind: "skill", main: { targets: ["self"], specs: () => [S("focus", 1, 1, 3)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("focus", 0.3, 1, 1) } },
   { id: "dazzle", aspect: "photonics", kind: "attack", main: { targets: ["photon"], specs: () => [S("dazzle", 1)], costs: [1, 2], minRarity: "rare" } },
   { id: "antimatter", aspect: "neutral", kind: "attack", main: { targets: ["anti"], specs: () => [S("antimatter", 1)], costs: [0], minRarity: "rare" } },
@@ -925,6 +927,7 @@ export const TK_LABEL: Record<string, { fr: string; en: string }> = {
   portal: { fr: "Sur une case vide lointaine", en: "On a far empty cell" },
   photon: { fr: "Rayon infini", en: "Infinite beam" },
   prismcell: { fr: "Sur une case vide proche", en: "On a nearby empty cell" },
+  condcell: { fr: "Sur une case vide proche", en: "On a nearby empty cell" },
   anti: { fr: "Cible à distance", en: "Ranged target" },
 }
 
