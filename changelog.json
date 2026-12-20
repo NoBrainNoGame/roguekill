@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.61.0",
+    "date": "2026-12-20",
+    "fr": [
+      "Choisis tes lignées à la création du vaisseau : touche une case pour en choisir une, ou laisse « ? » pour l'aléatoire.",
+      "Le bouton + ajoute une lignée, le cadenas montre comment débloquer la suivante.",
+      "La relance garde les lignées choisies, et ton choix est mémorisé.",
+      "Photonique : le deck de départ contient toujours un Rayon, et les cartes Rayon sont toujours proposées quand la lignée en a besoin."
+    ],
+    "en": [
+      "Choose your lineages when building your ship: tap a slot to pick one, or leave \"?\" for random.",
+      "The + button adds a lineage, the lock shows how to unlock the next one.",
+      "Rerolling keeps the picked lineages, and your choice is remembered.",
+      "Photonics: the starting deck always holds a Beam, and Beam cards are always offered when the lineage needs them."
+    ]
+  },
+  {
     "version": "0.60.0",
     "date": "2026-12-20",
     "fr": [
