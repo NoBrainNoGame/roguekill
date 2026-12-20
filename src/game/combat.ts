@@ -8,7 +8,7 @@ import { actSteps, BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery
 import { cardHasTag } from "./tags"
 import { MAX_ALLIES, MAX_AUTO_LEVEL, AUTO } from "./automata"
 import { addCorruption, computeMods, type Mods } from "./mods"
-import { aspectName as aspectNameOf, cardArchetype, cardText, passiveEffectShort, REACTION } from "./text"
+import { aspectName as aspectNameOf, ATTACK_FX, cardArchetype, cardText, DEFENSE_FX, passiveEffectShort, REACTION } from "./text"
 import { clauseText, pairSynergies, SYN_TRIGGER, type Affliction, type SynClause } from "./synergies"
 import { addCounts } from "./feats"
 import { ULTI, ULTI_COST, type UltiCounter } from "./ulti"
@@ -1797,7 +1797,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
   }
   const hero = cs.hero
   const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
-  const usesPower = card.effects.some((e) => e.k === "dmg" || e.k === "block" || e.k === "blockdmg" || e.k === "fracturedmg" || e.k === "impact" || e.k === "combust" || ["photon", "dazzle", "antimatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "phaseshield", "coldshield", "cloak", "centrifuge", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard", "ripple", "quakeshell"].includes(e.k))
+  const usesPower = card.effects.some((e) => ATTACK_FX.has(e.k) || DEFENSE_FX.has(e.k) || ["dmg", "block", "blockdmg", "fracturedmg", "combust", "breach"].includes(e.k))
   const power = usesPower ? (cs.empower ?? 0) : 0
   if (power) cs.empower = 0
   const bonus = usesPower && chain ? chain.n * cs.cardsThisTurn : 0
@@ -2134,7 +2134,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
       case "cloak":
         cs.cloak = 1
         cs.lastSeen = { ...hero.pos }
-        if (e.n > 0) gainBlock(c, hero, e.n + power)
+        if (e.n > 0) gainBlock(c, hero, e.n + c.mods.blockBonus + bonus + power)
         c.ev.push({ t: "text", at: hero.pos, text: { fr: "Camouflé", en: "Cloaked" } })
         clog(c, "good", (l) => (l === "fr" ? "Tu te fonds dans l'ombre : les ennemis visent ta dernière position connue." : "You melt into shadow: enemies aim at your last known position."))
         break
@@ -2150,7 +2150,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + 2 * timing(cs), { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       case "phaseshield":
-        gainBlock(c, hero, e.n + 2 * timing(cs) + power + c.mods.blockBonus)
+        gainBlock(c, hero, e.n + 2 * timing(cs) + bonus + power + c.mods.blockBonus)
         break
       case "crescendo":
         fillGauge(c, 1)

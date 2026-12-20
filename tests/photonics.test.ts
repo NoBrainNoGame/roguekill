@@ -412,3 +412,23 @@ describe("matrix migration", () => {
     expect(r.combat.perks).toEqual(["photonics"])
   })
 })
+
+describe("power", () => {
+  it("Power boosts the beam and every damage keyword shows it", async () => {
+    const { effectText } = await import("../src/game/text")
+    const mods = { attackBonus: 3, blockBonus: 2 } as never
+    expect(effectText({ k: "photon", n: 4 }, "fr", mods)).toBe("Rayon 7")
+    expect(effectText({ k: "snipe", n: 2 }, "fr", mods)).toBe("Tir précis 5")
+    expect(effectText({ k: "phaseshield", n: 2 }, "fr", mods)).toBe("Phase 4")
+    const run = setup()
+    const cs = run.combat!
+    cs.enemies = [enemy("a", 3, 1)]
+    cs.empower = 3
+    playCard(cs, run, photon(4), { q: 1, r: 1 })
+    expect(cs.empower ?? 0).toBe(0)
+    expect(cs.enemies[0].hp).toBe(20 - Math.ceil(7 / 2))
+    cs.empower = 2
+    playCard(cs, run, card([{ k: "recoil", n: 2 }], { kind: "ranged", range: 5 }), { q: 3, r: 1 })
+    expect(cs.empower ?? 0).toBe(0)
+  })
+})

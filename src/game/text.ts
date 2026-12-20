@@ -77,7 +77,7 @@ export function mainValue(card: Card, mods?: Mods): string | null {
   }
   if (e.k === "block") return String(e.n + (mods?.blockBonus ?? 0))
   if (e.k === "heal") return String(e.n)
-  if (e.k === "snipe") return String(e.n)
+  if (e.k === "snipe") return String(e.n + (mods?.attackBonus ?? 0))
   return keywordValue(card, mods)
 }
 
@@ -348,7 +348,14 @@ function multWord(x: number, lang: Lang): string {
   return (lang === "fr" ? fr : en)[x] ?? (lang === "fr" ? `Multiplie par ${x}` : `Multiply by ${x}`)
 }
 
+export const ATTACK_FX = new Set(["photon", "dazzle", "antimatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "escalate", "cryolance", "ricochet", "hunt", "arsenal", "hoard", "centrifuge", "magnet", "tremor", "ripple", "quakeshell", "spill", "coolshell", "planet", "impact"])
+export const DEFENSE_FX = new Set(["cloak", "phaseshield"])
+
 export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
+  if ("n" in e && typeof e.n === "number" && mods) {
+    const plus = ATTACK_FX.has(e.k) ? mods.attackBonus : DEFENSE_FX.has(e.k) ? mods.blockBonus : 0
+    if (plus) return effectText({ ...e, n: e.n + plus } as Effect, lang)
+  }
   switch (e.k) {
     case "crystal":
       return lang === "fr" ? `Crée un Cristal${crystalSuffix(e.v, lang)}` : `Create a${crystalSuffix(e.v, lang)} Crystal`
