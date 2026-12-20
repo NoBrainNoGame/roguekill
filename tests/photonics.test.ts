@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { key } from "../src/engine/hex"
+import { eq, key } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
 import { cardCost, photonBounces, photonPath, playCard, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
@@ -77,12 +77,24 @@ describe("photonic beam geometry", () => {
     expect(p.bouncesAt).toEqual([])
   })
 
-  it("stops at the obstacle when no bounce is left", () => {
+  it("passes through obstacles when no bounce is left and only stops off the board", () => {
     const { combat: cs } = setup()
     cs!.cells[key({ q: 3, r: 1 })].t = "rock"
-    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0)
-    expect(p.segs).toHaveLength(1)
+    cs!.enemies = [enemy("a", 5, 1)]
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0, 4)
+    expect(p.segs.at(-1)!.at(-1)).toEqual({ q: 6, r: 1 })
+    expect(p.segPower).toEqual([4, 2])
     expect(p.bouncesAt).toEqual([])
+    expect(p.hits.map((h) => h.n)).toEqual([2])
+  })
+
+  it("stops once its power is spent", () => {
+    const { combat: cs } = setup()
+    cs!.enemies = [enemy("a", 2, 1), enemy("b", 4, 1)]
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0, 1)
+    expect(p.hits.map((h) => h.n)).toEqual([1])
+    expect(p.segs).toHaveLength(1)
+    expect(p.segs[0].at(-1)).toEqual({ q: 2, r: 1 })
   })
 
   it("an enemy takes half the power and diffracts the rest forward and backward", () => {
@@ -91,9 +103,10 @@ describe("photonic beam geometry", () => {
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 6)
     expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 3, r: 1 }, 3]])
     expect(p.diffractAt).toEqual([{ q: 3, r: 1 }])
-    expect(p.segs[0].at(-1)).toEqual({ q: 6, r: 1 })
+    expect(p.segs.some((s) => eq(s.at(-1)!, { q: 6, r: 1 }))).toBe(true)
     const back = p.segs.filter((s, i) => i > 0 && s[0].q === 3 && s[0].r === 1).map((s) => s[1])
-    expect(back).toHaveLength(2)
+    expect(back).toHaveLength(3)
+    expect(back).toContainEqual({ q: 4, r: 1 })
     expect(back).not.toContainEqual({ q: 2, r: 1 })
     expect(p.bouncesAt).toContainEqual({ q: 3, r: 1 })
     expect(p.segs.some((s) => s[0].q === 6)).toBe(false)
@@ -106,7 +119,7 @@ describe("photonic beam geometry", () => {
     expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 2, r: 1 }, 3], [{ q: 4, r: 1 }, 2]])
     const q = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 6)
     const reflected = q.segs.filter((s, i) => i > 0 && s[0].q === 2 && s[0].r === 1)
-    expect(reflected).toHaveLength(2)
+    expect(reflected).toHaveLength(3)
     expect(q.bouncesAt).toContainEqual({ q: 2, r: 1 })
   })
 
@@ -114,7 +127,8 @@ describe("photonic beam geometry", () => {
     const { combat: cs } = setup()
     cs!.enemies = [enemy("a", 2, 1)]
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0, 6)
-    expect(p.segs).toHaveLength(1)
+    expect(p.segs).toHaveLength(2)
+    expect(p.segs[1][1]).toEqual({ q: 3, r: 1 })
     expect(p.bouncesAt).toEqual([])
     expect(p.hits).toHaveLength(1)
   })
@@ -179,18 +193,27 @@ describe("photonic cards", () => {
     const cs = run.combat!
     cs.enemies = [enemy("a", 2, 2)]
     playCard(cs, run, card([{ k: "focus", n: 2 }], { kind: "self" }), null)
-    expect(photonBounces(cs)).toBe(3)
+    expect(photonBounces(cs)).toBe(6)
     playCard(cs, run, photon(3), { q: 1, r: 0 })
     expect(cs.enemies[0].hp).toBe(17)
     expect(cs.focus).toBeUndefined()
-    expect(photonBounces(cs)).toBe(2)
+    expect(photonBounces(cs)).toBe(5)
   })
 
-  it("the lineage perk adds a bounce and bounces feed the ultimate", () => {
+  it("the lineage perk keeps more power through enemies", () => {
+    const { combat: cs } = setup()
+    cs!.enemies = [enemy("a", 2, 1), enemy("b", 4, 1)]
+    expect(photonPath(cs!, { q: 0, r: 1 }, 0, 0, 8).hits.map((h) => h.n)).toEqual([4, 2])
+    cs!.perks = ["photonics"]
+    expect(photonPath(cs!, { q: 0, r: 1 }, 0, 0, 8).hits.map((h) => h.n)).toEqual([4, 3])
+  })
+
+  it("bounces feed the ultimate", () => {
     const run = setup()
     const cs = run.combat!
+    expect(photonBounces(cs)).toBe(5)
     cs.perks = ["photonics"]
-    expect(photonBounces(cs)).toBe(3)
+    expect(photonBounces(cs)).toBe(5)
     cs.enemies = [enemy("a", 2, 2)]
     playCard(cs, run, photon(3), { q: 1, r: 0 })
     expect(cs.ulti?.photonics).toBeGreaterThanOrEqual(1)

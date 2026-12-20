@@ -78,6 +78,12 @@ import { applyRunAccent } from "./menus"
 import { enterQuickBattle, quickModeLabel, showQuickBattle } from "../ui/quick"
 
 const CW = 44
+const beamLook = (p: number, ref: number) => {
+  const r = p / Math.max(1, ref)
+  return { a: Math.max(0.15, Math.min(1, r)), w: r > 1 ? Math.min(1.5, 1 + (r - 1) * 0.25) : 1 }
+}
+type BeamGeo = { p: number; a: { x: number; y: number }; b: { x: number; y: number }; parent: number; at: number; leaf: boolean; root: number; rel: number; depth: number }
+type RayCtx = { geo: BeamGeo[]; per: number; base: Map<number, number>; clock: number; g: Graphics | null; i: number; done: boolean; ref: number; sparked: Set<number>; sparks: { s: Graphics; t0: number }[] }
 const RS = 36
 const CH = 48
 const BOARD_W = 7 * CW + CW / 2
@@ -114,6 +120,7 @@ export class CombatScene extends Scene {
   private board!: Container
   private tiles!: Container
   private overlays!: Container
+  private beams!: Container
   private units!: Container
   private stats!: Container
   private intents!: Container
@@ -184,12 +191,14 @@ export class CombatScene extends Scene {
     this.board.position.set(Math.floor((W - BOARD_W) / 2), this.boardY)
     this.tiles = new Container()
     this.overlays = new Container()
+    this.beams = new Container()
+    this.beams.eventMode = "none"
     this.units = new Container()
     this.stats = new Container()
     this.intents = new Container()
     this.fx = new Container()
     this.cellStats = new Container()
-    this.board.addChild(this.tiles, this.overlays, this.units, this.cellStats, this.stats, this.intents, this.fx)
+    this.board.addChild(this.tiles, this.overlays, this.beams, this.units, this.cellStats, this.stats, this.intents, this.fx)
     this.bar = new Container()
     this.hand = new Container()
     this.info = new Container()
@@ -1316,17 +1325,16 @@ export class CombatScene extends Scene {
     const pv = new Container()
     pv.eventMode = "none"
     const g = new Graphics()
-    const pts = plan.segs.filter((seg) => seg.length > 1).map((seg) => seg.map((h) => this.px(h)))
-    const trace = () => {
-      for (const seg of pts) {
-        g.moveTo(seg[0].x, seg[0].y - 4)
-        for (let i = 1; i < seg.length; i++) g.lineTo(seg[i].x, seg[i].y - 4)
-      }
+    const geo = this.beamGeo(plan.segs.flatMap((seg, i) => (seg.length > 1 ? [{ from: seg[0], to: seg[seg.length - 1], p: plan.segPower[i] ?? plan.base }] : [])))
+    const lines = new Graphics()
+    lines.eventMode = "none"
+    const ref = geo.find((s) => s.parent < 0)?.p || plan.base || 1
+    for (const s of geo) {
+      const k = beamLook(s.p, ref)
+      lines.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4).stroke({ width: 7 * k.w, color: palette.accent, alpha: 0.28 * k.a })
+      lines.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4).stroke({ width: 2 * k.w, color: PAPER, alpha: 0.95 * k.a })
     }
-    trace()
-    g.stroke({ width: 7, color: palette.accent, alpha: 0.28 })
-    trace()
-    g.stroke({ width: 2, color: PAPER, alpha: 0.95 })
+    this.overlays.addChild(lines)
     for (const h of plan.bouncesAt) {
       const p = this.px(h)
       g.circle(p.x, p.y - 4, 5).fill({ color: INK, alpha: 0.85 }).stroke({ width: 2, color: PAPER })
@@ -2896,64 +2904,163 @@ export class CombatScene extends Scene {
     ])
   }
 
-  private rayCtx: { n: number; i: number; segs: { a: { x: number; y: number }; b: { x: number; y: number } }[]; g: Graphics | null } = { n: 0, i: 0, segs: [], g: null }
+  private beamGeo(rays: { from: Hex; to: Hex; p: number }[]): BeamGeo[] {
+    const pts = rays.map((r) => ({ a: this.px(r.from), b: this.px(r.to) }))
+    const geo: BeamGeo[] = []
+    const bx = Math.floor((W - BOARD_W) / 2)
+    const rect = { x0: -bx, x1: W - bx, y0: -this.boardY, y1: G.H - this.boardY }
+    pts.forEach((s, i) => {
+      let parent = -1
+      let at = 0
+      for (let j = i - 1; j >= 0; j--) {
+        const o = pts[j]
+        const dx = o.b.x - o.a.x
+        const dy = o.b.y - o.a.y
+        const len2 = dx * dx + dy * dy
+        if (len2 < 1) continue
+        const t = ((s.a.x - o.a.x) * dx + (s.a.y - o.a.y) * dy) / len2
+        if (t <= 0.02 || t > 1.02) continue
+        if (Math.hypot(o.a.x + dx * t - s.a.x, o.a.y + dy * t - s.a.y) > 3) continue
+        parent = j
+        at = Math.min(1, t)
+        break
+      }
+      const root = parent < 0 ? i : geo[parent].root
+      geo.push({ p: rays[i].p, a: s.a, b: s.b, parent, at, leaf: true, root, rel: parent < 0 ? 0 : geo[parent].rel + at, depth: parent < 0 ? 1 : geo[parent].depth + 1 })
+    })
+    for (const g of geo) if (g.parent >= 0 && g.at > 0.98) geo[g.parent].leaf = false
+    for (const g of geo) {
+      const dx = g.b.x - g.a.x
+      const dy = g.b.y - g.a.y
+      const len = Math.hypot(dx, dy)
+      if (len < 1) continue
+      const ux = dx / len
+      const uy = dy / len
+      if (g.parent < 0 && eq(rays[geo.indexOf(g)].from, this.cs.hero.pos) && len > 24) g.a = { x: g.a.x + ux * 20, y: g.a.y + uy * 20 }
+      const r = rays[geo.indexOf(g)]
+      const dq = r.to.q - r.from.q
+      const dr = r.to.r - r.from.r
+      const gcd = (x: number, y: number): number => (y ? gcd(y, x % y) : Math.abs(x))
+      const n = gcd(dq, dr) || 1
+      const exits = !this.cs.cells[key({ q: r.to.q + dq / n, r: r.to.r + dr / n })]
+      if (g.leaf && exits) {
+        const tx = ux > 0 ? (rect.x1 - g.b.x) / ux : ux < 0 ? (rect.x0 - g.b.x) / ux : Infinity
+        const ty = uy > 0 ? (rect.y1 - g.b.y) / uy : uy < 0 ? (rect.y0 - g.b.y) / uy : Infinity
+        const t = Math.max(0, Math.min(tx, ty))
+        if (Number.isFinite(t)) g.b = { x: g.b.x + ux * t, y: g.b.y + uy * t }
+      }
+    }
+    return geo
+  }
 
-  private rayChip(from: Hex, to: Hex): Chip {
+  private rayCtx: RayCtx = { geo: [], per: 50, base: new Map(), clock: 0, g: null, i: 0, done: false, ref: 1, sparked: new Set(), sparks: [] }
+
+  private rayStart(): RayCtx {
+    return { geo: [], per: 50, base: new Map(), clock: 0, g: null, i: 0, done: false, ref: 1, sparked: new Set(), sparks: [] }
+  }
+
+  private rayChip(idx: number): Chip {
     const ctx = this.rayCtx
-    const idx = ctx.i++
-    const last = idx >= ctx.n - 1
-    const a = this.px(from)
-    const b = this.px(to)
-    const per = Math.min(120, 1500 / Math.max(1, ctx.n))
-    const drawBeam = (k: number) => {
+    return safeLambda(() => {
+      const g = ctx.geo[idx]
+      if (!g || g.root !== idx) return
+      ctx.base.set(idx, ctx.clock)
+      audio.play("shoot")
+    })
+  }
+
+  private rayGate(cur: number, e: GameEvent): Chip | null {
+    const ctx = this.rayCtx
+    const g = ctx.geo[cur]
+    if (!g) return null
+    const id = (e as { id?: string }).id
+    const at = (e as { at?: Hex }).at
+    const v = id ? this.views.get(id) : undefined
+    const p = v && !v.c.destroyed ? { x: v.c.x, y: v.c.y } : at ? this.px(at) : null
+    let frac = 1
+    if (p) {
+      const dx = g.b.x - g.a.x
+      const dy = g.b.y - g.a.y
+      const len2 = dx * dx + dy * dy
+      if (len2 > 1) {
+        const t = ((p.x - g.a.x) * dx + (p.y - g.a.y) * dy) / len2
+        const off = Math.hypot(g.a.x + dx * t - p.x, g.a.y + dy * t - p.y)
+        if (off < CW * 0.7) frac = Math.max(0, Math.min(1, t))
+      }
+    }
+    const rel = g.rel + frac
+    return new Functional({
+      shouldTerminate: () => {
+        const b = ctx.base.get(g.root)
+        return b === undefined || ctx.clock >= b + rel * ctx.per
+      },
+    })
+  }
+
+  private beamChip(): Chip {
+    const ctx = this.rayCtx
+    const groupEnd = (root: number) => (ctx.base.get(root) ?? 0) + Math.max(...ctx.geo.filter((g) => g.root === root).map((g) => g.rel + 1)) * ctx.per
+    const FADE_AT = 80
+    const FADE = 320
+    const draw = () => {
       const g = ctx.g
       if (!g || g.destroyed) return
       g.clear()
-      const all = [...ctx.segs, { a, b: { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k } }]
-      for (const s of all) g.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4)
-      g.stroke({ width: 7, color: palette.accent, alpha: 0.4 })
-      for (const s of all) g.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4)
-      g.stroke({ width: 2, color: PAPER })
-    }
-    const spark = new Graphics()
-    spark.circle(0, 0, 11).fill({ color: palette.accent, alpha: 0.5 })
-    spark.circle(0, 0, 5).fill({ color: PAPER })
-    spark.position.set(b.x, b.y - 4)
-    return new Sequence([
-      safeLambda(() => {
-        audio.play("shoot")
-        if (!ctx.g || ctx.g.destroyed) {
-          ctx.g = new Graphics()
-          ctx.segs = []
-          this.fx.addChild(ctx.g)
+      for (const [root, base] of ctx.base) {
+        const end = groupEnd(root)
+        const alpha = ctx.clock <= end + FADE_AT ? 1 : Math.max(0, 1 - (ctx.clock - end - FADE_AT) / FADE)
+        if (alpha <= 0) continue
+        const segs: { a: { x: number; y: number }; b: { x: number; y: number }; look: { a: number; w: number } }[] = []
+        ctx.geo.forEach((s, i) => {
+          if (s.root !== root) return
+          const k = Math.max(0, Math.min(1, (ctx.clock - (base + s.rel * ctx.per)) / ctx.per))
+          if (k <= 0) return
+          segs.push({ look: beamLook(s.p, ctx.ref), a: s.a, b: { x: s.a.x + (s.b.x - s.a.x) * k, y: s.a.y + (s.b.y - s.a.y) * k } })
+          if (k >= 1 && !s.leaf && !ctx.sparked.has(i)) {
+            ctx.sparked.add(i)
+            const sp = new Graphics()
+            sp.circle(0, 0, 11).fill({ color: palette.accent, alpha: 0.5 })
+            sp.circle(0, 0, 5).fill({ color: PAPER })
+            sp.position.set(s.b.x, s.b.y - 4)
+            this.fx.addChild(sp)
+            ctx.sparks.push({ s: sp, t0: ctx.clock })
+          }
+        })
+        for (const s of segs) {
+          g.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4).stroke({ width: 7 * s.look.w, color: palette.accent, alpha: 0.4 * alpha * s.look.a })
+          g.moveTo(s.a.x, s.a.y - 4).lineTo(s.b.x, s.b.y - 4).stroke({ width: 2 * s.look.w, color: PAPER, alpha: alpha * s.look.a })
         }
-      }),
-      tween(per, (k) => drawBeam(k), linear),
-      safeLambda(() => {
-        ctx.segs.push({ a, b })
-        drawBeam(1)
-        if (!last) this.fx.addChild(spark)
-      }),
-      new Parallel([
-        tween(per * 2, (k) => {
-          if (spark.destroyed) return
-          spark.alpha = 1 - k
-          spark.scale.set(1 + k * 1.2)
-        }),
-        last
-          ? new Sequence([
-              new Wait(80),
-              tween(320, (k) => ctx.g && !ctx.g.destroyed && (ctx.g.alpha = 1 - k)),
-              safeLambda(() => {
-                if (ctx.g && !ctx.g.destroyed) ctx.g.destroy()
-                ctx.g = null
-                ctx.segs = []
-              }),
-            ])
-          : new Wait(0),
-      ]),
-      safeLambda(() => !spark.destroyed && spark.destroy()),
-    ])
+      }
+      for (const sp of ctx.sparks) {
+        if (sp.s.destroyed) continue
+        const k = Math.min(1, (ctx.clock - sp.t0) / 240)
+        sp.s.alpha = 1 - k
+        sp.s.scale.set(1 + k * 1.2)
+        if (k >= 1) sp.s.destroy()
+      }
+    }
+    return new Functional({
+      activate: () => {
+        ctx.g = new Graphics()
+        ctx.g.eventMode = "none"
+        this.beams.addChild(ctx.g)
+      },
+      tick: () => {
+        ctx.clock += G.app.ticker.deltaMS
+        try {
+          draw()
+        } catch (err) {
+          console.warn("beam draw skipped", err)
+        }
+      },
+      terminate: () => {
+        if (ctx.g && !ctx.g.destroyed) ctx.g.destroy()
+        ctx.g = null
+        for (const sp of ctx.sparks) if (!sp.s.destroyed) sp.s.destroy()
+        ctx.sparks = []
+      },
+      shouldTerminate: () => ctx.done && [...ctx.base.keys()].every((r) => ctx.clock >= groupEnd(r) + FADE_AT + FADE),
+    })
   }
 
   private boltChip(from: Hex, to: Hex, hold: number, fade: number, quiet = false): Chip {
@@ -3037,10 +3144,22 @@ export class CombatScene extends Scene {
     this.passiveCombo = 0
     this.tallyState = { foe: 0, foeHits: 0, hero: 0, heroHits: 0, pts: [] }
     const chips: Chip[] = []
-    this.rayCtx = { n: ev.filter((e) => e.t === "ray").length, i: 0, segs: [], g: null }
+    const rays = ev.filter((e): e is Extract<GameEvent, { t: "ray" }> => e.t === "ray")
+    this.rayCtx = this.rayStart()
+    if (rays.length) {
+      this.rayCtx.geo = this.beamGeo(rays)
+      this.rayCtx.ref = this.rayCtx.geo[0].p || 1
+      this.rayCtx.per = Math.min(50, 1800 / Math.max(...this.rayCtx.geo.map((g) => g.depth)))
+    }
+    let curRay = -1
     const drama = this.planDrama(ev, src)
     ev.forEach((e, i) => {
-      const c = this.eventChip(e)
+      let c = this.eventChip(e)
+      if (e.t === "ray") curRay++
+      else if (c && curRay >= 0) {
+        const gate = this.rayGate(curRay, e)
+        if (gate) c = new Sequence([gate, c])
+      }
       if (c) chips.push(c)
       if (drama && drama.at === i) {
         chips.push(
@@ -3055,7 +3174,11 @@ export class CombatScene extends Scene {
     })
     if (chips.length) {
       chips.push(this.totalChip(src))
-      await this.play(new Sequence(chips))
+      const ctx = this.rayCtx
+      if (rays.length) {
+        chips.push(safeLambda(() => (ctx.done = true)))
+        await this.play(new Parallel([new Sequence(chips), this.beamChip()]))
+      } else await this.play(new Sequence(chips))
     }
     this.syncUnits()
     this.refresh()
@@ -3687,7 +3810,7 @@ export class CombatScene extends Scene {
       case "bolt":
         return this.boltChip(e.from, e.to, 70, 110)
       case "ray":
-        return this.rayChip(e.from, e.to)
+        return this.rayChip(this.rayCtx.i++)
       case "chain": {
         const maxD = e.links.reduce((m, l) => Math.max(m, l.depth), 0)
         const step = 220

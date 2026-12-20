@@ -33,7 +33,7 @@ export type GameEvent =
   | { t: "attack"; id: string; dir: number }
   | { t: "projectile"; from: Hex; to: Hex; enemy: boolean }
   | { t: "bolt"; from: Hex; to: Hex }
-  | { t: "ray"; from: Hex; to: Hex }
+  | { t: "ray"; from: Hex; to: Hex; p: number }
   | { t: "chain"; links: { from: Hex; to: Hex; depth: number }[]; hits: GameEvent[] }
   | { t: "lob"; from: Hex; to: Hex }
   | { t: "blast"; cells: Hex[] }
@@ -383,11 +383,12 @@ function beamPath(cs: CombatState, from: Hex, d12: number, range: number): Hex[]
   return out
 }
 
-const PHOTON_MAX_CELLS = 60
+const PHOTON_MAX_CELLS = 240
 const PHOTON_MAX_BRANCHES = 12
 
 export interface PhotonPath {
   segs: Hex[][]
+  segPower: number[]
   bouncesAt: Hex[]
   splitsAt: Hex[]
   diffractAt: Hex[]
@@ -395,7 +396,7 @@ export interface PhotonPath {
   hits: { h: Hex; n: number; seg: number; p: number }[]
 }
 
-export const photonBounces = (cs: CombatState): number => 2 + (hasPerk(cs, "photonics") ? 1 : 0) + (cs.focus?.bounces ?? 0)
+export const photonBounces = (cs: CombatState): number => 5 + (cs.focus?.bounces ?? 0)
 
 const isSplitter = (cs: CombatState, h: Hex) => {
   const t = cellAt(cs, h)?.t
@@ -432,7 +433,7 @@ export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex, 
 }
 
 export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: number, dmg = 0): PhotonPath {
-  const out: PhotonPath = { segs: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [] }
+  const out: PhotonPath = { segs: [], segPower: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [] }
   const seen = new Set<string>()
   const queue = [{ from, d: ((d12 % 12) + 12) % 12, left: bounces, p: dmg }]
   let branches = 1
@@ -445,6 +446,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
       again = false
       const seg: Hex[] = [cur]
       const idx = out.segs.push(seg) - 1
+      out.segPower.push(p)
       for (const h of rayCells(cur, d, PHOTON_MAX_CELLS)) {
         if (cells >= PHOTON_MAX_CELLS) break
         if (isSplitter(cs, h) && !out.splitsAt.some((x) => eq(x, h))) {
@@ -475,22 +477,21 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
             d = nd
             cur = h
             again = true
+            break
           }
-          break
         }
         seg.push(h)
         cells++
         const prev = cur
         cur = h
         const e = cs.enemies.find((x) => x.hp > 0 && eq(x.pos, h))
-        if (e && !seen.has(e.id)) {
+        if (e && p > 0 && !seen.has(e.id)) {
           seen.add(e.id)
           const n = Math.ceil(p / 2)
           out.hits.push({ h, n, seg: idx, p })
           out.diffractAt.push(h)
-          p -= n
-          if (p <= 0) break
-          if (left > 0 && branches < PHOTON_MAX_BRANCHES) {
+          p -= hasPerk(cs, "photonics") ? Math.ceil(p / 4) : n
+          if (p > 0 && left > 0 && branches < PHOTON_MAX_BRANCHES) {
             branches++
             out.bouncesAt.push(h)
             const nd = photonMirror(cs, prev, d, h, h)
@@ -499,6 +500,8 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
               queue.push({ from: h, d: (d + 4) % 12, left: left - 1, p }, { from: h, d: (d + 8) % 12, left: left - 1, p })
             } else queue.push({ from: h, d: nd, left: left - 1, p })
           }
+          if (p > 0) queue.push({ from: h, d, left, p })
+          break
         }
       }
     }
@@ -531,7 +534,7 @@ function photonTargets(cs: CombatState, card: Card): Hex[] {
   return photonDirs(cs).flatMap((ray, d) => {
     if (!ray.length) return []
     if (needs) {
-      const p = photonPath(cs, cs.hero.pos, d, bounces)
+      const p = photonPath(cs, cs.hero.pos, d, bounces, 99)
       if (!p.hits.length && !p.crystals.length) return []
     }
     return ray
@@ -552,7 +555,7 @@ function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { daz
   const path = photonPath(cs, hero.pos, d12, bounces, base)
   let dealt = 0
   path.segs.forEach((seg, i) => {
-    if (seg.length > 1) c.ev.push({ t: "ray", from: seg[0], to: seg[seg.length - 1] })
+    if (seg.length > 1) c.ev.push({ t: "ray", from: seg[0], to: seg[seg.length - 1], p: path.segPower[i] ?? base })
     for (const hit of path.hits) {
       if (hit.seg !== i) continue
       const u = cs.enemies.find((e) => e.hp > 0 && eq(e.pos, hit.h))
@@ -645,7 +648,7 @@ export function affectedCells(cs: CombatState, card: Card, target: Hex | null): 
       return beamPath(cs, hero, rayDirFor(cs, target), t.range ?? 3)
     case "photon": {
       if (!target) return []
-      const p = photonPath(cs, hero, rayDirFor(cs, target), photonBounces(cs))
+      const p = photonPath(cs, hero, rayDirFor(cs, target), photonBounces(cs), 99)
       return [...p.hits.map((x) => x.h), ...p.crystals]
     }
     case "dash": {
@@ -3702,7 +3705,7 @@ function castUlti(c: Ctx, a: Aspect, n: number): void {
       grouped(c, () => foes().forEach((u) => hit(u, n + 2 * dist(u.pos, hero.pos))), true)
       break
     case "photonics":
-      for (let d = 0; d < 12; d += 2) firePhoton(c, d, 3, n, { label: ULTI[a].name })
+      for (let d = 0; d < 12; d += 2) firePhoton(c, d, 10, n, { label: ULTI[a].name })
       break
     case "cryogenics":
       for (const u of foes()) {
