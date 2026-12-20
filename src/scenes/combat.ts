@@ -1357,7 +1357,7 @@ export class CombatScene extends Scene {
     const pv = new Container()
     pv.eventMode = "none"
     const g = new Graphics()
-    const rays: { from: Hex; to: Hex; p: number; color?: keyof typeof BEAM_COLORS; wide?: boolean }[] = plan.segs.flatMap((seg, i) => (seg.length > 1 ? [{ from: seg[0], to: seg[seg.length - 1], p: plan.segPower[i] ?? plan.base, color: plan.segColor[i] }] : []))
+    const rays: { from: Hex; to: Hex; p: number; color?: keyof typeof BEAM_COLORS; wide?: boolean }[] = plan.segs.flatMap((seg, i) => (seg.length > 1 || plan.segOut[i] ? [{ from: seg[0], to: plan.segOut[i] ?? seg[seg.length - 1], p: plan.segPower[i] ?? plan.base, color: plan.segColor[i] }] : []))
     for (const r of plan.releases) rays.push({ from: r.from, to: r.line[r.line.length - 1], p: r.p, color: "white", wide: true })
     const geo = this.beamGeo(rays)
     const lines = new Graphics()

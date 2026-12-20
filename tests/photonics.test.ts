@@ -78,6 +78,22 @@ describe("photonic beam geometry", () => {
     expect(p.segs[0][1]).toEqual({ q: 2, r: 0 })
   })
 
+  it("an enemy diffracts the beam to both sides and lets the rest through, even near a planet", () => {
+    const { combat: cs } = setup()
+    cs!.enemies = [enemy("a", 2, 0)]
+    cs!.cells[key({ q: 1, r: 0 })].t = "rock"
+    const p = photonPath(cs!, { q: 0, r: 1 }, 1, 3, 8)
+    const from = p.segs.filter((sg) => eq(sg[0], { q: 2, r: 0 }))
+    expect(from).toHaveLength(3)
+  })
+
+  it("a beam leaving the board is drawn beyond the edge", () => {
+    const { combat: cs } = setup()
+    const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0, 4)
+    expect(p.segOut[0]).not.toBeNull()
+    expect(cs!.cells[key(p.segOut[0]!)]).toBeUndefined()
+  })
+
   it("the board edge does not reflect the beam", () => {
     const { combat: cs } = setup()
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 2)

@@ -392,6 +392,7 @@ export interface PhotonPath {
   segs: Hex[][]
   segPower: number[]
   segColor: PhotonColor[]
+  segOut: (Hex | null)[]
   bouncesAt: Hex[]
   splitsAt: Hex[]
   diffractAt: Hex[]
@@ -502,7 +503,7 @@ export function photonMirror(cs: CombatState, cur: Hex, d: number, extra?: Hex, 
 
 export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: number, dmg = 0, lens = false): PhotonPath {
   let lensLeft = lens
-  const out: PhotonPath = { segs: [], segPower: [], segColor: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [], absorbs: [], releases: [], prisms: [] }
+  const out: PhotonPath = { segs: [], segPower: [], segColor: [], segOut: [], bouncesAt: [], splitsAt: [], diffractAt: [], crystals: [], hits: [], absorbs: [], releases: [], prisms: [] }
   const seen = new Set<string>()
   const queue: { from: Hex; d: number; left: number; p: number; color: PhotonColor }[] = [{ from, d: ((d12 % 12) + 12) % 12, left: bounces, p: dmg, color: "white" }]
   let branches = 1
@@ -518,6 +519,7 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
       const idx = out.segs.push(seg) - 1
       out.segPower.push(p)
       out.segColor.push(color)
+      out.segOut.push(null)
       for (const h0 of rayCells(cur, d, PHOTON_MAX_CELLS)) {
         if (cells >= PHOTON_MAX_CELLS) break
         const h = h0
@@ -536,7 +538,10 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
             break
           }
         }
-        if (!cellAt(cs, h)) break
+        if (!cellAt(cs, h)) {
+          out.segOut[idx] = rayCells(seg[seg.length - 1], d, 14).at(-1) ?? null
+          break
+        }
         if (condenserAt(cs, h)) {
           seg.push(h)
           cells++
@@ -568,7 +573,6 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
         }
         seg.push(h)
         cells++
-        const prev = cur
         cur = h
         const e = cs.enemies.find((x) => x.hp > 0 && eq(x.pos, h))
         if (e && p > 0 && !seen.has(e.id)) {
@@ -577,14 +581,10 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
           out.hits.push({ h, n, seg: idx, p, color })
           out.diffractAt.push(h)
           p -= hasPerk(cs, "photonics") ? Math.ceil(p / 4) : n
-          if (p > 0 && left > 0 && branches < PHOTON_MAX_BRANCHES) {
-            branches++
+          if (p > 0 && left > 0 && branches + 2 <= PHOTON_MAX_BRANCHES) {
+            branches += 2
             out.bouncesAt.push(h)
-            const nd = photonMirror(cs, prev, d, h, h)
-            if (nd === (d + 6) % 12 && branches < PHOTON_MAX_BRANCHES) {
-              branches++
-              queue.push({ from: h, d: (d + 4) % 12, left: left - 1, p, color }, { from: h, d: (d + 8) % 12, left: left - 1, p, color })
-            } else queue.push({ from: h, d: nd, left: left - 1, p, color })
+            queue.push({ from: h, d: (d + 4) % 12, left: left - 1, p, color }, { from: h, d: (d + 8) % 12, left: left - 1, p, color })
           }
           if (p > 0) queue.push({ from: h, d, left, p, color })
           break
@@ -637,7 +637,8 @@ function firePhoton(c: Ctx, d12: number, bounces: number, base: number, o: { daz
   const path = photonPath(cs, hero.pos, d12, bounces, base, !!o.lens)
   let dealt = 0
   path.segs.forEach((seg, i) => {
-    if (seg.length > 1) c.ev.push({ t: "ray", from: seg[0], to: seg[seg.length - 1], p: path.segPower[i] ?? base, color: path.segColor[i] ?? "white" })
+    const end = path.segOut[i] ?? seg[seg.length - 1]
+    if (seg.length > 1 || path.segOut[i]) c.ev.push({ t: "ray", from: seg[0], to: end, p: path.segPower[i] ?? base, color: path.segColor[i] ?? "white" })
     for (const hit of path.hits) {
       if (hit.seg !== i) continue
       const u = cs.enemies.find((e) => e.hp > 0 && eq(e.pos, hit.h))
