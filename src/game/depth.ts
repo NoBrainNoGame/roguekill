@@ -4,7 +4,7 @@ export const MAX_DEPTH = 8
 
 export const DEPTH_MODS: Loc[] = [
   { fr: "Les élites apparaissent deux fois plus souvent.", en: "Elites appear twice as often." },
-  { fr: "Le repos ne répare plus que 15 % des PV.", en: "Resting only repairs 15% HP." },
+  { fr: "L'escale ne répare plus que 15 % des PV.", en: "Stopovers only repair 15% HP." },
   { fr: "Ennemis +10 % PV.", en: "Enemies +10% HP." },
   { fr: "Élites et gardiens gagnent un trait de plus.", en: "Elites and guardians gain one more trait." },
   { fr: "À l'acte 3, le Cœur du Vide remplace le gardien.", en: "In act 3, the Heart of the Void replaces the guardian." },

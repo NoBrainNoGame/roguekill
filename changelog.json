@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.63.9",
+    "date": "2026-12-23",
+    "fr": [
+      "Fiches de cartes allégées : les explications sont dans les badges, sans répétition.",
+      "Écran titre : l'ennemi au premier plan capture les clics, les boutons attendent qu'il parte.",
+      "Le Repos devient l'Escale : Réparer la coque, Calibrer ou Purger."
+    ],
+    "en": [
+      "Leaner card details: explanations live in the badges, with no repetition.",
+      "Title screen: the foreground enemy captures taps, buttons wait until it is gone.",
+      "Rest becomes the Stopover: Repair the hull, Calibrate or Purge."
+    ]
+  },
+  {
     "version": "0.63.8",
     "date": "2026-12-20",
     "fr": [

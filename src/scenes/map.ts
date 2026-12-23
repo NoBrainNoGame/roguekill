@@ -445,7 +445,7 @@ export class DoorsScene extends MapScene {
     if (backable) {
       const bs = run.back!.screen
       const fr = getLang() === "fr"
-      const where = bs === "shop" ? (fr ? "au bazar" : "to the bazaar") : bs === "event" ? (fr ? "à l'événement" : "to the event") : bs === "rest" ? (fr ? "au repos" : "to the rest") : fr ? "aux récompenses" : "to the rewards"
+      const where = bs === "shop" ? (fr ? "au bazar" : "to the bazaar") : bs === "event" ? (fr ? "à l'événement" : "to the event") : bs === "rest" ? (fr ? "à l'escale" : "to the stopover") : fr ? "aux récompenses" : "to the rewards"
       const backB = button(`◂ ${t("back")}`, 130, 40, () => {
         if (!goBack(run)) return
         persist()

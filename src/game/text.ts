@@ -906,7 +906,7 @@ const STAT: Record<StatKey | "maxHp" | "corruption", Loc> = {
   enemyHpBonus: L("Les ennemis ont +{n} PV", "Enemies have +{n} HP"),
   enemyStartBlock: L("Les ennemis commencent avec {n} Armure", "Enemies start with {n} Block"),
   goldBonus: L("{s}{n} éclats par combat", "{s}{n} shards per combat"),
-  healBonus: L("{s}{n} réparation au repos", "{s}{n} repair when resting"),
+  healBonus: L("{s}{n} réparation à l'escale", "{s}{n} repair at stopovers"),
   corruptionPerCombat: L("+{n} Corruption à chaque combat", "+{n} Corruption each combat"),
   maxHp: L("{s}{n} PV max", "{s}{n} max HP"),
   backstabBonus: L("{s}{n} dégâts quand tu frappes un ennemi de dos", "{s}{n} damage when you hit an enemy from behind"),
