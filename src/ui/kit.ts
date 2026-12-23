@@ -9,7 +9,7 @@ import { AUTO, autoDesc } from "../game/automata"
 import { gaugeSteps } from "../game/combat"
 import { cardReactions } from "../game/reactions"
 import { pairSynergies, synergyText } from "../game/synergies"
-import { ASPECT_DESC, ASPECT_PERK, ultiParts, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingText, targetKeyword, absorbedKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace, keywordLed, skipLead } from "../game/text"
+import { ASPECT_DESC, ASPECT_PERK, ultiParts, REACTION, aspectName, cardArchetype, mainValue, targetFooter, targetingBrief, targetingTip, targetKeyword, absorbedKeyword, cardKeywords, cardLines, compactLine, KEYWORDS, summonFace, keywordLed, skipLead } from "../game/text"
 import type { Aspect, Card, Rarity } from "../game/types"
 import { INK, PAPER, SHADOW, hsl, palette } from "../gfx/palette"
 import { aspectIconTexture, aspectTexture, cardIcon, glyphTexture } from "../gfx/sprites"
@@ -666,14 +666,14 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
   const mv = mainValue(card, mods)
   const lines: InspectLine[] = [
     { text: `${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: rarityColor(card.rarity), size: 16 },
-    { text: targetingText(card.target, lang), color: palette.accent, size: 16 },
+    { text: targetingBrief(card.target, lang), color: palette.accent, size: 16 },
     { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: cardAspects(card).map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) },
     { text: cardLines(card, lang, mods).slice(keywordLed(card) && skipLead(card, mods) ? 1 : 0).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 18 },
   ]
-  const sf = summonFace(card, lang, mods)
-  if (sf) lines.push({ text: `${sf.lines.join(" · ")}. ${sf.desc}`, size: 16, color: palette.accent })
   const TARGET_KEYS = new Set(["self", "adjacent", "line", "ranged", "arc", "beam", "nova", "cell", "blink", "dash"])
   const chips: InspectChip[] = []
+  const aim = targetingTip(card.target, lang)
+  if (aim) chips.push(tip(aim))
   for (const e of card.effects) if (e.k === "summon") chips.push({ label: AUTO[e.auto].name[lang], act: () => inspect(AUTO[e.auto].name[lang], [autoDesc(e.auto, e.n + (mods?.automatonPower ?? 0), lang)], { stack: true }) })
   for (const k of cardKeywords(card)) if (KEYWORDS[k] && (!TARGET_KEYS.has(k) || k === "blink" || k === "dash")) chips.push(tip(KEYWORDS[k][lang]))
   if (chips.length) lines.push({ text: lang === "fr" ? "Mots-clés :" : "Keywords:", color: 0xa9a59b, size: 15, chips })

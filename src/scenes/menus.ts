@@ -248,6 +248,14 @@ export class TitleScene extends Scene {
     this.front.eventMode = "none"
     this.front.filters = [this.fgBlur, this.fgSolid]
     this.root.addChild(this.front)
+    const shield = new Container()
+    shield.eventMode = "static"
+    shield.hitArea = { contains: (x: number, y: number) => this.fgFocused() || !!this.fgAt(x, y) }
+    shield.on("pointertap", (e) => {
+      const p = this.back.toLocal(e.global)
+      this.onEnemyTap(p.x, p.y)
+    })
+    this.root.addChild(shield)
     if (G.meta.runs >= 1 && pushSupported() && !pushAsked()) {
       const root = this.root
       window.setTimeout(() => {
@@ -378,8 +386,17 @@ export class TitleScene extends Scene {
     })
   }
 
+  private fgFocused(): boolean {
+    const pad = 48
+    return this.drifters.some((d) => d.fg && !d.s.destroyed && d.s.x > pad && d.s.x < W - pad && d.s.y > pad && d.s.y < G.H - pad)
+  }
+
+  private fgAt(x: number, y: number): Drifter | undefined {
+    return this.drifters.find((d) => d.fg && !d.s.destroyed && Math.hypot(d.s.x - x, d.s.y - y) <= Math.max(d.s.texture.width, d.s.texture.height) * d.sx * 0.6)
+  }
+
   private onEnemyTap(x: number, y: number): void {
-    const fg = this.drifters.find((d) => d.fg && !d.s.destroyed && Math.hypot(d.s.x - x, d.s.y - y) <= Math.max(d.s.texture.width, d.s.texture.height) * d.sx * 0.6)
+    const fg = this.fgAt(x, y)
     if (fg) {
       buzz(30)
       this.explode(fg)
@@ -503,7 +520,6 @@ export class TitleScene extends Scene {
     const now = this.simMs
     const rng = this.driftRng
     const m = 90
-    const pad = 48
 
     // Very slow parallax starfield drift
     for (const l of this.starLayers) {
@@ -530,7 +546,7 @@ export class TitleScene extends Scene {
       }
     }
 
-    const over = this.drifters.some((d) => d.fg && !d.s.destroyed && d.s.x > pad && d.s.x < W - pad && d.s.y > pad && d.s.y < G.H - pad)
+    const over = this.fgFocused()
     this.focus = Math.max(0, Math.min(1, this.focus + (over ? 4 : -3) * dt))
     this.fgBlur.strength = 2 * (1 - this.focus)
     this.fgBlur.enabled = this.focus < 0.98

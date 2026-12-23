@@ -480,8 +480,10 @@ export function finalActOpen(run: RunState): boolean {
   return !run.quick && run.aspects.some((a) => run.act3Vets?.includes(a))
 }
 
+export const restHealRate = (run: RunState): number => ((run.depth ?? 0) >= 2 ? 0.15 : BALANCE.restHeal)
+
 export function restHealAmount(run: RunState): number {
-  return Math.round(run.maxHp * ((run.depth ?? 0) >= 2 ? 0.15 : BALANCE.restHeal)) + computeMods(run).healBonus
+  return Math.round(run.maxHp * restHealRate(run)) + computeMods(run).healBonus
 }
 
 export function restHeal(run: RunState): number {

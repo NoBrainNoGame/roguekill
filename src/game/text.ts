@@ -61,6 +61,35 @@ export function targetingText(t: Targeting, lang: Lang): string {
   return ""
 }
 
+export function targetingBrief(t: Targeting, lang: Lang): string {
+  const fr = lang === "fr"
+  const range = targetingText({ kind: "ranged", range: t.range, minRange: t.minRange }, lang).split(/ ?:/)[0]
+  switch (t.kind) {
+    case "self":
+      return fr ? "Cible : moi." : "Target: me."
+    case "line":
+      return `${range} · ${fr ? "Tir" : "Shot"}`
+    case "beam":
+      return `${range} · ${fr ? "Rayon" : "Beam"}`
+    case "cell":
+      return `${range} · Indirect${t.radius ? (fr ? " · 7 cases" : " · 7 cells") : ""}`
+    case "blink":
+      if (t.range === 0) return fr ? "Saut · portée : crans chargés de ta jauge de timing" : "Blink · range: charged notches of your timing gauge"
+      return `${range} · ${fr ? "Saut" : "Blink"}`
+    case "dash":
+      return `${range} · ${fr ? "Ruée" : "Rush"}`
+    case "photon":
+      return fr ? "Portée infinie · 12 directions" : "Infinite range · 12 directions"
+  }
+  return targetingText(t, lang)
+}
+
+/** Explanation shown behind a badge, for targetings that have no entry in KEYWORDS chips. */
+export function targetingTip(t: Targeting, lang: Lang): string | null {
+  if (t.kind !== "line" && t.kind !== "beam" && t.kind !== "cell") return null
+  return targetingText(t, lang).split(" · ").slice(1).join(" · ")
+}
+
 export function targetKeyword(card: Card, lang: Lang): string | null {
   if (card.target.kind === "dash") return lang === "fr" ? "Ruée" : "Rush"
   if (card.target.kind === "cell") return lang === "fr" ? "Indirect" : "Indirect"

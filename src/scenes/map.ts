@@ -16,6 +16,7 @@ import { advance, goBack, rewardPassiveTaken, takeRewardMutation,
   MIN_DECK,
   resolveEvent,
   restHeal,
+  restHealRate,
   restHealAmount,
   freeRewardsLeft,
   takeAllFree,
@@ -1416,7 +1417,7 @@ export class RestScene extends MapScene {
     const full = run.hp >= run.maxHp
     const fr = getLang() === "fr"
     const gain = Math.min(restHealAmount(run), run.maxHp - run.hp)
-    add(t("restHeal"), full ? (fr ? "PV déjà au maximum" : "HP already full") : `${t("restHealHint")} (+${gain})`, () => {
+    add(t("restHeal"), full ? (fr ? "PV déjà au maximum" : "HP already full") : `${t("restHealHint", { p: Math.round(restHealRate(run) * 100) })} (+${gain})`, () => {
       audio.play("heal")
       const healed = restHeal(run)
       healFx(healed)

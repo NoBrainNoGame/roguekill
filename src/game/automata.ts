@@ -233,9 +233,11 @@ export function autoStat(k: AutoKind, n: number, lang: Lang): string {
 
 export const MAX_AUTO_LEVEL = 3
 
+export const tunable = (k: AutoKind): boolean => k !== "condenser" && k !== "prism"
+
 export function autoDesc(k: AutoKind, n: number | string, lang: Lang, lvl = 1): string {
   const base = AUTO[k].desc[lang].replace(/\{n\}/g, String(n))
-  if (k === "condenser" || k === "prism") return base
+  if (!tunable(k)) return base
   const up = AUTO[k].up[lang]
   const tune = lang === "fr"
     ? ` Accordage : niveau ${lvl}/${MAX_AUTO_LEVEL}. Finis ton tour collé à lui pour monter d'un niveau (+1 puissance, +25 % de PV max, ${up}).`

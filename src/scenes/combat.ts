@@ -67,7 +67,7 @@ import { veilFilter, setVeilTime } from "../gfx/veil"
 import { ULTI } from "../game/ulti"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
 import { aspectIconTexture, automatonTexture, glyphTexture, itemTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
-import { AUTO, autoDesc, MAX_AUTO_LEVEL } from "../game/automata"
+import { AUTO, autoDesc, MAX_AUTO_LEVEL, tunable } from "../game/automata"
 import { passiveStrip, showDeck, stripRows } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, tip, toast, txt, type InspectChip, type InspectLine, inspectAspect } from "../ui/kit"
@@ -4196,7 +4196,7 @@ export class CombatScene extends Scene {
     const cell = cellAt(cs, h)
     if (u && u.side === "ally" && u.auto) {
       const p = (u.power ?? 0) + computeMods(this.run).automatonPower + (u.lvl ?? 1) - 1
-      const bottom = inspect(`${AUTO[u.auto].name[lang]} ${"★".repeat(u.lvl ?? 1)}`, [`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}`, { text: AUTO[u.auto].desc[lang].replace(/\{n\}/g, String(p)), color: palette.accent }, { text: "", chips: [tip(autoDesc(u.auto, p, lang, u.lvl ?? 1).replace(/^[\s\S]*?\s(Accordage|Tuning)/, "$1"), `${lang === "fr" ? "Accordage" : "Tuning"} ${u.lvl ?? 1}/${MAX_AUTO_LEVEL}`), tip(KEYWORDS.automaton[lang])] }], { icon: automatonTexture(u.auto), iconScale: 3 })
+      const bottom = inspect(`${AUTO[u.auto].name[lang]} ${"★".repeat(u.lvl ?? 1)}`, [`${t("hp")} ${u.hp}/${u.maxHp}${u.block ? ` · ◆${u.block}` : ""}`, { text: AUTO[u.auto].desc[lang].replace(/\{n\}/g, String(p)), color: palette.accent }, { text: "", chips: [...(tunable(u.auto) ? [tip(autoDesc(u.auto, p, lang, u.lvl ?? 1).replace(/^[\s\S]*?\s(Accordage|Tuning)/, "$1"), `${lang === "fr" ? "Accordage" : "Tuning"} ${u.lvl ?? 1}/${MAX_AUTO_LEVEL}`)] : []), tip(KEYWORDS.automaton[lang])] }], { icon: automatonTexture(u.auto), iconScale: 3 })
       this.inspectCell(h, bottom + 6)
       return
     }
