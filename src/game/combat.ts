@@ -577,10 +577,9 @@ export function photonPath(cs: CombatState, from: Hex, d12: number, bounces: num
         const e = cs.enemies.find((x) => x.hp > 0 && eq(x.pos, h))
         if (e && p > 0 && !seen.has(e.id)) {
           seen.add(e.id)
-          const n = Math.ceil(p / 2)
-          out.hits.push({ h, n, seg: idx, p, color })
+          out.hits.push({ h, n: p, seg: idx, p, color })
           out.diffractAt.push(h)
-          p -= hasPerk(cs, "photonics") ? Math.ceil(p / 4) : n
+          p -= Math.ceil(p / (hasPerk(cs, "photonics") ? 4 : 2))
           if (p > 0 && left > 0 && branches + 2 <= PHOTON_MAX_BRANCHES) {
             branches += 2
             out.bouncesAt.push(h)

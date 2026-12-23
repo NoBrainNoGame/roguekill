@@ -110,7 +110,7 @@ describe("photonic beam geometry", () => {
     expect(p.segs.at(-1)!.at(-1)).toEqual({ q: 6, r: 1 })
     expect(p.segPower).toEqual([4, 2])
     expect(p.bouncesAt).toEqual([])
-    expect(p.hits.map((h) => h.n)).toEqual([2])
+    expect(p.hits.map((h) => h.n)).toEqual([4])
   })
 
   it("stops once its power is spent", () => {
@@ -122,11 +122,12 @@ describe("photonic beam geometry", () => {
     expect(p.segs[0].at(-1)).toEqual({ q: 2, r: 1 })
   })
 
-  it("an enemy takes half the power and diffracts the rest forward and backward", () => {
+  it("an enemy takes the full power, then half of it is diffracted forward and to both sides", () => {
     const { combat: cs } = setup()
     cs!.enemies = [enemy("a", 3, 1)]
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 6)
-    expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 3, r: 1 }, 3]])
+    expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 3, r: 1 }, 6]])
+    expect(p.segPower.slice(1).every((n) => n < 6)).toBe(true)
     expect(p.diffractAt).toEqual([{ q: 3, r: 1 }])
     expect(p.segs.some((s) => eq(s.at(-1)!, { q: 6, r: 1 }))).toBe(true)
     const back = p.segs.filter((s, i) => i > 0 && s[0].q === 3 && s[0].r === 1).map((s) => s[1])
@@ -137,11 +138,11 @@ describe("photonic beam geometry", () => {
     expect(p.segs.some((s) => s[0].q === 6)).toBe(false)
   })
 
-  it("the reflected branch gains a bounce bonus and the second enemy takes half of the rest", () => {
+  it("the reflected branch gains a bounce bonus and the second enemy takes the halved beam in full", () => {
     const { combat: cs } = setup()
     cs!.enemies = [enemy("a", 2, 1), enemy("b", 4, 1)]
     const p = photonPath(cs!, { q: 0, r: 1 }, 0, 0, 6)
-    expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 2, r: 1 }, 3], [{ q: 4, r: 1 }, 2]])
+    expect(p.hits.map((h) => [h.h, h.n])).toEqual([[{ q: 2, r: 1 }, 6], [{ q: 4, r: 1 }, 3]])
     const q = photonPath(cs!, { q: 0, r: 1 }, 0, 2, 6)
     const reflected = q.segs.filter((s, i) => i > 0 && s[0].q === 2 && s[0].r === 1)
     expect(reflected).toHaveLength(3)
@@ -248,7 +249,7 @@ describe("photonic beam geometry", () => {
 
 describe("photonic cards", () => {
   it("only energetic terrain amplifies a bounce", () => {
-    for (const [t, n] of [["star", 6], ["pulsar", 6], ["rock", 3]] as const) {
+    for (const [t, n] of [["star", 12], ["pulsar", 12], ["rock", 6]] as const) {
       const { combat: cs } = setup()
       cs!.enemies = [enemy("a", 2, 1)]
       cs!.cells[key({ q: 2, r: -1 })].t = t
@@ -257,12 +258,12 @@ describe("photonic cards", () => {
     }
   })
 
-  it("an unbounced beam deals half its power", () => {
+  it("an unbounced beam deals its full power", () => {
     const run = setup()
     const cs = run.combat!
     cs.enemies = [enemy("a", 2, 2)]
     playCard(cs, run, photon(3), { q: 1, r: 0 })
-    expect(cs.enemies[0].hp).toBe(18)
+    expect(cs.enemies[0].hp).toBe(17)
   })
 
   it("offers directions that hit nothing too", () => {
@@ -281,19 +282,19 @@ describe("photonic cards", () => {
     playCard(cs, run, card([{ k: "focus", n: 2 }], { kind: "self" }), null)
     expect(photonBounces(cs)).toBe(5)
     playCard(cs, run, photon(3), { q: 1, r: 0 })
-    expect(cs.enemies[0].hp).toBe(15)
+    expect(cs.enemies[0].hp).toBe(10)
     expect(cs.focus).toBeUndefined()
     cs.enemies[0].hp = 20
     playCard(cs, run, photon(3), { q: 1, r: 0 })
-    expect(cs.enemies[0].hp).toBe(18)
+    expect(cs.enemies[0].hp).toBe(17)
   })
 
   it("the lineage perk keeps more power through enemies", () => {
     const { combat: cs } = setup()
     cs!.enemies = [enemy("a", 2, 1), enemy("b", 4, 1)]
-    expect(photonPath(cs!, { q: 0, r: 1 }, 0, 0, 8).hits.map((h) => h.n)).toEqual([4, 2])
+    expect(photonPath(cs!, { q: 0, r: 1 }, 0, 0, 8).hits.map((h) => h.n)).toEqual([8, 4])
     cs!.perks = ["photonics"]
-    expect(photonPath(cs!, { q: 0, r: 1 }, 0, 0, 8).hits.map((h) => h.n)).toEqual([4, 3])
+    expect(photonPath(cs!, { q: 0, r: 1 }, 0, 0, 8).hits.map((h) => h.n)).toEqual([8, 6])
   })
 
   it("the beam can be aimed in every direction, even into an adjacent planet or at nothing", () => {
@@ -426,7 +427,7 @@ describe("power", () => {
     cs.empower = 3
     playCard(cs, run, photon(4), { q: 1, r: 1 })
     expect(cs.empower ?? 0).toBe(0)
-    expect(cs.enemies[0].hp).toBe(20 - Math.ceil(7 / 2))
+    expect(cs.enemies[0].hp).toBe(20 - 7)
     cs.empower = 2
     playCard(cs, run, card([{ k: "recoil", n: 2 }], { kind: "ranged", range: 5 }), { q: 3, r: 1 })
     expect(cs.empower ?? 0).toBe(0)
