@@ -24,7 +24,7 @@ import { advance, goBack, rewardPassiveTaken, takeRewardMutation,
   takeRewardCard,
   takeRewardConsumable,
   takeRewardPassive, discardConsumable } from "../game/run"
-import { aspectName, cardArchetype, cardDiff, cardKeywords, cardText, FX_NAME, KEYWORDS, mainValue, mutationText, passiveText, targetingText } from "../game/text"
+import { aspectName, cardArchetype, cardDiff, cardText, FX_NAME, mainValue, mutationText, passiveText } from "../game/text"
 import type { Aspect, AutoKind, Card, Consumable, Loc, Mutation, PickPurpose, Passive, RunState } from "../game/types"
 import { cardAspects } from "../game/types"
 import { upgradeCard } from "../gen/cards"
@@ -156,58 +156,10 @@ export function inspectConsumable(k: Consumable, confirm = false, after?: () => 
 }
 
 function cardOffer(card: Card, onTake: () => void, takeLabel = t("take"), disabled = false): void {
-  closeInspector()
-  const layer = new Container()
-  const bg = new Graphics()
-  bg.rect(-200, -200, W + 400, G.H + 400).fill({ color: INK, alpha: 0.92 })
-  bg.eventMode = "static"
-  layer.addChild(bg)
-  const mods = G.run ? computeMods(G.run) : undefined
-  const big = cardView(card, { big: true, mods })
-  big.position.set(W / 2 - 75, 40)
-  layer.addChild(big)
-  press(big, { tap: () => inspectCard(card, mods), long: () => inspectCard(card, mods) })
-  const lang = getLang()
-  const kw = txt(t(card.rarity) + (card.upgraded ? " · " + t("upgraded") : ""), { size: 18, ax: 0.5, color: 0xa9a59b })
-  kw.position.set(W / 2, 50 + BIG_H)
-  layer.addChild(kw)
-  {
-    const fr = lang === "fr"
-    let yy = kw.y + kw.height + 6
-    const limit = G.H - 140
-    const add = (s: string, color: number, size = 15) => {
-      const l = txt(s, { size, wrap: W - 40, color, lineHeight: size - 1 })
-      if (yy + l.height > limit) {
-        l.destroy()
-        return false
-      }
-      l.position.set(20, yy)
-      layer.addChild(l)
-      yy += l.height + 4
-      return true
-    }
-    add(`${fr ? `Coût : ${card.cost} énergie` : `Cost: ${card.cost} energy`} · ${targetingText(card.target, lang)}`, PAPER, 16)
-    const targetKeys = new Set(["self", "adjacent", "line", "ranged", "arc", "beam", "nova", "cell", "blink", "dash"])
-    for (const k of cardKeywords(card)) {
-      if (targetKeys.has(k)) continue
-      const d = KEYWORDS[k]
-      if (d && !add(`◆ ${d[lang]}`, 0xa9a59b)) break
-    }
-  }
-  const close = () => {
-    if (!layer.destroyed) layer.destroy({ children: true })
-  }
-  press(bg, { tap: close, allowWhenLocked: true })
-  const take = button(takeLabel, 200, 46, () => {
-    close()
-    onTake()
-  }, { accent: !disabled, disabled })
-  take.position.set(W / 2 - 100, G.H - 130)
-  layer.addChild(take)
-  const back = button(t("cancel"), 200, 42, close)
-  back.position.set(W / 2 - 100, G.H - 74)
-  layer.addChild(back)
-  G.overlay.addChild(layer)
+  inspectCard(card, G.run ? computeMods(G.run) : undefined, [], [
+    { label: getLang() === "fr" ? "Retour" : "Back", act: () => {} },
+    { label: takeLabel, act: onTake, accent: true, disabled },
+  ])
 }
 
 function passiveTile(rel: Passive, w: number, h: number, state: "open" | "chosen" | "lost"): Container {
@@ -1353,20 +1305,18 @@ function renderRewardItems(scene: Scene, y0: number, roll: Roulette | null = nul
         tag.position.set(gap + i * (CARD_W + gap) + CARD_W / 2, y - 2)
         scene.root.addChild(tag)
       } else if (r.cardTaken) cv.alpha = 0.5
-      press(cv, {
-        tap: () => {
-          if (r.cardTaken) return inspectCard(card, mods)
-          cardOffer(card, () => {
-            audio.play("card")
-            const n0 = run.deck.length
-            takeRewardCard(run, card.uid)
-            persist()
-            if (run.deck.length > n0) gainFx(getLang() === "fr" ? "Ajoutée au deck" : "Added to deck", palette.accent, G.H * 0.3, card.name?.[getLang()] ?? cardText(card, getLang()))
-            scene.go()
-          })
-        },
-        long: () => inspectCard(card, mods),
-      })
+      const show = () => {
+        if (r.cardTaken) return inspectCard(card, mods)
+        cardOffer(card, () => {
+          audio.play("card")
+          const n0 = run.deck.length
+          takeRewardCard(run, card.uid)
+          persist()
+          if (run.deck.length > n0) gainFx(getLang() === "fr" ? "Ajoutée au deck" : "Added to deck", palette.accent, G.H * 0.3, card.name?.[getLang()] ?? cardText(card, getLang()))
+          scene.go()
+        })
+      }
+      press(cv, { tap: show, long: show })
       scene.root.addChild(cv)
       roll?.wrap(cv, 450 + (slot + i) * 380, () => cardView(fakes.card(), { mods }))
       const lt = linkText(card, run, gap + i * (CARD_W + gap) + CARD_W / 2, y + CARD_H + 14, scene.root, CARD_W + gap - 4)
@@ -1458,7 +1408,7 @@ export class ShopScene extends MapScene {
           if (it.sold) return
           cardOffer(it.card!, () => this.buy(i), `${t("take")} · ${it.price}`, run.gold < it.price)
         },
-        long: () => inspectCard(it.card!, mods),
+        long: () => (it.sold ? inspectCard(it.card!, mods) : cardOffer(it.card!, () => this.buy(i), `${t("take")} · ${it.price}`, run.gold < it.price)),
       })
       this.root.addChild(cv)
       const lock = 450 + slot * 300

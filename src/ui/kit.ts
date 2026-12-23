@@ -540,6 +540,13 @@ export interface InspectLine {
   gap?: number
 }
 
+export interface InspectAction {
+  label: string
+  act: () => void
+  accent?: boolean
+  disabled?: boolean
+}
+
 export function tip(text: string, label?: string): InspectChip {
   const m = text.match(/^([^:]{1,48}?)\s?:\s*([\s\S]+)$/)
   const name = m ? m[1] : text
@@ -583,7 +590,7 @@ export function inspectAspect(aspect: Aspect | "neutral", showPerk = !G.run || G
   inspect(aspectName(aspect, lang), [d.charAt(0).toUpperCase() + d.slice(1), ...(perk ? [{ text: perk, color: palette.accent, size: 17 }] : []), ...ultiLines], { stack: true, icon: aspectIconTexture(aspect), iconScale: 2 })
 }
 
-export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; view?: Container; at?: "top" | "bottom"; stack?: boolean; top?: number } = {}): number {
+export function inspect(title: string, lines: (string | InspectLine)[], o: { icon?: Texture; iconScale?: number; view?: Container; at?: "top" | "bottom"; stack?: boolean; top?: number; actions?: InspectAction[] } = {}): number {
   if (!o.stack) closeInspector()
   audio.play("ui")
   const layer = new Container()
@@ -646,11 +653,24 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
   }
   y = Math.max(y, headH)
   const bw = W - 16
-  const bh = y + pad * 2
+  let bh = y + pad * 2
   const bg = box(bw, bh, { border: palette.accent })
   panel.addChild(bg)
   inner.position.set(pad, pad)
   panel.addChild(inner)
+  if (o.actions?.length) {
+    const gap = 8
+    const aw = (bw - gap * (o.actions.length - 1)) / o.actions.length
+    o.actions.forEach((a, i) => {
+      const b = button(a.label, aw, 48, () => {
+        closeInspector()
+        a.act()
+      }, { accent: a.accent && !a.disabled, disabled: a.disabled })
+      b.position.set(i * (aw + gap), bh + gap)
+      panel.addChild(b)
+    })
+    bh += gap + 48
+  }
   const baseY = o.top ?? (o.at === "bottom" ? G.H - bh - 10 : 10)
   panel.position.set(8, baseY + (o.stack ? stackOffset : 0))
   layer.addChild(panel)
@@ -661,7 +681,7 @@ export function inspect(title: string, lines: (string | InspectLine)[], o: { ico
   return baseY + bh
 }
 
-export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []): void {
+export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = [], actions?: InspectAction[]): void {
   const lang = getLang()
   const mv = mainValue(card, mods)
   const lines: InspectLine[] = [
@@ -686,7 +706,7 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = []):
     if (syn.length) lines.push({ text: lang === "fr" ? "Synergie :" : "Synergy:", color: 0xa9a59b, size: 15, chips: syn })
   }
   lines.push(...extra)
-  inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { view: cardView(card, { big: true, mods }) })
+  inspect(`${cardArchetype(card, lang)}${mv ? " " + mv : ""}${card.upgraded ? " +" : ""}`, lines, { view: cardView(card, { big: true, mods }), actions })
 }
 
 export function toast(s: string, y = G.H / 2): void {
