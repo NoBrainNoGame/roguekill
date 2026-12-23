@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.63.10",
+    "date": "2026-12-23",
+    "fr": [
+      "Rayon photonique : chaque ennemi touché subit toute la puissance du Rayon, qui n'en perd la moitié qu'ensuite."
+    ],
+    "en": [
+      "Photonic Beam: each enemy hit takes the Beam's full power, which is halved only afterwards."
+    ]
+  },
+  {
     "version": "0.63.9",
     "date": "2026-12-23",
     "fr": [
