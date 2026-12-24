@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.63.11",
+    "date": "2026-12-24",
+    "fr": [
+      "Récompenses et bazar : toucher une carte ouvre directement son détail complet, avec Retour et Prendre juste en dessous.",
+      "Journal : le feu de camp devient une escale dans une station."
+    ],
+    "en": [
+      "Rewards and bazaar: tapping a card opens its full details directly, with Back and Take right below.",
+      "Journal: the campfire is now a stopover at a station."
+    ]
+  },
+  {
     "version": "0.63.10",
     "date": "2026-12-23",
     "fr": [

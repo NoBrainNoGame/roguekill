@@ -168,7 +168,7 @@ export function enterDoor(run: RunState, index: number): void {
     case "rest":
       run.screen = "rest"
       run.stats.rests = (run.stats.rests ?? 0) + 1
-      journal(run, "heart", "info", (l) => (l === "fr" ? "Trouve un feu de camp." : "Finds a campfire."))
+      journal(run, "heart", "info", (l) => (l === "fr" ? "Fait escale dans une station." : "Stops over at a station."))
       break
     case "shop":
       run.shop = generateShop(run, rng)
