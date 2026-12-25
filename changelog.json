@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.64.1",
+    "date": "2026-12-25",
+    "store": 5,
+    "fr": [
+      "Android : nouvelle version de l'app sur le Play Store, avec tous les nouveaux succès Play Jeux."
+    ],
+    "en": [
+      "Android: new app version on the Play Store, with all the new Play Games achievements."
+    ]
+  },
+  {
     "version": "0.64.0",
     "date": "2026-12-25",
     "fr": [
