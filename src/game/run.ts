@@ -108,7 +108,7 @@ export function chooseHero(run: RunState, hero: HeroDef): void {
     const lg = run.legacy
     journal(run, "power", "good", (l) => (l === "fr" ? `Héritage de ${lg.name.fr}.` : `Legacy of ${lg.name.en}.`))
   }
-  if ((run.depth ?? 0) > 0) journal(run, "skull", "bad", (l) => (l === "fr" ? `Profondeur ${run.depth}.` : `Depth ${run.depth}.`))
+  if ((run.depth ?? 0) > 0) journal(run, "skull", "bad", (l) => (l === "fr" ? `Entropie ${run.depth}.` : `Entropy ${run.depth}.`))
   if ((run.depth ?? 0) >= 6) applyMutation(run, generateMutation(new Rng(seedFrom(run.seed, "depth-bane")), nextUid(run, "m"), true))
 }
 

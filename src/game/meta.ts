@@ -195,7 +195,7 @@ export const UNLOCKS: Unlock[] = [
   {
     id: "feat:deep",
     name: { fr: "Abysse", en: "Abyss" },
-    cond: { fr: "Gagner une run en profondeur 3 ou plus.", en: "Win a run at depth 3 or more." },
+    cond: { fr: "Gagner une run en Entropie 3 ou plus.", en: "Win a run at Entropy 3 or more." },
     check: (r, w) => w && (r.depth ?? 0) >= 3,
   },
   {
@@ -411,13 +411,13 @@ export const UNLOCKS: Unlock[] = [
   {
     id: "feat:depth5",
     name: { fr: "Fosse abyssale", en: "Abyssal trench" },
-    cond: { fr: "Gagner une run en profondeur 5 ou plus.", en: "Win a run at depth 5 or more." },
+    cond: { fr: "Gagner une run en Entropie 5 ou plus.", en: "Win a run at Entropy 5 or more." },
     check: (r, w) => w && (r.depth ?? 0) >= 5,
   },
   {
     id: "feat:depth8",
     name: { fr: "Fond du gouffre", en: "Rock bottom" },
-    cond: { fr: "Gagner une run en profondeur 8.", en: "Win a run at depth 8." },
+    cond: { fr: "Gagner une run en Entropie 8.", en: "Win a run at Entropy 8." },
     check: (r, w) => w && (r.depth ?? 0) >= 8,
   },
   {

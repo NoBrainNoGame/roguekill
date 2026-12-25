@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.64.0",
+    "date": "2026-12-25",
+    "fr": [
+      "Nouvel écran « Préparer le départ » avant la génération du vaisseau : choisis tes lignées et l'Entropie, l'écran du vaisseau est plus lisible.",
+      "La profondeur s'appelle désormais l'Entropie.",
+      "7 nouveaux tutoriels vidéo : ultis, lignées, synergies, Rayon photonique, Prisme et Supernova, Puissance, Tectonique et Terraformation."
+    ],
+    "en": [
+      "New \"Prepare for departure\" screen before ship generation: pick your lineages and Entropy, and the ship screen is easier to read.",
+      "Depth is now called Entropy.",
+      "7 new video tutorials: ultis, lineages, synergies, photonic Beam, Prism and Supernova, Power, Tectonics and Terraforming."
+    ]
+  },
+  {
     "version": "0.63.11",
     "date": "2026-12-24",
     "fr": [

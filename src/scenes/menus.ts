@@ -1027,6 +1027,7 @@ export class HeroSelectScene extends Scene {
     setAccentHue(G.settings.hue ?? run.hue)
     starfield(this.root, 30)
     if (this.gen) return this.buildGenesis()
+    if (this.prepApplies(run) && !run.prepped) return this.buildPrep()
     const lang = getLang()
     const hero = run.heroChoices![0]
     const rng = new Rng(Math.floor(Math.random() * 2 ** 31))
@@ -1206,7 +1207,7 @@ export class HeroSelectScene extends Scene {
     const nMax = Math.max(n, ...this.fakes.map((h) => groupDeck(h.deck).length))
     const cols = Math.max(1, Math.ceil(nMax / 2))
     const rows = nMax > cols ? 2 : 1
-    const deckBottom = G.H - ((G.meta.maxDepth ?? 0) > 0 || (!run.legacy && maxLineages(G.meta) > 1) ? 106 : 68)
+    const deckBottom = G.H - 68
     const scale = Math.min(1.5, (W - 20 - (cols - 1) * 6) / (cols * CARD_W), (deckBottom - y - (rows - 1) * CARD_ROW_GAP) / (rows * cardH))
     const cw = CARD_W * scale
     const ch = cardH * scale
@@ -1303,33 +1304,18 @@ export class HeroSelectScene extends Scene {
     const home = button("‹", 40, 36, () => {
       if (this.spinning) return this.skip()
       audio.play("ui")
+      if (this.prepApplies(run)) {
+        run.prepped = false
+        persist()
+        this.rebuild()
+        return
+      }
       G.run = null
       persist()
       this.go("title")
     })
     home.position.set(8, 8)
     this.root.addChild(home)
-    const maxD = G.meta.maxDepth ?? 0
-    const maxL = run.legacy ? 1 : maxLineages(G.meta)
-    if (maxD > 0) run.depth = Math.min(maxD, G.meta.depth ?? 0)
-    const slotsOn = !run.legacy
-    const slotW = 50
-    const extraBtns = slotsOn ? (chosenLineages(G.meta) < maxL ? 1 : 0) + (maxLineages(G.meta) < LINEAGE_WINS.length ? 1 : 0) : 0
-    const slotCount = slotsOn ? chosenLineages(G.meta) : 0
-    const used = slotCount + extraBtns
-    const areaX = used ? W - 10 - slotCount * (slotW + 6) - extraBtns * (36 + 6) : W - 10
-    const sw = areaX - 10 - (used ? 4 : 0)
-    if (maxD > 0) {
-      const chosen = run.depth ?? 0
-      const db = button(chosen ? t("depth", { n: chosen }) : t("depthSurface"), sw, 32, () => {
-        if (this.spinning) this.skip()
-        audio.play("ui")
-        this.openDepthPick(maxD)
-      }, { size: 16, icon: "skull", accent: chosen > 0 })
-      db.position.set(10, G.H - 98)
-      this.root.addChild(db)
-    }
-    if (slotsOn) this.lineageSlots(run, areaX, maxL)
     const goX = canGenesis ? 134 : 170
     const go = button(t("start"), W - goX - 10, 48, () => {
       if (this.spinning) return this.skip()
@@ -1587,65 +1573,160 @@ export class HeroSelectScene extends Scene {
     this.root.addChild(create)
   }
 
+  private prepApplies(run: RunState): boolean {
+    return !run.legacy || (G.meta.maxDepth ?? 0) > 0
+  }
+
   private applyLineages(run: RunState, slots: (Aspect | "")[]): void {
-    if (this.spinning) this.skip()
     G.meta.lineages = slots.length
     G.meta.pickedAspects = slots
     run.lineages = chosenLineages(G.meta)
     run.forcedAspects = forcedFrom(slotAspects(G.meta))
-    run.heroChoices = [rollHero(run)]
-    REVEALED.add(this.rollKey())
     persist()
-    audio.play("glitch")
-    triggerGlitch(0.4, 140)
+    audio.play("ui")
     this.rebuild()
   }
 
-  private lineageSlots(run: RunState, x0: number, maxL: number): void {
-    const slots = slotAspects(G.meta)
-    const y = G.H - 98
-    const slotW = 50
-    let x = x0
-    slots.forEach((a, i) => {
-      const b = box(slotW, 32, { border: a ? palette.accent : PAPER })
-      b.position.set(x, y)
-      const c = new Container()
-      if (a) {
-        const ic = sprite(aspectIconTexture(a), 1.5)
-        ic.position.set(slotW / 2, 16)
-        c.addChild(ic)
-      } else {
-        const q = txt("?", { size: 20, ax: 0.5, ay: 0.5, align: "center", color: 0xa9a59b })
-        q.position.set(slotW / 2, 16)
-        c.addChild(q)
-      }
-      c.position.set(x, y)
-      const hit = new Container()
-      hit.hitArea = new Rectangle(x, y, slotW, 32)
-      const open = () => {
-        if (this.spinning) this.skip()
-        audio.play("ui")
-        this.openSlotPick(run, slots, i)
-      }
-      press(hit, { tap: open, long: open })
-      this.root.addChild(b, c, hit)
-      x += slotW + 6
+  private buildPrep(): void {
+    const run = G.run!
+    const lang = getLang()
+    const maxD = G.meta.maxDepth ?? 0
+    const home = button("‹", 40, 36, () => {
+      audio.play("ui")
+      G.run = null
+      persist()
+      this.go("title")
     })
-    if (slots.length < maxL) {
-      const plus = button("+", 36, 32, () => this.applyLineages(run, [...slots, ""]), { size: 22 })
-      plus.position.set(x, y)
-      this.root.addChild(plus)
-      x += 42
+    home.position.set(8, 8)
+    this.root.addChild(home)
+    const head = txt(t("prepTitle"), { size: 24, title: true, ax: 0.5, color: palette.accent, align: "center", wrap: W - 100 })
+    head.position.set(W / 2, 10)
+    this.root.addChild(head)
+    let y = Math.max(10 + head.height, 44) + 12
+    const section = (title: string, hintKey: "prepLineagesHint" | "depthHint") => {
+      const h = txt(title, { size: 20, color: palette.accent, ax: 0.5, align: "center", wrap: W - 20 })
+      h.position.set(W / 2, y)
+      const hi = txt(t(hintKey), { size: 13, color: 0xa9a59b, ax: 0.5, align: "center", wrap: W - 32 })
+      hi.position.set(W / 2, y + h.height + 4)
+      this.root.addChild(h, hi)
+      y += h.height + 4 + hi.height + 10
     }
-    if (maxLineages(G.meta) < LINEAGE_WINS.length) {
-      const next = maxLineages(G.meta) + 1
-      const lock = button("", 36, 32, () => {
-        const w = LINEAGE_WINS[next - 1]
-        inspect(t("lineageLock", { n: next }), [{ text: t("lineageLockHint", { w, c: G.meta.wins ?? 0 }), color: 0xa9a59b, size: 16 }], { icon: glyphTexture("lock", "paper"), iconScale: 4 })
-      }, { icon: "lock" })
-      lock.position.set(x, y)
-      this.root.addChild(lock)
+    if (!run.legacy) {
+      section(t("prepLineages"), "prepLineagesHint")
+      const slots = slotAspects(G.meta)
+      const maxL = maxLineages(G.meta)
+      const tw = 64
+      const gap = 8
+      const items: Container[] = []
+      slots.forEach((a, i) => {
+        const tile = new Container()
+        tile.addChild(box(tw, tw, { border: a ? palette.accent : PAPER, fill: a ? palette.accentDim : INK }))
+        if (a) {
+          const ic = sprite(aspectIconTexture(a), 2)
+          ic.position.set(tw / 2, 24)
+          const nm = txt(aspectName(a, lang), { size: 11, ax: 0.5, ay: 0.5, align: "center", color: palette.accent })
+          if (nm.width > tw - 6) nm.scale.set((tw - 6) / nm.width)
+          nm.position.set(tw / 2, tw - 13)
+          tile.addChild(ic, nm)
+        } else {
+          const q = txt("?", { size: 24, ax: 0.5, ay: 0.5, align: "center", color: 0xa9a59b })
+          q.position.set(tw / 2, 24)
+          const nm = txt(t("pickRandom"), { size: 11, ax: 0.5, ay: 0.5, align: "center", color: 0xa9a59b })
+          if (nm.width > tw - 6) nm.scale.set((tw - 6) / nm.width)
+          nm.position.set(tw / 2, tw - 13)
+          tile.addChild(q, nm)
+        }
+        const open = () => {
+          audio.play("ui")
+          this.openSlotPick(run, slots, i)
+        }
+        press(tile, { tap: open, long: open })
+        items.push(tile)
+      })
+      if (slots.length < maxL) items.push(button("+", tw, tw, () => this.applyLineages(run, [...slots, ""]), { size: 28 }))
+      if (maxL < LINEAGE_WINS.length) {
+        const next = maxL + 1
+        items.push(
+          iconButton("lock", tw, tw, () => {
+            const w = LINEAGE_WINS[next - 1]
+            inspect(t("lineageLock", { n: next }), [{ text: t("lineageLockHint", { w, c: G.meta.wins ?? 0 }), color: 0xa9a59b, size: 16 }], { icon: glyphTexture("lock", "paper"), iconScale: 4 })
+          }),
+        )
+      }
+      const cols = Math.max(1, Math.floor((W - 20 + gap) / (tw + gap)))
+      for (let r = 0; r * cols < items.length; r++) {
+        const row = items.slice(r * cols, (r + 1) * cols)
+        const x0 = (W - (row.length * tw + (row.length - 1) * gap)) / 2
+        row.forEach((it, k) => {
+          it.position.set(x0 + k * (tw + gap), y)
+          this.root.addChild(it)
+        })
+        y += tw + gap
+      }
+      y += 6
     }
+    if (maxD > 0) {
+      section(t("depthTitle"), "depthHint")
+      scrollPanel(this.root, y, G.H - 72, (c) => this.depthRows(c, maxD))
+    }
+    const go = button(t("prepGo"), W - 20, 48, () => {
+      if (maxD > 0) run.depth = Math.min(maxD, G.meta.depth ?? 0)
+      if (!run.legacy) {
+        run.lineages = chosenLineages(G.meta)
+        run.forcedAspects = forcedFrom(slotAspects(G.meta))
+      }
+      run.heroChoices = [rollHero(run)]
+      run.prepped = true
+      REVEALED.delete(this.rollKey())
+      persist()
+      audio.play("glitch")
+      triggerGlitch(0.5, 160)
+      this.rebuild()
+    }, { accent: true, icon: "dice" })
+    go.position.set(10, G.H - 60)
+    this.root.addChild(go)
+  }
+
+  private depthRows(c: Container, maxD: number): number {
+    const lang = getLang()
+    const cur = Math.min(maxD, G.meta.depth ?? 0)
+    const last = Math.min(MAX_DEPTH, maxD + 1)
+    let y = 0
+    for (let d = 0; d <= last; d++) {
+      const locked = d > maxD
+      const on = d === cur
+      const title = d ? t("depth", { n: d }) : t("depthNone")
+      const body = locked ? t("depthLockHint") : d ? DEPTH_MODS[d - 1][lang] : t("depthNoMod")
+      const tc = locked ? 0x77746c : on ? palette.accent : PAPER
+      const row = new Container()
+      const nm = txt(title, { size: 17, color: tc, wrap: W - 80 })
+      nm.position.set(locked ? 44 : 12, 7)
+      const ds = txt(body, { size: 14, color: locked ? 0x77746c : 0xa9a59b, wrap: W - (locked ? 80 : 50) })
+      ds.position.set(locked ? 44 : 12, 9 + nm.height)
+      const h = Math.max(locked ? 44 : 0, Math.ceil(ds.y + ds.height + 8))
+      row.addChild(box(W - 24, h, { border: on ? palette.accent : SHADOW, fill: on ? palette.accentDim : INK }), nm, ds)
+      if (locked) {
+        const lk = sprite(glyphTexture("lock", "paper"), 3, 0.5, 0.5)
+        lk.position.set(22, h / 2)
+        lk.alpha = 0.6
+        row.addChild(lk)
+      }
+      row.position.set(12, y)
+      if (!locked) {
+        press(row, {
+          tap: () => {
+            G.meta.depth = d
+            persist()
+            audio.play("ui")
+            this.rebuild()
+          },
+          long: () => showDepthInfo(d),
+        })
+      }
+      c.addChild(row)
+      y += h + 6
+    }
+    return y
   }
 
   private openSlotPick(run: RunState, slots: (Aspect | "")[], idx: number): void {
@@ -1700,62 +1781,6 @@ export class HeroSelectScene extends Scene {
       rm.position.set(66 + rnd.width + 8, G.H - 60)
       layer.addChild(rm)
     }
-  }
-
-  private openDepthPick(maxD: number): void {
-    const lang = getLang()
-    const cur = Math.min(maxD, G.meta.depth ?? 0)
-    const { layer, close } = overlayBase()
-    const head = txt(t("depthTitle"), { size: 22, color: palette.accent, ax: 0.5, align: "center", wrap: W - 20 })
-    head.position.set(W / 2, 12)
-    layer.addChild(head)
-    const hint = txt(t("depthHint"), { size: 14, color: 0xa9a59b, ax: 0.5, align: "center", wrap: W - 32 })
-    hint.position.set(W / 2, 14 + head.height + 6)
-    layer.addChild(hint)
-    const top = hint.y + hint.height + 12
-    const last = Math.min(MAX_DEPTH, maxD + 1)
-    scrollPanel(layer, top, G.H - 72, (c) => {
-      let y = 0
-      for (let d = 0; d <= last; d++) {
-        const locked = d > maxD
-        const on = d === cur
-        const title = d ? t("depth", { n: d }) : t("depthNone")
-        const body = locked ? t("depthLockHint") : d ? DEPTH_MODS[d - 1][lang] : t("depthNoMod")
-        const tc = locked ? 0x77746c : on ? palette.accent : PAPER
-        const row = new Container()
-        const nm = txt(title, { size: 17, color: tc, wrap: W - 80 })
-        nm.position.set(locked ? 44 : 12, 7)
-        const ds = txt(body, { size: 14, color: locked ? 0x77746c : 0xa9a59b, wrap: W - (locked ? 80 : 50) })
-        ds.position.set(locked ? 44 : 12, 9 + nm.height)
-        const h = Math.max(locked ? 44 : 0, Math.ceil(ds.y + ds.height + 8))
-        row.addChild(box(W - 24, h, { border: on ? palette.accent : SHADOW, fill: on ? palette.accentDim : INK }), nm, ds)
-        if (locked) {
-          const lk = sprite(glyphTexture("lock", "paper"), 3, 0.5, 0.5)
-          lk.position.set(22, h / 2)
-          lk.alpha = 0.6
-          row.addChild(lk)
-        }
-        row.position.set(12, y)
-        if (!locked) {
-          press(row, {
-            tap: () => {
-              close()
-              G.meta.depth = d
-              persist()
-              audio.play("ui")
-              this.rebuild()
-            },
-            long: () => showDepthInfo(d),
-          })
-        }
-        c.addChild(row)
-        y += h + 6
-      }
-      return y
-    })
-    const back = button("‹", 48, 48, close)
-    back.position.set(10, G.H - 60)
-    layer.addChild(back)
   }
 
   private rollKey(): string {

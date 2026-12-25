@@ -41,7 +41,7 @@ const CHALLENGES: Feat[] = [
   { id: "feat:win:passives3", name: L("Le strict minimum", "Bare essentials"), cond: L("Gagner une run avec 3 passifs ou moins.", "Win a run with 3 passives or fewer."), check: (r, w) => w && r.passives.length <= 3 },
   { id: "feat:streak3", name: L("Série noire", "Winning streak"), cond: L("Gagner 3 runs d'affilée.", "Win 3 runs in a row."), check: (_r, w, m) => w && m.history.length >= 3 && m.history.slice(0, 3).every((h) => h.won) },
   { id: "feat:act4:solo", name: L("Seul contre le vide", "Alone against the void"), cond: L("Vaincre le Souverain du Vide avec une seule lignée.", "Defeat the Void Sovereign with a single lineage."), check: (r, w) => beatSovereign(r, w) && r.aspects.length === 1 },
-  { id: "feat:act4:depth5", name: L("Au plus profond du voile", "Deepest beyond the veil"), cond: L("Vaincre le Souverain du Vide en profondeur 5 ou plus.", "Defeat the Void Sovereign at depth 5 or more."), check: (r, w) => beatSovereign(r, w) && (r.depth ?? 0) >= 5 },
+  { id: "feat:act4:depth5", name: L("Au plus profond du voile", "Deepest beyond the veil"), cond: L("Vaincre le Souverain du Vide en Entropie 5 ou plus.", "Defeat the Void Sovereign at Entropy 5 or more."), check: (r, w) => beatSovereign(r, w) && (r.depth ?? 0) >= 5 },
   { id: "feat:win:alllineages", name: L("Arbre complet", "Complete family tree"), cond: L("Remporter une run avec chacune des lignées.", "Win a run with every single lineage."), check: (_r, _w, m) => ALL_ASPECTS.every((a) => m.unlocked.includes(`feat:win:${a}`)), prog: (m) => [ALL_ASPECTS.filter((a) => m.unlocked.includes(`feat:win:${a}`)).length, ALL_ASPECTS.length] },
 ]
 

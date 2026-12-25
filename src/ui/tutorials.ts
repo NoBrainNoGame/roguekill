@@ -20,6 +20,13 @@ export const TUTORIALS: { id: string; title: Loc }[] = [
   { id: "_if4kx7JmIE", title: { fr: "Surcharge et invocations", en: "Surge & summons" } },
   { id: "HFyri4Cq4dk", title: { fr: "La Corruption", en: "Corruption" } },
   { id: "zI_qj1DrWk4", title: { fr: "La méta-progression", en: "Meta-progression" } },
+  { id: "pisynm1auLY", title: { fr: "Les ultis de lignée", en: "Lineage ultis" } },
+  { id: "ubth_g60Q0Q", title: { fr: "Choisir ses lignées", en: "Choosing lineages" } },
+  { id: "XruMkMTGo08", title: { fr: "Les synergies", en: "Synergies" } },
+  { id: "H4RFjihPgxQ", title: { fr: "La Photonique : le Rayon", en: "Photonics: the Beam" } },
+  { id: "SPew2ua_zsM", title: { fr: "Le Prisme et la Supernova", en: "The Prism and the Supernova" } },
+  { id: "nQ4c_eQzRCA", title: { fr: "La Puissance", en: "Power" } },
+  { id: "m-1Shw-84XE", title: { fr: "Tectonique et Terraformation", en: "Tectonics & Terraforming" } },
 ]
 
 export function showTutorials(back?: () => void): void {

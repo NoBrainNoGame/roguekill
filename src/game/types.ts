@@ -674,6 +674,7 @@ export interface RunState {
   screen: Screen
   heroChoices?: HeroDef[]
   heroRoll?: number
+  prepped?: boolean
   lineages?: number
   forcedAspects?: Aspect[]
   genesisRoll?: number
