@@ -136,6 +136,8 @@ const SWEEP_STEP = 130
 const SWEEP_REST = 450
 const LETHAL_RED = 0xff2a2a
 
+const BIG_HIT = 20
+
 export class CombatScene extends Scene {
   private lastHitSfx = 0
   private measureSkip = false
@@ -3810,7 +3812,11 @@ export class CombatScene extends Scene {
     return safeLambda(() => audio.play(name))
   }
 
+  private lastQuake = -Infinity
   private quake(from: Hex, reach: number, step: number): void {
+    const now = performance.now()
+    if (now - this.lastQuake < 350) return
+    this.lastQuake = now
     const board = this.board
     const c = this.px(from)
     const o = board.toGlobal(c)
@@ -4014,6 +4020,7 @@ export class CombatScene extends Scene {
               triggerGlitch(Math.min(1, 0.2 + e.amount / 15), 140)
               this.shake(e.amount >= 6 ? 5 : 3)
             }
+            if (e.amount > BIG_HIT && (e.kind === "normal" || e.kind === "bump")) this.quake(v.pos, 4, 95)
             const p = { x: v.c.x, y: v.c.y }
             if (e.amount > 0) this.floatText(p, `-${e.amount}`, hero ? palette.accent : PAPER, this.dmgSize(e.amount), { pop: true })
             if (e.blocked > 0) this.floatText({ x: p.x + 14, y: p.y + 8 }, `◆${e.blocked}`, 0xa9a59b, 13)
