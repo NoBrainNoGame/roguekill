@@ -25,6 +25,7 @@ import {
   ultiProgress,
   hasTrait,
   intentArea,
+  isDeadlyHole,
   isJammed,
   seenPos,
   seenUnitAt,
@@ -4642,7 +4643,8 @@ export class CombatScene extends Scene {
         const name = sp ? sp.name[lang] : "?"
         if (!area.cells.some((c) => eq(c, h))) {
           if (!area.path.some((c) => eq(c, h))) continue
-          const what = it.k === "blink" ? (lang === "fr" ? "Va se téléporter sur cette case à son tour." : "Will teleport to this cell on its turn.") : it.k === "charge" ? (lang === "fr" ? "Sa charge passe par cette case." : "Its charge goes through this cell.") : lang === "fr" ? "Son tir passe par cette case." : "Its shot goes through this cell."
+          const hole = isDeadlyHole(cs, h, u)
+          const what = hole && it.k === "blink" ? (lang === "fr" ? "Va se téléporter dans ce trou noir à son tour." : "Will teleport into this black hole on its turn.") : hole && it.k === "charge" ? (lang === "fr" ? "Sa charge finira dans ce trou noir." : "Its charge will end in this black hole.") : it.k === "blink" ? (lang === "fr" ? "Va se téléporter sur cette case à son tour." : "Will teleport to this cell on its turn.") : it.k === "charge" ? (lang === "fr" ? "Sa charge passe par cette case." : "Its charge goes through this cell.") : lang === "fr" ? "Son tir passe par cette case." : "Its shot goes through this cell."
           lines.push({ text: `▸ ${name} (${lang === "fr" ? "agit en" : "acts"} ${idx + 1}${lang === "fr" ? "e" : ""})`, color: PAPER, size: 15 })
           lines.push({ text: what, color: 0xa9a59b, size: 14 })
           continue

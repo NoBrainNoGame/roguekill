@@ -2925,8 +2925,8 @@ export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
     case "lob":
       return { cells: spiral(it.cell, it.radius).filter((h) => cellAt(cs, h)), path: [], dmg: it.dmg }
     case "charge": {
-      const { path, hit } = chargePath(cs, u, it.dir, it.range)
-      return { cells: hit ? [hit] : [], path, dmg: it.dmg }
+      const { path, hit, hole } = chargePath(cs, u, it.dir, it.range)
+      return { cells: hit ? [hit] : [], path: hole ? [...path, hole] : path, dmg: it.dmg }
     }
     case "curse": {
       const t = curseTarget(cs, it)
@@ -2956,13 +2956,39 @@ export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
   }
 }
 
-function chargePath(cs: CombatState, u: Unit, d: number, range: number): { path: Hex[]; hit?: Hex } {
+/** Whether `u` would fall if it moved to `h`. */
+export function isDeadlyHole(cs: CombatState, h: Hex, u: Unit): boolean {
+  return terrainAt(cs, h, u) === "void" && !hasTrait(cs, u, "flying")
+}
+
+/** Bosses catch themselves on the edge of a black hole, except the one that is meant to fall. */
+function clingsToEdge(cs: CombatState, u: Unit): boolean {
+  const sp = speciesOf(cs, u)
+  return sp?.tier === "boss" && sp.mech !== "abyss"
+}
+
+/** An enemy carries out its own move into a black hole. */
+function plunge(c: Ctx, u: Unit, h: Hex): void {
+  if (clingsToEdge(c.cs, u)) {
+    c.ev.push({ t: "text", at: u.pos, text: { fr: "Se rattrape au bord", en: "Clings to the edge" } })
+    damage(c, u, bumpDamage(c) * 2, { kind: "bump" })
+    return
+  }
+  u.pos = { ...h }
+  if (speciesOf(c.cs, u)?.mech === "abyss") return abyssFall(c, u, h, true)
+  c.ev.push({ t: "fall", id: u.id, at: { ...h } })
+  chainHook(c, "fall")
+  damage(c, u, u.hp + u.block + 999, { kind: "fall" })
+}
+
+function chargePath(cs: CombatState, u: Unit, d: number, range: number): { path: Hex[]; hit?: Hex; hole?: Hex } {
   const flying = hasTrait(cs, u, "flying")
   const path: Hex[] = []
   let h = u.pos
   for (let i = 0; i < range; i++) {
     const next = neighbor(h, d)
     if (unitAt(cs, next)) return { path, hit: next }
+    if (isDeadlyHole(cs, next, u)) return { path, hole: next }
     if (!canStand(cs, next, flying, u)) return { path }
     path.push(next)
     h = next
@@ -3050,11 +3076,18 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       break
     }
     case "charge": {
-      const { path, hit } = chargePath(cs, u, it.dir, it.range)
+      const { path, hit, hole } = chargePath(cs, u, it.dir, it.range)
+      const run = hole && !clingsToEdge(cs, u) ? [...path, hole] : path
+      if (run.length) c.ev.push({ t: "charge", id: u.id, path: [u.pos, ...run], dir: it.dir })
       if (path.length) {
-        c.ev.push({ t: "charge", id: u.id, path: [u.pos, ...path], dir: it.dir })
         u.pos = path[path.length - 1]
         crossPlasma(c, u, path)
+        crossTraps(c, u, path)
+      }
+      if (u.hp <= 0) break
+      if (hole) {
+        plunge(c, u, hole)
+        break
       }
       if (hit) {
         const v = unitAt(cs, hit)
@@ -3139,10 +3172,17 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       break
     }
     case "blink": {
-      if (!canStand(cs, it.cell, hasTrait(cs, u, "flying"), u)) break
       const from = u.pos
+      const enter = () => c.ev.push({ t: "teleport", id: u.id, from, to: { ...it.cell } })
+      if (!unitAt(cs, it.cell) && isDeadlyHole(cs, it.cell, u)) {
+        if (!clingsToEdge(cs, u)) enter()
+        plunge(c, u, it.cell)
+        break
+      }
+      if (!canStand(cs, it.cell, hasTrait(cs, u, "flying"), u)) break
+      enter()
       u.pos = { ...it.cell }
-      c.ev.push({ t: "teleport", id: u.id, from, to: u.pos })
+      crossTraps(c, u, [it.cell])
       break
     }
     case "zone": {
@@ -4253,6 +4293,16 @@ function crossPlasma(c: Ctx, u: Unit, cells: Hex[]): void {
   }
 }
 
+function crossTraps(c: Ctx, u: Unit, cells: Hex[]): void {
+  for (const h of cells) {
+    if (u.hp <= 0 || cellAt(c.cs, h)?.t !== "trap") continue
+    const at = u.pos
+    u.pos = h
+    springTrap(c, u)
+    u.pos = at
+  }
+}
+
 function tickStatuses(c: Ctx, u: Unit): void {
   if (u.bleed && u.bleed > 0) u.bleed -= 1
   if (u.corrode && u.corrode > 0) u.corrode -= 1
@@ -4417,13 +4467,7 @@ function planAndMove(c: Ctx, u: Unit): void {
     if (u.bleed && u.hp > 0) damage(c, u, u.bleed, { kind: "burn", label: { fr: "Saignement", en: "Bleed" } })
     crossPlasma(c, u, plan.path.slice(1))
     enteredCoolant(c, u)
-    for (const h of plan.path.slice(1)) {
-      if (u.hp <= 0 || cellAt(c.cs, h)?.t !== "trap") continue
-      const at = u.pos
-      u.pos = h
-      springTrap(c, u)
-      u.pos = at
-    }
+    crossTraps(c, u, plan.path.slice(1))
   }
   u.intents = plan.intents
   u.facing = plan.facing
