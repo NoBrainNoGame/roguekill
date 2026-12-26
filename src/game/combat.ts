@@ -4169,6 +4169,23 @@ function tickStatuses(c: Ctx, u: Unit): void {
   c.ev.push({ t: "sync", id: u.id })
 }
 
+/**
+ * Whether ending the turn right now kills the hero, found by playing it on a copy.
+ * Hidden intents are left out and illusions count as real, so the answer never tells more than the board does.
+ */
+export function endTurnKills(run: RunState): boolean {
+  const live = run.combat
+  if (!live || live.phase !== "player" || live.hero.hp <= 0) return false
+  const copy = JSON.parse(JSON.stringify(run)) as RunState
+  const cs = copy.combat!
+  for (const u of cs.enemies) {
+    if (isJammed(cs, u)) u.intents = [{ k: "idle" }]
+    delete u.illusion
+  }
+  endTurn(cs, copy)
+  return cs.hero.hp <= 0
+}
+
 export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   if (cs.phase !== "player" || cs.wormhole) return []
   const c = ctxOf(cs, run)

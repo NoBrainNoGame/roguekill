@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
 import { planEnemy } from "../src/game/ai"
-import { hazardMap, playCard, pointDefense, pulsarRays, thornsHit } from "../src/game/combat"
+import { endTurn, endTurnKills, hazardMap, playCard, pointDefense, pulsarRays, thornsHit } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Cell, CombatState, RunState, Species, Unit } from "../src/game/types"
@@ -135,5 +135,56 @@ describe("enemy point defense", () => {
     expect(pointDefense(cs, u)).toBe(0)
     cs.species.t.traits = ["thorns"]
     expect([1, 2, 3].map((act) => pointDefense(Object.assign(cs, { act }), u))).toEqual([4, 6, 8])
+  })
+})
+
+describe("lethal end of turn", () => {
+  const blow = (dmg: number) => {
+    const run = setup()
+    const cs = run.combat!
+    const u = enemy("a", cs.hero.pos.q + 1, cs.hero.pos.r)
+    u.intents = [{ k: "strike", dir: 3, dmg }]
+    cs.enemies = [u, enemy("b", 7, 2)]
+    cs.hero.hp = 10
+    cs.hero.block = 0
+    return { run, cs, u }
+  }
+
+  it("warns only when the end of the turn kills, armor and burn included, without touching the run", () => {
+    const { run, cs } = blow(10)
+    const before = JSON.stringify(run)
+    expect(endTurnKills(run)).toBe(true)
+    expect(JSON.stringify(run)).toBe(before)
+    cs.hero.block = 1
+    expect(endTurnKills(run)).toBe(false)
+    cs.hero.burn = 1
+    expect(endTurnKills(run)).toBe(true)
+    endTurn(cs, run)
+    expect(cs.phase).toBe("lost")
+    expect(endTurnKills(run)).toBe(false)
+  })
+
+  it("follows the hero out of the threatened cell", () => {
+    const { run, cs } = blow(10)
+    cs.hero.pos = { q: cs.hero.pos.q, r: cs.hero.pos.r + (cs.hero.pos.r > 0 ? -1 : 1) }
+    cs.enemies[0].pos = { q: 6, r: 1 }
+    expect(endTurnKills(run)).toBe(false)
+  })
+
+  it("counts pulsars, and never betrays a hidden intent or an illusion", () => {
+    const { run, cs, u } = blow(10)
+    u.illusion = true
+    expect(endTurnKills(run)).toBe(true)
+    u.illusion = undefined
+    u.ghost = { q: 6, r: 1 }
+    expect(endTurnKills(run)).toBe(false)
+    cs.enemies = [enemy("b", 7, 2)]
+    cs.hero.hp = 4
+    const cl = cs.cells[key({ q: cs.hero.pos.q + 2, r: cs.hero.pos.r })]
+    cl.t = "pulsar"
+    cl.g = 0
+    expect(endTurnKills(run)).toBe(true)
+    cl.g = 1
+    expect(endTurnKills(run)).toBe(false)
   })
 })

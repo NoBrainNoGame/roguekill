@@ -46,6 +46,7 @@ import {
   mineCells,
   mineThreat,
   thornsHit,
+  endTurnKills,
   pointDefense,
   pulsarRays,
   pulsarThreat,
@@ -132,6 +133,7 @@ const DIR_ANG = [0, -60, -120, 180, 120, 60].map((d) => (d * Math.PI) / 180)
 
 const SWEEP_STEP = 130
 const SWEEP_REST = 450
+const LETHAL_RED = 0xff2a2a
 
 export class CombatScene extends Scene {
   private lastHitSfx = 0
@@ -1324,6 +1326,24 @@ export class CombatScene extends Scene {
     } else if (cs.phase === "player") {
       for (const h of freeMoveTargets(cs)) put(h, "move")
     }
+    if (this.dying()) this.blinkLethal(put(cs.hero.pos, "lethal"))
+  }
+
+  private dying(): boolean {
+    try {
+      return endTurnKills(this.run)
+    } catch {
+      return false
+    }
+  }
+
+  private blinkLethal(s: Sprite): void {
+    s.tint = LETHAL_RED
+    const tick = () => {
+      if (s.destroyed) return void G.app.ticker.remove(tick)
+      s.alpha = performance.now() % 500 < 300 ? 1 : 0.15
+    }
+    G.app.ticker.add(tick)
   }
 
   private focusId: string | null = null
