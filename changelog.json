@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.64.4",
+    "date": "2026-12-26",
+    "fr": [
+      "Combat : les flammes, le givre et les autres effets de statut n'apparaissent plus avant que l'attaque ait touché."
+    ],
+    "en": [
+      "Combat: flames, frost and other status effects no longer show before the attack has landed."
+    ]
+  },
+  {
     "version": "0.64.3",
     "date": "2026-12-26",
     "fr": [
