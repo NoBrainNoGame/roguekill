@@ -90,7 +90,7 @@ export const CRAFTABLE = KEY_IDS.filter((k) => KEYS[k].recipe)
 
 const BEHAVIOR_RES: Partial<Record<Behavior, ResourceId>> = {
   brute: "bone", charger: "bone", shover: "bone", kamikaze: "ash",
-  archer: "scrap", guardian: "scrap", harpooner: "scrap",
+  archer: "scrap", guardian: "scrap", harpooner: "scrap", caller: "scrap",
   mortar: "ash", pyro: "ash",
   summoner: "ichor", hexer: "ichor", leech: "ichor", healer: "ichor",
   blinker: "dust",

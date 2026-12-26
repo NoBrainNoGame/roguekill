@@ -303,6 +303,7 @@ export type Behavior =
   | "pyro"
   | "healer"
   | "siege"
+  | "caller"
 export type Trait =
   | "shielded"
   | "jammed"
@@ -362,6 +363,7 @@ export type Intent =
   | { k: "devour"; cells: Hex[] }
   | { k: "rewind"; n: number }
   | { k: "wind"; n: number; dmg: number }
+  | { k: "call"; n: number }
   | { k: "idle" }
 
 export interface Unit {
@@ -406,6 +408,7 @@ export interface Unit {
   hijack?: number
   planTurn?: number
   charge?: number
+  calls?: number
   ghost?: Hex
   store?: number
 }
@@ -451,6 +454,9 @@ export interface CombatLogEntry {
 }
 
 export interface CombatState {
+  /** Ships that came in from the edges on a Timeout this combat, and Timeouts since the last one. */
+  reinforced?: number
+  quietTimeouts?: number
   kind: "normal" | "elite" | "boss"
   cells: Record<string, Cell>
   hero: Unit

@@ -51,6 +51,7 @@ import {
   pointDefense,
   pulsarRays,
   pulsarThreat,
+  reinforceChance,
   gaugeSteps,
   willTimeout,
   overdriven,
@@ -814,6 +815,7 @@ export class CombatScene extends Scene {
     press(c, {
       tap: () => {
         const step = timing(cs)
+        const odds = Math.round(reinforceChance(cs) * 100)
         inspect(getLang() === "fr" ? "Timing" : "Timing", [
           {
             text:
@@ -822,6 +824,9 @@ export class CombatScene extends Scene {
                 : `Timing gauge: ${step}/${every}. It gains a notch at the start of your turn, at the end of every enemy turn and with clock cards. When full, it times out: enemies re-aim their attacks at your position and the gauge empties.`,
             color: palette.accent,
           },
+          ...(odds > 0
+            ? [getLang() === "fr" ? `Renforts ennemis : ${odds} % de chance au prochain timeout. Le risque monte à chaque timeout calme et baisse de moitié si le plateau est déjà chargé.` : `Enemy reinforcements: ${odds}% chance on the next timeout. The risk grows with every quiet timeout and is halved when the board is already crowded.`]
+            : []),
         ])
       },
     })
@@ -1613,7 +1618,7 @@ export class CombatScene extends Scene {
       else if (veiled) addIcon("veiled")
       else
         for (const it of its) {
-          const ICON: Record<string, string> = { strike: "strike", shoot: "shoot", lob: "lob", charge: "charge", curse: "curse", summon: "summon", guard: "guard", explode: "boom", hook: "hook", shove: "pushg", drain: "fang", blink: "blink", firebomb: "fire", heal: "heart", idle: "idle", zone: "boom", cataclysm: "skull", devour: "skull", rewind: "reset", wind: "lob" }
+          const ICON: Record<string, string> = { strike: "strike", shoot: "shoot", lob: "lob", charge: "charge", curse: "curse", summon: "summon", guard: "guard", explode: "boom", hook: "hook", shove: "pushg", drain: "fang", blink: "blink", firebomb: "fire", heal: "heart", idle: "idle", zone: "boom", cataclysm: "skull", devour: "skull", rewind: "reset", wind: "lob", call: "summon" }
           const name = ICON[it.k] ?? "idle"
           addIcon(name)
           if ("dmg" in it) {
@@ -1626,7 +1631,7 @@ export class CombatScene extends Scene {
           if (it.k === "firebomb") addIcon("burn", it.burn, "paper")
           if (it.k === "cataclysm") addIcon("reset", it.n, "paper")
           if (it.k === "rewind") addIcon("idle", it.n, "paper")
-          if (it.k === "wind") addIcon("reset", it.n, "paper")
+          if (it.k === "wind" || it.k === "call") addIcon("reset", it.n, it.k === "call" && it.n <= 2 ? "accent" : "paper")
           if (it.k === "curse" && it.status && it.n) addIcon(it.status, it.n, "paper")
         }
       const ord = txt(String(idx + 1), { size: 11, ay: 0.5, color: 0x8a877f })
@@ -4193,9 +4198,16 @@ export class CombatScene extends Scene {
             v.c.alpha = 0
             audio.play("summon")
           }),
-          tween(200, (k) => {
+          tween(e.edge ? 420 : 200, (k) => {
             const v = this.views.get(e.id)
-            if (v) v.c.alpha = k
+            if (!v) return
+            v.c.alpha = Math.min(1, k * (e.edge ? 2 : 1))
+            if (!e.edge) return
+            const p = this.px(v.pos)
+            const dx = p.x - BOARD_W / 2
+            const dy = p.y - (8 * RS + CH) / 2
+            const far = (90 * (1 - k)) / (Math.hypot(dx, dy) || 1)
+            v.c.position.set(p.x + dx * far, p.y + dy * far)
           }),
         ])
       case "curse": {

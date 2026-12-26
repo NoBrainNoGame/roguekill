@@ -106,6 +106,7 @@ function pickHero(run: RunState, as: Aspect[], seed: number) {
 
 export function playRun(as: Aspect[], seed: number, tel: Telemetry = newTelemetry(), stopAtBoss = 0, mech = MECH): RunResult & { run?: RunState } {
   const run = R.newRun(seed, metaFor())
+  run.depth = Number(process.env.SIM_DEPTH ?? 0)
   pickHero(run, as, seed)
   if (mech) for (const b of run.bestiary) b.boss.mech = mech as never
   const res: RunResult = { seed, aspects: as, won: false, act: 1, step: 0, turns: 0, bosses: [], elites: [], deck: 0, ownInDeck: 0, unsupportedCards: 0, unsupportedPassives: 0, passives: 0, ulti: { given: 0, played: 0, combats: 0 } }

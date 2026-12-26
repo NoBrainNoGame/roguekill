@@ -1073,6 +1073,7 @@ export const BEHAVIOR: Record<Behavior, Loc> = {
   blinker: L("Clignoteur : se téléporte à côté de toi, puis frappe au tour suivant.", "Blinker: teleports next to you, then strikes the next turn."),
   pyro: L("Incendiaire : embrase une zone, inflige Brûlure et répand du plasma au sol.", "Firestarter: sets an area ablaze, inflicting Burn and spilling plasma on the ground."),
   healer: L("Guérisseur : répare l'allié le plus blessé à portée.", "Repairer: repairs the most wounded ally in range."),
+  caller: L("Transmetteur : appelle des renforts. S'il survit 5 tours, une flotte entière arrive par les bords. L'étourdir retarde l'appel. Apparaît à partir de l'Entropie 3.", "Transmitter: calls for reinforcements. If it survives 5 turns, a whole fleet comes in from the edges. Stunning it delays the call. Appears from Entropy 3."),
   siege: L("Canonnier : se charge pendant 2 tours (compte à rebours affiché), puis tire un obus dévastateur sur une zone. L'étourdir retarde le tir.", "Gunner: charges for 2 turns (countdown shown), then fires a devastating shell on an area. Stunning it delays the shot."),
 }
 
@@ -1166,6 +1167,8 @@ export function intentText(it: Intent, lang: Lang): string {
       return tr(L("Bombe incendiaire : {n} dégâts et Brûlure {b} sur la zone, le sol s'embrase.", "Firebomb: {n} damage and Burn {b} on the area, the ground ignites."), lang, { n: it.dmg, b: it.burn })
     case "heal":
       return tr(L("Réparation : rend {n} PV à un allié.", "Repair: restores {n} HP to an ally."), lang, { n: it.n })
+    case "call":
+      return tr(L("Appel de renforts : une flotte arrive par les bords dans {n} tour(s). Détruis-le avant, ou étourdis-le pour gagner du temps.", "Calling reinforcements: a fleet comes in from the edges in {n} turn(s). Destroy it first, or stun it to buy time."), lang, { n: it.n })
     case "wind":
       return it.n > 0
         ? tr(L("Se charge : obus de {d} dégâts (zone) dans {n} tour(s). Étourdis-le pour retarder le tir.", "Charging: a {d} damage shell (area) in {n} turn(s). Stun it to delay the shot."), lang, { d: it.dmg, n: it.n })

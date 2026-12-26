@@ -44,7 +44,7 @@ function starfield(root: Container, n = 50): void {
   root.addChild(g)
 }
 
-const DRIFT_BEH = ["brute", "archer", "mortar", "charger", "hexer", "summoner", "guardian", "kamikaze", "harpooner", "shover", "leech", "blinker", "pyro", "healer", "siege"]
+const DRIFT_BEH = ["brute", "archer", "mortar", "charger", "hexer", "summoner", "guardian", "kamikaze", "harpooner", "shover", "leech", "blinker", "pyro", "healer", "siege", "caller"]
 const DRIFT_TR = ["shielded", "jammed", "flying", "mirage", "thorns", "heavy", "swift", "explosive", "regen", "splitting", "berserk", "pyrophore"]
 
 interface Shot {

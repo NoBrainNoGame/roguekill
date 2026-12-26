@@ -330,6 +330,13 @@ export function creatureSprite(o: CreatureSpec): Pix {
         void r
         break
       }
+      case "caller":
+        for (let k = 1; k <= 3; k++) for (const x of [mid - 1, mid]) p.set(x, top - k, k === 3 ? MK : C.PAPER)
+        for (const [dx, dy] of [[2, 4], [3, 3], [2, 2]]) {
+          p.set(mid - 1 - dx, top - dy, MK)
+          p.set(mid + dx, top - dy, MK)
+        }
+        break
       case "summoner":
         sym(1, top, MK)
         sym(2, top - 1, MK)

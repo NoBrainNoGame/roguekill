@@ -21,7 +21,7 @@ export const ADV_FX = new Set([
 ])
 
 export const ADV_TRIGGERS = new Set<Trigger>(["bump", "reshuffle", "zeroCost", "consumable", "stunned", "crystalBreak", "terrainMade", "voidFall", "illusion", "contagion", "disintegrate", "riftUsed", "temporalPlayed", "hijacked"])
-export const BASE_BEHAVIORS: Behavior[] = ["brute", "archer", "charger", "mortar", "guardian", "summoner", "siege"]
+export const BASE_BEHAVIORS: Behavior[] = ["brute", "archer", "charger", "mortar", "guardian", "summoner", "siege", "caller"]
 export const ADV_BEHAVIORS: Behavior[] = ["pyro", "blinker", "kamikaze", "leech", "shover", "harpooner", "hexer", "healer"]
 export const BASE_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying", "jammed", "shrouded", "piercing"]
 export const ADV_TRAITS: Trait[] = ["pyrophore", "minelayer", "mirage", "explosive", "regen", "thorns", "berserk", "splitting"]

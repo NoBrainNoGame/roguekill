@@ -28,6 +28,7 @@ const BASES: Record<Behavior, BehaviorBase> = {
   pyro: { hp: 11, dmg: 4, range: [4, 5], move: 2, traits: ["pyrophore", "explosive", "regen", "jammed"] },
   healer: { hp: 13, dmg: 3, range: [3, 3], move: 2, traits: ["shielded", "flying", "regen", "splitting"] },
   siege: { hp: 14, dmg: 6, range: [5, 6], move: 1, traits: ["heavy", "shielded", "regen", "jammed", "piercing", "shrouded"] },
+  caller: { hp: 15, dmg: 2, range: [9, 9], move: 1, traits: ["heavy", "regen", "shielded", "thorns"] },
 }
 
 const BODY_OF: Partial<Record<Behavior, number[]>> = {
@@ -46,6 +47,7 @@ const BODY_OF: Partial<Record<Behavior, number[]>> = {
   pyro: [6, 4],
   healer: [5, 1],
   siege: [4, 6],
+  caller: [5, 0],
 }
 
 const ALL_TRAITS: Trait[] = ["shielded", "heavy", "swift", "flying", "pyrophore", "mirage", "explosive", "regen", "thorns", "berserk", "jammed", "splitting", "minelayer", "shrouded", "piercing"]
@@ -183,9 +185,19 @@ export function eliteOf(rng: Rng, s: Species, act: number, unlocked?: string[]):
   }
 }
 
+/** Its countdown must stay readable, so it never hides its intent. */
+export function callerSpecies(rng: Rng, act: number, unlocked?: string[]): Species {
+  traitFilter = (t) => t !== "jammed" && t !== "mirage" && t !== "shrouded" && (!unlocked || traitUnlocked(unlocked, t))
+  try {
+    return makeSpecies(rng, `a${act}call`, act, ["caller"], "normal", act === 1 ? 0 : 1)
+  } finally {
+    traitFilter = null
+  }
+}
+
 export function threatOf(s: Species): number {
   const b = s.behaviors[0]
-  const table: Record<Behavior, number> = { brute: 1, archer: 1.2, mortar: 1.1, charger: 1.1, hexer: 1, summoner: 1.3, guardian: 0.9, kamikaze: 0.7, harpooner: 1.1, shover: 1, leech: 1.1, blinker: 0.9, pyro: 1, healer: 0.7, siege: 1.1 }
+  const table: Record<Behavior, number> = { brute: 1, archer: 1.2, mortar: 1.1, charger: 1.1, hexer: 1, summoner: 1.3, guardian: 0.9, kamikaze: 0.7, harpooner: 1.1, shover: 1, leech: 1.1, blinker: 0.9, pyro: 1, healer: 0.7, siege: 1.1, caller: 1.1 }
   const base = table[b] ?? 1
   return base + s.traits.length * 0.25 + (s.tier === "normal" && s.behaviors.length > 1 ? 0.35 : 0)
 }

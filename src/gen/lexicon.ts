@@ -245,6 +245,7 @@ const ARCHETYPE: Record<string, Noun> = {
   pyro: n("Incendiaire", "m", "Firestarter"),
   healer: n("Guérisseur", "m", "Repairer"),
   siege: n("Canonnier", "m", "Gunner"),
+  caller: n("Transmetteur", "m", "Transmitter"),
 }
 
 const TRAIT_ADJ: Record<string, Adj> = {

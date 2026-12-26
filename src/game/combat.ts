@@ -1,9 +1,9 @@
 import { cardAspects, cardHasAspect } from "./types"
 import { type Hex, axisDir, dirTo, dist, eq, key, line, mod6, neighbor, neighbors, rayCells, rayDir, ring, spiral } from "../engine/hex"
 import { Rng } from "../engine/rng"
-import { eliteOf, threatOf, withExtraTraits } from "../gen/enemies"
+import { callerSpecies, eliteOf, threatOf, withExtraTraits } from "../gen/enemies"
 import { generateArena, SOLID, WALKABLE } from "../gen/terrain"
-import { planEnemy, retarget } from "./ai"
+import { edgeCells, planEnemy, retarget } from "./ai"
 import { actSteps, BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery } from "./balance"
 import { cardHasTag } from "./tags"
 import { MAX_ALLIES, MAX_AUTO_LEVEL, AUTO } from "./automata"
@@ -39,7 +39,7 @@ export type GameEvent =
   | { t: "blast"; cells: Hex[]; from?: Hex; quake?: boolean }
   | { t: "pulsar"; at: Hex; ends: Hex[]; cells: Hex[] }
   | { t: "terrain"; at: Hex; terrain: Terrain }
-  | { t: "spawn"; id: string }
+  | { t: "spawn"; id: string; edge?: boolean }
   | { t: "curse"; id: string; to: string }
   | { t: "decrypt"; id: string }
   | { t: "text"; at: Hex; text: Loc }
@@ -77,6 +77,7 @@ export const ENERGY_BASE = 3
 export const BUMP_DMG = 2
 export const FALL_HERO_DMG = 10
 export const MAX_ENEMIES = 7
+const MAX_FLEET = 9
 
 export interface Ctx {
   cs: CombatState
@@ -1764,6 +1765,52 @@ function pulse(c: Ctx): void {
   triggerPassives(c, "pulse")
 }
 
+export function reinforceChance(cs: CombatState): number {
+  const depth = cs.depth ?? 0
+  if (depth < BALANCE.reinforceDepth || cs.kind === "boss" || (cs.reinforced ?? 0) >= BALANCE.reinforceMax || cs.enemies.length >= MAX_ENEMIES) return 0
+  const odds = BALANCE.reinforceBase + BALANCE.reinforcePerDepth * (depth - BALANCE.reinforceDepth) + BALANCE.reinforcePerQuiet * (cs.quietTimeouts ?? 0)
+  return Math.min(BALANCE.reinforceCap, odds) * (foes(cs).length >= BALANCE.reinforceCrowd ? 0.5 : 1)
+}
+
+/** Brings one ship in from the edge of the board, away from the hero. It never attacks before the player has seen its intent. */
+function edgeArrival(c: Ctx): Unit | undefined {
+  const cs = c.cs
+  const free = edgeCells(cs).filter((h) => canStand(cs, h) && cellAt(cs, h)?.t === "floor" && dist(h, cs.hero.pos) >= 3)
+  const pool = Object.values(cs.species).filter((s) => (s.tier === "normal" || s.tier === "minion") && s.id !== "mine" && !s.behaviors.includes("caller"))
+  if (!free.length || !pool.length) return undefined
+  const minions = pool.filter((s) => s.tier === "minion")
+  const ships = pool.filter((s) => s.tier === "normal")
+  const sp = c.rng.pick(ships.length && (!minions.length || c.rng.chance(0.5)) ? ships : minions)
+  const u = spawnUnit(cs, sp, c.rng.pick(free), c.run)
+  u.intents = [{ k: "idle" }]
+  c.ev.push({ t: "spawn", id: u.id, edge: true })
+  return u
+}
+
+function timeoutReinforcement(c: Ctx): void {
+  const cs = c.cs
+  if (cs.phase !== "player") return
+  const odds = reinforceChance(cs)
+  if (odds <= 0) return
+  const u = c.rng.chance(odds) ? edgeArrival(c) : undefined
+  if (!u) {
+    cs.quietTimeouts = (cs.quietTimeouts ?? 0) + 1
+    return
+  }
+  cs.quietTimeouts = 0
+  cs.reinforced = (cs.reinforced ?? 0) + 1
+  c.ev.push({ t: "text", at: u.pos, text: { fr: "Renfort !", en: "Reinforcement!" } })
+  clog(c, "bad", (l) => (l === "fr" ? `Renfort ennemi : ${unitName(cs, u, l)} arrive par le bord.` : `Enemy reinforcement: ${unitName(cs, u, l)} comes in from the edge.`))
+}
+
+function callFleet(c: Ctx, caller: Unit): void {
+  const cs = c.cs
+  c.ev.push({ t: "text", at: caller.pos, text: { fr: "Renforts en masse !", en: "The fleet arrives!" } })
+  let n = 0
+  while (n < BALANCE.callWave && cs.enemies.length < MAX_FLEET && edgeArrival(c)) n++
+  clog(c, "bad", (l) => (l === "fr" ? `${unitName(cs, caller, l)} a transmis son appel : ${n} vaisseau${n > 1 ? "x arrivent" : " arrive"} par les bords.` : `${unitName(cs, caller, l)} got its call through: ${n} ship${n > 1 ? "s come" : " comes"} in from the edges.`))
+}
+
 function fillGauge(c: Ctx, by: number): void {
   for (let i = 0; i < by; i++) fillGaugeOnce(c)
 }
@@ -1814,6 +1861,7 @@ function fillGaugeOnce(c: Ctx): void {
     }
   }
   clog(c, n ? "bad" : "info", (l) => (l === "fr" ? `Les ennemis réajustent leurs attaques${n ? ` (${n} changent de cible)` : ""}.` : `Enemies re-aim their attacks${n ? ` (${n} change target)` : ""}.`))
+  timeoutReinforcement(c)
 }
 
 export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex | null, fromConsumable = false): GameEvent[] {
@@ -3098,6 +3146,12 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       if (v && !u.illusion) heal(c, v, it.n)
       break
     }
+    case "call":
+      if (u.illusion) break
+      u.calls = (u.calls ?? 0) + 1
+      if (u.calls >= BALANCE.callTurns) callFleet(c, u)
+      else c.ev.push({ t: "text", at: u.pos, text: { fr: `Appel ${u.calls}/${BALANCE.callTurns}`, en: `Calling ${u.calls}/${BALANCE.callTurns}` } })
+      break
     case "wind":
       if ((u.charge ?? 0) < 2) {
         u.charge = (u.charge ?? 0) + 1
@@ -4442,7 +4496,12 @@ function bossReinforce(c: Ctx, boss: Unit): void {
 export function buildEncounter(run: RunState, kind: CombatState["kind"], rng: Rng): Species[] {
   const d = run.depth ?? 0
   const extra = threatTraits(run.passives) + (d >= 4 ? 1 : 0)
-  return buildEncounterBase(run, kind, rng).map((s0) => {
+  const base = buildEncounterBase(run, kind, rng)
+  if (d >= BALANCE.reinforceDepth && kind !== "boss" && (run.act > 1 || run.step > 1) && rng.chance(BALANCE.callerChance + BALANCE.callerChancePerDepth * (d - BALANCE.reinforceDepth))) {
+    const slot = base.map((s) => s.tier).lastIndexOf("normal")
+    if (slot >= 0 && base.length > 1) base[slot] = callerSpecies(rng, run.act, run.unlocked)
+  }
+  return base.map((s0) => {
     let s = s0.tier === "elite" ? withExtraTraits(rng, s0, extra, run.unlocked) : s0
     if (d >= 3 || d >= 8) s = { ...s, hp: d >= 3 ? Math.round(s.hp * 1.1) : s.hp, dmg: s.dmg + (d >= 8 ? 1 : 0) }
     return s

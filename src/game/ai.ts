@@ -2,7 +2,7 @@ import { SOLID } from "../gen/terrain"
 import { type Hex, axisDir, dirTo, dist, eq, key, mod6, neighbor, neighbors, spiral } from "../engine/hex"
 import type { Rng } from "../engine/rng"
 import { canStand, cellAt, hasTrait, hazardMap, isBlockingTerrain, speciesOf, unitAt } from "./combat"
-import { rageBonus } from "./balance"
+import { BALANCE, rageBonus } from "./balance"
 
 const bossFight = (cs: CombatState) => cs.enemies.some((e) => cs.species[e.species!]?.tier === "boss")
 import type { Behavior, CombatState, Intent, Species, Unit } from "./types"
@@ -93,6 +93,7 @@ function canAttackFrom(cs: CombatState, sp: Species, b: Behavior, c: Hex, hero: 
       return d >= 2 && d <= sp.range
     case "hexer":
     case "summoner":
+    case "caller":
     case "blinker":
       return true
     case "kamikaze":
@@ -122,6 +123,7 @@ function preferredDist(b: Behavior, sp: Species): number {
       return 4
     case "hexer":
     case "summoner":
+    case "caller":
       return 4
     case "kamikaze":
     case "shover":
@@ -160,6 +162,9 @@ function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex,
       const status = sp.sprite % 2 === 0 ? "burn" : "fracture"
       return { k: "curse", dmg: Math.max(1, dmg), status, n: 2 }
     }
+    case "caller":
+      if ((u.calls ?? 0) < BALANCE.callTurns) return { k: "call", n: BALANCE.callTurns - (u.calls ?? 0) }
+      return { k: "curse", dmg: Math.max(1, Math.floor(dmg / 2) + 1) }
     case "summoner":
       if ((u.summonCd ?? 0) <= 0 && cs.enemies.length < 6) return { k: "summon" }
       return { k: "curse", dmg: Math.max(1, Math.floor(dmg / 2) + 1) }
@@ -271,7 +276,7 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
     if (attacks === 0) score -= walk * 5
     else if (d < pref) score -= (pref - d) * 3
     if (canAttackNow && path.length === 1) score += 4
-    if (primary === "summoner" || primary === "hexer" || primary === "mortar" || primary === "siege") score -= d <= 1 ? 25 : 0
+    if (primary === "summoner" || primary === "caller" || primary === "hexer" || primary === "mortar" || primary === "siege") score -= d <= 1 ? 25 : 0
     const cell = cellAt(cs, c)
     if (cell?.t === "plasma") score -= 10
     score -= plasmaCrossed(cs, path) * 12
@@ -312,7 +317,7 @@ function intentsFrom(cs: CombatState, u: Unit, sp: Species, at: Hex, target: Uni
   const intents: Intent[] = sp.behaviors.map((b) => {
     const it = buildIntent(cs, u, sp, b, at, target.pos, !!u.phase2)
     if (it.k === "curse") it.target = target.id
-    if (hijacked && (it.k === "heal" || it.k === "guard" || it.k === "summon")) return { k: "idle" }
+    if (hijacked && (it.k === "heal" || it.k === "guard" || it.k === "summon" || it.k === "call")) return { k: "idle" }
     return it
   })
   if (sp.tier === "boss" && !hijacked) {
