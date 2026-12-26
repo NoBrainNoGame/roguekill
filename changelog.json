@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.71.1",
+    "date": "2026-12-26",
+    "fr": [
+      "La liste des tutoriels défile même quand on glisse le doigt sur un bouton, comme le choix de la profondeur.",
+      "La molette de la souris fait défiler les listes."
+    ],
+    "en": [
+      "The tutorial list now scrolls even when you drag from a button, and so does the depth list.",
+      "The mouse wheel now scrolls lists."
+    ]
+  },
+  {
     "version": "0.71.0",
     "date": "2026-12-26",
     "fr": [
