@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.72.1",
+    "date": "2026-12-26",
+    "fr": [
+      "Nouvelle animation de téléportation : un flash blanc désintègre le vaisseau, puis le reforme à l'arrivée.",
+      "Nouveau son de téléportation."
+    ],
+    "en": [
+      "New teleport animation: a white flash breaks the ship apart, then rebuilds it on arrival.",
+      "New teleport sound."
+    ]
+  },
+  {
     "version": "0.72.0",
     "date": "2026-12-26",
     "fr": [
