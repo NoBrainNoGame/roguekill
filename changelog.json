@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.72.0",
+    "date": "2026-12-26",
+    "fr": [
+      "Un ennemi va au bout de sa charge ou de sa téléportation : un trou noir sur sa route l'avale.",
+      "Une planète sur sa route, ou une case d'arrivée occupée, provoque une collision.",
+      "Les pièges se déclenchent aussi sur les charges et les téléportations.",
+      "Le détail d'une case annonce ces chutes et ces collisions."
+    ],
+    "en": [
+      "Enemies now see their charge or teleport through: a black hole in the way swallows them.",
+      "A planet in the way, or an occupied landing cell, causes a collision.",
+      "Traps now also go off on charges and teleports.",
+      "A cell's details announce these falls and collisions."
+    ]
+  },
+  {
     "version": "0.71.2",
     "date": "2026-12-26",
     "fr": [
