@@ -686,7 +686,7 @@ export function inspectCard(card: Card, mods?: Mods, extra: InspectLine[] = [], 
   const mv = mainValue(card, mods)
   const lines: InspectLine[] = [
     { text: `${t(card.rarity)}${card.upgraded ? " · " + t("upgraded") : ""}`, color: rarityColor(card.rarity), size: 16 },
-    { text: targetingBrief(card.target, lang), color: palette.accent, size: 16 },
+    { text: targetingBrief(card.target, lang, card.effects.some((e) => e.k === "antimatter")), color: palette.accent, size: 16 },
     { text: `${t("aspect")} :`, color: 0xa9a59b, size: 15, chips: cardAspects(card).map((a) => ({ label: aspectName(a, lang), act: () => inspectAspect(a) })) },
     { text: cardLines(card, lang, mods).slice(keywordLed(card) && skipLead(card, mods) ? 1 : 0).map((l) => l.replace(/\.$/, "") + ".").join("\n"), size: 18 },
   ]
