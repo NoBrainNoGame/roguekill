@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
-import { endTurn, playCard, pulsarRays, pulsarThreat, pulseCells, spawnMine, timing } from "../src/game/combat"
+import { endTurn, playCard, pulsarRays, pulsarThreat, mineCells, mineThreat, spawnMine, timing } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Cell, Species } from "../src/game/types"
@@ -32,9 +32,11 @@ describe("downbeat", () => {
     const { run, cs } = setup()
     const m = spawnMine(cs, { q: 2, r: 2 }, run)
     expect(m.mine).toBe(true)
-    expect(pulseCells(cs).length).toBe(7)
+    expect(mineCells(cs).length).toBe(7)
     const hp = cs.hero.hp
+    expect(mineThreat(cs, cs.hero.pos)).toBe(0)
     cs.moveCount = 2
+    expect(mineThreat(cs, cs.hero.pos)).toBe(5)
     playCard(cs, run, TIMING, cs.hero.pos)
     expect(cs.hero.hp).toBeLessThan(hp)
     expect(cs.enemies.some((e) => e.mine)).toBe(false)
@@ -49,7 +51,7 @@ describe("downbeat", () => {
     const now = pulsarRays(cs, cl)
     expect(now.every((h) => pulsarThreat(cs, h) === 4)).toBe(true)
     expect(pulsarThreat(cs, { q: 7, r: 4 })).toBe(0)
-    const preview = pulseCells(cs).map(key).sort()
+    const preview = pulsarRays(cs, cl, 1).map(key).sort()
     const ev = endTurn(cs, run).find((e) => e.t === "pulsar")
     expect(ev).toMatchObject({ at: { q: 3, r: 2 }, cells: now })
     expect((ev as { ends: unknown[] }).ends).toHaveLength(2)

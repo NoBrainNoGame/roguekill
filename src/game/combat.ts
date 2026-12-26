@@ -1660,7 +1660,7 @@ function reflectPulsar(c: Ctx): void {
   })
 }
 
-export function pulseCells(cs: CombatState): Hex[] {
+export function mineCells(cs: CombatState): Hex[] {
   const seen = new Set<string>()
   const out: Hex[] = []
   const add = (h: Hex) => {
@@ -1674,8 +1674,12 @@ export function pulseCells(cs: CombatState): Hex[] {
     add(m.pos)
     for (const n of neighbors(m.pos)) add(n)
   }
-  for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl, 1)) add(h)
   return out
+}
+
+export function mineThreat(cs: CombatState, h: Hex): number {
+  if (timing(cs) !== retargetEvery(cs) - 1) return 0
+  return cs.enemies.filter((m) => m.mine && m.hp > 0 && dist(m.pos, h) <= 1).length * BALANCE.mineDmg
 }
 
 function nearStar(cs: CombatState, h: Hex): boolean {

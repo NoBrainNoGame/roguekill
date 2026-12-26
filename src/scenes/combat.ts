@@ -43,7 +43,8 @@ import {
   type Snap,
   unitName,
   timing,
-  pulseCells,
+  mineCells,
+  mineThreat,
   pulsarRays,
   pulsarThreat,
   gaugeSteps,
@@ -1282,10 +1283,12 @@ export class CombatScene extends Scene {
     }
     for (const ar of arrows) this.drawChargeArrow(ar.from, ar.to)
     for (const b of this.dangerBadges) this.intents.addChild(b)
-    for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl)) put(h, "danger", 0.9)
-    if (cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1) for (const h of pulseCells(cs)) put(h, "fall", 0.9)
-    for (const u of cs.enemies) for (const it of u.intents) if (it.k === "devour") for (const h of it.cells) put(h, "fall")
     const card = inWormhole(cs) ? null : this.activeCard()
+    const turns = card && cs.phase === "player" && this.canAfford(card) && willTimeout(cs, card) ? 1 : 0
+    const hazards = Object.values(cs.cells).flatMap((cl) => (cl.t === "pulsar" ? pulsarRays(cs, cl, turns) : []))
+    if (cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1) hazards.push(...mineCells(cs))
+    for (const h of new Map(hazards.map((x) => [key(x), x])).values()) put(h, "danger", 0.9)
+    for (const u of cs.enemies) for (const it of u.intents) if (it.k === "devour") for (const h of it.cells) put(h, "fall")
     if (card) {
       const affordable = this.canAfford(card)
       const waveNow = affordable ? waveCells(cs, card, card.target.kind === "nova" ? null : this.preview) : null
@@ -4375,14 +4378,19 @@ export class CombatScene extends Scene {
     if (cell.t === "trap" && cell.store) lines.unshift(lang === "fr" ? `Stocke ${cell.store} dégâts${cell.zone ? `, zone ${cell.zone}` : ""}` : `Stores ${cell.store} damage${cell.zone ? `, area ${cell.zone}` : ""}`)
     if (cell.t === "bomb") lines.unshift(lang === "fr" ? `Explose dans ${2 - (cell.g ?? 0)} tour(s)` : `Explodes in ${2 - (cell.g ?? 0)} turn(s)`)
     const beam = pulsarThreat(cs, h)
-    if (danger || beam) {
-      const total = (danger?.dmg ?? 0) + beam
+    const mines = cs.phase === "player" ? mineThreat(cs, h) : 0
+    if (danger || beam || mines) {
+      const total = (danger?.dmg ?? 0) + beam + mines
       lines.push({ text: lang === "fr" ? `Menacée : ${total} dégâts au total.` : `Threatened: ${total} damage in total.`, color: palette.accent })
     }
     const immune = cs.perks?.includes("terraforming") ? (lang === "fr" ? " Toi, tu renvoies le rayon." : " You reflect the beam.") : ""
     if (beam) {
       lines.push({ text: lang === "fr" ? "▸ Pulsar (à la fin de ton tour)" : "▸ Pulsar (at the end of your turn)", color: PAPER, size: 15 })
       lines.push({ text: (lang === "fr" ? `Double rayon : ${beam} dégâts.` : `Double beam: ${beam} damage.`) + immune, color: 0xa9a59b, size: 14 })
+    }
+    if (mines) {
+      lines.push({ text: lang === "fr" ? "▸ Mine stellaire (au prochain Timeout)" : "▸ Stellar mine (on the next Timeout)", color: PAPER, size: 15 })
+      lines.push({ text: lang === "fr" ? `Explosion : ${mines} dégâts.` : `Explosion: ${mines} damage.`, color: 0xa9a59b, size: 14 })
     }
     const nextBeam = cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1 ? pulsarThreat(cs, h, 1) : 0
     if (nextBeam) {
