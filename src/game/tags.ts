@@ -44,7 +44,7 @@ const FX_TAGS: Record<string, Loc> = {
 
 export const ARCHETYPE: Record<string, Loc> = {
   dephase: L("Déphasage", "Dephase"),
-  jump: L("Saut", "Jump"),
+  jump: L("Téléportation", "Teleport"),
   charge: L("Ruée", "Rush"),
   attack: L("Attaque", "Attack"),
   defense: L("Défense", "Defense"),

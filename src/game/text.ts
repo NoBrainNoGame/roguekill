@@ -51,8 +51,8 @@ export function targetingText(t: Targeting, lang: Lang): string {
     case "cell":
       return (fr ? `${po} · Indirect : vise une case, sans ligne de vue, et ignore l'orientation des ennemis.` : `${po} · Indirect: targets a cell, no line of sight needed, and ignores enemy facing.`) + (t.radius ? (fr ? " Touche aussi les 6 cases autour. Peut viser ta propre case, mais ses dégâts te blessent si tu es dans la zone." : " Also hits the 6 surrounding cells. Can target your own cell, but its damage hurts you if you are in the area.") : "")
     case "blink":
-      if (t.range === 0) return fr ? "Saut vers une case libre, portée égale aux crans chargés de ta jauge de timing." : "Jump to a free cell, range equal to the charged notches of your timing gauge."
-      return fr ? `${po} : saut vers une case libre.` : `${po}: jump to a free cell.`
+      if (t.range === 0) return fr ? "Téléportation vers une case libre, portée égale aux crans chargés de ta jauge de timing." : "Teleport to a free cell, range equal to the charged notches of your timing gauge."
+      return fr ? `${po} : téléportation vers une case libre.` : `${po}: teleport to a free cell.`
     case "photon":
       return fr ? "Portée infinie · Rayon photonique : choisis une direction (12 possibles)." : "Infinite range · Photonic beam: pick a direction (12 possible)."
     case "dash":
@@ -75,8 +75,8 @@ export function targetingBrief(t: Targeting, lang: Lang, orPlanet = false): stri
     case "cell":
       return `${range} · Indirect${t.radius ? (fr ? " · 7 cases" : " · 7 cells") : ""}`
     case "blink":
-      if (t.range === 0) return fr ? "Saut · portée : crans chargés de ta jauge de timing" : "Blink · range: charged notches of your timing gauge"
-      return `${range} · ${fr ? "Saut" : "Blink"}`
+      if (t.range === 0) return fr ? "Portée : crans chargés de ta jauge de timing" : "Range: charged notches of your timing gauge"
+      return range
     case "dash":
       return `${range} · ${fr ? "Ruée" : "Rush"}`
     case "photon":
@@ -677,7 +677,7 @@ export const KEYWORDS: Record<string, Loc> = {
   salvage: L("Récupération X : gagne X ressource(s) au hasard (ajoutées au butin du combat).", "Salvage X: gain X random resource(s) (added to the combat's loot)."),
   arsenal: L("Arsenal X : X dégâts, +2 par objet clé dans ton inventaire.", "Arsenal X: X damage, +2 per key item in your inventory."),
   hoard: L("Magot X : X dégâts, +3 par palier de 50 éclats possédés (50, 100, 150…).", "Hoard X: X damage, +3 per tier of 50 shards owned (50, 100, 150…)."),
-  dephase: L("Déphasage : saut d'autant de cases que de crans chargés dans ta jauge de timing. Ce saut ne vide pas la jauge et ne la remplit pas.", "Dephase: jump as many cells as charged notches in your timing gauge. This jump neither empties nor fills the gauge."),
+  dephase: L("Déphasage : téléportation d'autant de cases que de crans chargés dans ta jauge de timing. Elle ne vide pas la jauge et ne la remplit pas.", "Dephase: teleport as many cells as charged notches in your timing gauge. It neither empties nor fills the gauge."),
   aftershock: L("Contrecoup X : X dégâts aux ennemis juste autour de la zone touchée.", "Aftershock X: X damage to enemies right around the area hit."),
   persist: L("Rémanence : ton Armure n'est pas remise à zéro au début de ton prochain tour.", "Persistence: your Block is not reset at the start of your next turn."),
   protect: L("Protection X : annule entièrement les X prochaines instances de dégâts que tu subis pendant ce combat.", "Protection X: fully cancels the next X instances of damage you take this combat."),
@@ -694,7 +694,7 @@ export const KEYWORDS: Record<string, Loc> = {
   beam: L("Rayon : traverse toutes les unités en ligne droite, aussi en diagonale entre deux directions, arrêté par les planètes.", "Beam: pierces every unit in a straight line, also diagonally between two directions, stopped by rocks."),
   nova: L("Nova : les 6 cases autour de toi.", "Nova: the 6 cells around you."),
   cell: L("Zone : une case à distance, sans ligne de vue. « r1 » : touche aussi les 6 cases autour.", "Area: a distant cell, no line of sight needed. \"r1\": also hits the 6 surrounding cells."),
-  blink: L("Saut : téléportation vers une case libre. Contient Timing : la carte gagne automatiquement Timing et remplit un cran de ta jauge.", "Blink: teleport to a free cell. Contains Timing: the card automatically gains Timing and fills one notch of your gauge."),
+  blink: L("Téléportation : tu te déplaces instantanément vers une case libre. Contient Timing : la carte gagne automatiquement Timing et remplit un cran de ta jauge.", "Teleport: move instantly to a free cell. Contains Timing: the card automatically gains Timing and fills one notch of your gauge."),
   dash: L("Ruée : tu fonces en ligne droite et frappes ce qui t'arrête. Contient Timing : la carte gagne automatiquement Timing et remplit un cran de ta jauge.", "Rush: dash in a straight line and hit whatever stops you. Contains Timing: the card automatically gains Timing and fills one notch of your gauge."),
 }
 

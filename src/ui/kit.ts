@@ -394,7 +394,10 @@ export function cardView(card: Card, o: { cost?: number; mods?: Mods; playable?:
 
 const BOOSTED = 0x7ee08a
 
+const SHORT_TITLE: Record<string, string> = { "TÉLÉPORTATION": "TÉLÉPORT" }
+
 export function shortTitle(title: string): string {
+  if (SHORT_TITLE[title]) return SHORT_TITLE[title]
   const words = title.split(" ")
   if (words.length < 2) return title
   const i = words.reduce((b, w, j) => (w.length > words[b].length ? j : b), 0)

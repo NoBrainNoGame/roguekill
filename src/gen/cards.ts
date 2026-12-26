@@ -922,7 +922,7 @@ export const TK_LABEL: Record<string, { fr: string; en: string }> = {
   beam: { fr: "Rayon", en: "Beam" },
   area: { fr: "Zone à distance", en: "Ranged area" },
   dash: { fr: "Charge", en: "Dash" },
-  blink: { fr: "Saut", en: "Jump" },
+  blink: { fr: "Téléportation", en: "Teleport" },
   empty: { fr: "Sur une case vide", en: "On an empty cell" },
   portal: { fr: "Sur une case vide lointaine", en: "On a far empty cell" },
   photon: { fr: "Rayon infini", en: "Infinite beam" },
