@@ -1344,7 +1344,8 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
       const crit = hasPerk(c.cs, "fission")
       const cells = neighbors(u.pos).filter((h) => cellAt(c.cs, h))
       c.ev.push({ t: "text", at: u.pos, text: TXT.disintegrate })
-      c.ev.push({ t: "blast", cells })
+      const reached = cells.filter((h) => unitAt(c.cs, h)?.side === "enemy")
+      if (reached.length) c.ev.push({ t: "blast", cells: reached })
       triggerPassives(c, "disintegrate", { at: { ...u.pos } })
       chainHook(c, "disintegrate")
       grouped(c, () => {

@@ -94,6 +94,19 @@ describe("fission", () => {
     expect(cs.enemies[0].hp).toBe(17)
   })
 
+  it("disintegration only lights the cells of the enemies it reaches", () => {
+    for (const near of [true, false]) {
+      const run = setup()
+      const cs = run.combat!
+      cs.enemies[0].fracture = 4
+      cs.enemies[0].hp = 2
+      cs.enemies.push(near ? enemy("e2", 2, 1) : enemy("e2", 4, 1))
+      const ev = playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
+      expect(cs.enemies.map((e) => e.id)).toEqual(["e2"])
+      expect(ev.flatMap((e) => (e.t === "blast" ? [e.cells] : []))).toEqual(near ? [[{ q: 2, r: 1 }]] : [])
+    }
+  })
+
   it("every card built on Fracture explains it, Disintegration included", () => {
     for (const k of ["fracture", "fracturedmg", "irradiate", "tremor"]) expect(cardKeywords(card([{ k, n: 1 }] as never)), k).toContain("fracture")
     expect(KEYWORDS.fracture.fr).toContain("Désintégration")
