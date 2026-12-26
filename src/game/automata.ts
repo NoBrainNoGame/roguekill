@@ -123,7 +123,7 @@ export const AUTO: Record<AutoKind, AutoDef> = {
   },
   bramble: {
     name: L("Ronce", "Bramble"),
-    stat: L("épines {n}", "thorns {n}"),
+    stat: L("dégâts {n}", "damage {n}"),
     desc: L("Ronce : à chaque timeout du timing, inflige {n} aux ennemis au contact et les englue.", "Bramble: on each timing timeout, deals {n} to adjacent enemies and snares them."),
     hp: () => 7,
     base: 3.5,

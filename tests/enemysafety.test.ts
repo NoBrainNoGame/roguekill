@@ -121,6 +121,6 @@ describe("enemy thorns", () => {
       playCard(cs, run, card, u.pos)
       expect(40 - cs.hero.hp).toBe(2 + fracture)
     }
-    expect(JSON.stringify(cs.log)).toContain("Épines (")
+    expect(JSON.stringify(cs.log)).toContain("Coque hérissée (")
   })
 })

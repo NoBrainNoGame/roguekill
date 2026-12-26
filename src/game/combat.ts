@@ -1263,7 +1263,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   const after = () => {
     if (src.el === "shock" && target.side === "enemy" && !c.reacting && target.hp > 0) shockReactions(c, target)
     if (target !== c.cs.hero && src.kind === "normal" && !src.unit?.illusion && hasTrait(c.cs, target, "thorns") && src.unit === c.cs.hero && dist(target.pos, c.cs.hero.pos) === 1) {
-      damage(c, c.cs.hero, BALANCE.thornsDmg, { kind: "normal", unit: target, label: { fr: `Épines (${unitName(c.cs, target, "fr")})`, en: `Thorns (${unitName(c.cs, target, "en")})` } })
+      damage(c, c.cs.hero, BALANCE.thornsDmg, { kind: "normal", unit: target, label: { fr: `Coque hérissée (${unitName(c.cs, target, "fr")})`, en: `Spiked Hull (${unitName(c.cs, target, "en")})` } })
     }
     if (target.hp <= 0) kill(c, target, src)
   }

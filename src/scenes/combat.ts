@@ -4343,7 +4343,7 @@ export class CombatScene extends Scene {
       if (sp.traits.includes("thorns")) {
         const th = thornsHit(cs)
         const sum = th.parts.length > 1 ? ` (${th.parts.map((p) => p[lang]).join(" + ")})` : ""
-        lines.push({ text: lang === "fr" ? `Épines : ${th.total} dégâts pour toi${sum} à chaque coup porté depuis une case voisine.` : `Thorns: ${th.total} damage to you${sum} for each hit from a neighbouring cell.`, color: palette.accent })
+        lines.push({ text: lang === "fr" ? `Coque hérissée : ${th.total} dégâts pour toi${sum} à chaque coup porté depuis une case voisine.` : `Spiked Hull: ${th.total} damage to you${sum} for each hit from a neighbouring cell.`, color: palette.accent })
       }
       lines.push({ text: t("order", { n: idx }), size: 14, color: 0xa9a59b })
       const kit: InspectChip[] = [...sp.behaviors.map((b) => tip(BEHAVIOR[b][lang])), ...sp.traits.map((tr) => tip(`${TRAIT[tr].name[lang]} : ${TRAIT[tr].desc[lang]}`))]

@@ -252,7 +252,7 @@ const TRAIT_ADJ: Record<string, Adj> = {
   veiled: a("brouillé", "brouillée", "Jammed"),
   flying: a("antigrave", "antigrave", "Antigrav"),
   mirage: a("double", "double", "Twin"),
-  thorns: a("épineux", "épineuse", "Thorny"),
+  thorns: a("hérissé", "hérissée", "Spiked"),
   heavy: a("lourd", "lourde", "Heavy"),
   swift: a("rapide", "rapide", "Swift"),
   explosive: a("explosif", "explosive", "Explosive"),
