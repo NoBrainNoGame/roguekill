@@ -45,6 +45,7 @@ import {
   timing,
   mineCells,
   mineThreat,
+  thornsHit,
   pulsarRays,
   pulsarThreat,
   gaugeSteps,
@@ -4338,6 +4339,11 @@ export class CombatScene extends Scene {
       if (u.stun > 0) lines.push({ text: t("stunnedLabel"), color: palette.accent })
       else if (isJammed(cs, u)) lines.push({ text: t("hidden"), color: palette.accent })
       else for (const it of u.intents) lines.push({ text: intentText(it as Intent, lang), color: palette.accent })
+      if (sp.traits.includes("thorns")) {
+        const th = thornsHit(cs)
+        const sum = th.parts.length > 1 ? ` (${th.parts.map((p) => p[lang]).join(" + ")})` : ""
+        lines.push({ text: lang === "fr" ? `Épines : ${th.total} dégâts pour toi${sum} à chaque coup porté depuis une case voisine.` : `Thorns: ${th.total} damage to you${sum} for each hit from a neighbouring cell.`, color: palette.accent })
+      }
       lines.push({ text: t("order", { n: idx }), size: 14, color: 0xa9a59b })
       const kit: InspectChip[] = [...sp.behaviors.map((b) => tip(BEHAVIOR[b][lang])), ...sp.traits.map((tr) => tip(`${TRAIT[tr].name[lang]} : ${TRAIT[tr].desc[lang]}`))]
       if (sp.tier === "boss") {

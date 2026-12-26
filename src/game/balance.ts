@@ -26,6 +26,7 @@ export const BALANCE = {
   trap: 6,
   bombDmg: 6,
   mineDmg: 5,
+  thornsDmg: 2,
   pulsarDmg: 4,
   devourFall: 10,
   bossCarapace: [0, 0, 2, 4, 5],

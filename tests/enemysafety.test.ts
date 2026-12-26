@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
 import { planEnemy } from "../src/game/ai"
-import { hazardMap, pulsarRays } from "../src/game/combat"
+import { hazardMap, playCard, pulsarRays, thornsHit } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Cell, CombatState, RunState, Species, Unit } from "../src/game/types"
@@ -100,5 +100,27 @@ describe("enemy safety", () => {
     cs.enemies = [u]
     cs.cells[key({ q: 2, r: 1 })].t = "plasma"
     for (const s of seeds) expect(planEnemy(cs, u, new Rng(s)).path.map(key)).not.toContain(key({ q: 2, r: 1 }))
+  })
+})
+
+describe("enemy thorns", () => {
+  it("announces exactly what a melee hit costs, Fracture included, and names the thorns in the log", () => {
+    const run = setup()
+    const cs = run.combat!
+    cs.species.t.traits = ["thorns"]
+    const u = enemy("a", cs.hero.pos.q + 1, cs.hero.pos.r)
+    cs.enemies = [u, enemy("b", 7, 2)]
+    cs.energy = 9
+    for (const fracture of [0, 7]) {
+      cs.hero.hp = cs.hero.maxHp = 40
+      cs.hero.block = 0
+      cs.hero.fracture = fracture
+      expect(thornsHit(cs).total).toBe(2 + fracture)
+      const card = { uid: `s${fracture}`, name: { fr: "S", en: "S" }, cost: 0, rarity: "common", kind: "attack", target: { kind: "adjacent", range: 1 }, effects: [{ k: "dmg", n: 1 }], upgraded: false, aspect: "neutral", sprite: 1 } as never
+      cs.hand = [card]
+      playCard(cs, run, card, u.pos)
+      expect(40 - cs.hero.hp).toBe(2 + fracture)
+    }
+    expect(JSON.stringify(cs.log)).toContain("Épines (")
   })
 })
