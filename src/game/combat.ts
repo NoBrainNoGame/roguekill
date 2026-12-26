@@ -2094,7 +2094,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           const b = hero.block
           hero.block = 0
           c.ev.push({ t: "sync", id: hero.id })
-          heal(c, hero, b)
+          heal(c, hero, Math.ceil(b / 2))
         }
         break
       case "zap":
