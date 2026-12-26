@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.68.1",
+    "date": "2026-12-26",
+    "fr": [
+      "La Désintégration inflige exactement la Fracture de l'ennemi détruit, sans aucun bonus.",
+      "L'atout Criticité n'ajoute plus 2 dégâts aux Désintégrations.",
+      "Le mot-clé Fracture est plus clair et apparaît sur toutes les cartes qui l'utilisent.",
+      "La Ronce devient le Cocon, avec une nouvelle icône."
+    ],
+    "en": [
+      "Disintegration deals exactly the destroyed enemy's Fracture, with no bonus.",
+      "The Criticality perk no longer adds 2 damage to Disintegrations.",
+      "The Fracture keyword is clearer and appears on every card that uses it.",
+      "The Bramble becomes the Cocoon, with a new icon."
+    ]
+  },
+  {
     "version": "0.68.0",
     "date": "2026-12-26",
     "fr": [
