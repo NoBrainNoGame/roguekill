@@ -60,6 +60,25 @@ describe("downbeat", () => {
     playCard(cs, run, TIMING, cs.hero.pos)
     expect(pulsarRays(cs, cl).map(key).sort()).toEqual(preview)
   })
+  it("a pulsar sweeps all 12 directions with an endless beam that planets stop and units do not", () => {
+    const { run, cs } = setup()
+    const cl = cs.cells[key({ q: 3, r: 2 })]
+    cl.t = "pulsar"
+    cl.g = 0
+    const row = () => pulsarRays(cs, cl).map((h) => h.q).sort((a, b) => a - b)
+    cs.hero.pos = { q: 4, r: 2 }
+    expect(row()).toEqual([-2, -1, 0, 1, 2, 4, 5, 6, 7, 8])
+    cs.cells[key({ q: 5, r: 2 })].t = "rock"
+    expect(row()).toEqual([-2, -1, 0, 1, 2, 4, 5])
+    cs.hero.pos = { q: 8, r: 0 }
+    cs.hero.hp = cs.hero.maxHp = 999
+    for (let i = 1; i <= 12; i++) {
+      cs.moveCount = 2
+      cs.phase = "player"
+      playCard(cs, run, TIMING, cs.hero.pos)
+      expect(cl.g).toBe(i % 12)
+    }
+  })
   it("a pulsar shows a double beam, turns on each timeout and fires at end of turn", () => {
     const { run, cs } = setup()
     const cl = cs.cells[key({ q: 3, r: 2 })]
@@ -69,7 +88,7 @@ describe("downbeat", () => {
     expect(before.length).toBeGreaterThan(2)
     cs.moveCount = 2
     playCard(cs, run, TIMING, cs.hero.pos)
-    expect(cl.g).toBe(3)
+    expect(cl.g).toBe(2)
     expect(pulsarRays(cs, cl)).not.toEqual(before)
     const target = pulsarRays(cs, cl)[0]
     cs.hero.pos = { q: target.q, r: target.r }

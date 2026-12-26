@@ -1611,9 +1611,11 @@ export function pulsarDir(cl: Cell): number {
   return cl.g ?? 1 + 2 * (cl.deco % 6)
 }
 
+const PULSAR_REACH = 60
+
 function pulsarBeams(cs: CombatState, cl: Cell, turns = 0): Hex[][] {
-  const d = (pulsarDir(cl) + 2 * turns) % 12
-  return [d, (d + 6) % 12].map((x) => rayTrace(cs, cl, x, 6, false).path).filter((p) => p.length)
+  const d = (pulsarDir(cl) + turns) % 12
+  return [d, (d + 6) % 12].map((x) => rayTrace(cs, cl, x, PULSAR_REACH, false).path).filter((p) => p.length)
 }
 
 export function pulsarRays(cs: CombatState, cl: Cell, turns = 0): Hex[] {
@@ -1708,7 +1710,7 @@ function pulse(c: Ctx): void {
     for (const m of mines) if (m.hp > 0) kill(c, m, { kind: "normal", indirect: true })
   }
   for (const cl of pulsars) {
-    cl.g = (pulsarDir(cl) + 2) % 12
+    cl.g = (pulsarDir(cl) + 1) % 12
     c.ev.push({ t: "text", at: { q: cl.q, r: cl.r }, text: { fr: "Le pulsar tourne", en: "The pulsar turns" } })
   }
   for (const cl of stars) if (dist(cl, cs.hero.pos) === 1) addCharge(c, hasPerk(cs, "terraforming") ? 2 : 1, true)
@@ -4060,7 +4062,7 @@ function terrainAround(cs: CombatState, h: Hex): number {
 function aimPulsar(cs: CombatState, cl: Cell): void {
   let best = 1
   let bestScore = -Infinity
-  for (const d of [1, 3, 5]) {
+  for (const d of [1, 3, 5, 0, 2, 4]) {
     cl.g = d
     const cells = pulsarRays(cs, cl)
     const score = cells.reduce((s, h) => s + (cs.enemies.some((e) => e.hp > 0 && eq(e.pos, h)) ? 1 : 0) - (eq(h, cs.hero.pos) && !hasPerk(cs, "terraforming") ? 2 : 0), 0)
