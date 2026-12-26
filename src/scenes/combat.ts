@@ -4094,6 +4094,7 @@ export class CombatScene extends Scene {
               if (Math.abs(ch.y - (v.c.y - 25)) < 4 && ch.x <= v.c.x && ch.x + ch.width >= v.c.x) ch.visible = false
             }
             if (e.id !== "hero") this.explosionFx(v)
+            if (!e.illusion && v.c.visible && v.c.alpha > 0.5 && this.tileShown.get(key(v.pos)) !== "void") this.quake(v.pos, 2, 95, 4, 600)
           }),
           tween(320, (k) => {
             v.c.alpha = 1 - k
@@ -4178,6 +4179,7 @@ export class CombatScene extends Scene {
           const s = this.tileSprites.get(key(e.at))
           const c = cellAt(this.cs, e.at)
           if (s) s.texture = c && c.t === e.terrain ? this.tileTex(c) : tileTexture(e.terrain, c?.deco ?? 0)
+          if (e.terrain === "floor" && this.tileShown.get(key(e.at)) === "rock") this.quake(e.at, 2, 95, 5, 350)
           this.tileShown.set(key(e.at), e.terrain)
           this.drawCellStats()
           audio.play(e.terrain === "floor" ? "bump" : "blast")
