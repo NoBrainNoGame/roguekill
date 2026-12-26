@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.65.0",
+    "date": "2026-12-26",
+    "fr": [
+      "Ennemis plus malins : ils anticipent les pulsars, les mines et les tirs de leurs alliés, et préfèrent les cases sûres.",
+      "Pulsar : il tourne d'un cran à la fois, dans les 12 directions.",
+      "Pulsar : son rayon a une portée infinie et s'arrête sur les obstacles."
+    ],
+    "en": [
+      "Smarter enemies: they foresee pulsars, mines and their allies' shots, and prefer safer cells.",
+      "Pulsar: it turns one notch at a time, through all 12 directions.",
+      "Pulsar: its beam has infinite range and stops on obstacles."
+    ]
+  },
+  {
     "version": "0.64.4",
     "date": "2026-12-26",
     "fr": [
