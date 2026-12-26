@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.66.0",
+    "date": "2026-12-26",
+    "fr": [
+      "Touche un pulsar pour le sélectionner : ses prochaines directions s'allument l'une après l'autre.",
+      "Pulsar : seul le rayon qui va tirer est affiché, et il suit la carte choisie si elle déclenche le Timeout.",
+      "Mines stellaires : les cases menacées indiquent leurs dégâts."
+    ],
+    "en": [
+      "Tap a pulsar to select it: its next directions light up one after another.",
+      "Pulsar: only the beam about to fire is shown, and it follows the selected card if it triggers the Timeout.",
+      "Stellar mines: threatened cells show their damage."
+    ]
+  },
+  {
     "version": "0.65.0",
     "date": "2026-12-26",
     "fr": [
