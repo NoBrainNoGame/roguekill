@@ -184,11 +184,35 @@ void main(){
     glowCol += vec3(0.5, 1.0, 0.95) * bubble;
     glowA = max(glowA, bubble * 0.8);
   }
+  float thorns = uD.z;
+  if (thorns > 0.0 && c.a < 0.5) {
+    vec2 mid = px - vPx + 0.5 * vSize;
+    vec2 q = art + 0.5 - 0.5 * vSize / S;
+    float sector = 0.62832;
+    float id = floor(atan(q.y, q.x) / sector);
+    float ang = id * sector + 0.31416;
+    vec2 axis = vec2(cos(ang), sin(ang));
+    float along = floor(dot(q, axis) + 0.5);
+    float across = abs(q.x * axis.y - q.y * axis.x);
+    float len = (6.0 + sin(t * 3.0 + id * 2.4)) * thorns;
+    float gap = 99.0;
+    for (int i = 8; i >= 1; i--) {
+      if (A(mid + axis * (along - float(i)) * S) > 0.5) gap = float(i);
+    }
+    float outer = 1.0;
+    for (int i = 1; i <= 9; i++) {
+      if (A(mid + axis * (along + float(i)) * S) > 0.5) outer = 0.0;
+    }
+    float spike = outer * step(gap, len) * step(across, 0.45 + 1.15 * (1.0 - gap / max(len, 1.0)));
+    vec3 metal = mix(vec3(0.62, 0.1, 0.2), vec3(1.0, 0.45, 0.45), clamp(gap / 5.0, 0.0, 1.0));
+    glowCol = mix(glowCol, metal, spike);
+    glowA = max(glowA, spike);
+  }
   float outA = max(a, glowA);
   finalColor = vec4(col * a + glowCol * (1.0 - a), outA);
 }`
 
-export type StatusWeights = { soak: number; shock: number; burn: number; chill: number; bleed: number; corrode: number; fracture: number; stun: number; snare: number; lockon: number; hijack: number }
+export type StatusWeights = { thorns: number; soak: number; shock: number; burn: number; chill: number; bleed: number; corrode: number; fracture: number; stun: number; snare: number; lockon: number; hijack: number }
 
 export function statusFilter(scale: number): Filter | null {
   try {
@@ -228,4 +252,5 @@ export function setStatus(f: Filter, w: StatusWeights, scale: number, now: numbe
   c[2] = (now / 1000) % 1000
   ;(u.uD as Float32Array)[0] = w.shock
   ;(u.uD as Float32Array)[1] = w.soak
+  ;(u.uD as Float32Array)[2] = w.thorns
 }

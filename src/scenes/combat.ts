@@ -1077,14 +1077,15 @@ export class CombatScene extends Scene {
     const cs = this.cs
     const now = performance.now()
     const sc = 2 * G.scale
+    const thorny = new Set(cs.enemies.filter((u) => hasTrait(cs, u, "thorns")).map((u) => u.id))
     for (const [id, v] of this.views) {
       if (v.c.destroyed || v.skin.destroyed) continue
       // The engine state is already final while a turn animates: only read what the view has shown so far.
       const u = v.shown
       const alive = !!u && u.hp > 0
       const on = (n?: number) => (alive && (n ?? 0) > 0 ? 1 : 0)
-      const target: StatusWeights = { soak: alive && this.tileShown.get(key(v.pos)) === "coolant" ? 1 : 0, shock: id === "hero" && alive ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
-      const w = (v.fxW ??= { soak: 0, shock: 0, burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, snare: 0, lockon: 0, hijack: 0 })
+      const target: StatusWeights = { thorns: alive && thorny.has(id) ? 1 : 0, soak: alive && this.tileShown.get(key(v.pos)) === "coolant" ? 1 : 0, shock: id === "hero" && alive ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
+      const w = (v.fxW ??= { thorns: 0, soak: 0, shock: 0, burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, snare: 0, lockon: 0, hijack: 0 })
       let any = false
       for (const k of Object.keys(w) as (keyof StatusWeights)[]) {
         w[k] += (target[k] - w[k]) * 0.12
