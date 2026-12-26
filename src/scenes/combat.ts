@@ -1,6 +1,6 @@
 import { cardAspects } from "../game/types"
 import { type Chip, Functional, Parallel, Sequence, Wait, easeInQuad, easeOutQuad, linear } from "@ghom/booyah"
-import { Container, type FederatedPointerEvent, type Filter, Graphics, Rectangle, Sprite, type Text, type Texture } from "pixi.js"
+import { Container, type FederatedPointerEvent, type Filter, Graphics, Rectangle, Sprite, type Text, Texture } from "pixi.js"
 import { audio, type Sfx } from "../engine/audio"
 import { buzz } from "../engine/haptics"
 import { type Hex, axialToOffset, dirTo, dist, eq, key, neighbor } from "../engine/hex"
@@ -962,15 +962,25 @@ export class CombatScene extends Scene {
     const size = Math.max(v.body.texture.width, v.body.texture.height)
     const big = size >= 20
     audio.explosion(Math.max(0.3, 1 - far / 420) * (big ? 1 : 0.85))
-    const x = v.c.x
-    const y = v.c.y - 2
+    this.explode(v.c.x, v.c.y - 2, big)
+  }
+
+  private planetFx(at: Hex, deco: number): void {
+    const hv = this.views.get("hero")
+    const p = this.px(at)
+    const far = hv && !hv.c.destroyed ? Math.hypot(hv.c.x - p.x, hv.c.y - p.y) : 0
+    audio.explosion(Math.max(0.45, 1 - far / 420))
+    this.explode(p.x, p.y, true, tileTexture("rock", deco, true))
+  }
+
+  private explode(x: number, y: number, big: boolean, shell?: Texture): void {
     const layer = new Container()
     layer.position.set(x, y)
     this.fx.addChild(layer)
     const flash = new Graphics().circle(0, 0, big ? 22 : 14).fill({ color: PAPER })
     const ring = new Graphics().circle(0, 0, 10).stroke({ color: palette.accent, width: 3 })
     layer.addChild(ring, flash)
-    const bits: { g: Graphics; vx: number; vy: number; spin: number; life: number }[] = []
+    const bits: { g: Container; vx: number; vy: number; spin: number; life: number }[] = []
     const n = big ? 26 : 16
     for (let i = 0; i < n; i++) {
       const a = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.5
@@ -980,6 +990,29 @@ export class CombatScene extends Scene {
       const g = new Graphics().rect(-sz / 2, -sz / 2, sz, sz).fill({ color: r < 0.4 ? palette.accent : r < 0.75 ? PAPER : SHADOW })
       layer.addChild(g)
       bits.push({ g, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, spin: (Math.random() - 0.5) * 12, life: 0.35 + Math.random() * 0.45 })
+    }
+    const cuts: Texture[] = []
+    if (shell) {
+      const CUT = 5
+      const f = shell.frame
+      const reach = 11
+      for (let cx = f.width / 2 - 10; cx < f.width / 2 + 10; cx += CUT)
+        for (let cy = f.height / 2 - 10; cy < f.height / 2 + 10; cy += CUT) {
+          const ox = cx + CUT / 2 - f.width / 2
+          const oy = cy + CUT / 2 - f.height / 2
+          const d = Math.hypot(ox, oy)
+          if (d > reach) continue
+          const tex = new Texture({ source: shell.source, frame: new Rectangle(f.x + Math.floor(cx), f.y + Math.floor(cy), CUT, CUT) })
+          cuts.push(tex)
+          const s = new Sprite(tex)
+          s.anchor.set(0.5)
+          s.scale.set(2)
+          s.position.set(ox * 2, oy * 2)
+          layer.addChildAt(s, 0)
+          const a = Math.atan2(oy, ox) + (Math.random() - 0.5) * 0.5
+          const sp = 60 + Math.random() * 90
+          bits.push({ g: s, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, spin: (Math.random() - 0.5) * 7, life: 0.7 + Math.random() * 0.4 })
+        }
     }
     let t = 0
     const tick = (tk: { deltaMS: number }) => {
@@ -1009,6 +1042,7 @@ export class CombatScene extends Scene {
       if (!alive && t > 0.4) {
         G.app.ticker.remove(tick)
         layer.destroy({ children: true })
+        for (const c of cuts) c.destroy()
       }
     }
     G.app.ticker.add(tick)
@@ -4184,10 +4218,14 @@ export class CombatScene extends Scene {
           const s = this.tileSprites.get(key(e.at))
           const c = cellAt(this.cs, e.at)
           if (s) s.texture = c && c.t === e.terrain ? this.tileTex(c) : tileTexture(e.terrain, c?.deco ?? 0)
-          if (e.terrain === "floor" && this.tileShown.get(key(e.at)) === "rock") this.quake(e.at, 2, 95, 5, 350)
+          const shattered = e.terrain === "floor" && this.tileShown.get(key(e.at)) === "rock"
+          if (shattered) {
+            this.planetFx(e.at, c?.deco ?? 0)
+            this.quake(e.at, 2, 95, 5, 350)
+          }
           this.tileShown.set(key(e.at), e.terrain)
           this.drawCellStats()
-          audio.play(e.terrain === "floor" ? "bump" : "blast")
+          if (!shattered) audio.play(e.terrain === "floor" ? "bump" : "blast")
         })
       case "spawn":
         return new Sequence([
