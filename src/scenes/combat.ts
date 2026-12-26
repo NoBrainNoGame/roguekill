@@ -3813,9 +3813,9 @@ export class CombatScene extends Scene {
   }
 
   private lastQuake = -Infinity
-  private quake(from: Hex, reach: number, step: number): void {
+  private quake(from: Hex, reach: number, step: number, amp: number, gap: number): void {
     const now = performance.now()
-    if (now - this.lastQuake < 350) return
+    if (now - this.lastQuake < gap) return
     this.lastQuake = now
     const board = this.board
     const c = this.px(from)
@@ -3825,12 +3825,12 @@ export class CombatScene extends Scene {
     const shock = startQuake(board, o.x, o.y, cell * 1.5)
     if (!shock) return
     const travel = (reach + 0.5) * step
-    const ms = travel + 420
+    const ms = travel + 300
     this.spawn(
       new Sequence([
         tween(ms, (k) => {
           const t = k * ms
-          shock.set((t / step) * cell, (reach > 2 ? 9 : 7) * G.scale * (1 - k) ** 1.2)
+          shock.set((t / step) * cell, amp * G.scale * (1 - k) ** 1.2)
         }, linear),
         safeLambda(() => shock.end()),
       ]),
@@ -3865,7 +3865,7 @@ export class CombatScene extends Scene {
         sprites.push({ s, at: (d - near) * STEP, peak: Math.max(0.2, 0.75 ** (d - near)) })
       }
       paint(0)
-      if (quake && from) this.quake(from, far + near, STEP)
+      if (quake && from) this.quake(from, far + near, STEP, far > 2 ? 5 : 3.5, 350)
     })
     const clear = safeLambda(() => sprites.forEach(({ s }) => !s.destroyed && s.destroy()))
     const play = tween(total, (k) => paint(k * total), linear)
@@ -4020,7 +4020,7 @@ export class CombatScene extends Scene {
               triggerGlitch(Math.min(1, 0.2 + e.amount / 15), 140)
               this.shake(e.amount >= 6 ? 5 : 3)
             }
-            if (e.amount > BIG_HIT && (e.kind === "normal" || e.kind === "bump")) this.quake(v.pos, 4, 95)
+            if (e.amount > BIG_HIT && (e.kind === "normal" || e.kind === "bump")) this.quake(v.pos, 2, 95, 4, 1500)
             const p = { x: v.c.x, y: v.c.y }
             if (e.amount > 0) this.floatText(p, `-${e.amount}`, hero ? palette.accent : PAPER, this.dmgSize(e.amount), { pop: true })
             if (e.blocked > 0) this.floatText({ x: p.x + 14, y: p.y + 8 }, `◆${e.blocked}`, 0xa9a59b, 13)

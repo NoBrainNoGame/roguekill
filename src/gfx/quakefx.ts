@@ -28,12 +28,12 @@ void main(){
   highp vec2 d = px + uOutputFrame.xy - uCenter;
   highp float r = length(d);
   highp float back = (uFront - r) / uWidth;
-  float env = smoothstep(-0.45, 0.0, back) * exp(-max(back, 0.0) * 1.1);
+  float env = smoothstep(-0.45, 0.0, back) * exp(-max(back, 0.0) * 2.4);
   float swell = sin(back * 6.2832) * env;
   highp vec2 dir = r > 0.5 ? d / r : vec2(0.0);
   highp vec2 off = (dir * swell + vec2(0.0, 0.6 * swell)) * uAmp;
   vec4 c = texture(uTexture, clamp((px + off) * uInputSize.zw, uInputClamp.xy, uInputClamp.zw));
-  finalColor = vec4(min(c.rgb * (1.0 + 0.9 * swell * min(uAmp, 1.0)), vec3(c.a)), c.a);
+  finalColor = vec4(min(c.rgb * (1.0 + 0.5 * swell * min(uAmp, 1.0)), vec3(c.a)), c.a);
 }`
 
 export interface Quake {
