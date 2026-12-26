@@ -28,8 +28,17 @@ function toTexture(p: Pix): Texture {
   ctx.putImageData(img, 0, 0)
   const tex = Texture.from(cv)
   tex.source.scaleMode = "nearest"
+  let stern = 0
+  for (let y = 0; y < p.h; y++)
+    for (let x = Math.floor(p.w / 2) - 2; x <= Math.floor(p.w / 2) + 1; x++) if (![0, C.INK, C.SHADOW].includes(p.data[y * p.w + x])) stern = y + 1 - p.h / 2
+  sterns.set(tex, stern)
   return tex
 }
+
+const sterns = new WeakMap<Texture, number>()
+
+/** Distance from the centre of a ship texture to the back of its hull, in texture pixels. */
+export const sternOf = (tex: Texture): number => sterns.get(tex) || tex.height * 0.36
 
 const cache = new Map<string, Texture>()
 export function cached(k: string, make: () => Pix): Texture {

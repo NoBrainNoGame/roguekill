@@ -8,6 +8,7 @@ import { getLang, loc, t } from "../engine/i18n"
 import { Scene, press, toLocal, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { G, W, exitQuickBattle, persist } from "../engine/services"
 import { startQuake } from "../gfx/quakefx"
+import { type JetShip, Jets, cruise, makeTrack, tripMs } from "../gfx/thrust"
 import {
   type GameEvent,
   affectedCells,
@@ -73,7 +74,7 @@ import type { Cell, Card, CombatState, Consumable, Intent, Lang, Loc, RunState, 
 import { veilFilter, setVeilTime } from "../gfx/veil"
 import { ULTI } from "../game/ulti"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
-import { aspectIconTexture, automatonTexture, glyphTexture, itemTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture } from "../gfx/sprites"
+import { aspectIconTexture, automatonTexture, glyphTexture, itemTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture, sternOf } from "../gfx/sprites"
 import { AUTO, autoDesc, MAX_AUTO_LEVEL, tunable } from "../game/automata"
 import { passiveStrip, showDeck, stripRows } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
@@ -127,9 +128,12 @@ interface UnitView {
   hpVal: number
   blockVal: number
   shown?: Snap
+  jet?: JetShip
 }
 
 const STEP_MS = 95
+const CRUISE_MS = 105
+const AFTER_ANIMATION = -10
 const TXT_WORM: Loc = { fr: "Tu es dans un trou noir : touche un trou noir de sortie.", en: "You are inside a black hole: tap an exit black hole." }
 const DIR_ANG = [0, -60, -120, 180, 120, 60].map((d) => (d * Math.PI) / 180)
 
@@ -150,6 +154,7 @@ export class CombatScene extends Scene {
   private stats!: Container
   private intents!: Container
   private fx!: Container
+  private jets!: Jets
   private hud!: Container
   private bar!: Container
   private hand!: Container
@@ -219,11 +224,13 @@ export class CombatScene extends Scene {
     this.beams = new Container()
     this.beams.eventMode = "none"
     this.units = new Container()
+    const jetLayer = new Graphics()
+    this.jets = new Jets(jetLayer)
     this.stats = new Container()
     this.intents = new Container()
     this.fx = new Container()
     this.cellStats = new Container()
-    this.board.addChild(this.tiles, this.overlays, this.beams, this.units, this.cellStats, this.stats, this.intents, this.fx)
+    this.board.addChild(this.tiles, this.overlays, this.beams, jetLayer, this.units, this.cellStats, this.stats, this.intents, this.fx)
     this.bar = new Container()
     this.hand = new Container()
     this.info = new Container()
@@ -246,6 +253,7 @@ export class CombatScene extends Scene {
       this.tileSprites.set(key(c), s)
       this.tileShown.set(key(c), c.t)
     }
+    this.followShips()
     this.animateRifts()
     this.animatePlasma()
     this.animateVeil()
@@ -638,6 +646,10 @@ export class CombatScene extends Scene {
     c.position.set(p.x, p.y)
     this.units.addChild(c)
     const v: UnitView = { c, body, skin, hp, hpBox, blockBox, blockTxt, aura, extras, bottom, hud, shield, pos: { ...seenPos(u) }, hpVal: u.hp, blockVal: u.block }
+    if (u.side !== "ally" && !u.mine) {
+      const h = tex.height * body.scale.y
+      v.jet = { x: 0, y: 0, rot: 0, half: h * 0.36, stern: sternOf(tex) * body.scale.y - 2, wide: Math.max(4, Math.min(9, h * 0.13)), thrust: 0, power: 0, color: u.side === "hero" ? palette.accent : TERRAIN_COL, clock: 0 }
+    }
     this.views.set(u.id, v)
     this.updateView(u, v)
     if (u === this.cs.hero && inWormhole(this.cs)) c.visible = false
@@ -753,6 +765,7 @@ export class CombatScene extends Scene {
       v.c.scale.set(1)
       v.c.rotation = 0
       v.pos = { ...seenPos(u) }
+      if (v.jet) v.jet.thrust = 0
       this.updateView(u, v)
     }
     for (const [id, v] of this.views) {
@@ -946,14 +959,80 @@ export class CombatScene extends Scene {
     super._onTick()
     const hero = this.cs.hero
     if (!this.ending && hero.maxHp > 0) audio.setDanger(1 - Math.max(0, hero.hp) / hero.maxHp)
-    for (const v of this.views.values()) {
-      if (v.c.destroyed || v.hud.destroyed) continue
-      v.hud.position.set(v.c.x, v.c.y)
-      v.hud.alpha = v.c.alpha
-      v.hud.visible = v.c.visible
-    }
     this.tickStatusFx()
     this.tickHeroFacing()
+  }
+
+  /** Runs between the animations and the render, so what is attached to a ship never lags behind it. */
+  private followShips(): void {
+    const layer = this.units
+    const tick = () => {
+      if (layer.destroyed) return G.app.ticker.remove(tick)
+      for (const v of this.views.values()) {
+        if (v.c.destroyed || v.hud.destroyed) continue
+        v.hud.position.set(v.c.x, v.c.y)
+        v.hud.alpha = v.c.alpha
+        v.hud.visible = v.c.visible
+      }
+      this.tickJets()
+    }
+    G.app.ticker.add(tick, undefined, AFTER_ANIMATION)
+  }
+
+  private tickJets(): void {
+    const ships: JetShip[] = []
+    for (const v of this.views.values()) {
+      const j = v.jet
+      if (!j || v.c.destroyed || v.body.destroyed) continue
+      if (!v.c.visible || v.c.alpha < 0.5 || v.c.rotation !== 0) {
+        j.prevRot = undefined
+        j.power = 0
+        continue
+      }
+      j.x = v.c.x + v.body.x
+      j.y = v.c.y + v.body.y
+      j.rot = v.body.rotation
+      ships.push(j)
+    }
+    this.jets.tick(Math.min(0.05, G.app.ticker.deltaMS / 1000), ships)
+  }
+
+  private travelChip(id: string, path: Hex[]): Chip {
+    const track = makeTrack(path.map((h) => this.px(h)))
+    const ms = tripMs(track.legs, CRUISE_MS)
+    let v: UnitView | undefined
+    let t0 = 0
+    let ticked = 0
+    const place = (t: number) => {
+      if (!v || v.c.destroyed || v.body.destroyed) return
+      const { k, thrust } = cruise(t, track.legs)
+      const p = track.at(k)
+      v.c.position.set(p.x, p.y)
+      v.body.rotation = p.ang + Math.PI / 2
+      if (id === "hero") this.heroAngle = v.body.rotation
+      if (v.jet) v.jet.thrust = thrust
+      const cell = Math.floor(k * track.legs + 0.5)
+      if (cell > ticked) {
+        ticked = cell
+        audio.play("move")
+      }
+    }
+    return new Functional({
+      activate: () => {
+        v = this.views.get(id)
+        t0 = performance.now()
+        ticked = 0
+        this.turning.add(id)
+        place(0)
+      },
+      tick: () => place((performance.now() - t0) / ms),
+      terminate: () => {
+        place(1)
+        if (v?.jet) v.jet.thrust = 0
+        this.turning.delete(id)
+      },
+      shouldTerminate: () => !v || v.c.destroyed || performance.now() - t0 >= ms,
+    })
   }
 
   private explosionFx(v: UnitView): void {
@@ -3924,21 +4003,12 @@ export class CombatScene extends Scene {
       case "move": {
         const v = this.views.get(e.id)
         if (!v) return null
-        const steps: Chip[] = []
-        for (let i = 1; i < e.path.length; i++) {
-          const a = this.px(e.path[i - 1])
-          const b = this.px(e.path[i])
-          steps.push(this.turnChip(e.id, () => b))
-          steps.push(this.sfx("move"))
-          steps.push(
-            tween(STEP_MS + 15, (k) => {
-              v.c.x = a.x + (b.x - a.x) * k
-              v.c.y = a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * 5
-            }, linear),
-          )
-        }
-        steps.push(safeLambda(() => (v.pos = e.path[e.path.length - 1])))
-        return new Sequence(steps)
+        if (e.path.length < 2) return null
+        return new Sequence([
+          this.turnChip(e.id, () => this.px(e.path[1])),
+          this.travelChip(e.id, e.path),
+          safeLambda(() => (v.pos = e.path[e.path.length - 1])),
+        ])
       }
       case "charge": {
         const v = this.views.get(e.id)
@@ -3963,6 +4033,7 @@ export class CombatScene extends Scene {
           safeLambda(() => {
             audio.play("charge")
             buzz(15)
+            if (v.jet) v.jet.thrust = 1
           }),
           tween(45 * n + 40, (k) => {
             v.c.x = a.x + (b.x - a.x) * k
@@ -3980,6 +4051,7 @@ export class CombatScene extends Scene {
           }, easeInQuad),
           safeLambda(() => {
             v.body.tint = 0xffffff
+            if (v.jet) v.jet.thrust = 0
             v.pos = e.path[e.path.length - 1]
           }),
           tween(160, (k) => {
