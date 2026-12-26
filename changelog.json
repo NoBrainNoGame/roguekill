@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.71.2",
+    "date": "2026-12-26",
+    "fr": [
+      "La case où un ennemi va se téléporter porte l'icône de téléportation au lieu d'un point.",
+      "Le détail d'une case indique qui va s'y téléporter, et quels tirs ou charges la traversent."
+    ],
+    "en": [
+      "The cell an enemy will teleport to now shows the teleport icon instead of a dot.",
+      "A cell's details now tell who will teleport there, and which shots or charges cross it."
+    ]
+  },
+  {
     "version": "0.71.1",
     "date": "2026-12-26",
     "fr": [
