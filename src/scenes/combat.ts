@@ -64,7 +64,7 @@ import { KEYS } from "../game/inventory"
 import { cardHasAspect } from "../game/types"
 import { predictReactions } from "../game/reactions"
 import { aspectName, BEHAVIOR, BOSS_MECH, REACTION, cardArchetype, cardText, intentText, KEYWORDS, passiveEffectShort, passiveText, TERRAIN, TRAIT, mutationText } from "../game/text"
-import type { Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
+import type { Cell, Card, CombatState, Consumable, Intent, Lang, Loc, RunState, Terrain, Unit } from "../game/types"
 import { veilFilter, setVeilTime } from "../gfx/veil"
 import { ULTI } from "../game/ulti"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
@@ -127,6 +127,9 @@ interface UnitView {
 const STEP_MS = 95
 const TXT_WORM: Loc = { fr: "Tu es dans un trou noir : touche un trou noir de sortie.", en: "You are inside a black hole: tap an exit black hole." }
 const DIR_ANG = [0, -60, -120, 180, 120, 60].map((d) => (d * Math.PI) / 180)
+
+const SWEEP_STEP = 130
+const SWEEP_REST = 450
 
 export class CombatScene extends Scene {
   private lastHitSfx = 0
@@ -1260,7 +1263,8 @@ export class CombatScene extends Scene {
     }
     this.drawRiftLinks()
     if (this.focusId && !cs.enemies.some((u) => u.id === this.focusId)) this.focusId = null
-    const focus = this.focusId ?? undefined
+    if (this.focusCell && cs.cells[this.focusCell]?.t !== "pulsar") this.focusCell = null
+    const focus = this.focusId ?? this.focusCell ?? undefined
     const danger = dangerMap(cs, focus)
     const arrows: { from: Hex; to: Hex }[] = []
     for (const u of cs.enemies) {
@@ -1285,9 +1289,10 @@ export class CombatScene extends Scene {
     for (const b of this.dangerBadges) this.intents.addChild(b)
     const card = inWormhole(cs) ? null : this.activeCard()
     const turns = card && cs.phase === "player" && this.canAfford(card) && willTimeout(cs, card) ? 1 : 0
-    const hazards = Object.values(cs.cells).flatMap((cl) => (cl.t === "pulsar" ? pulsarRays(cs, cl, turns) : []))
-    if (cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1) hazards.push(...mineCells(cs))
+    const hazards = Object.values(cs.cells).flatMap((cl) => (cl.t === "pulsar" && (!this.focusCell || this.focusCell === key(cl)) ? pulsarRays(cs, cl, turns) : []))
+    if (cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1 && !this.focusCell) hazards.push(...mineCells(cs))
     for (const h of new Map(hazards.map((x) => [key(x), x])).values()) put(h, "danger", 0.9)
+    if (this.focusCell && !card && cs.phase === "player") this.sweepPulsar(cs.cells[this.focusCell], put)
     for (const u of cs.enemies) for (const it of u.intents) if (it.k === "devour") for (const h of it.cells) put(h, "fall")
     if (card) {
       const affordable = this.canAfford(card)
@@ -1320,6 +1325,31 @@ export class CombatScene extends Scene {
   }
 
   private focusId: string | null = null
+  private focusCell: string | null = null
+
+  private setFocus(id: string | null, cell: string | null): void {
+    if (id === this.focusId && cell === this.focusCell) return
+    this.focusId = id
+    this.focusCell = cell
+    this.drawOverlays()
+    this.drawIntents()
+  }
+
+  private sweepPulsar(cl: Cell, put: (h: Hex, kind: "danger" | "select", alpha?: number) => Sprite): void {
+    put(cl, "select")
+    const steps = [1, 2, 3, 4, 5].map((n) => pulsarRays(this.cs, cl, n).map((h) => put(h, "danger", 0)))
+    const t0 = performance.now()
+    const tick = () => {
+      if (steps.flat().some((s) => s.destroyed)) return void G.app.ticker.remove(tick)
+      const at = ((performance.now() - t0) % (steps.length * SWEEP_STEP + SWEEP_REST)) - SWEEP_REST
+      steps.forEach((cells, i) => {
+        const age = at - i * SWEEP_STEP
+        const a = age < 0 ? 0 : Math.max(0, 1 - age / (SWEEP_STEP * 1.6))
+        for (const s of cells) s.alpha = a * 0.8
+      })
+    }
+    G.app.ticker.add(tick)
+  }
 
   private drawChargeArrow(from: Hex, to: Hex): void {
     const a = this.px(from)
@@ -1582,7 +1612,7 @@ export class CombatScene extends Scene {
       g.rect(0, -6, x, 12).stroke({ color: big ? palette.accent : SHADOW, width: big ? 2 : 1 })
       if (x > BAND_W) c.scale.set(BAND_W / x)
       c.position.set(v.c.x - (x * c.scale.x) / 2, v.c.y - 25)
-      if (this.focusId && this.focusId !== u.id) c.alpha = 0.3
+      if (this.focusCell || (this.focusId && this.focusId !== u.id)) c.alpha = 0.3
       this.intents.addChild(c)
     })
   }
@@ -2537,11 +2567,7 @@ export class CombatScene extends Scene {
     closeInspector()
     if (!h) {
       if (this.activeCard()) this.deselect()
-      else if (this.focusId) {
-        this.focusId = null
-        this.drawOverlays()
-        this.drawIntents()
-      }
+      else this.setFocus(null, null)
       return
     }
     const cs = this.cs
@@ -2588,12 +2614,9 @@ export class CombatScene extends Scene {
       return
     }
     const u = seenUnitAt(cs, h)
-    const nextFocus = u && cs.enemies.includes(u) && this.focusId !== u.id ? u.id : null
-    if (nextFocus !== this.focusId) {
-      this.focusId = nextFocus
-      this.drawOverlays()
-      this.drawIntents()
-    }
+    const pulsar = !u && cs.cells[key(h)]?.t === "pulsar"
+    this.setFocus(u && cs.enemies.includes(u) && this.focusId !== u.id ? u.id : null, pulsar && this.focusCell !== key(h) ? key(h) : null)
+    if (pulsar) return audio.play("ui")
     if (u && cs.enemies.includes(u)) return
     if (u) return this.inspectHex(h)
     const tc = cs.cells[key(h)]?.t
