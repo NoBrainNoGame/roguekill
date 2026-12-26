@@ -237,7 +237,7 @@ const ARCHETYPE: Record<string, Noun> = {
   summoner: n("Pondeuse", "f", "Spawner"),
   guardian: n("Gardien", "m", "Warden"),
   minion: n("Larve", "f", "Larva"),
-  kamikaze: n("Kamikaze", "m", "Kamikaze"),
+  kamikaze: n("Autodestruction", "f", "Self-destruct"),
   harpooner: n("Harponneur", "m", "Harpooner"),
   shover: n("Bousculeur", "m", "Shover"),
   leech: n("Sangsue", "f", "Leech"),

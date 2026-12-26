@@ -1067,7 +1067,7 @@ export const BEHAVIOR: Record<Behavior, Loc> = {
   hexer: L("Envoûteur : malédiction qui te suit tant qu'il te voit. Cache-toi derrière un obstacle ou une unité.", "Hexer: a curse that follows you while it can see you. Hide behind an obstacle or a unit."),
   summoner: L("Invocateur : fait apparaître des larves.", "Summoner: spawns larvae."),
   guardian: L("Gardien : donne de l'Armure à ses alliés proches.", "Guardian: gives Block to nearby allies."),
-  kamikaze: L("Kamikaze : fonce sur toi et explose sur les 6 cases autour de lui, en mourant.", "Kamikaze: rushes you and explodes on the 6 cells around it, dying."),
+  kamikaze: L("Autodestruction : fonce sur toi et explose sur les 6 cases autour de lui, en mourant.", "Self-destruct: rushes you and explodes on the 6 cells around it, dying."),
   harpooner: L("Harponneur : lance un harpon en ligne droite et attire vers lui la première unité touchée.", "Harpooner: throws a harpoon in a straight line and pulls the first unit hit toward it."),
   shover: L("Bousculeur : frappe une case adjacente et repousse sa cible de 2.", "Shover: strikes an adjacent cell and pushes the target 2 cells."),
   leech: L("Sangsue : frappe une case adjacente et se répare des dégâts infligés.", "Leech: strikes an adjacent cell and repairs for the damage dealt."),
