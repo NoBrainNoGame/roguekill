@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.71.0",
+    "date": "2026-12-26",
+    "fr": [
+      "Les ennemis savent emprunter les trous de ver.",
+      "Un vaisseau posé sur un trou de ver change l'autre bout en trou noir tant qu'il y reste.",
+      "Déplacements fluides : démarrage et arrêt progressifs, virages arrondis.",
+      "Réacteurs animés à l'arrière des vaisseaux, et petits jets quand ils tournent."
+    ],
+    "en": [
+      "Enemies now know how to use wormholes.",
+      "A ship sitting on a wormhole turns the other end into a black hole while it stays.",
+      "Smooth travel: gradual start and stop, rounded turns.",
+      "Animated engines at the back of ships, and small jets when they turn."
+    ]
+  },
+  {
     "version": "0.70.2",
     "date": "2026-12-26",
     "fr": [
