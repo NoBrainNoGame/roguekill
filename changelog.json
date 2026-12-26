@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.69.0",
+    "date": "2026-12-26",
+    "fr": [
+      "Les obus et la carte Onde font onduler le terrain depuis le point d'impact.",
+      "Un coup à plus de 20 dégâts déclenche aussi une onde de choc.",
+      "Les cases touchées par une zone s'allument du centre vers le bord, de plus en plus transparentes.",
+      "L'Obus sismique a enfin son animation."
+    ],
+    "en": [
+      "Shells and the Wave card make the ground ripple from the point of impact.",
+      "A hit above 20 damage also sets off a shockwave.",
+      "Cells hit by an area light up from the centre to the edge, fading as they go.",
+      "The Seismic shell finally has its animation."
+    ]
+  },
+  {
     "version": "0.68.1",
     "date": "2026-12-26",
     "fr": [
