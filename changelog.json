@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.72.2",
+    "date": "2026-12-26",
+    "fr": [
+      "La carte Saut s'appelle maintenant Téléportation (Téléport sur les petites cartes)."
+    ],
+    "en": [
+      "The Jump card is now called Teleport."
+    ]
+  },
+  {
     "version": "0.72.1",
     "date": "2026-12-26",
     "fr": [
