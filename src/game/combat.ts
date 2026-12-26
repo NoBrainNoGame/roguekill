@@ -1426,6 +1426,17 @@ export function pushUnit(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: b
   enteredCoolant(c, u)
 }
 
+/** Damage of `u` running into whatever is on `h`, and to it. */
+function collide(c: Ctx, u: Unit, h: Hex): void {
+  const cell = cellAt(c.cs, h)
+  const other = cell ? unitAt(c.cs, h) : undefined
+  chainHook(c, "collision")
+  const bump = (bumpDamage(c) + (u.side === "enemy" && inCoolant(c.cs, u) && hasPerk(c.cs, "hydraulics") ? 2 : 0)) * (cell?.t === "rock" && hasPerk(c.cs, "terraforming") ? 2 : 1)
+  damage(c, u, bump * rustMul(u), { kind: "bump" })
+  if (other) damage(c, other, bump * rustMul(other), { kind: "bump" })
+  if (cell?.t === "crystal") breakCrystal(c, h)
+}
+
 function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean; byHero?: boolean; stopAt?: Hex }): void {
   if (u.hp <= 0 || n <= 0) return
   if (hasTrait(c.cs, u, "heavy") || speciesOf(c.cs, u)?.tier === "boss" && hasTrait(c.cs, u, "heavy")) {
@@ -1448,11 +1459,7 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
     if (!cell || SOLID.has(cell.t) || cell.t === "crystal" || other) {
       c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
       if (opts.byHero) triggerPassives(c, "bump", { source: u })
-      chainHook(c, "collision")
-      const bump = (bumpDamage(c) + (u.side === "enemy" && inCoolant(c.cs, u) && hasPerk(c.cs, "hydraulics") ? 2 : 0)) * (cell?.t === "rock" && hasPerk(c.cs, "terraforming") ? 2 : 1)
-      damage(c, u, bump * rustMul(u), { kind: "bump" })
-      if (other) damage(c, other, bump * rustMul(other), { kind: "bump" })
-      if (cell?.t === "crystal") breakCrystal(c, next)
+      collide(c, u, next)
       return
     }
     if (hole && terra) {
@@ -2925,8 +2932,9 @@ export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
     case "lob":
       return { cells: spiral(it.cell, it.radius).filter((h) => cellAt(cs, h)), path: [], dmg: it.dmg }
     case "charge": {
-      const { path, hit, hole } = chargePath(cs, u, it.dir, it.range)
-      return { cells: hit ? [hit] : [], path: hole ? [...path, hole] : path, dmg: it.dmg }
+      const { path, hit, hole, wall } = chargePath(cs, u, it.dir, it.range)
+      const end = hole ?? wall
+      return { cells: hit ? [hit] : [], path: end ? [...path, end] : path, dmg: it.dmg }
     }
     case "curse": {
       const t = curseTarget(cs, it)
@@ -2956,6 +2964,12 @@ export function intentArea(cs: CombatState, u: Unit, it: Intent): IntentArea {
   }
 }
 
+/** Whether something standing on `h` stops a ship that rushes or teleports there. */
+export function isObstacle(cs: CombatState, h: Hex): boolean {
+  const cl = cellAt(cs, h)
+  return !!cl && (isBlockingTerrain(cl.t) || !!unitAt(cs, h))
+}
+
 /** Whether `u` would fall if it moved to `h`. */
 export function isDeadlyHole(cs: CombatState, h: Hex, u: Unit): boolean {
   return terrainAt(cs, h, u) === "void" && !hasTrait(cs, u, "flying")
@@ -2981,7 +2995,7 @@ function plunge(c: Ctx, u: Unit, h: Hex): void {
   damage(c, u, u.hp + u.block + 999, { kind: "fall" })
 }
 
-function chargePath(cs: CombatState, u: Unit, d: number, range: number): { path: Hex[]; hit?: Hex; hole?: Hex } {
+function chargePath(cs: CombatState, u: Unit, d: number, range: number): { path: Hex[]; hit?: Hex; hole?: Hex; wall?: Hex } {
   const flying = hasTrait(cs, u, "flying")
   const path: Hex[] = []
   let h = u.pos
@@ -2989,7 +3003,7 @@ function chargePath(cs: CombatState, u: Unit, d: number, range: number): { path:
     const next = neighbor(h, d)
     if (unitAt(cs, next)) return { path, hit: next }
     if (isDeadlyHole(cs, next, u)) return { path, hole: next }
-    if (!canStand(cs, next, flying, u)) return { path }
+    if (!canStand(cs, next, flying, u)) return isObstacle(cs, next) ? { path, wall: next } : { path }
     path.push(next)
     h = next
   }
@@ -3027,6 +3041,7 @@ export function hazardMap(cs: CombatState, u: Unit): Map<string, number> {
     const spares = speciesOf(cs, v)?.tier === "boss" && !(v.hijack ?? 0)
     for (const it of v.intents) {
       if (spares && it.k !== "devour") continue
+      if (it.k === "blink") add(it.cell, BUMP_DMG)
       const a = intentArea(cs, v, it)
       for (const h of BLOCKABLE.has(it.k) ? [...a.path.filter((p) => !a.cells.some((x) => eq(x, p))), ...a.cells] : a.cells) add(h, a.dmg)
     }
@@ -3076,7 +3091,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       break
     }
     case "charge": {
-      const { path, hit, hole } = chargePath(cs, u, it.dir, it.range)
+      const { path, hit, hole, wall } = chargePath(cs, u, it.dir, it.range)
       const run = hole && !clingsToEdge(cs, u) ? [...path, hole] : path
       if (run.length) c.ev.push({ t: "charge", id: u.id, path: [u.pos, ...run], dir: it.dir })
       if (path.length) {
@@ -3087,6 +3102,11 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       if (u.hp <= 0) break
       if (hole) {
         plunge(c, u, hole)
+        break
+      }
+      if (wall) {
+        c.ev.push({ t: "bump", id: u.id, at: { ...u.pos }, dir: it.dir })
+        collide(c, u, wall)
         break
       }
       if (hit) {
@@ -3177,6 +3197,13 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       if (!unitAt(cs, it.cell) && isDeadlyHole(cs, it.cell, u)) {
         if (!clingsToEdge(cs, u)) enter()
         plunge(c, u, it.cell)
+        break
+      }
+      if (!eq(it.cell, from) && isObstacle(cs, it.cell)) {
+        enter()
+        c.ev.push({ t: "bump", id: u.id, at: { ...it.cell }, dir: u.facing })
+        collide(c, u, it.cell)
+        if (u.hp > 0) c.ev.push({ t: "teleport", id: u.id, from: { ...it.cell }, to: { ...from } })
         break
       }
       if (!canStand(cs, it.cell, hasTrait(cs, u, "flying"), u)) break

@@ -184,7 +184,8 @@ function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex,
       return can ? { k: "drain", dir: dirTo(c, hero), dmg } : { k: "idle" }
     case "blinker": {
       if (dist(c, hero) === 1) return { k: "strike", dir: dirTo(c, hero), dmg }
-      const spots = neighbors(hero).filter((h) => canStand(cs, h, false, u) && !eq(h, c))
+      const taken = cs.enemies.flatMap((v) => (v !== u && v.hp > 0 && v.planTurn === cs.turn ? v.intents.flatMap((it) => (it.k === "blink" ? [it.cell] : [])) : []))
+      const spots = neighbors(hero).filter((h) => canStand(cs, h, false, u) && !eq(h, c) && !taken.some((x) => eq(x, h)))
       if (!spots.length) return { k: "idle" }
       spots.sort((a, b) => dist(a, c) - dist(b, c))
       return { k: "blink", cell: spots[0] }

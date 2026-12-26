@@ -86,4 +86,39 @@ describe("luring enemies with terrain", () => {
       expect(cs.cells[key(at(it === charge ? 3 : 1))].t).toBe("floor")
     }
   })
+
+  it("a charge into a planet is a collision, even right in front of the enemy", () => {
+    for (const q of [4, 3]) {
+      const { run, cs, foe } = setup(charge)
+      cs.cells[key(at(q))].t = "rock"
+      expect(intentArea(cs, foe, charge).path.at(-1)).toEqual(at(q))
+      const ev = endTurn(cs, run)
+      expect(ev.some((e) => e.t === "bump" && e.id === "e1")).toBe(true)
+      expect(foe.hp).toBeLessThan(40)
+      expect(cs.hero.hp).toBe(400)
+    }
+  })
+
+  it("a teleport to an occupied cell is a collision and the enemy goes back", () => {
+    const planet = setup(blink(1))
+    planet.cs.cells[key(at(1))].t = "rock"
+    const ev = endTurn(planet.cs, planet.run)
+    expect(ev.filter((e) => ["teleport", "bump"].includes(e.t)).map((e) => e.t)).toEqual(["teleport", "bump", "teleport"])
+    expect(planet.foe.hp).toBeLessThan(40)
+    expect(planet.cs.hero.hp).toBe(400)
+
+    const ship = setup(blink(0))
+    endTurn(ship.cs, ship.run)
+    expect(ship.foe.hp).toBeLessThan(40)
+    expect(ship.cs.hero.hp).toBeLessThan(400)
+    expect(ship.foe.hp - 40).toBe(ship.cs.hero.hp - 400)
+  })
+
+  it("two enemies do not plan to teleport to the same cell", () => {
+    const { run, cs } = setup({ k: "idle" }, { behaviors: ["blinker"], range: 1 })
+    endTurn(cs, run)
+    const cells = cs.enemies.flatMap((u) => u.intents.flatMap((it) => (it.k === "blink" ? [key(it.cell)] : [])))
+    expect(cells).toHaveLength(2)
+    expect(new Set(cells).size).toBe(2)
+  })
 })
