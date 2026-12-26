@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.68.0",
+    "date": "2026-12-26",
+    "fr": [
+      "Danger de mort : le contour de ta case clignote en rouge si finir ton tour te tuerait.",
+      "L'alerte tient compte de ton Armure et de tes statuts, mais pas des intentions cachées."
+    ],
+    "en": [
+      "Mortal danger: the outline of your cell blinks red if ending your turn would kill you.",
+      "The warning accounts for your Block and statuses, but not for hidden intents."
+    ]
+  },
+  {
     "version": "0.67.0",
     "date": "2026-12-26",
     "fr": [
