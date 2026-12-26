@@ -2862,6 +2862,27 @@ export function dangerMap(cs: CombatState, only?: string): Map<string, { dmg: nu
   return m
 }
 
+const BLOCKABLE = new Set(["shoot", "charge", "hook"])
+
+/** Damage an enemy can foresee on each cell before it moves again. Traps stay invisible to enemies. */
+export function hazardMap(cs: CombatState, u: Unit): Map<string, number> {
+  const m = new Map<string, number>()
+  const add = (h: Hex, n: number) => m.set(key(h), (m.get(key(h)) ?? 0) + n)
+  const pulseNext = timing(cs) + 1 >= retargetEvery(cs)
+  for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl, pulseNext ? 1 : 0)) add(h, BALANCE.pulsarDmg)
+  if (pulseNext) for (const v of cs.enemies) if (v.mine && v.hp > 0) for (const h of [v.pos, ...neighbors(v.pos)]) add(h, BALANCE.mineDmg)
+  for (const v of cs.enemies) {
+    if (v === u || v.mine || v.illusion || v.hp <= 0 || v.stun > 0 || v.planTurn !== cs.turn) continue
+    const spares = speciesOf(cs, v)?.tier === "boss" && !(v.hijack ?? 0)
+    for (const it of v.intents) {
+      if (spares && it.k !== "devour") continue
+      const a = intentArea(cs, v, it)
+      for (const h of BLOCKABLE.has(it.k) ? [...a.path.filter((p) => !a.cells.some((x) => eq(x, p))), ...a.cells] : a.cells) add(h, a.dmg)
+    }
+  }
+  return m
+}
+
 function executeIntent(c: Ctx, u: Unit, it: Intent): void {
   const cs = c.cs
   switch (it.k) {

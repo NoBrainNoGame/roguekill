@@ -1,7 +1,7 @@
 import { SOLID } from "../gen/terrain"
 import { type Hex, axisDir, dirTo, dist, eq, key, mod6, neighbor, neighbors, spiral } from "../engine/hex"
 import type { Rng } from "../engine/rng"
-import { canStand, cellAt, dangerMap, hasTrait, isBlockingTerrain, speciesOf, unitAt } from "./combat"
+import { canStand, cellAt, hasTrait, hazardMap, isBlockingTerrain, speciesOf, unitAt } from "./combat"
 import { rageBonus } from "./balance"
 
 const bossFight = (cs: CombatState) => cs.enemies.some((e) => cs.species[e.species!]?.tier === "boss")
@@ -18,21 +18,31 @@ function reachable(cs: CombatState, u: Unit, move: number): Map<string, Hex[]> {
   const out = new Map<string, Hex[]>([[key(u.pos), [u.pos]]])
   let frontier: Hex[][] = [[u.pos]]
   for (let step = 0; step < move; step++) {
-    const next: Hex[][] = []
+    const next = new Map<string, Hex[]>()
     for (const path of frontier) {
       const last = path[path.length - 1]
       for (const n of neighbors(last)) {
         const k = key(n)
-        if (out.has(k)) continue
+        const known = next.get(k)
+        if (out.has(k) && !known) continue
         if (!canStand(cs, n, flying)) continue
         const p = [...path, n]
+        if (known && plasmaCrossed(cs, known) <= plasmaCrossed(cs, p)) continue
         out.set(k, p)
-        next.push(p)
+        next.set(k, p)
       }
     }
-    frontier = next
+    frontier = [...next.values()]
   }
   return out
+}
+
+const plasmaCrossed = (cs: CombatState, path: Hex[]): number => path.slice(1).filter((h) => cellAt(cs, h)?.t === "plasma").length
+
+/** Below the value of an attack (100) unless the unit would die before acting. */
+function hazardCost(dmg: number, hp: number): number {
+  if (dmg <= 0) return 0
+  return dmg >= hp ? 200 : Math.min(60, 8 + dmg * 4)
 }
 
 function clearLine(cs: CombatState, from: Hex, to: Hex, self: Unit): boolean {
@@ -242,7 +252,7 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
   const target = pickTarget(cs, u, [...reach.values()].map((p) => p[p.length - 1]))
   const hero = target.pos
   const primary = sp.behaviors[0]
-  const danger = dangerMap(cs)
+  const hazard = hazardMap(cs, u)
   let best: Hex[] = [u.pos]
   let bestScore = -Infinity
   const flying = hasTrait(cs, u, "flying")
@@ -264,11 +274,13 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
     if (primary === "summoner" || primary === "hexer" || primary === "mortar" || primary === "siege") score -= d <= 1 ? 25 : 0
     const cell = cellAt(cs, c)
     if (cell?.t === "plasma") score -= 10
+    score -= plasmaCrossed(cs, path) * 12
     if (!flying && !hasTrait(cs, u, "heavy")) {
       for (const n of neighbors(c)) if (cellAt(cs, n)?.t === "void") score -= 1.5
     }
-    if (danger.has(key(c))) score -= 6
-    if (primary === "blinker") score += path.length === 1 ? 50 : 0
+    const risk = hazardCost(hazard.get(key(c)) ?? 0, u.hp)
+    score -= risk
+    if (primary === "blinker" && !risk) score += path.length === 1 ? 50 : 0
     if (primary === "guardian" || primary === "healer") {
       for (const v of cs.enemies) if (v !== u && dist(v.pos, c) <= 2) score += 6
     }
