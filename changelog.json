@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.70.1",
+    "date": "2026-12-26",
+    "fr": [
+      "Antimatière : le texte précise l'effet sur un ennemi et sur une planète.",
+      "La Désintégration n'allume plus que les cases des ennemis touchés.",
+      "« Kamikaze » devient « Autodestruction »."
+    ],
+    "en": [
+      "Antimatter: the text now covers both enemies and planets.",
+      "Disintegration only lights the cells of the enemies it hits.",
+      "\"Kamikaze\" is now \"Self-destruct\"."
+    ]
+  },
+  {
     "version": "0.70.0",
     "date": "2026-12-26",
     "fr": [
