@@ -26,6 +26,7 @@ export type Sfx =
   | "reward"
   | "error"
   | "glitch"
+  | "teleport"
   | "door"
   | "heal"
   | "create"
@@ -496,6 +497,11 @@ class Synth {
         break
       case "glitch":
         for (let i = 0; i < 5; i++) this.tone("square", 200 + Math.random() * 3000, 100 + Math.random() * 2000, 0.02, 0.08, i * 0.02)
+        break
+      case "teleport":
+        this.burst(0.11, 1400, 5, 0.2, "bandpass", 0, 7000)
+        this.tone("sine", 900, 3600, 0.09, 0.09)
+        this.tone("square", 2600, 1300, 0.05, 0.04, 0.05)
         break
       case "door":
         this.tone("sine", 60, 50, 0.5, 0.35)

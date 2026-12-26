@@ -8,6 +8,7 @@ import { getLang, loc, t } from "../engine/i18n"
 import { Scene, press, toLocal, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { G, W, exitQuickBattle, persist } from "../engine/services"
 import { startQuake } from "../gfx/quakefx"
+import { drawVanish } from "../gfx/teleportfx"
 import { type JetShip, Jets, cruise, makeTrack, tripMs } from "../gfx/thrust"
 import {
   type GameEvent,
@@ -4081,14 +4082,29 @@ export class CombatScene extends Scene {
         const v = this.views.get(e.id)
         if (!v) return null
         const b = this.px(e.to)
+        const g = new Graphics()
+        const draw = (gone: number, white: number) => {
+          if (g.destroyed || v.c.destroyed || v.body.destroyed) return
+          g.position.set(v.c.x + v.body.x, v.c.y + v.body.y)
+          drawVanish(g, v.body.texture, gone, v.body.scale.y, v.body.rotation, white)
+        }
         return new Sequence([
-          this.sfx("glitch"),
-          tween(90, (k) => (v.c.scale.x = 1 - k)),
+          safeLambda(() => {
+            audio.play("teleport")
+            this.fx.addChild(g)
+          }),
+          tween(80, (k) => draw(0, k), linear),
+          safeLambda(() => (v.c.alpha = 0)),
+          tween(170, (k) => draw(k, 1), linear),
           safeLambda(() => {
             v.c.position.set(b.x, b.y)
             v.pos = { ...e.to }
+            audio.play("teleport")
           }),
-          tween(90, (k) => (v.c.scale.x = k)),
+          tween(170, (k) => draw(1 - k, 1), linear),
+          safeLambda(() => (v.c.alpha = 1)),
+          tween(150, (k) => draw(0, 1 - k), linear),
+          safeLambda(() => g.destroy()),
         ])
       }
       case "push": {
