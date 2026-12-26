@@ -1163,7 +1163,7 @@ export function intentText(it: Intent, lang: Lang): string {
     case "drain":
       return tr(L("Ponction : {n} dégâts sur la case marquée, il se répare d'autant.", "Drain: {n} damage on the marked cell, repairs for as much."), lang, { n: it.dmg })
     case "blink":
-      return tr(L("Téléportation sur la case marquée d'un point.", "Teleports to the cell marked with a dot."), lang)
+      return tr(L("Téléportation sur la case marquée de la même icône.", "Teleports to the cell marked with the same icon."), lang)
     case "firebomb":
       return tr(L("Bombe incendiaire : {n} dégâts et Brûlure {b} sur la zone, le sol s'embrase.", "Firebomb: {n} damage and Burn {b} on the area, the ground ignites."), lang, { n: it.dmg, b: it.burn })
     case "heal":

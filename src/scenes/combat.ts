@@ -1407,6 +1407,13 @@ export class CombatScene extends Scene {
           if (to) arrows.push({ from: u.pos, to })
           continue
         }
+        if (it.k === "blink") {
+          const p = this.px(it.cell)
+          const s = sprite(glyphTexture("blink"), 3, 0.5, 0.5)
+          s.position.set(p.x, p.y)
+          this.overlays.addChild(s)
+          continue
+        }
         for (const h of a.path) if (!a.cells.some((c) => eq(c, h))) put(h, "path")
       }
     }
@@ -4627,20 +4634,24 @@ export class CombatScene extends Scene {
       lines.push({ text: lang === "fr" ? "▸ Pulsar (après le prochain Timeout)" : "▸ Pulsar (after the next Timeout)", color: PAPER, size: 15 })
       lines.push({ text: (lang === "fr" ? `En tournant, il visera cette case : ${nextBeam} dégâts.` : `Once turned, it will aim at this cell: ${nextBeam} damage.`) + immune, color: 0xa9a59b, size: 14 })
     }
-    if (danger) {
-      cs.enemies.forEach((u, idx) => {
-        if (u.stun > 0 || isJammed(cs, u)) return
-        for (const it of u.intents) {
-          const area = intentArea(cs, u, it)
-          if (!area.cells.some((c) => eq(c, h))) continue
-          const sp = speciesOf(cs, u)
-          const name = sp ? sp.name[lang] : "?"
-          const zone = area.cells.length > 1 ? (lang === "fr" ? ` — zone de ${area.cells.length} cases` : ` — ${area.cells.length}-cell area`) : ""
-          lines.push({ text: `▸ ${name} (${lang === "fr" ? "agit en" : "acts"} ${idx + 1}${lang === "fr" ? "e" : ""})${zone}${area.tracking ? (lang === "fr" ? ", te suit" : ", tracks you") : ""}`, color: PAPER, size: 15 })
-          lines.push({ text: intentText(it, lang), color: 0xa9a59b, size: 14 })
+    cs.enemies.forEach((u, idx) => {
+      if (u.stun > 0 || isJammed(cs, u)) return
+      for (const it of u.intents) {
+        const area = intentArea(cs, u, it)
+        const sp = speciesOf(cs, u)
+        const name = sp ? sp.name[lang] : "?"
+        if (!area.cells.some((c) => eq(c, h))) {
+          if (!area.path.some((c) => eq(c, h))) continue
+          const what = it.k === "blink" ? (lang === "fr" ? "Va se téléporter sur cette case à son tour." : "Will teleport to this cell on its turn.") : it.k === "charge" ? (lang === "fr" ? "Sa charge passe par cette case." : "Its charge goes through this cell.") : lang === "fr" ? "Son tir passe par cette case." : "Its shot goes through this cell."
+          lines.push({ text: `▸ ${name} (${lang === "fr" ? "agit en" : "acts"} ${idx + 1}${lang === "fr" ? "e" : ""})`, color: PAPER, size: 15 })
+          lines.push({ text: what, color: 0xa9a59b, size: 14 })
+          continue
         }
-      })
-    }
+        const zone = area.cells.length > 1 ? (lang === "fr" ? ` — zone de ${area.cells.length} cases` : ` — ${area.cells.length}-cell area`) : ""
+        lines.push({ text: `▸ ${name} (${lang === "fr" ? "agit en" : "acts"} ${idx + 1}${lang === "fr" ? "e" : ""})${zone}${area.tracking ? (lang === "fr" ? ", te suit" : ", tracks you") : ""}`, color: PAPER, size: 15 })
+        lines.push({ text: intentText(it, lang), color: 0xa9a59b, size: 14 })
+      }
+    })
     return { title: tr.name[lang], lines, icon: tileTexture(cell.t, cell.deco) }
   }
 }
