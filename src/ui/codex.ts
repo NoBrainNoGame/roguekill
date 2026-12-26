@@ -1,7 +1,7 @@
 import { playGames } from "../engine/playgames"
 import { Container, Graphics, Rectangle } from "pixi.js"
 import { getLang, t } from "../engine/i18n"
-import { kinetic, press } from "../engine/pixi"
+import { kinetic, press, pressScroll } from "../engine/pixi"
 import { G, W } from "../engine/services"
 import { AUTO } from "../game/automata"
 import { FEAT_GROUPS, UNLOCKS } from "../game/meta"
@@ -149,7 +149,7 @@ export function scrollPanel(layer: Container, top: number, bottom: number, rende
     scrollY = Math.max(Math.min(0, viewH - h - 10), Math.min(0, scrollY + dy))
     content.y = scrollY
   }
-  press(content, kin)
+  pressScroll(content, kin, scrollBy)
   if (startAtEnd) scrollBy(-1e6)
   return { y: () => scrollY, set: (y) => scrollBy(y - scrollY), view: viewH }
 }

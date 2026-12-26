@@ -1,5 +1,5 @@
 import { Composite, Lambda, Signal, Tween, type Chip, easeOutQuad } from "@ghom/booyah"
-import { Application, Container, Filter, type FederatedPointerEvent, GlProgram, Graphics, Rectangle, TextureStyle } from "pixi.js"
+import { Application, Container, Filter, type FederatedPointerEvent, type FederatedWheelEvent, GlProgram, Graphics, Rectangle, TextureStyle } from "pixi.js"
 import { INK } from "../gfx/palette"
 import { setGhostFx, setRainbow, setScan } from "../ui/screenfx"
 import { audio } from "./audio"
@@ -151,6 +151,28 @@ export interface PressHandlers {
   allowWhenLocked?: boolean
 }
 
+type DragHandlers = Pick<PressHandlers, "dragStart" | "dragMove" | "dragEnd">
+
+const scrollers = new WeakMap<Container, DragHandlers>()
+
+/** Makes `obj` scroll when dragged, including when the drag starts on a pressable child. */
+export function pressScroll(obj: Container, drag: DragHandlers, scrollBy: (dy: number) => void): void {
+  scrollers.set(obj, drag)
+  press(obj, drag)
+  obj.on("wheel", (e: FederatedWheelEvent) => {
+    if (locked()) return
+    scrollBy((-e.deltaY * (e.deltaMode === 1 ? 20 : 1)) / G.scale)
+  })
+}
+
+function scrollerOf(obj: Container): DragHandlers | undefined {
+  for (let p: Container | null = obj.parent; p; p = p.parent) {
+    const s = scrollers.get(p)
+    if (s) return s
+  }
+  return undefined
+}
+
 export function press(obj: Container, h: PressHandlers): void {
   obj.eventMode = "static"
   obj.cursor = "pointer"
@@ -164,6 +186,7 @@ export function press(obj: Container, h: PressHandlers): void {
     let longFired = false
     let dragging = false
     let lastY = sy
+    const drag: DragHandlers = h.dragStart ? h : (scrollerOf(obj) ?? h)
     const stage = G.app.stage
     const timer = window.setTimeout(() => {
       if (!moved && h.long) {
@@ -176,9 +199,9 @@ export function press(obj: Container, h: PressHandlers): void {
       if (!moved && d > 10 * G.scale) {
         moved = true
         clearTimeout(timer)
-        if (h.dragStart && !longFired) {
+        if (drag.dragStart && !longFired) {
           dragging = true
-          h.dragStart(ev)
+          drag.dragStart(ev)
         }
         lastY = ev.global.y
       }
@@ -186,7 +209,7 @@ export function press(obj: Container, h: PressHandlers): void {
         const dy = ev.global.y - lastY
         lastY = ev.global.y
         ;(ev as unknown as { dragDY: number }).dragDY = dy
-        h.dragMove?.(ev)
+        drag.dragMove?.(ev)
       }
     }
     const onUp = (ev: FederatedPointerEvent) => {
@@ -194,7 +217,7 @@ export function press(obj: Container, h: PressHandlers): void {
       stage.off("pointermove", onMove)
       stage.off("pointerup", onUp)
       stage.off("pointerupoutside", onUp)
-      if (dragging) h.dragEnd?.(ev)
+      if (dragging) drag.dragEnd?.(ev)
       else if (!moved && !longFired) h.tap?.(ev)
     }
     stage.on("pointermove", onMove)
