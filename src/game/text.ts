@@ -578,7 +578,7 @@ export const KEYWORDS: Record<string, Loc> = {
   pull: L("Attire : rapproche la cible de toi, avec les mêmes collisions.", "Pull: draws the target toward you, with the same collisions."),
   block: L("Armure : absorbe les dégâts jusqu'à ton prochain tour.", "Block: absorbs damage until your next turn."),
   burn: L("Brûlure X : X dégâts en fin de tour, puis -1. Contagion : à la fin de chaque tour, un ennemi en feu transmet la moitié de sa Brûlure aux ennemis adjacents (sans dépasser cette moitié).", "Burn X: X damage at end of turn, then -1. Contagion: at the end of each turn, a burning enemy passes half its Burn to adjacent enemies (never above that half)."),
-  fracture: L("Fracture X : chaque coup reçu inflige +X. -1 par tour. Désintégration : un ennemi qui meurt fracturé explose et inflige X aux ennemis adjacents.", "Fracture X: every hit taken deals +X. -1 per turn. Disintegration: an enemy that dies fractured explodes, dealing X to adjacent enemies."),
+  fracture: L("Fracture X : chaque coup reçu inflige +X. -1 par tour.\nDésintégration : un ennemi qui meurt fracturé explose et inflige X dégâts, sans aucun bonus, aux ennemis voisins.", "Fracture X: every hit taken deals +X. -1 per turn.\nDisintegration: an enemy that dies fractured explodes, dealing X damage, with no bonus, to adjacent enemies."),
   combust: L("Combustion ×X : consume toute la Brûlure de la cible et inflige X fois cette valeur, tout de suite.", "Combust ×X: consumes all of the target's Burn and deals X times that amount, right now."),
   overheat: L("Surchauffe X : tous les ennemis déjà en feu gagnent X Brûlure.", "Overheat X: every enemy already burning gains X Burn."),
   portal: L("Trou de ver : crée deux trous de ver liés, un sur ta case et un sur la case ciblée. Si le premier s'ouvre sous toi, tu le traverses aussitôt (ça ne compte pas comme un déplacement). Toute unité qui entre dans l'un (en marchant, poussée ou attirée) ressort par l'autre. Une seule paire à toi à la fois.", "Rift: creates two linked wormholes, one on your cell and one on the target cell. Any unit entering one (walking, pushed or pulled) comes out of the other. Only one pair of yours at a time."),
@@ -602,7 +602,7 @@ export const KEYWORDS: Record<string, Loc> = {
   plasma: L("Nappe de plasma : toute unité qui la traverse, s'y arrête, y est poussée ou y finit son tour subit 2 dégâts et Brûlure 2.", "Plasma pool: any unit that crosses it, stops on it, is pushed onto it or ends its turn there takes 2 damage and Burn 2."),
   blockdmg: L("Inflige des dégâts égaux à ton Armure actuelle.", "Deals damage equal to your current Block."),
   swap: L("Échange : tu prends la place de la cible et inversement.", "Swap: you and the target exchange places."),
-  fracturedmg: L("Dégâts multipliés par la Fracture de la cible.", "Damage multiplied by the target's Fracture."),
+  fracturedmg: L("Dégâts × Fracture : inflige des dégâts multipliés par la Fracture de la cible.", "Damage × Fracture: deals damage multiplied by the target's Fracture."),
   activate: L("Surcharge : tes automates agissent immédiatement, en plus de leur action au timeout.", "Overclock: your automatons act right now, on top of their timeout action."),
   repair: L("Réparation : rend des PV à tous tes automates.", "Repair: restores HP to all your automatons."),
   weaken: L("Affaiblit X : réduit de X les dégâts de la prochaine attaque annoncée de la cible.", "Weaken X: reduces the target's next telegraphed attack by X damage."),
@@ -704,6 +704,7 @@ export function cardKeywords(card: Card): string[] {
   if (card.effects.some((e) => e.k === "push" || e.k === "pull" || e.k === "dmg")) out.add("push")
   if (!card.effects.some((e) => e.k === "push")) out.delete("push")
   if (card.target.kind === "blink" || card.target.kind === "dash" || card.effects.some((e) => ["resonance", "phaseshield", "crescendo", "forgetick", "silence"].includes(e.k))) out.add("timing")
+  if (card.effects.some((e) => ["fracturedmg", "irradiate", "tremor"].includes(e.k))) out.add("fracture")
   if (card.exhaust && card.tpl !== "consumable") out.add("exhaust")
   if (card.temporal || card.effects.some((e) => e.k === "echo" || e.k === "replay")) out.add("temporal")
   return [...out]
@@ -846,7 +847,7 @@ export const ASPECT_PERK: Record<string, Loc> = {
   gravitics: L("Atout Antigravité : tes poussées et attractions déplacent d'une case de plus, et le vide ne te fait jamais tomber.", "Antigravity perk: your pushes and pulls move one cell further, and the void never makes you fall."),
   plasma: L("Atout Thermique : la Brûlure des ennemis leur inflige +1 à chaque tour, et tu es immunisé à la Brûlure et aux nappes de plasma.", "Thermal perk: enemy Burn deals +1 each turn, and you are immune to Burn and plasma pools."),
   refraction: L("Atout Accrétion : tes cristaux gagnent 1 PV à la fin de chacun de tes tours, et tu ne perds que la moitié de ton Armure entre deux tours.", "Accretion perk: your crystals gain 1 HP at the end of each of your turns, and you only lose half your Block between turns."),
-  fission: L("Atout Criticité : la Fracture des ennemis ne diminue plus à la fin de leur tour, tes Désintégrations infligent +2 dégâts et donnent 1 Fracture aux ennemis voisins, et tes coups infligent +2 aux ennemis Corrodés.", "Criticality perk: enemy Fracture no longer decreases at the end of their turn, your Disintegrations deal +2 damage and give 1 Fracture to neighbouring enemies, and your hits deal +2 to Corroded enemies."),
+  fission: L("Atout Criticité : la Fracture des ennemis ne diminue plus à la fin de leur tour, tes Désintégrations donnent 1 Fracture aux ennemis voisins, et tes coups infligent +2 aux ennemis Corrodés.", "Criticality perk: enemy Fracture no longer decreases at the end of their turn, your Disintegrations give 1 Fracture to neighbouring enemies, and your hits deal +2 to Corroded enemies."),
   robotics: L("Atout Assemblage rapide : tes automates agissent dès leur invocation, ont +1 de puissance et +3 PV.", "Rapid assembly perk: your automatons act as soon as they are summoned, have +1 power and +3 HP."),
   chrono: L("Atout Boucle : la 3e carte que tu joues chaque tour se répète (copie Temporelle).", "Loop perk: the 3rd card you play each turn repeats (Temporal copy)."),
   psionics: L("Atout Scanner : tes étourdissements durent 2 tours, et les ennemis Brouillés te sont toujours révélés.", "Scanner perk: your stuns last 2 turns, and Jammed enemies are always revealed to you."),

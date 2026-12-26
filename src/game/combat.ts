@@ -1104,6 +1104,8 @@ interface DmgSource {
   label?: Loc
   pierce?: boolean
   bypass?: boolean
+  /** Deals exactly its amount: no Fracture, Lock-on or coolant bonus. Block and shields still apply. */
+  flat?: boolean
   el?: "shock"
 }
 
@@ -1152,7 +1154,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     parts.push(...c.hit.parts)
   } else P(`base ${amount}`, `base ${amount}`)
   if (src.unit === c.cs.hero && c.fxNote) parts.push(c.fxNote)
-  if ((src.kind === "normal" || src.kind === "bump") && target.fracture) {
+  if ((src.kind === "normal" || src.kind === "bump") && !src.flat && target.fracture) {
     n += target.fracture
     P(`+${target.fracture} Fracture`, `+${target.fracture} Fracture`)
   }
@@ -1161,7 +1163,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     P(`+${c.mods.backstabBonus} dans le dos`, `+${c.mods.backstabBonus} backstab`)
     c.ev.push({ t: "text", at: target.pos, text: { fr: "Dans le dos !", en: "Backstab!" } })
   }
-  if (src.kind === "normal" && target.lockon) {
+  if (src.kind === "normal" && !src.flat && target.lockon) {
     n += target.lockon
     P(`+${target.lockon} Verrouillage`, `+${target.lockon} Lock-on`)
   }
@@ -1179,7 +1181,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
     }
     P(`+${d} Œil de lynx`, `+${d} Hawkeye`)
   }
-  if (src.kind === "normal" && inCoolant(c.cs, target) && !(target === c.cs.hero && (hasPerk(c.cs, "hydraulics") || hasPerk(c.cs, "terraforming")))) {
+  if (src.kind === "normal" && !src.flat && inCoolant(c.cs, target) && !(target === c.cs.hero && (hasPerk(c.cs, "hydraulics") || hasPerk(c.cs, "terraforming")))) {
     const k = target.side === "enemy" && hasPerk(c.cs, "terraforming") ? 2 : 1
     n += k
     P(`+${k} dans le caloporteur`, `+${k} in coolant`)
@@ -1349,7 +1351,7 @@ function kill(c: Ctx, u: Unit, src: DmgSource): void {
           const v = unitAt(c.cs, h)
           if (!v || v.side !== "enemy") continue
           if (crit) addStatus(c, v, "fracture", 1)
-          damage(c, v, u.fracture + (crit ? 2 : 0), { kind: "normal", from: u.pos, label: { fr: "Désintégration", en: "Disintegration" } })
+          damage(c, v, u.fracture, { kind: "normal", flat: true, from: u.pos, label: { fr: "Désintégration", en: "Disintegration" } })
         }
       })
     }

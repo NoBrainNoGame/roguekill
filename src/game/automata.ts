@@ -122,9 +122,9 @@ export const AUTO: Record<AutoKind, AutoDef> = {
     up: L("repousse de 1 case de plus", "pushes 1 more cell"),
   },
   bramble: {
-    name: L("Ronce", "Bramble"),
+    name: L("Cocon", "Cocoon"),
     stat: L("dégâts {n}", "damage {n}"),
-    desc: L("Ronce : à chaque timeout du timing, inflige {n} aux ennemis au contact et les englue.", "Bramble: on each timing timeout, deals {n} to adjacent enemies and snares them."),
+    desc: L("Cocon : à chaque timeout du timing, inflige {n} aux ennemis au contact et les englue.", "Cocoon: on each timing timeout, deals {n} to adjacent enemies and snares them."),
     hp: () => 7,
     base: 3.5,
     per: 2.2,

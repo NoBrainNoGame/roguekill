@@ -1,3 +1,4 @@
+import { cardKeywords, KEYWORDS } from "../src/game/text"
 import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
 import { endTurn, playCard, useConsumable, validTargets } from "../src/game/combat"
@@ -86,11 +87,34 @@ describe("fission", () => {
     const cs = run.combat!
     cs.enemies[0].fracture = 4
     cs.enemies[0].hp = 2
-    cs.enemies.push(enemy("e2", 2, 1, 6), enemy("e3", 3, 1))
+    cs.enemies.push(enemy("e2", 2, 1, 4), enemy("e3", 3, 1))
     cs.enemies[1].fracture = 3
     playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
     expect(cs.enemies.map((e) => e.id)).toEqual(["e3"])
     expect(cs.enemies[0].hp).toBe(17)
+  })
+
+  it("every card built on Fracture explains it, Disintegration included", () => {
+    for (const k of ["fracture", "fracturedmg", "irradiate", "tremor"]) expect(cardKeywords(card([{ k, n: 1 }] as never)), k).toContain("fracture")
+    expect(KEYWORDS.fracture.fr).toContain("Désintégration")
+  })
+
+  it("disintegration deals exactly the dead enemy's Fracture, whatever its neighbours carry", () => {
+    for (const perks of [[], ["fission"]]) {
+      const run = setup()
+      const cs = run.combat!
+      cs.perks = perks as never
+      cs.enemies[0].fracture = 4
+      cs.enemies[0].hp = 2
+      const near = enemy("e2", 2, 1)
+      near.fracture = 5
+      near.lockon = 3
+      cs.enemies.push(near)
+      const hp = near.hp
+      playCard(cs, run, card([{ k: "dmg", n: 1 }]), { q: 1, r: 1 })
+      expect(hp - near.hp).toBe(4)
+      expect(near.fracture).toBe(perks.length ? 6 : 5)
+    }
   })
 })
 

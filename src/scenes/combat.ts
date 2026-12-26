@@ -4342,7 +4342,7 @@ export class CombatScene extends Scene {
       const kw = (k: string, n?: number) => {
         const full = KEYWORDS[k][lang]
         const i = full.indexOf(":")
-        const name = full.slice(0, i).replace(/\s*X$/, "")
+        const name = full.slice(0, i).trim().replace(/\s*X$/, "")
         return tip(`${name} : ${full.slice(i + 1).trim()}`, n === undefined ? name : `${name} ${n}`)
       }
       const st: InspectChip[] = []
