@@ -120,6 +120,7 @@ interface UnitView {
   pos: Hex
   hpVal: number
   blockVal: number
+  shown?: Snap
 }
 
 const STEP_MS = 95
@@ -643,6 +644,7 @@ export class CombatScene extends Scene {
   }
 
   private updateView(u: Unit, v: UnitView): void {
+    v.shown = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, hijack: u.hijack, bleed: u.bleed, corrode: u.corrode, snare: u.snare, lockon: u.lockon, chill: u.chill }
     v.hpVal = u.hp
     v.blockVal = u.block
     v.hp.text = String(Math.max(0, u.hp))
@@ -1072,9 +1074,11 @@ export class CombatScene extends Scene {
     const sc = 2 * G.scale
     for (const [id, v] of this.views) {
       if (v.c.destroyed || v.skin.destroyed) continue
-      const u = id === "hero" ? cs.hero : cs.enemies.find((x) => x.id === id) ?? cs.allies?.find((x) => x.id === id)
-      const on = (n?: number) => (u && u.hp > 0 && (n ?? 0) > 0 ? 1 : 0)
-      const target: StatusWeights = { soak: u && u.hp > 0 && cellAt(cs, u.pos)?.t === "coolant" ? 1 : 0, shock: id === "hero" && u && u.hp > 0 ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
+      // The engine state is already final while a turn animates: only read what the view has shown so far.
+      const u = v.shown
+      const alive = !!u && u.hp > 0
+      const on = (n?: number) => (alive && (n ?? 0) > 0 ? 1 : 0)
+      const target: StatusWeights = { soak: alive && this.tileShown.get(key(v.pos)) === "coolant" ? 1 : 0, shock: id === "hero" && alive ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
       const w = (v.fxW ??= { soak: 0, shock: 0, burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, snare: 0, lockon: 0, hijack: 0 })
       let any = false
       for (const k of Object.keys(w) as (keyof StatusWeights)[]) {
@@ -3840,7 +3844,10 @@ export class CombatScene extends Scene {
         return new Sequence([
           this.sfx("glitch"),
           tween(90, (k) => (v.c.scale.x = 1 - k)),
-          safeLambda(() => v.c.position.set(b.x, b.y)),
+          safeLambda(() => {
+            v.c.position.set(b.x, b.y)
+            v.pos = { ...e.to }
+          }),
           tween(90, (k) => (v.c.scale.x = k)),
         ])
       }
@@ -3855,6 +3862,7 @@ export class CombatScene extends Scene {
             v.c.x = a.x + (b.x - a.x) * k
             v.c.y = a.y + (b.y - a.y) * k
           }),
+          safeLambda(() => (v.pos = { ...e.to })),
         ])
       }
       case "bump": {
