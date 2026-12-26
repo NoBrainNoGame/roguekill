@@ -37,6 +37,7 @@ export type GameEvent =
   | { t: "chain"; links: { from: Hex; to: Hex; depth: number }[]; hits: GameEvent[] }
   | { t: "lob"; from: Hex; to: Hex }
   | { t: "blast"; cells: Hex[] }
+  | { t: "pulsar"; at: Hex; ends: Hex[]; cells: Hex[] }
   | { t: "terrain"; at: Hex; terrain: Terrain }
   | { t: "spawn"; id: string }
   | { t: "curse"; id: string; to: string }
@@ -1610,18 +1611,30 @@ export function pulsarDir(cl: Cell): number {
   return cl.g ?? 1 + 2 * (cl.deco % 6)
 }
 
-export function pulsarRays(cs: CombatState, cl: Cell, turns = 0): Hex[] {
+function pulsarBeams(cs: CombatState, cl: Cell, turns = 0): Hex[][] {
   const d = (pulsarDir(cl) + 2 * turns) % 12
-  return [...rayTrace(cs, cl, d, 6, false).path, ...rayTrace(cs, cl, (d + 6) % 12, 6, false).path]
+  return [d, (d + 6) % 12].map((x) => rayTrace(cs, cl, x, 6, false).path).filter((p) => p.length)
 }
+
+export function pulsarRays(cs: CombatState, cl: Cell, turns = 0): Hex[] {
+  return pulsarBeams(cs, cl, turns).flat()
+}
+
+export function pulsarThreat(cs: CombatState, h: Hex, turns = 0): number {
+  const hits = Object.values(cs.cells).filter((cl) => cl.t === "pulsar" && pulsarRays(cs, cl, turns).some((x) => eq(x, h)))
+  return hits.length * BALANCE.pulsarDmg
+}
+
+const pulsarEvent = (at: Hex, beams: Hex[][]): GameEvent => ({ t: "pulsar", at: { q: at.q, r: at.r }, ends: beams.map((b) => b[b.length - 1]), cells: beams.flat() })
 
 function firePulsars(c: Ctx): void {
   const cs = c.cs
   for (const cl of Object.values(cs.cells)) {
     if (cl.t !== "pulsar") continue
-    const cells = pulsarRays(cs, cl)
+    const beams = pulsarBeams(cs, cl)
+    const cells = beams.flat()
     if (!cells.length) continue
-    c.ev.push({ t: "blast", cells })
+    c.ev.push(pulsarEvent(cl, beams))
     clog(c, "bad", (l) => (l === "fr" ? `Un pulsar tire son double rayon : ${BALANCE.pulsarDmg} dégâts.` : `A pulsar fires its double beam: ${BALANCE.pulsarDmg} damage.`))
     const reflect = hasPerk(cs, "terraforming") && cells.some((h) => eq(h, cs.hero.pos))
     const victims = cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u && !(reflect && u === cs.hero))
@@ -1634,9 +1647,9 @@ function firePulsars(c: Ctx): void {
 
 function reflectPulsar(c: Ctx): void {
   const cs = c.cs
-  const cells: Hex[] = []
-  for (let d = 0; d < 12; d += 2) cells.push(...rayTrace(cs, cs.hero.pos, d, 6, false).path)
-  c.ev.push({ t: "blast", cells })
+  const beams = [0, 2, 4, 6, 8, 10].map((d) => rayTrace(cs, cs.hero.pos, d, 6, false).path).filter((p) => p.length)
+  const cells = beams.flat()
+  c.ev.push(pulsarEvent(cs.hero.pos, beams))
   c.ev.push({ t: "text", at: cs.hero.pos, text: { fr: "Rayon renvoyé", en: "Beam reflected" } })
   clog(c, "good", (l) => (l === "fr" ? `Tu renvoies le rayon du pulsar dans les 6 directions : ${BALANCE.pulsarDmg} dégâts.` : `You fire the pulsar beam back in all 6 directions: ${BALANCE.pulsarDmg} damage.`))
   const victims = cells.map((h) => unitAt(cs, h)).filter((u): u is Unit => !!u && cs.enemies.includes(u))
@@ -1659,7 +1672,7 @@ export function pulseCells(cs: CombatState): Hex[] {
     add(m.pos)
     for (const n of neighbors(m.pos)) add(n)
   }
-  for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl, 2)) add(h)
+  for (const cl of Object.values(cs.cells)) if (cl.t === "pulsar") for (const h of pulsarRays(cs, cl, 1)) add(h)
   return out
 }
 

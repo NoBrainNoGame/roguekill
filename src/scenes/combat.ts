@@ -45,6 +45,7 @@ import {
   timing,
   pulseCells,
   pulsarRays,
+  pulsarThreat,
   gaugeSteps,
   willTimeout,
   overdriven,
@@ -3053,6 +3054,77 @@ export class CombatScene extends Scene {
     return geo
   }
 
+  private pulsarChip(at: Hex, ends: Hex[], cells: Hex[]): Chip {
+    const o = this.px(at)
+    const tips = ends.map((h) => this.px(h))
+    const tiles: Sprite[] = []
+    const g = new Graphics()
+    const wave = new Graphics()
+    const beams = (k: number, alpha: number) => {
+      g.clear()
+      for (const p of tips) {
+        const x = o.x + (p.x - o.x) * k
+        const y = o.y + (p.y - o.y) * k
+        g.moveTo(o.x, o.y).lineTo(x, y).stroke({ width: 14, color: palette.accent, alpha: 0.35 * alpha, cap: "round" })
+        g.moveTo(o.x, o.y).lineTo(x, y).stroke({ width: 5, color: PAPER, alpha, cap: "round" })
+      }
+      g.circle(o.x, o.y, 9).fill({ color: PAPER, alpha })
+    }
+    const ripple = (ms: number) => {
+      wave.clear()
+      for (const delay of [0, 110]) {
+        const k = (ms - delay) / 420
+        if (k <= 0 || k >= 1) continue
+        wave.circle(o.x, o.y, 8 + 46 * easeOutQuad(k)).stroke({ width: 4 * (1 - k) + 1, color: PAPER, alpha: 1 - k })
+      }
+    }
+    return new Sequence([
+      safeLambda(() => {
+        audio.play("windup")
+        this.fx.addChild(g, wave)
+      }),
+      tween(180, (k) => {
+        g.clear()
+        g.circle(o.x, o.y, 26 - 17 * k).stroke({ width: 3, color: palette.accent, alpha: k })
+        g.circle(o.x, o.y, 9 * k).fill({ color: PAPER, alpha: k })
+      }, linear),
+      safeLambda(() => {
+        audio.play("blast")
+        this.spawn(
+          new Sequence([
+            tween(530, (k) => !wave.destroyed && ripple(k * 530), linear),
+            safeLambda(() => !wave.destroyed && wave.destroy()),
+          ]),
+        )
+      }),
+      tween(200, (k) => beams(k, 1), linear),
+      safeLambda(() => {
+        for (const h of cells) {
+          if (!cellAt(this.cs, h)) continue
+          const s = new Sprite(overlayTexture("affect"))
+          s.anchor.set(0.5)
+          s.scale.set(2)
+          const p = this.px(h)
+          s.position.set(p.x, p.y)
+          this.fx.addChildAt(s, 0)
+          tiles.push(s)
+        }
+        this.spawn(
+          new Sequence([
+            tween(420, (k) => {
+              if (!g.destroyed) beams(1, k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65)
+              for (const s of tiles) if (!s.destroyed) s.alpha = 1 - k
+            }, linear),
+            safeLambda(() => {
+              if (!g.destroyed) g.destroy()
+              for (const s of tiles) if (!s.destroyed) s.destroy()
+            }),
+          ]),
+        )
+      }),
+    ])
+  }
+
   private rayCtx: RayCtx = { geo: [], per: 50, base: new Map(), clock: 0, g: null, i: 0, done: false, ref: 1, sparked: new Set(), sparks: [] }
 
   private rayStart(): RayCtx {
@@ -3996,6 +4068,8 @@ export class CombatScene extends Scene {
           safeLambda(() => sprites.forEach((s) => s.destroy())),
         ])
       }
+      case "pulsar":
+        return this.pulsarChip(e.at, e.ends, e.cells)
       case "terrain":
         return safeLambda(() => {
           const s = this.tileSprites.get(key(e.at))
@@ -4292,8 +4366,22 @@ export class CombatScene extends Scene {
     if (cell.t === "spore") lines.unshift(lang === "fr" ? `Croissance ${(cell.g ?? 0) + 1}/${BALANCE.sporeGrowth}` : `Growth ${(cell.g ?? 0) + 1}/${BALANCE.sporeGrowth}`)
     if (cell.t === "trap" && cell.store) lines.unshift(lang === "fr" ? `Stocke ${cell.store} dégâts${cell.zone ? `, zone ${cell.zone}` : ""}` : `Stores ${cell.store} damage${cell.zone ? `, area ${cell.zone}` : ""}`)
     if (cell.t === "bomb") lines.unshift(lang === "fr" ? `Explose dans ${2 - (cell.g ?? 0)} tour(s)` : `Explodes in ${2 - (cell.g ?? 0)} turn(s)`)
+    const beam = pulsarThreat(cs, h)
+    if (danger || beam) {
+      const total = (danger?.dmg ?? 0) + beam
+      lines.push({ text: lang === "fr" ? `Menacée : ${total} dégâts au total.` : `Threatened: ${total} damage in total.`, color: palette.accent })
+    }
+    const immune = cs.perks?.includes("terraforming") ? (lang === "fr" ? " Toi, tu renvoies le rayon." : " You reflect the beam.") : ""
+    if (beam) {
+      lines.push({ text: lang === "fr" ? "▸ Pulsar (à la fin de ton tour)" : "▸ Pulsar (at the end of your turn)", color: PAPER, size: 15 })
+      lines.push({ text: (lang === "fr" ? `Double rayon : ${beam} dégâts.` : `Double beam: ${beam} damage.`) + immune, color: 0xa9a59b, size: 14 })
+    }
+    const nextBeam = cs.phase === "player" && timing(cs) === retargetEvery(cs) - 1 ? pulsarThreat(cs, h, 1) : 0
+    if (nextBeam) {
+      lines.push({ text: lang === "fr" ? "▸ Pulsar (après le prochain Timeout)" : "▸ Pulsar (after the next Timeout)", color: PAPER, size: 15 })
+      lines.push({ text: (lang === "fr" ? `En tournant, il visera cette case : ${nextBeam} dégâts.` : `Once turned, it will aim at this cell: ${nextBeam} damage.`) + immune, color: 0xa9a59b, size: 14 })
+    }
     if (danger) {
-      lines.push({ text: lang === "fr" ? `Menacée : ${danger.dmg} dégâts au total.` : `Threatened: ${danger.dmg} damage in total.`, color: palette.accent })
       cs.enemies.forEach((u, idx) => {
         if (u.stun > 0 || isJammed(cs, u)) return
         for (const it of u.intents) {

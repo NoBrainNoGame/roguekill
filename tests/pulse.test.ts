@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
-import { endTurn, playCard, pulsarRays, pulseCells, spawnMine, timing } from "../src/game/combat"
+import { endTurn, playCard, pulsarRays, pulsarThreat, pulseCells, spawnMine, timing } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Cell, Species } from "../src/game/types"
@@ -40,6 +40,25 @@ describe("downbeat", () => {
     expect(cs.enemies.some((e) => e.mine)).toBe(false)
     expect(cs.phase).toBe("player")
     expect(timing(cs)).toBe(0)
+  })
+  it("a pulsar announces its damage, previews its real next aim and fires from its own cell", () => {
+    const { run, cs } = setup()
+    const cl = cs.cells[key({ q: 3, r: 2 })]
+    cl.t = "pulsar"
+    cl.g = 1
+    const now = pulsarRays(cs, cl)
+    expect(now.every((h) => pulsarThreat(cs, h) === 4)).toBe(true)
+    expect(pulsarThreat(cs, { q: 7, r: 4 })).toBe(0)
+    const preview = pulseCells(cs).map(key).sort()
+    const ev = endTurn(cs, run).find((e) => e.t === "pulsar")
+    expect(ev).toMatchObject({ at: { q: 3, r: 2 }, cells: now })
+    expect((ev as { ends: unknown[] }).ends).toHaveLength(2)
+    cl.g = 1
+    cs.moveCount = 2
+    cs.phase = "player"
+    cs.hand = []
+    playCard(cs, run, TIMING, cs.hero.pos)
+    expect(pulsarRays(cs, cl).map(key).sort()).toEqual(preview)
   })
   it("a pulsar shows a double beam, turns on each timeout and fires at end of turn", () => {
     const { run, cs } = setup()

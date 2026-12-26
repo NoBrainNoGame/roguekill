@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.64.3",
+    "date": "2026-12-26",
+    "fr": [
+      "Pulsar : son tir part bien de lui, avec une onde de choc et deux rayons visibles.",
+      "Le détail d'une case visée par un pulsar indique les dégâts et le moment du tir.",
+      "L'aperçu de la prochaine rotation du pulsar colore maintenant les bonnes cases.",
+      "Équilibrage : la Transfusion ne rend plus en PV que la moitié de l'Armure consommée."
+    ],
+    "en": [
+      "Pulsar: its shot now visibly comes from it, with a shockwave and two beams.",
+      "The details of a cell aimed at by a pulsar show the damage and when it fires.",
+      "The preview of the pulsar's next turn now colours the right cells.",
+      "Balance: Transfusion now restores only half of the consumed Block as HP."
+    ]
+  },
+  {
     "version": "0.64.2",
     "date": "2026-12-26",
     "fr": [
