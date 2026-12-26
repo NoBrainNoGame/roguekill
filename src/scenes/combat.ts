@@ -7,6 +7,7 @@ import { type Hex, axialToOffset, dirTo, dist, eq, key, neighbor } from "../engi
 import { getLang, loc, t } from "../engine/i18n"
 import { Scene, press, toLocal, triggerGlitch, tween, safeLambda } from "../engine/pixi"
 import { G, W, exitQuickBattle, persist } from "../engine/services"
+import { startQuake } from "../gfx/quakefx"
 import {
   type GameEvent,
   affectedCells,
@@ -3809,6 +3810,63 @@ export class CombatScene extends Scene {
     return safeLambda(() => audio.play(name))
   }
 
+  private quake(from: Hex, reach: number, step: number): void {
+    const board = this.board
+    const c = this.px(from)
+    const o = board.toGlobal(c)
+    const n = this.px({ q: from.q + 1, r: from.r })
+    const cell = Math.hypot(n.x - c.x, n.y - c.y) * G.scale
+    const shock = startQuake(board, o.x, o.y, cell * 1.5)
+    if (!shock) return
+    const travel = (reach + 0.5) * step
+    const ms = travel + 420
+    this.spawn(
+      new Sequence([
+        tween(ms, (k) => {
+          const t = k * ms
+          shock.set((t / step) * cell, (reach > 2 ? 9 : 7) * G.scale * (1 - k) ** 1.2)
+        }, linear),
+        safeLambda(() => shock.end()),
+      ]),
+    )
+  }
+
+  private blastChip(cells: Hex[], from: Hex | undefined, quake: boolean): Chip {
+    const STEP = quake ? 95 : 60
+    const FADE = quake ? 320 : 200
+    const shown = cells.filter((h) => cellAt(this.cs, h)).map((h) => ({ h, d: from ? dist(h, from) : 0 }))
+    if (!shown.length) return safeLambda(() => audio.play("blast"))
+    const near = Math.min(...shown.map((x) => x.d))
+    const far = Math.max(...shown.map((x) => x.d)) - near
+    const total = far * STEP + FADE
+    const sprites: { s: Sprite; at: number; peak: number }[] = []
+    const paint = (ms: number) => {
+      for (const { s, at, peak } of sprites) {
+        if (s.destroyed) continue
+        const k = (ms - at) / FADE
+        s.alpha = k < 0 || k >= 1 ? 0 : peak * (1 - k)
+      }
+    }
+    const start = safeLambda(() => {
+      audio.play("blast")
+      for (const { h, d } of shown) {
+        const s = new Sprite(overlayTexture("affect"))
+        s.anchor.set(0.5)
+        s.scale.set(2)
+        const p = this.px(h)
+        s.position.set(p.x, p.y)
+        this.fx.addChildAt(s, 0)
+        sprites.push({ s, at: (d - near) * STEP, peak: Math.max(0.2, 0.75 ** (d - near)) })
+      }
+      paint(0)
+      if (quake && from) this.quake(from, far + near, STEP)
+    })
+    const clear = safeLambda(() => sprites.forEach(({ s }) => !s.destroyed && s.destroy()))
+    const play = tween(total, (k) => paint(k * total), linear)
+    if (!quake) return new Sequence([start, play, clear])
+    return new Sequence([start, safeLambda(() => this.spawn(new Sequence([play, clear]))), new Wait(120)])
+  }
+
   private eventChip(e: GameEvent): Chip | null {
     const lang = getLang()
     switch (e.t) {
@@ -4104,26 +4162,8 @@ export class CombatScene extends Scene {
           safeLambda(() => g.destroy()),
         ])
       }
-      case "blast": {
-        const sprites: Sprite[] = []
-        return new Sequence([
-          safeLambda(() => {
-            audio.play("blast")
-            for (const h of e.cells) {
-              if (!cellAt(this.cs, h)) continue
-              const s = new Sprite(overlayTexture("affect"))
-              s.anchor.set(0.5)
-              s.scale.set(2)
-              const p = this.px(h)
-              s.position.set(p.x, p.y)
-              this.fx.addChild(s)
-              sprites.push(s)
-            }
-          }),
-          tween(200, (k) => sprites.forEach((s) => (s.alpha = 1 - k))),
-          safeLambda(() => sprites.forEach((s) => s.destroy())),
-        ])
-      }
+      case "blast":
+        return this.blastChip(e.cells, e.from, !!e.quake)
       case "pulsar":
         return this.pulsarChip(e.at, e.ends, e.cells)
       case "terrain":

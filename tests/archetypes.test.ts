@@ -331,3 +331,22 @@ describe("aspect perks", () => {
     expect(cs.hero.burn).toBe(0)
   })
 })
+
+describe("shockwaves", () => {
+  it("shells and waves ripple from their own centre, an ordinary nova does not quake", () => {
+    const at = { q: 2, r: 1 }
+    const shot = (k: string, target: object, tgt: { q: number; r: number } | null) => {
+      const run = setup()
+      const cs = run.combat!
+      const ev = playCard(cs, run, card([{ k, n: 4 }] as never, target as never), tgt)
+      const b = ev.find((e) => e.t === "blast")
+      return { b: b?.t === "blast" ? b : undefined, hero: { ...cs.hero.pos } }
+    }
+    const shell = shot("quakeshell", { kind: "cell", range: 4 }, at)
+    expect(shell.b).toMatchObject({ from: at, quake: true })
+    const wave = shot("ripple", { kind: "nova" }, null)
+    expect(wave.b).toMatchObject({ from: wave.hero, quake: true })
+    expect(shot("dmg", { kind: "cell", range: 5, radius: 1 }, at).b).toMatchObject({ from: at, quake: true })
+    expect(shot("dmg", { kind: "nova" }, null).b).toMatchObject({ quake: false })
+  })
+})

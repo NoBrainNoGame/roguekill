@@ -36,7 +36,7 @@ export type GameEvent =
   | { t: "ray"; from: Hex; to: Hex; p: number; color: PhotonColor; wide?: boolean }
   | { t: "chain"; links: { from: Hex; to: Hex; depth: number }[]; hits: GameEvent[] }
   | { t: "lob"; from: Hex; to: Hex }
-  | { t: "blast"; cells: Hex[] }
+  | { t: "blast"; cells: Hex[]; from?: Hex; quake?: boolean }
   | { t: "pulsar"; at: Hex; ends: Hex[]; cells: Hex[] }
   | { t: "terrain"; at: Hex; terrain: Terrain }
   | { t: "spawn"; id: string }
@@ -1912,8 +1912,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     c.ev.push({ t: "projectile", from: hero.pos, to: cells[0] ?? tgt, enemy: false })
   }
   if (card.target.kind === "beam" && cells.length) c.ev.push({ t: "projectile", from: hero.pos, to: cells[cells.length - 1], enemy: false })
-  if (center) c.ev.push({ t: "blast", cells })
-  if (card.target.kind === "nova") c.ev.push({ t: "blast", cells })
+  const wv = waveFx(card)
+  const epicenter = card.target.kind === "nova" || wv?.k === "ripple" ? hero.pos : wv ? tgt : center
+  if (epicenter) c.ev.push({ t: "blast", cells, from: { ...epicenter }, quake: !!wv || !!center })
 
   let dealtTotal = 0
   c.breach = card.effects.some((e) => e.k === "breach")
@@ -2386,7 +2387,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         if (!at) break
         const far = cs.enemies.filter((u) => u.hp > 0 && dist(u.pos, at) >= 2 && dist(u.pos, at) <= 3).sort((a, b) => dist(a.pos, at) - dist(b.pos, at))
         for (const u of far) pushUnit(c, u, dirTo(u.pos, at), 1, { pull: true, byHero: true, stopAt: at })
-        c.ev.push({ t: "blast", cells: [at, ...neighbors(at)].filter((h) => cellAt(cs, h)) })
+        c.ev.push({ t: "blast", cells: [at, ...neighbors(at)].filter((h) => cellAt(cs, h)), from: { ...at } })
         grouped(c, () => {
           for (const u of [...cs.enemies]) if (u.hp > 0 && dist(u.pos, at) <= 1) dealtTotal += damage(c, u, hitN(e.n), { kind: "normal", unit: hero, indirect: true, el: "shock" })
         })
@@ -2948,7 +2949,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       const cells = spiral(it.cell, it.radius).filter((h) => cellAt(cs, h))
       if (u.charge !== undefined) u.charge = 0
       c.ev.push({ t: "lob", from: u.pos, to: it.cell })
-      c.ev.push({ t: "blast", cells })
+      c.ev.push({ t: "blast", cells, from: { ...it.cell } })
       grouped(c, () => {
         for (const h of cells) {
           const v = unitAt(cs, h)
@@ -3078,7 +3079,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
     case "firebomb": {
       const cells = spiral(it.cell, 1).filter((h) => cellAt(cs, h))
       c.ev.push({ t: "lob", from: u.pos, to: it.cell })
-      c.ev.push({ t: "blast", cells })
+      c.ev.push({ t: "blast", cells, from: { ...it.cell } })
       for (const h of cells) {
         const cell = cellAt(cs, h)
         const v = unitAt(cs, h)
@@ -3438,7 +3439,7 @@ function bossTurnStart(c: Ctx): void {
 function fireCataclysm(c: Ctx, boss: Unit, dmg: number): void {
   const cs = c.cs
   const cells = Object.values(cs.cells).filter((cl) => cl.t !== "sanctum").map((cl) => ({ q: cl.q, r: cl.r }))
-  c.ev.push({ t: "blast", cells })
+  c.ev.push({ t: "blast", cells, from: { ...boss.pos } })
   clog(c, "bad", (l) => (l === "fr" ? `CATACLYSME : ${dmg} dégâts partout hors des stations spatiales.` : `CATACLYSM: ${dmg} damage everywhere outside the space stations.`))
   for (const u of [cs.hero, ...(cs.allies ?? [])]) if (cellAt(cs, u.pos)?.t !== "sanctum") damage(c, u, dmg, { kind: "normal", unit: boss, indirect: true, label: { fr: "Cataclysme", en: "Cataclysm" } })
   boss.cata = 3
@@ -3974,7 +3975,7 @@ function hatch(c: Ctx, cl: Cell, bonus = 0): void {
   const dmg = BALANCE.sporeBloom + bonus + (fire ? 3 : 0) + (hasPerk(cs, "biotech") ? 2 : 0)
   chainHook(c, "bloom")
   if (fire) react(c, "sporeflare", cl)
-  c.ev.push({ t: "blast", cells: around.filter((h) => cellAt(cs, h)) })
+  c.ev.push({ t: "blast", cells: around.filter((h) => cellAt(cs, h)), from: { q: cl.q, r: cl.r } })
   clog(c, "good", (l) => (l === "fr" ? `Une spore éclot : ${dmg} dégâts sur elle et autour.` : `A spore hatches: ${dmg} damage on and around it.`))
   for (const h of around) {
     const u = unitAt(cs, h)
@@ -4044,7 +4045,7 @@ function springTrap(c: Ctx, u: Unit): void {
   damage(c, u, BALANCE.trap + (hasPerk(c.cs, "stealth") ? 2 : 0), { kind: "normal", indirect: true, label: { fr: "Piège", en: "Trap" } })
   if (stored > 0) {
     const cells = spiral(u.pos, zone).filter((h) => cellAt(c.cs, h))
-    if (zone > 0) c.ev.push({ t: "blast", cells })
+    if (zone > 0) c.ev.push({ t: "blast", cells, from: { ...u.pos } })
     grouped(c, () => {
       for (const h of cells) {
         const v = unitAt(c.cs, h)
@@ -4078,7 +4079,7 @@ function explodeBomb(c: Ctx, cl: Cell): void {
   cl.g = undefined
   c.ev.push({ t: "terrain", at: cl, terrain: "floor" })
   const around = [cl as Hex, ...neighbors(cl)].filter((h) => cellAt(cs, h))
-  c.ev.push({ t: "blast", cells: around })
+  c.ev.push({ t: "blast", cells: around, from: { q: cl.q, r: cl.r } })
   clog(c, "info", (l) => (l === "fr" ? `Une bombe explose : ${BALANCE.bombDmg} dégâts autour.` : `A bomb explodes: ${BALANCE.bombDmg} damage around.`))
   for (const h of around) {
     const u = unitAt(cs, h)
@@ -4839,7 +4840,7 @@ function alliesAct(c: Ctx, only?: Unit): void {
       case "seismic": {
         const near = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) <= 1 + lv)
         if (!near.length) break
-        c.ev.push({ t: "blast", cells: spiral(a.pos, 1 + lv).filter((h) => cellAt(cs, h)) })
+        c.ev.push({ t: "blast", cells: spiral(a.pos, 1 + lv).filter((h) => cellAt(cs, h)), from: { ...a.pos } })
         grouped(c, () => {
           for (const e of near) damage(c, e, p, { kind: "normal", unit: a, indirect: true })
         })
@@ -4864,7 +4865,7 @@ function alliesAct(c: Ctx, only?: Unit): void {
       case "totem": {
         const near = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) <= 2 + lv)
         if (!near.length) break
-        c.ev.push({ t: "blast", cells: spiral(a.pos, 2 + lv).filter((h) => cellAt(cs, h)) })
+        c.ev.push({ t: "blast", cells: spiral(a.pos, 2 + lv).filter((h) => cellAt(cs, h)), from: { ...a.pos } })
         grouped(c, () => {
           for (const e of near) damage(c, e, p, { kind: "normal", unit: a, indirect: true })
         })
