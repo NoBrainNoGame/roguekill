@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.73.0",
+    "date": "2026-12-26",
+    "fr": [
+      "Un terrain bloquant ne peut plus couper la carte en deux : impossible de s'isoler ou d'isoler un ennemi.",
+      "Les cases interdites portent un cadenas quand tu choisis où poser ton terrain.",
+      "Les boss qui créent des trous noirs suivent la même règle."
+    ],
+    "en": [
+      "Blocking terrain can no longer cut the map in two: you can't wall yourself or an enemy off.",
+      "Forbidden cells show a lock when you choose where to place terrain.",
+      "Bosses that create black holes follow the same rule."
+    ]
+  },
+  {
     "version": "0.72.2",
     "date": "2026-12-26",
     "fr": [
