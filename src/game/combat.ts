@@ -1113,7 +1113,7 @@ export function shieldApplies(cs: CombatState, target: Unit, from: Hex | undefin
   return diff <= 1
 }
 
-/** What one hit on a thorny neighbour costs the hero before Block, with each bonus `damage` will add. */
+/** What one hit on a neighbour with point defense costs the hero before Block, with each bonus `damage` will add. */
 export function thornsHit(cs: CombatState): { total: number; parts: Loc[] } {
   const hero = cs.hero
   const parts: Loc[] = [{ fr: `${BALANCE.thornsDmg}`, en: `${BALANCE.thornsDmg}` }]
@@ -1263,7 +1263,8 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   const after = () => {
     if (src.el === "shock" && target.side === "enemy" && !c.reacting && target.hp > 0) shockReactions(c, target)
     if (target !== c.cs.hero && src.kind === "normal" && !src.unit?.illusion && hasTrait(c.cs, target, "thorns") && src.unit === c.cs.hero && dist(target.pos, c.cs.hero.pos) === 1) {
-      damage(c, c.cs.hero, BALANCE.thornsDmg, { kind: "normal", unit: target, label: { fr: `Coque hérissée (${unitName(c.cs, target, "fr")})`, en: `Spiked Hull (${unitName(c.cs, target, "en")})` } })
+      if (!target.illusion) c.ev.push({ t: "projectile", from: { ...target.pos }, to: { ...c.cs.hero.pos }, enemy: true })
+      damage(c, c.cs.hero, BALANCE.thornsDmg, { kind: "normal", unit: target, label: { fr: `Défense rapprochée (${unitName(c.cs, target, "fr")})`, en: `Point Defense (${unitName(c.cs, target, "en")})` } })
     }
     if (target.hp <= 0) kill(c, target, src)
   }

@@ -103,8 +103,8 @@ describe("enemy safety", () => {
   })
 })
 
-describe("enemy thorns", () => {
-  it("announces exactly what a melee hit costs, Fracture included, and names the thorns in the log", () => {
+describe("enemy point defense", () => {
+  it("announces exactly what a melee hit costs, Fracture included, and names the return fire in the log", () => {
     const run = setup()
     const cs = run.combat!
     cs.species.t.traits = ["thorns"]
@@ -118,9 +118,10 @@ describe("enemy thorns", () => {
       expect(thornsHit(cs).total).toBe(2 + fracture)
       const card = { uid: `s${fracture}`, name: { fr: "S", en: "S" }, cost: 0, rarity: "common", kind: "attack", target: { kind: "adjacent", range: 1 }, effects: [{ k: "dmg", n: 1 }], upgraded: false, aspect: "neutral", sprite: 1 } as never
       cs.hand = [card]
-      playCard(cs, run, card, u.pos)
+      const ev = playCard(cs, run, card, u.pos)
+      expect(ev).toContainEqual({ t: "projectile", from: u.pos, to: cs.hero.pos, enemy: true })
       expect(40 - cs.hero.hp).toBe(2 + fracture)
     }
-    expect(JSON.stringify(cs.log)).toContain("Coque hérissée (")
+    expect(JSON.stringify(cs.log)).toContain("Défense rapprochée (")
   })
 })

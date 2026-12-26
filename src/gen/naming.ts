@@ -15,7 +15,7 @@ const EFFECT_NOUNS: Record<string, Loc[]> = {
   fractureRandom: [L("Foreuse", "Drill"), L("Perce-blindage", "Armor Piercer")],
   fractureAll: [L("Bélier de brèche", "Breaching Ram"), L("Onde de choc", "Shockwave Emitter")],
   heal: [L("Médikit", "Medkit"), L("Gel de nanites", "Nanite Gel"), L("Injecteur", "Injector")],
-  thorns: [L("Coque hérissée", "Spiked Hull"), L("Mine à pointes", "Spike Mine"), L("Grille électrifiée", "Shock Grid")],
+  thorns: [L("Défense rapprochée", "Point Defense"), L("Drone de riposte", "Counter Drone"), L("Grille électrifiée", "Shock Grid")],
   absorb: [L("Mâchoire xéno", "Xeno Jaw"), L("Croc de ruche", "Hive Fang")],
   empower: [L("Gantelet assisté", "Power Gauntlet"), L("Servo-poing", "Servo Fist"), L("Module de visée", "Targeting Module")],
   storeEnergy: [L("Batterie de secours", "Backup Battery"), L("Accumulateur", "Accumulator")],

@@ -463,7 +463,7 @@ const NOUN_OBJ: [RegExp, string][] = [
   [/^(Medkit|Med Bay|Heart)/, "medkit"],
   [/^(Fusion Reactor|Captive Star|Reactor)/, "core"],
   [/^(Plasma Blade|Vibro-Knife|Stealth Blade|Dagger|Blade)/, "blade"],
-  [/^(Auto-Turret|Gun Drone|Flechette Pod)/, "drone"],
+  [/^(Point Defense|Counter Drone|Auto-Turret|Gun Drone|Flechette Pod)/, "drone"],
   [/^(Spike Mine|Spiked Hull|Shock Grid|Shock Collar|Thorn)/, "mine"],
   [/^(Flamer|Plasma Torch|Igniter|Plasma Injector|Burner|Torch)/, "torch"],
   [/^(Solar Bomb|Leaking Reactor)/, "reactor"],

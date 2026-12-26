@@ -1077,15 +1077,15 @@ export class CombatScene extends Scene {
     const cs = this.cs
     const now = performance.now()
     const sc = 2 * G.scale
-    const thorny = new Set(cs.enemies.filter((u) => hasTrait(cs, u, "thorns")).map((u) => u.id))
+    const guarded = new Set(cs.enemies.filter((u) => hasTrait(cs, u, "thorns")).map((u) => u.id))
     for (const [id, v] of this.views) {
       if (v.c.destroyed || v.skin.destroyed) continue
       // The engine state is already final while a turn animates: only read what the view has shown so far.
       const u = v.shown
       const alive = !!u && u.hp > 0
       const on = (n?: number) => (alive && (n ?? 0) > 0 ? 1 : 0)
-      const target: StatusWeights = { thorns: alive && thorny.has(id) ? 1 : 0, soak: alive && this.tileShown.get(key(v.pos)) === "coolant" ? 1 : 0, shock: id === "hero" && alive ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
-      const w = (v.fxW ??= { thorns: 0, soak: 0, shock: 0, burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, snare: 0, lockon: 0, hijack: 0 })
+      const target: StatusWeights = { defense: alive && guarded.has(id) ? 1 : 0, soak: alive && this.tileShown.get(key(v.pos)) === "coolant" ? 1 : 0, shock: id === "hero" && alive ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
+      const w = (v.fxW ??= { defense: 0, soak: 0, shock: 0, burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, snare: 0, lockon: 0, hijack: 0 })
       let any = false
       for (const k of Object.keys(w) as (keyof StatusWeights)[]) {
         w[k] += (target[k] - w[k]) * 0.12
@@ -4343,7 +4343,7 @@ export class CombatScene extends Scene {
       if (sp.traits.includes("thorns")) {
         const th = thornsHit(cs)
         const sum = th.parts.length > 1 ? ` (${th.parts.map((p) => p[lang]).join(" + ")})` : ""
-        lines.push({ text: lang === "fr" ? `Coque hérissée : ${th.total} dégâts pour toi${sum} à chaque coup porté depuis une case voisine.` : `Spiked Hull: ${th.total} damage to you${sum} for each hit from a neighbouring cell.`, color: palette.accent })
+        lines.push({ text: lang === "fr" ? `Défense rapprochée : riposte de ${th.total} dégâts${sum} à chaque coup porté depuis une case voisine.` : `Point Defense: ${th.total} return damage${sum} for each hit from a neighbouring cell.`, color: palette.accent })
       }
       lines.push({ text: t("order", { n: idx }), size: 14, color: 0xa9a59b })
       const kit: InspectChip[] = [...sp.behaviors.map((b) => tip(BEHAVIOR[b][lang])), ...sp.traits.map((tr) => tip(`${TRAIT[tr].name[lang]} : ${TRAIT[tr].desc[lang]}`))]

@@ -230,7 +230,7 @@ Chaque run génère un bestiaire par acte (espèces récurrentes, donc apprenabl
 
 Comportements (14) : Cogneur (frappe large), Tireur (ligne), Bombardier (zone différée), Chargeur (fonce et pousse), Envoûteur (malédiction qui suit le héros), Pondeuse (invoque), Gardien (protège), Kamikaze (explose en mourant), Harponneur (attire vers lui), Bousculeur (repousse de 2), Sangsue (vol de vie), Clignoteur (se téléporte au contact), Incendiaire (zone de feu + brasiers), Guérisseur (soigne ses alliés). Chaque acte tire 6 espèces dans des familles variées (mêlée, distance, artillerie, soutien), sans doublon.
 
-Traits : Blindé, Voilé (intention cachée tant que le héros n'est pas adjacent ou qu'on ne la révèle pas), Antigravité (ignore trous noirs, brasiers et eau), Mirage (une copie est une illusion), Épines, Lourd (impoussable), Rapide, Explosif, Régénération, Scissipare (se divise en larves), Enragé (+3 sous la moitié des PV), Brûlant (laisse des brasiers).
+Traits : Blindé, Voilé (intention cachée tant que le héros n'est pas adjacent ou qu'on ne la révèle pas), Antigravité (ignore trous noirs, brasiers et eau), Mirage (une copie est une illusion), Défense rapprochée, Lourd (impoussable), Rapide, Explosif, Régénération, Scissipare (se divise en larves), Enragé (+3 sous la moitié des PV), Brûlant (laisse des brasiers).
 
 Boss : un par acte, deux actions par tour, change de phase à 50 % PV.
 

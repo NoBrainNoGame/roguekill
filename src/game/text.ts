@@ -1044,7 +1044,7 @@ export const TRAIT: Record<Trait, { name: Loc; desc: Loc }> = {
   jammed: { name: L("Brouillé", "Jammed"), desc: L("Ses intentions sont brouillées tant que tu n'es pas adjacent, sauf s'il a été décrypté (pour tout le combat).", "Its intents are jammed unless you are adjacent, or it has been decrypted (for the whole combat).") },
   flying: { name: L("Antigravité", "Antigravity"), desc: L("Insensible à la gravité : traverse les trous noirs sans y tomber.", "Immune to gravity: crosses black holes without falling in.") },
   mirage: { name: L("Mirage", "Mirage"), desc: L("L'un des deux exemplaires est une illusion : 1 coup la dissipe, ses attaques ne blessent pas.", "One of the two copies is an illusion: one hit dispels it, its attacks deal no damage.") },
-  thorns: { name: L("Coque hérissée", "Spiked Hull"), desc: L("Chaque coup que tu lui portes depuis une case voisine t'inflige 2 dégâts, plus ta Fracture.", "Each hit you land on it from a neighbouring cell deals 2 damage to you, plus your Fracture.") },
+  thorns: { name: L("Défense rapprochée", "Point Defense"), desc: L("Ses tourelles ripostent à chaque coup porté depuis une case voisine : 2 dégâts, plus ta Fracture.", "Its turrets return fire on each hit from a neighbouring cell: 2 damage, plus your Fracture.") },
   heavy: { name: L("Lourd", "Heavy"), desc: L("Ne peut être ni poussé ni attiré.", "Cannot be pushed or pulled.") },
   swift: { name: L("Rapide", "Swift"), desc: L("Se déplace d'une case de plus.", "Moves one extra cell.") },
   explosive: { name: L("Explosif", "Explosive"), desc: L("À sa mort, inflige des dégâts à toutes les unités adjacentes.", "On death, damages every adjacent unit.") },
