@@ -1,4 +1,4 @@
-import { SOLID } from "../gen/terrain"
+import { SOLID, splitsBoard } from "../gen/terrain"
 import { type Hex, axisDir, dirTo, dist, eq, key, mod6, neighbor, neighbors, spiral } from "../engine/hex"
 import type { Rng } from "../engine/rng"
 import { canStand, cellAt, hasTrait, hazardMap, isBlockingTerrain, isRiftHole, riftExit, speciesOf, terrainAt, unitAt } from "./combat"
@@ -347,8 +347,17 @@ export function devourPlan(cs: CombatState, boss: Hex): Hex[] {
   const room = Math.min(3, solid - 1)
   if (room <= 0) return []
   const hero = cs.hero.pos
-  const ok = edgeCells(cs).filter((h) => !eq(h, hero) && !eq(h, boss) && !cs.enemies.some((e) => eq(e.pos, h) && speciesOf(cs, e)?.tier === "boss"))
-  return ok.sort((a, b) => dist(b, boss) - dist(b, hero) - (dist(a, boss) - dist(a, hero))).slice(0, room)
+  const pool = edgeCells(cs).filter((h) => !eq(h, hero) && !eq(h, boss) && !cs.enemies.some((e) => eq(e.pos, h) && speciesOf(cs, e)?.tier === "boss"))
+  pool.sort((a, b) => dist(b, boss) - dist(b, hero) - (dist(a, boss) - dist(a, hero)))
+  const out: Hex[] = []
+  const gone = new Set<string>()
+  while (out.length < room) {
+    const h = pool.find((x) => !gone.has(key(x)) && !splitsBoard(cs.cells, x, gone))
+    if (!h) break
+    out.push(h)
+    gone.add(key(h))
+  }
+  return out
 }
 
 function lighthouseBeam(cs: CombatState, from: Hex, d0: number): Hex[] {

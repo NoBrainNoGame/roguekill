@@ -2,7 +2,7 @@ import { cardAspects, cardHasAspect } from "./types"
 import { type Hex, axisDir, dirTo, dist, eq, key, line, mod6, neighbor, neighbors, rayCells, rayDir, ring, spiral } from "../engine/hex"
 import { Rng } from "../engine/rng"
 import { callerSpecies, eliteOf, threatOf, withExtraTraits } from "../gen/enemies"
-import { generateArena, SOLID, WALKABLE } from "../gen/terrain"
+import { generateArena, SOLID, WALKABLE, barsWay, splitsBoard } from "../gen/terrain"
 import { edgeCells, planEnemy, retarget } from "./ai"
 import { actSteps, BALANCE, rageBonus, threatHpMult, threatTraits, retargetEvery } from "./balance"
 import { cardHasTag } from "./tags"
@@ -324,6 +324,14 @@ export function validTargets(cs: CombatState, card: Card): Hex[] {
   })
 }
 
+const BLOCKING_FX = new Set(["crystal", "voidify", "planet", "blackhole", "kindle", "pulsar", "portal"])
+
+/** Whether this card would cut the board in two by blocking `h`. */
+export function cardSplits(cs: CombatState, card: Card, h: Hex): boolean {
+  if (!card.target.needsEmpty || !card.effects.some((e) => BLOCKING_FX.has(e.k))) return false
+  return splitsBoard(cs.cells, h) || (card.effects.some((e) => e.k === "portal") && !portalHome(cs, h))
+}
+
 function rawTargets(cs: CombatState, card: Card): Hex[] {
   const t = card.target
   const hero = cs.hero.pos
@@ -344,7 +352,7 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
         const soil = t.needsEmpty && card.effects.some((e) => e.k === "spore")
         if (dist(h, hero) > range || (dist(h, hero) < 1 && !soil && !(t.radius && !t.needsEmpty))) return false
         if (soil) return cellAt(cs, h).t === "floor" || cellAt(cs, h).t === "coolant"
-        if (t.needsEmpty) return cellAt(cs, h).t === "floor" && !unitAt(cs, h)
+        if (t.needsEmpty) return cellAt(cs, h).t === "floor" && !unitAt(cs, h) && !cardSplits(cs, card, h)
         return true
       })
     case "blink": {
@@ -2645,6 +2653,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           if (!cell || unitAt(cs, h)) continue
           if (cell.t !== "floor" && !(e.k === "plasma" && cell.t === "plasma")) continue
           const t: Terrain = e.k === "crystal" ? "crystal" : e.k === "voidify" ? "void" : "plasma"
+          if (barsWay(t) && splitsBoard(cs.cells, h)) continue
           cell.t = t
           if (t === "crystal") {
             cell.hp = BALANCE.crystalHp
@@ -2798,6 +2807,16 @@ export function temporalOf(cs: CombatState, card: Card): Card | null {
   return copy
 }
 
+/** Where the near end of a new wormhole opens: under the hero, or next to it. */
+function portalHome(cs: CombatState, tgt: Hex): Hex | undefined {
+  const gone = new Set([key(tgt)])
+  const ok = (h: Hex) => {
+    const t = cellAt(cs, h)?.t
+    return (t === "floor" || t === "plasma") && !eq(h, tgt) && !splitsBoard(cs.cells, h, gone)
+  }
+  return ok(cs.hero.pos) ? cs.hero.pos : neighbors(cs.hero.pos).find((h) => ok(h) && !unitAt(cs, h))
+}
+
 function openPortal(c: Ctx, tgt: Hex): void {
   const cs = c.cs
   for (const k of cs.portals ?? []) {
@@ -2809,12 +2828,9 @@ function openPortal(c: Ctx, tgt: Hex): void {
     }
   }
   cs.portals = []
-  const okCell = (h: Hex) => {
-    const cl = cellAt(cs, h)
-    return !!cl && (cl.t === "floor" || cl.t === "plasma")
-  }
-  const home: Hex | undefined = okCell(cs.hero.pos) ? cs.hero.pos : neighbors(cs.hero.pos).find((h) => okCell(h) && !unitAt(cs, h) && !eq(h, tgt))
-  if (!home || !okCell(tgt) || eq(home, tgt)) return
+  const home = portalHome(cs, tgt)
+  const end = cellAt(cs, tgt)?.t
+  if (!home || (end !== "floor" && end !== "plasma")) return
   const a = cellAt(cs, home)
   const b = cellAt(cs, tgt)
   a.t = "rift"
@@ -3460,9 +3476,10 @@ function setupBossMech(c: Ctx, rng: Rng): void {
   if (mech === "abyss") {
     boss.falls = 0
     const voids = () => Object.values(cs.cells).filter((cl) => cl.t === "void").length
-    for (const h of spread(Math.max(0, 6 - voids()), [cs.hero.pos, boss.pos])) {
+    for (const h of spread(free.length, [cs.hero.pos, boss.pos])) {
+      if (voids() >= 6) break
       const cl = cellAt(cs, h)
-      if (!cl || unitAt(cs, h)) continue
+      if (!cl || unitAt(cs, h) || splitsBoard(cs.cells, h)) continue
       cl.t = "void"
       delete cl.hp
     }
@@ -3532,7 +3549,7 @@ function devour(c: Ctx, cells: Hex[]): void {
   const eaten: Hex[] = []
   for (const h of cells) {
     const cl = cellAt(cs, h)
-    if (!cl || cl.t === "void" || solid() <= 1) continue
+    if (!cl || cl.t === "void" || solid() <= 1 || splitsBoard(cs.cells, h)) continue
     const occ = unitAt(cs, h)
     if (occ && occ.side === "enemy" && speciesOf(cs, occ)?.tier === "boss") continue
     cl.t = "void"
@@ -4262,7 +4279,7 @@ function plasmaAt(c: Ctx, u: Unit, h: Hex): void {
 
 function placeTerrain(c: Ctx, h: Hex | null, t: Terrain): boolean {
   const cl = h ? cellAt(c.cs, h) : undefined
-  if (!h || !cl || cl.t !== "floor" || unitAt(c.cs, h)) return false
+  if (!h || !cl || cl.t !== "floor" || unitAt(c.cs, h) || (barsWay(t) && splitsBoard(c.cs.cells, h))) return false
   cl.t = t
   delete cl.hp
   delete cl.g
@@ -5080,8 +5097,8 @@ function synTarget(c: Ctx, subject?: Unit): Unit | undefined {
   return alive.reduce((best, u) => (dist(u.pos, from) < dist(best.pos, from) ? u : best))
 }
 
-function freeCellNear(cs: CombatState, h: Hex): Hex | undefined {
-  return neighbors(h).find((x) => cellAt(cs, x)?.t === "floor" && !unitAt(cs, x))
+function freeCellNear(cs: CombatState, h: Hex, t: Terrain = "floor"): Hex | undefined {
+  return neighbors(h).find((x) => cellAt(cs, x)?.t === "floor" && !unitAt(cs, x) && !(barsWay(t) && splitsBoard(cs.cells, x)))
 }
 
 function synergyFire(c: Ctx, on: Aspect, subject?: Unit, at?: Hex, qty = 1): void {
@@ -5149,7 +5166,7 @@ function synergyAct(c: Ctx, cl: SynClause, name: Loc, u?: Unit): void {
       for (const e of foes()) afflict(c, e, "burn", n)
       break
     case "crystal": {
-      const h = u && freeCellNear(cs, u.pos)
+      const h = u && freeCellNear(cs, u.pos, "crystal")
       const cell = h && cellAt(cs, h)
       if (h && cell) {
         cell.t = "crystal"
@@ -5262,11 +5279,11 @@ function synergyAct(c: Ctx, cl: SynClause, name: Loc, u?: Unit): void {
       break
     case "bomb":
     case "planet":
-      if (u) placeTerrain(c, freeCellNear(cs, u.pos) ?? null, cl.act === "bomb" ? "bomb" : "rock")
+      if (u) placeTerrain(c, freeCellNear(cs, u.pos, cl.act === "bomb" ? "bomb" : "rock") ?? null, cl.act === "bomb" ? "bomb" : "rock")
       break
     case "sanctum":
     case "star":
-      placeTerrain(c, freeCellNear(cs, hero.pos) ?? null, cl.act)
+      placeTerrain(c, freeCellNear(cs, hero.pos, cl.act) ?? null, cl.act)
       break
     case "measure":
       if (u) {

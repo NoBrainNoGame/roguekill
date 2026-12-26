@@ -10,6 +10,32 @@ export const WALKABLE: ReadonlySet<Terrain> = new Set(["floor", "plasma", "rift"
 
 export const SOLID: ReadonlySet<Terrain> = new Set(["rock", "star", "pulsar", "prism"])
 
+/** Terrains a ship cannot walk across. A wormhole counts: it can be plugged from its other end. */
+export const barsWay = (t: Terrain): boolean => t === "rift" || !WALKABLE.has(t)
+
+/**
+ * Whether blocking `h` would cut the board in two, leaving cells that cannot reach each other on foot.
+ * Ships are ignored since they move. `gone` holds cells to consider already blocked.
+ */
+export function splitsBoard(cells: Record<string, Cell>, h: Hex, gone?: ReadonlySet<string>): boolean {
+  const open = (k: string) => !!cells[k] && !gone?.has(k) && !barsWay(cells[k].t)
+  const self = key(h)
+  if (!open(self)) return false
+  const sides = neighbors(h).filter((n) => open(key(n)))
+  if (sides.length < 2) return false
+  const seen = new Set([self, key(sides[0])])
+  const queue = [sides[0]]
+  while (queue.length) {
+    for (const n of neighbors(queue.pop()!)) {
+      const k = key(n)
+      if (seen.has(k) || !open(k)) continue
+      seen.add(k)
+      queue.push(n)
+    }
+  }
+  return sides.some((n) => !seen.has(key(n)))
+}
+
 export interface Arena {
   cells: Record<string, Cell>
   heroSpawn: Hex

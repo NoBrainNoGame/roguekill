@@ -28,6 +28,7 @@ import {
   intentArea,
   isDeadlyHole,
   isObstacle,
+  cardSplits,
   BUMP_DMG,
   isJammed,
   seenPos,
@@ -1443,6 +1444,13 @@ export class CombatScene extends Scene {
       const inWave = new Set((waveNow ?? []).map((w) => key(w.h)))
       for (const h of rangeCells(cs, card)) if (!inWave.has(key(h))) put(h, "range")
       if (affordable) {
+        for (const h of this.forbidden(card)) {
+          const p = this.px(h)
+          const s = sprite(glyphTexture("lock", "paper"), 2, 0.5, 0.5)
+          s.position.set(p.x, p.y)
+          s.alpha = 0.55
+          this.overlays.addChild(s)
+        }
         const valid = validTargets(cs, card)
         for (const h of valid) if (!inWave.has(key(h))) put(h, "target")
         if (this.preview) {
@@ -1466,6 +1474,13 @@ export class CombatScene extends Scene {
       for (const h of freeMoveTargets(cs)) put(h, "move")
     }
     if (this.dying()) this.blinkLethal(put(cs.hero.pos, "lethal"))
+  }
+
+  /** Free cells in range that the card may not block, as it would cut the board in two. */
+  private forbidden(card: Card): Hex[] {
+    const cs = this.cs
+    const range = card.target.range ?? 1
+    return Object.values(cs.cells).filter((c) => c.t === "floor" && dist(c, cs.hero.pos) <= range && dist(c, cs.hero.pos) > 0 && !unitAt(cs, c) && cardSplits(cs, card, c))
   }
 
   private dying(): boolean {
@@ -2747,6 +2762,11 @@ export class CombatScene extends Scene {
       }
       const valid = validTargets(cs, card)
       if (!valid.some((v) => eq(v, h))) {
+        if (this.forbidden(card).some((x) => eq(x, h))) {
+          audio.play("error")
+          toast(getLang() === "fr" ? "Interdit : ce terrain couperait la carte en deux." : "Not allowed: this terrain would cut the map in two.", this.barY - 30)
+          return
+        }
         const u = seenUnitAt(cs, h)
         if (u && u.side !== "hero") {
           audio.play("error")
