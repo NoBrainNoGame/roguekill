@@ -834,16 +834,8 @@ export function rangeCells(cs: CombatState, card: Card): Hex[] {
   const t = card.target
   if (t.kind === "self" || t.kind === "nova" || t.kind === "adjacent" || t.kind === "arc") return []
   if (t.kind === "photon") return photonDirs(cs).flat()
-  const range = t.range ?? 1
-  return Object.values(cs.cells)
-    .map((c) => ({ q: c.q, r: c.r }))
-    .filter((h) => {
-      const d = dist(h, cs.hero.pos)
-      if (d < 1 || d > range) return false
-      if (t.kind === "line" || t.kind === "beam") return rayDir(cs.hero.pos, h) !== null
-      if (t.kind === "dash") return axisDir(cs.hero.pos, h) !== null
-      return true
-    })
+  const cells = t.kind === "beam" ? Array.from({ length: 12 }, (_, d) => beamPath(cs, cs.hero.pos, d, t.range ?? 1)).flat() : rawTargets(cs, { ...card, target: { ...t, needsEnemy: false } })
+  return cells.filter((h) => !eq(h, cs.hero.pos) && !isBlockingTerrain(cellAt(cs, h).t))
 }
 
 type Qty = Partial<Record<Scale, number>>
