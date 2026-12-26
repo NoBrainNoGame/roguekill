@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.70.0",
+    "date": "2026-12-26",
+    "fr": [
+      "Entropie 3 et plus : à chaque Timeout, un renfort ennemi peut arriver par les bords.",
+      "Touche l'horloge du timing pour voir le risque de renfort.",
+      "Nouvel ennemi, le Transmetteur : s'il survit 5 tours, toute une flotte arrive.",
+      "Les vaisseaux et les planètes qui explosent font onduler le terrain."
+    ],
+    "en": [
+      "Entropy 3 and up: on every Timeout, an enemy reinforcement may come in from the edges.",
+      "Tap the timing clock to see the reinforcement risk.",
+      "New enemy, the Transmitter: if it survives 5 turns, a whole fleet arrives.",
+      "Exploding ships and planets make the ground ripple."
+    ]
+  },
+  {
     "version": "0.69.0",
     "date": "2026-12-26",
     "fr": [
