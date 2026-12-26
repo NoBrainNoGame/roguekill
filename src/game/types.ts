@@ -401,6 +401,7 @@ export interface Unit {
   corrode?: number
   snare?: number
   lockon?: number
+  guns?: number
   chill?: number
   hijack?: number
   planTurn?: number

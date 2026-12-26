@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { key } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
 import { planEnemy } from "../src/game/ai"
-import { hazardMap, playCard, pulsarRays, thornsHit } from "../src/game/combat"
+import { hazardMap, playCard, pointDefense, pulsarRays, thornsHit } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Cell, CombatState, RunState, Species, Unit } from "../src/game/types"
@@ -104,24 +104,36 @@ describe("enemy safety", () => {
 })
 
 describe("enemy point defense", () => {
-  it("announces exactly what a melee hit costs, Fracture included, and names the return fire in the log", () => {
+  it("announces exactly what each return shot costs and loses half of its turrets every time", () => {
     const run = setup()
     const cs = run.combat!
+    cs.act = 1
     cs.species.t.traits = ["thorns"]
     const u = enemy("a", cs.hero.pos.q + 1, cs.hero.pos.r)
     cs.enemies = [u, enemy("b", 7, 2)]
-    cs.energy = 9
-    for (const fracture of [0, 7]) {
+    cs.hero.fracture = 7
+    for (const [i, guns] of [4, 2, 1, 0].entries()) {
+      cs.energy = 9
       cs.hero.hp = cs.hero.maxHp = 40
       cs.hero.block = 0
-      cs.hero.fracture = fracture
-      expect(thornsHit(cs).total).toBe(2 + fracture)
-      const card = { uid: `s${fracture}`, name: { fr: "S", en: "S" }, cost: 0, rarity: "common", kind: "attack", target: { kind: "adjacent", range: 1 }, effects: [{ k: "dmg", n: 1 }], upgraded: false, aspect: "neutral", sprite: 1 } as never
+      expect(pointDefense(cs, u)).toBe(guns)
+      const cost = thornsHit(cs, u).total
+      expect(cost).toBe(guns ? guns + 7 : 0)
+      const card = { uid: `s${i}`, name: { fr: "S", en: "S" }, cost: 0, rarity: "common", kind: "attack", target: { kind: "adjacent", range: 1 }, effects: [{ k: "dmg", n: 1 }], upgraded: false, aspect: "neutral", sprite: 1 } as never
       cs.hand = [card]
       const ev = playCard(cs, run, card, u.pos)
-      expect(ev).toContainEqual({ t: "projectile", from: u.pos, to: cs.hero.pos, enemy: true })
-      expect(40 - cs.hero.hp).toBe(2 + fracture)
+      expect(ev.some((e) => e.t === "projectile" && e.enemy)).toBe(guns > 0)
+      expect(ev.filter((e) => e.t === "sync" && e.id === "a").map((e) => (e as { snap: { guns: number } }).snap.guns)).toEqual(guns ? [Math.floor(guns / 2)] : [])
+      expect(40 - cs.hero.hp).toBe(cost)
     }
     expect(JSON.stringify(cs.log)).toContain("Défense rapprochée (")
+  })
+
+  it("starts with more turrets in later acts and with none without the trait", () => {
+    const cs = setup().combat!
+    const u = enemy("a", 4, 1)
+    expect(pointDefense(cs, u)).toBe(0)
+    cs.species.t.traits = ["thorns"]
+    expect([1, 2, 3].map((act) => pointDefense(Object.assign(cs, { act }), u))).toEqual([4, 6, 8])
   })
 })

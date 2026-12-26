@@ -46,6 +46,7 @@ import {
   mineCells,
   mineThreat,
   thornsHit,
+  pointDefense,
   pulsarRays,
   pulsarThreat,
   gaugeSteps,
@@ -649,7 +650,7 @@ export class CombatScene extends Scene {
   }
 
   private updateView(u: Unit, v: UnitView): void {
-    v.shown = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, hijack: u.hijack, bleed: u.bleed, corrode: u.corrode, snare: u.snare, lockon: u.lockon, chill: u.chill }
+    v.shown = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, hijack: u.hijack, bleed: u.bleed, corrode: u.corrode, snare: u.snare, lockon: u.lockon, chill: u.chill, guns: pointDefense(this.cs, u) }
     v.hpVal = u.hp
     v.blockVal = u.block
     v.hp.text = String(Math.max(0, u.hp))
@@ -1077,14 +1078,13 @@ export class CombatScene extends Scene {
     const cs = this.cs
     const now = performance.now()
     const sc = 2 * G.scale
-    const guarded = new Set(cs.enemies.filter((u) => hasTrait(cs, u, "thorns")).map((u) => u.id))
     for (const [id, v] of this.views) {
       if (v.c.destroyed || v.skin.destroyed) continue
       // The engine state is already final while a turn animates: only read what the view has shown so far.
       const u = v.shown
       const alive = !!u && u.hp > 0
       const on = (n?: number) => (alive && (n ?? 0) > 0 ? 1 : 0)
-      const target: StatusWeights = { defense: alive && guarded.has(id) ? 1 : 0, soak: alive && this.tileShown.get(key(v.pos)) === "coolant" ? 1 : 0, shock: id === "hero" && alive ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
+      const target: StatusWeights = { defense: alive ? (u?.guns ?? 0) : 0, soak: alive && this.tileShown.get(key(v.pos)) === "coolant" ? 1 : 0, shock: id === "hero" && alive ? Math.min(3, cs.charge ?? 0) / 3 : 0, burn: on(u?.burn), chill: on(u?.chill), bleed: on(u?.bleed), corrode: on(u?.corrode), fracture: on(u?.fracture), stun: on(u?.stun), snare: on(u?.snare), lockon: on(u?.lockon), hijack: on(u?.hijack) }
       const w = (v.fxW ??= { defense: 0, soak: 0, shock: 0, burn: 0, chill: 0, bleed: 0, corrode: 0, fracture: 0, stun: 0, snare: 0, lockon: 0, hijack: 0 })
       let any = false
       for (const k of Object.keys(w) as (keyof StatusWeights)[]) {
@@ -4341,9 +4341,11 @@ export class CombatScene extends Scene {
       else if (isJammed(cs, u)) lines.push({ text: t("hidden"), color: palette.accent })
       else for (const it of u.intents) lines.push({ text: intentText(it as Intent, lang), color: palette.accent })
       if (sp.traits.includes("thorns")) {
-        const th = thornsHit(cs)
+        const th = thornsHit(cs, u)
+        const guns = pointDefense(cs, u)
         const sum = th.parts.length > 1 ? ` (${th.parts.map((p) => p[lang]).join(" + ")})` : ""
-        lines.push({ text: lang === "fr" ? `Défense rapprochée : riposte de ${th.total} dégâts${sum} à chaque coup porté depuis une case voisine.` : `Point Defense: ${th.total} return damage${sum} for each hit from a neighbouring cell.`, color: palette.accent })
+        if (!guns) lines.push({ text: lang === "fr" ? "Défense rapprochée : plus aucune tourelle." : "Point Defense: no turret left.", size: 15, color: 0xa9a59b })
+        else         lines.push({ text: lang === "fr" ? `Défense rapprochée ${guns} : riposte de ${th.total} dégâts${sum} si tu frappes depuis une case voisine, puis tombe à ${Math.floor(guns / 2)}.` : `Point Defense ${guns}: ${th.total} return damage${sum} if you hit from a neighbouring cell, then drops to ${Math.floor(guns / 2)}.`, color: palette.accent })
       }
       lines.push({ text: t("order", { n: idx }), size: 14, color: 0xa9a59b })
       const kit: InspectChip[] = [...sp.behaviors.map((b) => tip(BEHAVIOR[b][lang])), ...sp.traits.map((tr) => tip(`${TRAIT[tr].name[lang]} : ${TRAIT[tr].desc[lang]}`))]

@@ -184,7 +184,8 @@ void main(){
     glowCol += vec3(0.5, 1.0, 0.95) * bubble;
     glowA = max(glowA, bubble * 0.8);
   }
-  float defense = uD.z;
+  float guns = uD.z;
+  float defense = min(guns, 1.0);
   if (defense > 0.0) {
     vec2 q = art + 0.5 - floor(0.5 * vSize / S);
     float r = length(q);
@@ -194,8 +195,9 @@ void main(){
     float orbit = step(abs(r - R), 0.5) * dash * 0.45 * defense;
     glowCol = mix(glowCol, vec3(0.9, 0.25, 0.3), orbit * (1.0 - a));
     glowA = max(glowA, orbit);
-    for (int i = 0; i < 3; i++) {
-      float ang = turn + float(i) * 2.0944;
+    for (int i = 0; i < 8; i++) {
+      if (float(i) >= floor(guns + 0.5)) break;
+      float ang = turn + float(i) * 6.28319 / max(guns, 1.0);
       vec2 d = abs(q - (floor(vec2(cos(ang), sin(ang)) * R) + 0.5));
       float hull = step(d.x + d.y, 2.1) * defense;
       float eye = step(d.x + d.y, 0.5) * defense;

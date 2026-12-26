@@ -109,6 +109,7 @@ export interface Snap {
   snare?: number
   lockon?: number
   chill?: number
+  guns?: number
 }
 
 const SNAP_EVENTS = new Set(["damage", "heal", "block", "status", "sync"])
@@ -138,7 +139,7 @@ function trackEvents(cs: CombatState, ev: GameEvent[], c?: Ctx): GameEvent[] {
       logShownText(cs, it, !!c?.enemyTurn)
       if (!SNAP_EVENTS.has(it.t) || !("id" in it)) continue
       const u = unitById(cs, it.id)
-      if (u) (it as { snap?: Snap }).snap = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, hijack: u.hijack, bleed: u.bleed, corrode: u.corrode, snare: u.snare, lockon: u.lockon, chill: u.chill }
+      if (u) (it as { snap?: Snap }).snap = { hp: u.hp, block: u.block, burn: u.burn, fracture: u.fracture, stun: u.stun, hijack: u.hijack, bleed: u.bleed, corrode: u.corrode, snare: u.snare, lockon: u.lockon, chill: u.chill, guns: u.guns }
     }
     return Array.prototype.push.apply(ev, items)
   }
@@ -1113,11 +1114,19 @@ export function shieldApplies(cs: CombatState, target: Unit, from: Hex | undefin
   return diff <= 1
 }
 
+/** Turrets left on a unit; each return fire deals this much, then halves it. */
+export function pointDefense(cs: CombatState, u: Unit): number {
+  if (!hasTrait(cs, u, "thorns")) return 0
+  return u.guns ?? BALANCE.pointDefense[cs.act ?? 1] ?? 8
+}
+
 /** What one hit on a neighbour with point defense costs the hero before Block, with each bonus `damage` will add. */
-export function thornsHit(cs: CombatState): { total: number; parts: Loc[] } {
+export function thornsHit(cs: CombatState, u: Unit): { total: number; parts: Loc[] } {
   const hero = cs.hero
-  const parts: Loc[] = [{ fr: `${BALANCE.thornsDmg}`, en: `${BALANCE.thornsDmg}` }]
-  let total = BALANCE.thornsDmg
+  const guns = pointDefense(cs, u)
+  if (!guns) return { total: 0, parts: [] }
+  const parts: Loc[] = [{ fr: `${guns}`, en: `${guns}` }]
+  let total = guns
   const add = (n: number, fr: string, en: string) => {
     if (!n) return
     total += n
@@ -1262,9 +1271,11 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   }
   const after = () => {
     if (src.el === "shock" && target.side === "enemy" && !c.reacting && target.hp > 0) shockReactions(c, target)
-    if (target !== c.cs.hero && src.kind === "normal" && !src.unit?.illusion && hasTrait(c.cs, target, "thorns") && src.unit === c.cs.hero && dist(target.pos, c.cs.hero.pos) === 1) {
-      if (!target.illusion) c.ev.push({ t: "projectile", from: { ...target.pos }, to: { ...c.cs.hero.pos }, enemy: true })
-      damage(c, c.cs.hero, BALANCE.thornsDmg, { kind: "normal", unit: target, label: { fr: `Défense rapprochée (${unitName(c.cs, target, "fr")})`, en: `Point Defense (${unitName(c.cs, target, "en")})` } })
+    if (target !== c.cs.hero && src.kind === "normal" && !src.unit?.illusion && pointDefense(c.cs, target) > 0 && src.unit === c.cs.hero && dist(target.pos, c.cs.hero.pos) === 1) {
+      const guns = pointDefense(c.cs, target)
+      target.guns = Math.floor(guns / 2)
+      if (!target.illusion) c.ev.push({ t: "projectile", from: { ...target.pos }, to: { ...c.cs.hero.pos }, enemy: true }, { t: "sync", id: target.id })
+      damage(c, c.cs.hero, guns, { kind: "normal", unit: target, label: { fr: `Défense rapprochée (${unitName(c.cs, target, "fr")})`, en: `Point Defense (${unitName(c.cs, target, "en")})` } })
     }
     if (target.hp <= 0) kill(c, target, src)
   }
