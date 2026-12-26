@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.67.0",
+    "date": "2026-12-26",
+    "fr": [
+      "Les Épines ennemies deviennent la Défense rapprochée : des tourelles en orbite qui ripostent si tu frappes depuis une case voisine.",
+      "Chaque riposte inflige 1 dégât par tourelle, puis l'ennemi perd la moitié de ses tourelles.",
+      "Le détail de l'ennemi affiche les dégâts réels de la riposte, Fracture comprise."
+    ],
+    "en": [
+      "Enemy Thorns become Point Defense: orbiting turrets that return fire if you hit from a neighbouring cell.",
+      "Each return shot deals 1 damage per turret, then the enemy loses half of its turrets.",
+      "Enemy details show the real return damage, Fracture included."
+    ]
+  },
+  {
     "version": "0.66.0",
     "date": "2026-12-26",
     "fr": [
