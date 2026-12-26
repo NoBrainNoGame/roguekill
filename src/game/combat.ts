@@ -231,12 +231,30 @@ export function isBlockingTerrain(t: Terrain | undefined): boolean {
   return t === undefined || SOLID.has(t) || t === "crystal"
 }
 
-export function canStand(cs: CombatState, h: Hex, flying = false): boolean {
+/** A wormhole whose other end is occupied by a ship (other than `self`) acts as a black hole. */
+export function isRiftHole(cs: CombatState, h: Hex, self?: Unit): boolean {
   const c = cellAt(cs, h)
-  if (!c) return false
+  if (c?.t !== "rift" || !c.pair || !cs.cells[c.pair]) return false
+  const u = unitAt(cs, cs.cells[c.pair])
+  return !!u && u.id !== self?.id
+}
+
+export function terrainAt(cs: CombatState, h: Hex, self?: Unit): Terrain | undefined {
+  return isRiftHole(cs, h, self) ? "void" : cellAt(cs, h)?.t
+}
+
+/** Where a ship entering the wormhole at `h` comes out, if it is one and it is open. */
+export function riftExit(cs: CombatState, h: Hex, self?: Unit): Hex | null {
+  const c = cellAt(cs, h)
+  const o = c?.t === "rift" && c.pair ? cs.cells[c.pair] : undefined
+  return o && !isRiftHole(cs, h, self) ? { q: o.q, r: o.r } : null
+}
+
+export function canStand(cs: CombatState, h: Hex, flying = false, self?: Unit): boolean {
   if (unitAt(cs, h)) return false
-  if (WALKABLE.has(c.t)) return true
-  return flying && c.t === "void"
+  const t = terrainAt(cs, h, self)
+  if (!t) return false
+  return WALKABLE.has(t) || (flying && t === "void")
 }
 
 export function lineOfSight(cs: CombatState, a: Hex, b: Hex): boolean {
@@ -332,7 +350,7 @@ function rawTargets(cs: CombatState, card: Card): Hex[] {
     case "blink": {
       const reach = card.effects.some((e) => e.k === "dephase") ? timing(cs) : range
       if (reach <= 0) return [hero]
-      return all.filter((h) => dist(h, hero) <= reach && dist(h, hero) >= 1 && canStand(cs, h, hasPerk(cs, "terraforming")))
+      return all.filter((h) => dist(h, hero) <= reach && dist(h, hero) >= 1 && canStand(cs, h, hasPerk(cs, "terraforming"), cs.hero))
     }
     case "line": {
       const out: Hex[] = []
@@ -827,7 +845,7 @@ function dashDestination(cs: CombatState, from: Hex, d: number, target: Hex): He
   const n = dist(from, target)
   for (let i = 0; i < n; i++) {
     const next = neighbor(h, d)
-    if (!canStand(cs, next)) break
+    if (!canStand(cs, next, false, cs.hero)) break
     h = next
   }
   return h
@@ -1426,6 +1444,7 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
     if (opts.pull && eq(next, opts.stopAt ?? c.cs.hero.pos)) return
     const cell = cellAt(c.cs, next)
     const other = cell ? unitAt(c.cs, next) : undefined
+    const hole = !!cell && terrainAt(c.cs, next, u) === "void"
     if (!cell || SOLID.has(cell.t) || cell.t === "crystal" || other) {
       c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
       if (opts.byHero) triggerPassives(c, "bump", { source: u })
@@ -1436,24 +1455,24 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
       if (cell?.t === "crystal") breakCrystal(c, next)
       return
     }
-    if (cell.t === "void" && terra) {
+    if (hole && terra) {
       const from = u.pos
       u.pos = next
       c.ev.push({ t: "push", id: u.id, from, to: next })
       swallow(c)
       return
     }
-    if (cell.t === "void" && !flying && u.side === "enemy" && speciesOf(c.cs, u)?.mech === "abyss") {
+    if (hole && !flying && u.side === "enemy" && speciesOf(c.cs, u)?.mech === "abyss") {
       abyssFall(c, u, next)
       return
     }
-    if (cell.t === "void" && !flying && u.side === "enemy" && speciesOf(c.cs, u)?.tier === "boss") {
+    if (hole && !flying && u.side === "enemy" && speciesOf(c.cs, u)?.tier === "boss") {
       c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
       c.ev.push({ t: "text", at: u.pos, text: { fr: "Se rattrape au bord", en: "Clings to the edge" } })
       damage(c, u, bumpDamage(c) * 2, { kind: "bump" })
       return
     }
-    if (cell.t === "void" && !flying) {
+    if (hole && !flying) {
       if (u === c.cs.hero) {
         c.ev.push({ t: "bump", id: u.id, at: u.pos, dir: d })
         if (hasPerk(c.cs, "gravitics")) c.ev.push({ t: "text", at: u.pos, text: { fr: "Le vide te retient", en: "The void holds you" } })
@@ -1491,9 +1510,31 @@ function enterRift(c: Ctx, u: Unit): boolean {
   if (unitAt(c.cs, to)) return false
   const from = u.pos
   u.pos = to
-  c.ev.push({ t: "teleport", id: u.id, from, to })
+  if (!u.ghost) c.ev.push({ t: "teleport", id: u.id, from, to })
   triggerPassives(c, "riftUsed")
   return true
+}
+
+/** Follows a path in which a wormhole entrance is directly followed by its exit. */
+function walkPath(c: Ctx, u: Unit, path: Hex[], hidden = false): void {
+  let leg = [path[0]]
+  const flush = () => {
+    if (leg.length > 1 && !hidden) c.ev.push({ t: "move", id: u.id, path: leg })
+    u.pos = { ...leg[leg.length - 1] }
+  }
+  for (const h of path.slice(1)) {
+    if (leg.length > 1 && cellAt(c.cs, leg[leg.length - 1])?.pair === key(h)) {
+      flush()
+      if (enterRift(c, u)) {
+        leg = [{ ...h }]
+        continue
+      }
+      return
+    }
+    leg.push(h)
+  }
+  flush()
+  if (leg.length > 1) enterRift(c, u)
 }
 
 function drawCards(c: Ctx, n: number): void {
@@ -2617,9 +2658,9 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         u.pos = a
         c.ev.push({ t: "teleport", id: hero.id, from: a, to: b })
         c.ev.push({ t: "teleport", id: u.id, from: b, to: a })
-        const cellA = cellAt(cs, a)
-        if (cellA.t === "void" && !hasTrait(cs, u, "flying") && speciesOf(cs, u)?.mech === "abyss") abyssFall(c, u, a, true)
-        else if (cellA.t === "void" && !hasTrait(cs, u, "flying")) {
+        const hole = terrainAt(cs, a, u) === "void"
+        if (hole && !hasTrait(cs, u, "flying") && speciesOf(cs, u)?.mech === "abyss") abyssFall(c, u, a, true)
+        else if (hole && !hasTrait(cs, u, "flying")) {
           c.ev.push({ t: "fall", id: u.id, at: a })
           damage(c, u, 999, { kind: "fall" })
         }
@@ -2791,14 +2832,14 @@ export function useConsumable(cs: CombatState, run: RunState, uid: string, targe
 
 function wormExits(cs: CombatState): Hex[] {
   return Object.values(cs.cells)
-    .filter((cl) => cl.t === "void" && !eq(cl, cs.hero.pos) && !unitAt(cs, cl))
+    .filter((cl) => terrainAt(cs, cl, cs.hero) === "void" && !eq(cl, cs.hero.pos) && !unitAt(cs, cl))
     .map((cl) => ({ q: cl.q, r: cl.r }))
 }
 
 function swallow(c: Ctx): void {
   const cs = c.cs
   const hero = cs.hero
-  if (cs.wormhole || hero.hp <= 0 || !hasPerk(cs, "terraforming") || cellAt(cs, hero.pos)?.t !== "void") return
+  if (cs.wormhole || hero.hp <= 0 || !hasPerk(cs, "terraforming") || terrainAt(cs, hero.pos, hero) !== "void") return
   if (cs.wormExit === key(hero.pos)) return
   cs.wormExit = undefined
   c.ev.push({ t: "vortex", id: hero.id, at: { ...hero.pos } })
@@ -2821,7 +2862,7 @@ export function freeMoveTargets(cs: CombatState): Hex[] {
   }
   if (cs.freeMoves <= 0 || cs.phase !== "player") return []
   const terra = hasPerk(cs, "terraforming")
-  return neighbors(cs.hero.pos).filter((h) => canStand(cs, h, terra) || !!swappableAlly(cs, h))
+  return neighbors(cs.hero.pos).filter((h) => canStand(cs, h, terra, cs.hero) || !!swappableAlly(cs, h))
 }
 
 function swappableAlly(cs: CombatState, h: Hex): Unit | undefined {
@@ -2922,7 +2963,7 @@ function chargePath(cs: CombatState, u: Unit, d: number, range: number): { path:
   for (let i = 0; i < range; i++) {
     const next = neighbor(h, d)
     if (unitAt(cs, next)) return { path, hit: next }
-    if (!canStand(cs, next, flying)) return { path }
+    if (!canStand(cs, next, flying, u)) return { path }
     path.push(next)
     h = next
   }
@@ -3098,7 +3139,7 @@ function executeIntent(c: Ctx, u: Unit, it: Intent): void {
       break
     }
     case "blink": {
-      if (!canStand(cs, it.cell, hasTrait(cs, u, "flying"))) break
+      if (!canStand(cs, it.cell, hasTrait(cs, u, "flying"), u)) break
       const from = u.pos
       u.pos = { ...it.cell }
       c.ev.push({ t: "teleport", id: u.id, from, to: u.pos })
@@ -4361,9 +4402,8 @@ function planAndMove(c: Ctx, u: Unit): void {
     const hide = hasTrait(c.cs, u, "shrouded") && !hasPerk(c.cs, "psionics") && dist(end, c.cs.hero.pos) > 1
     if (hide) u.ghost = u.ghost ?? plan.path[0]
     else if (u.ghost) unshroud(c, u)
-    if (!hide) c.ev.push({ t: "move", id: u.id, path: plan.path })
-    u.pos = end
-    if (hasTrait(c.cs, u, "minelayer") && c.cs.enemies.filter((m) => m.mine).length < 4 && canStand(c.cs, plan.path[0]) && !unitAt(c.cs, plan.path[0])) {
+    walkPath(c, u, plan.path, hide)
+    if (hasTrait(c.cs, u, "minelayer") && c.cs.enemies.filter((m) => m.mine).length < 4 && cellAt(c.cs, plan.path[0])?.t !== "rift" && canStand(c.cs, plan.path[0]) && !unitAt(c.cs, plan.path[0])) {
       const m = spawnMine(c.cs, plan.path[0], c.run)
       c.ev.push({ t: "spawn", id: m.id })
     }
@@ -4374,8 +4414,6 @@ function planAndMove(c: Ctx, u: Unit): void {
         c.ev.push({ t: "terrain", at: plan.path[0], terrain: "plasma" })
       }
     }
-    const cell = cellAt(c.cs, u.pos)
-    if (cell?.t === "rift") enterRift(c, u)
     if (u.bleed && u.hp > 0) damage(c, u, u.bleed, { kind: "burn", label: { fr: "Saignement", en: "Bleed" } })
     crossPlasma(c, u, plan.path.slice(1))
     enteredCoolant(c, u)
@@ -4713,24 +4751,34 @@ function tuneAllies(c: Ctx): void {
   }
 }
 
-function pathToEnemy(cs: CombatState, from: Hex): Hex[] {
+function pathToEnemy(cs: CombatState, self: Unit): Hex[] {
+  const from = self.pos
   const near = (h: Hex) => cs.enemies.some((e) => e.hp > 0 && dist(e.pos, h) === 1)
   if (near(from)) return [from]
   const prev = new Map<string, Hex | null>([[key(from), null]])
+  const gate = new Map<string, Hex>()
   let frontier = [from]
   while (frontier.length) {
     const next: Hex[] = []
     for (const h of frontier) {
       for (const n of neighbors(h)) {
-        const k = key(n)
-        if (prev.has(k) || !canStand(cs, n)) continue
+        if (!canStand(cs, n, false, self)) continue
+        const exit = riftExit(cs, n, self)
+        const to = exit ?? n
+        const k = key(to)
+        if (prev.has(k)) continue
         prev.set(k, h)
-        if (near(n)) {
-          const path: Hex[] = [n]
-          for (let p = prev.get(k); p; p = prev.get(key(p))) path.unshift(p)
+        if (exit) gate.set(k, n)
+        if (near(to)) {
+          const path: Hex[] = []
+          for (let p: Hex | null | undefined = to; p; p = prev.get(key(p))) {
+            path.unshift(p)
+            const g = gate.get(key(p))
+            if (g) path.unshift(g)
+          }
           return path
         }
-        next.push(n)
+        next.push(to)
       }
     }
     frontier = next
@@ -4792,10 +4840,9 @@ function alliesAct(c: Ctx, only?: Unit): void {
         break
       case "drone": {
         if (!cs.enemies.some((e) => e.hp > 0)) break
-        const path = pathToEnemy(cs, a.pos).slice(0, 3 + lv)
+        const path = pathToEnemy(cs, a).slice(0, 3 + lv)
         if (path.length > 1) {
-          a.pos = path[path.length - 1]
-          c.ev.push({ t: "move", id: a.id, path })
+          walkPath(c, a, path)
         }
         const adj = nearestEnemy(cs, a.pos, (x) => dist(x.pos, a.pos) === 1)
         if (adj) {
@@ -4909,10 +4956,9 @@ function alliesAct(c: Ctx, only?: Unit): void {
       case "relay": {
         if (!only) break
         if (!cs.enemies.some((e) => e.hp > 0)) break
-        const path = pathToEnemy(cs, a.pos).slice(0, 2 + lv)
+        const path = pathToEnemy(cs, a).slice(0, 2 + lv)
         if (path.length > 1 && !cs.enemies.some((e) => e.hp > 0 && dist(e.pos, a.pos) === 1)) {
-          a.pos = path[path.length - 1]
-          c.ev.push({ t: "move", id: a.id, path })
+          walkPath(c, a, path)
         }
         const near = cs.enemies.filter((x) => x.hp > 0 && dist(x.pos, a.pos) === 1)
         if (!near.length) break

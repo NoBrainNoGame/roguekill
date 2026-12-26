@@ -1177,7 +1177,13 @@ export class CombatScene extends Scene {
   }
 
   private tileTex(c: { q: number; r: number; t: Terrain; deco: number; pair?: string }): Texture {
+    if (c.t === "rift" && c.pair && this.shipShownAt(c.pair)) return tileTexture("void", c.deco)
     return c.t === "rift" ? riftTexture(this.riftPair(c), this.riftFrame) : tileTexture(c.t, c.deco, false, this.plasmaFrame)
+  }
+
+  private shipShownAt(k: string): boolean {
+    for (const v of this.views.values()) if (!v.c.destroyed && v.c.visible && v.c.alpha > 0.3 && key(v.pos) === k) return true
+    return false
   }
 
   private animateRifts(): void {
@@ -4524,6 +4530,7 @@ export class CombatScene extends Scene {
     const tr = TERRAIN[cell.t]
     const danger = dangerMap(cs).get(key(h))
     const lines: (string | InspectLine)[] = [tr.desc[lang]]
+    if (cell.t === "rift" && cell.pair && this.shipShownAt(cell.pair)) lines.push({ text: lang === "fr" ? "Bouché de l'autre côté : c'est un trou noir en ce moment." : "Blocked on the other side: it is a black hole right now.", color: palette.accent })
     if (cell.t === "crystal") lines.unshift(`${t("hp")} ${crystalHp(cs, h)}/${BALANCE.crystalHp}`)
     if (cell.t === "spore") lines.unshift(lang === "fr" ? `Croissance ${(cell.g ?? 0) + 1}/${BALANCE.sporeGrowth}` : `Growth ${(cell.g ?? 0) + 1}/${BALANCE.sporeGrowth}`)
     if (cell.t === "trap" && cell.store) lines.unshift(lang === "fr" ? `Stocke ${cell.store} dégâts${cell.zone ? `, zone ${cell.zone}` : ""}` : `Stores ${cell.store} damage${cell.zone ? `, area ${cell.zone}` : ""}`)

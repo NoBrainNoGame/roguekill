@@ -1,7 +1,7 @@
 import { SOLID } from "../gen/terrain"
 import { type Hex, axisDir, dirTo, dist, eq, key, mod6, neighbor, neighbors, spiral } from "../engine/hex"
 import type { Rng } from "../engine/rng"
-import { canStand, cellAt, hasTrait, hazardMap, isBlockingTerrain, speciesOf, unitAt } from "./combat"
+import { canStand, cellAt, hasTrait, hazardMap, isBlockingTerrain, isRiftHole, riftExit, speciesOf, terrainAt, unitAt } from "./combat"
 import { BALANCE, rageBonus } from "./balance"
 
 const bossFight = (cs: CombatState) => cs.enemies.some((e) => cs.species[e.species!]?.tier === "boss")
@@ -22,11 +22,12 @@ function reachable(cs: CombatState, u: Unit, move: number): Map<string, Hex[]> {
     for (const path of frontier) {
       const last = path[path.length - 1]
       for (const n of neighbors(last)) {
-        const k = key(n)
+        if (!canStand(cs, n, flying, u)) continue
+        const exit = riftExit(cs, n, u)
+        const k = key(exit ?? n)
         const known = next.get(k)
         if (out.has(k) && !known) continue
-        if (!canStand(cs, n, flying)) continue
-        const p = [...path, n]
+        const p = exit ? [...path, n, exit] : [...path, n]
         if (known && plasmaCrossed(cs, known) <= plasmaCrossed(cs, p)) continue
         out.set(k, p)
         next.set(k, p)
@@ -72,7 +73,7 @@ function chargeClear(cs: CombatState, from: Hex, to: Hex, self: Unit): boolean {
     if (v && v !== self) return false
     const c = cellAt(cs, h)
     if (!c) return false
-    if (!(c.t === "floor" || c.t === "plasma" || c.t === "sanctum" || c.t === "rift" || (flying && c.t === "void"))) return false
+    if (!(c.t === "floor" || c.t === "plasma" || c.t === "sanctum" || (c.t === "rift" && (flying || !isRiftHole(cs, h, self))) || (flying && c.t === "void"))) return false
   }
   return true
 }
@@ -183,7 +184,7 @@ function buildIntent(cs: CombatState, u: Unit, sp: Species, b: Behavior, c: Hex,
       return can ? { k: "drain", dir: dirTo(c, hero), dmg } : { k: "idle" }
     case "blinker": {
       if (dist(c, hero) === 1) return { k: "strike", dir: dirTo(c, hero), dmg }
-      const spots = neighbors(hero).filter((h) => canStand(cs, h) && !eq(h, c))
+      const spots = neighbors(hero).filter((h) => canStand(cs, h, false, u) && !eq(h, c))
       if (!spots.length) return { k: "idle" }
       spots.sort((a, b) => dist(a, c) - dist(b, c))
       return { k: "blink", cell: spots[0] }
@@ -229,17 +230,21 @@ function heroTarget(cs: CombatState, u: Unit): Unit {
   return cs.hero
 }
 
-function heroField(cs: CombatState, flying: boolean, from: Hex): Map<string, number> {
+/** Walking distance to `from`. Stepping into an open wormhole puts the ship at its other end. */
+function heroField(cs: CombatState, flying: boolean, from: Hex, self: Unit): Map<string, number> {
   const field = new Map<string, number>([[key(from), 0]])
   const queue: Hex[] = [from]
   while (queue.length) {
     queue.sort((a, b) => field.get(key(a))! - field.get(key(b))!)
     const h = queue.shift()!
     const d = field.get(key(h))!
-    for (const n of neighbors(h)) {
+    const pair = eq(h, from) || cellAt(cs, h)?.t !== "rift" ? undefined : cellAt(cs, h).pair
+    const entrance = pair && cs.cells[pair] && !isRiftHole(cs, cs.cells[pair], self) ? cs.cells[pair] : h
+    for (const n of neighbors(entrance)) {
       const k = key(n)
       const c = cellAt(cs, n)
-      if (!c || SOLID.has(c.t) || (c.t === "void" && !flying)) continue
+      const t = terrainAt(cs, n, self)
+      if (!c || !t || SOLID.has(t) || (t === "void" && !flying)) continue
       const nd = d + (c.t === "crystal" ? 4 : 1)
       if (field.has(k) && field.get(k)! <= nd) continue
       field.set(k, nd)
@@ -261,7 +266,7 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
   let best: Hex[] = [u.pos]
   let bestScore = -Infinity
   const flying = hasTrait(cs, u, "flying")
-  const field = heroField(cs, flying, hero)
+  const field = heroField(cs, flying, hero, u)
   const canAttackNow = sp.behaviors.some((b) => canAttackFrom(cs, sp, b, u.pos, hero, u))
   for (const path of reach.values()) {
     const c = path[path.length - 1]
@@ -281,8 +286,9 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
     if (cell?.t === "plasma") score -= 10
     score -= plasmaCrossed(cs, path) * 12
     if (!flying && !hasTrait(cs, u, "heavy")) {
-      for (const n of neighbors(c)) if (cellAt(cs, n)?.t === "void") score -= 1.5
+      for (const n of neighbors(c)) if (terrainAt(cs, n, u) === "void") score -= 1.5
     }
+    if (cell?.t === "rift") score -= 3
     const risk = hazardCost(hazard.get(key(c)) ?? 0, u.hp)
     score -= risk
     if (primary === "blinker" && !risk) score += path.length === 1 ? 50 : 0
