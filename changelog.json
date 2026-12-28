@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.75.0",
+    "date": "2026-12-28",
+    "fr": [
+      "Conservation : ton Énergie non dépensée passe au tour suivant (3 maximum).",
+      "Recyclage : choisis des cartes de ta main, défausse-les et pioche-en autant.",
+      "Salve finale : dégâts doublés si c'est la dernière carte de ta main.",
+      "À couvert : plus d'Armure près des terrains et de tes invocations.",
+      "Représailles : plus de dégâts quand tu viens de perdre des PV.",
+      "Les cristaux peuvent de nouveau boucher un passage : les ennemis les cassent."
+    ],
+    "en": [
+      "Conservation: unspent Energy carries over to the next turn (3 at most).",
+      "Recycle: choose cards from your hand, discard them and draw as many.",
+      "Final salvo: damage doubled if it is the last card in your hand.",
+      "Cover: more Block next to terrain and your summons.",
+      "Retaliation: more damage when you have just lost HP.",
+      "Crystals can plug a way again: enemies break them."
+    ]
+  },
+  {
     "version": "0.74.0",
     "date": "2026-12-28",
     "fr": [
