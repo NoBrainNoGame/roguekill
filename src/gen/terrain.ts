@@ -10,8 +10,11 @@ export const WALKABLE: ReadonlySet<Terrain> = new Set(["floor", "plasma", "rift"
 
 export const SOLID: ReadonlySet<Terrain> = new Set(["rock", "star", "pulsar", "prism"])
 
-/** Terrains a ship cannot walk across. A wormhole counts: it can be plugged from its other end. */
-export const barsWay = (t: Terrain): boolean => t === "rift" || !WALKABLE.has(t)
+/**
+ * Terrains that bar the way for good. A wormhole counts: it can be plugged from its other end.
+ * A crystal does not: enemies break it.
+ */
+export const barsWay = (t: Terrain): boolean => t === "rift" || (t !== "crystal" && !WALKABLE.has(t))
 
 /**
  * Whether blocking `h` would cut the board in two, leaving cells that cannot reach each other on foot.

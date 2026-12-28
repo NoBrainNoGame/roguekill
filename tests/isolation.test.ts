@@ -43,7 +43,7 @@ function setup(mech?: Species["mech"]): { run: RunState; cs: CombatState } {
 }
 
 describe("terrain never cuts the board in two", () => {
-  const blockers: Effect[] = [{ k: "planet", n: 1 }, { k: "blackhole" }, { k: "voidify" }, { k: "kindle", n: 1 }, { k: "pulsar" }, { k: "crystal" }, { k: "portal" }]
+  const blockers: Effect[] = [{ k: "planet", n: 1 }, { k: "blackhole" }, { k: "voidify" }, { k: "kindle", n: 1 }, { k: "pulsar" }, { k: "portal" }]
 
   it("no blocking card can target the only way through", () => {
     for (const fx of blockers) {
@@ -81,8 +81,8 @@ describe("terrain never cuts the board in two", () => {
   it("an area card skips the cells that would isolate", () => {
     const { run, cs } = setup()
     cs.hero.pos = at(2)
-    playCard(cs, run, card([{ k: "crystal" }], { kind: "nova" }), null)
-    expect(Object.values(cs.cells).some((c) => c.t === "crystal")).toBe(true)
+    playCard(cs, run, card([{ k: "voidify" }], { kind: "nova" }), null)
+    expect(Object.values(cs.cells).some((c) => c.t === "void")).toBe(true)
     expect(neighbors(cs.hero.pos).some((h) => cs.cells[key(h)]?.t === "floor")).toBe(true)
     expect(regions(cs)).toBe(1)
   })
@@ -143,6 +143,22 @@ describe("terrain never cuts the board in two", () => {
       expect(cs.enemies[0].pos.q).toBeLessThan(3)
       expect(cs.hero.hp).toBeLessThan(400)
     }
+  })
+
+  it("a crystal may plug the way, and the enemies it stops break it", () => {
+    const { run, cs } = setup()
+    cs.species.foe.dmg = 3
+    cs.species.foe.move = 2
+    expect(playCard(cs, run, card([{ k: "crystal" }]), at(3))).not.toEqual([])
+    expect(cs.cells[key(at(3))].t).toBe("crystal")
+    cs.hero.pos = at(0)
+    for (let i = 0; i < 14; i++) {
+      cs.hand = []
+      endTurn(cs, run)
+    }
+    expect(cs.cells[key(at(3))].t).toBe("floor")
+    expect(cs.enemies[0].pos.q).toBeLessThan(3)
+    expect(cs.hero.hp).toBeLessThan(400)
   })
 
   it("enemies ignore a harmless summon they can walk around", () => {

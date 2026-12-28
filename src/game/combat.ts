@@ -324,7 +324,7 @@ export function validTargets(cs: CombatState, card: Card): Hex[] {
   })
 }
 
-const BLOCKING_FX = new Set(["crystal", "voidify", "planet", "blackhole", "kindle", "pulsar", "portal"])
+const BLOCKING_FX = new Set(["voidify", "planet", "blackhole", "kindle", "pulsar", "portal"])
 
 /** Whether this card would cut the board in two by blocking `h`. */
 export function cardSplits(cs: CombatState, card: Card, h: Hex): boolean {
