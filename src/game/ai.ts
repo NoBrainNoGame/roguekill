@@ -3,6 +3,7 @@ import { type Hex, axisDir, dirTo, dist, eq, key, mod6, neighbor, neighbors, spi
 import type { Rng } from "../engine/rng"
 import { canStand, cellAt, hasTrait, hazardMap, isBlockingTerrain, isRiftHole, riftExit, speciesOf, terrainAt, unitAt } from "./combat"
 import { BALANCE, rageBonus } from "./balance"
+import { WORTH_BREAKING, breakValue, summonDanger, worstSummon } from "./danger"
 
 const bossFight = (cs: CombatState) => cs.enemies.some((e) => cs.species[e.species!]?.tier === "boss")
 import type { Behavior, CombatState, Intent, Species, Unit } from "./types"
@@ -212,11 +213,16 @@ export function pickTarget(cs: CombatState, u: Unit, from?: Hex[]): Unit {
     if (other) return other
   }
   const decoys = (cs.allies ?? []).filter((a) => a.auto === "decoy" && a.hp > 0).sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))
-  if (!decoys.length) return heroTarget(cs, u)
   const sp = speciesOf(cs, u)
-  if (!sp) return decoys[0]
+  if (!sp) return decoys[0] ?? heroTarget(cs, u)
   const cells = from ?? [u.pos]
   const hits = (t: Unit) => cells.some((c) => !eq(c, t.pos) && sp.behaviors.some((b) => b !== "healer" && canAttackFrom(cs, sp, b, c, t.pos, u)))
+  if (!decoys.length) {
+    const main = heroTarget(cs, u)
+    if (sp.tier === "boss" || sp.behaviors.includes("kamikaze") || hits(main)) return main
+    const worth = (cs.allies ?? []).filter((a) => a.hp > 0 && summonDanger(cs, a, u) >= WORTH_BREAKING && breakValue(cs, a, u) > 0 && hits(a))
+    return worstSummon(cs, worth, u) ?? main
+  }
   const lured = decoys.find(hits)
   if (lured) return lured
   const other = heroTarget(cs, u)
@@ -268,6 +274,10 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
   let bestScore = -Infinity
   const flying = hasTrait(cs, u, "flying")
   const field = heroField(cs, flying, hero, u)
+  const summons = (cs.allies ?? []).filter((a) => a.hp > 0)
+  const openField = summons.length ? heroField(cs, flying, hero, u, new Set(summons.map((a) => key(a.pos)))) : field
+  /** Summons to break from `c`, when they leave no way around. */
+  const plugsFrom = (c: Hex) => (openField.has(key(c)) ? [] : summons.filter((a) => dist(a.pos, c) === 1 && (field.get(key(a.pos)) ?? Infinity) < (field.get(key(c)) ?? Infinity)))
   const canAttackNow = sp.behaviors.some((b) => canAttackFrom(cs, sp, b, u.pos, hero, u))
   for (const path of reach.values()) {
     const c = path[path.length - 1]
@@ -279,7 +289,7 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
     const d = dist(c, hero)
     const walk = field.get(key(c)) ?? d + 6
     score += attacks * 100
-    if (attacks === 0) score -= walk * 5
+    if (attacks === 0) score += Math.min(8, 2 * Math.max(0, ...plugsFrom(c).map((a) => breakValue(cs, a, u)))) - walk * 5
     else if (d < pref) score -= (pref - d) * 3
     if (canAttackNow && path.length === 1) score += 4
     if (primary === "summoner" || primary === "caller" || primary === "hexer" || primary === "mortar" || primary === "siege") score -= d <= 1 ? 25 : 0
@@ -308,10 +318,8 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
   let intents = intentsFrom(cs, u, sp, dest, target)
   if (intents.every((i) => i.k === "idle")) {
     const here = field.get(key(dest)) ?? Infinity
-    const summons = new Set((cs.allies ?? []).filter((a) => a.hp > 0).map((a) => key(a.pos)))
-    const plugged = summons.size > 0 && !heroField(cs, flying, hero, u, summons).has(key(dest))
-    const wall = neighbors(dest)
-      .filter((n) => (cellAt(cs, n)?.t === "crystal" || (plugged && summons.has(key(n)))) && (field.get(key(n)) ?? Infinity) < here)
+    const wall = worstSummon(cs, plugsFrom(dest), u)?.pos ?? neighbors(dest)
+      .filter((n) => cellAt(cs, n)?.t === "crystal" && (field.get(key(n)) ?? Infinity) < here)
       .sort((a, b) => field.get(key(a))! - field.get(key(b))!)[0]
     if (wall) {
       facing = dirTo(dest, wall)

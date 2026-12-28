@@ -145,10 +145,10 @@ describe("terrain never cuts the board in two", () => {
     }
   })
 
-  it("enemies ignore a summon they can walk around", () => {
+  it("enemies ignore a harmless summon they can walk around", () => {
     const { cs } = setup()
     cs.cells[key(at(3, 1))] = { ...at(3, 1), t: "floor", deco: 0 }
-    cs.allies = [ally(at(3), "turret")]
+    cs.allies = [ally(at(3), "prism")]
     cs.enemies[0].pos = at(4)
     cs.hero.pos = at(0)
     for (let s = 1; s <= 10; s++) expect(planEnemy(cs, cs.enemies[0], new Rng(s)).intents[0].k).toBe("idle")
