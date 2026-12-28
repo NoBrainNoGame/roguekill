@@ -324,12 +324,25 @@ export function validTargets(cs: CombatState, card: Card): Hex[] {
   })
 }
 
-const BLOCKING_FX = new Set(["crystal", "voidify", "planet", "blackhole", "kindle", "pulsar", "portal"])
+const BLOCKING_FX = new Set(["crystal", "voidify", "planet", "blackhole", "kindle", "pulsar", "portal", "summon", "prism", "warp"])
+
+/**
+ * Whether blocking `h` would cut the board in two, with or without the summons already standing.
+ * `mover` is the summon that would come to `h`: its current cell counts as free.
+ */
+export function cutsBoard(cs: CombatState, h: Hex, o: { mover?: Unit; gone?: ReadonlySet<string> } = {}): boolean {
+  if (splitsBoard(cs.cells, h, o.gone)) return true
+  const others = (cs.allies ?? []).filter((a) => a !== o.mover && a.hp > 0 && !eq(a.pos, h)).map((a) => key(a.pos))
+  return others.length > 0 && splitsBoard(cs.cells, h, new Set([...others, ...(o.gone ?? [])]))
+}
+
+const warpedAlly = (cs: CombatState, h: Hex): Unit | undefined => (cs.allies ?? []).filter((x) => x.hp > 0).sort((x, y) => dist(x.pos, h) - dist(y.pos, h))[0]
 
 /** Whether this card would cut the board in two by blocking `h`. */
 export function cardSplits(cs: CombatState, card: Card, h: Hex): boolean {
   if (!card.target.needsEmpty || !card.effects.some((e) => BLOCKING_FX.has(e.k))) return false
-  return splitsBoard(cs.cells, h) || (card.effects.some((e) => e.k === "portal") && !portalHome(cs, h))
+  const mover = card.effects.some((e) => e.k === "warp") ? warpedAlly(cs, h) : undefined
+  return cutsBoard(cs, h, { mover }) || (card.effects.some((e) => e.k === "portal") && !portalHome(cs, h))
 }
 
 function rawTargets(cs: CombatState, card: Card): Hex[] {
@@ -1502,6 +1515,7 @@ function pushSteps(c: Ctx, u: Unit, d: number, n: number, opts: { pull?: boolean
       damage(c, u, u.hp + u.block + 999, { kind: "fall" })
       return
     }
+    if (u.side === "ally" && cutsBoard(c.cs, next, { mover: u })) return
     const from = u.pos
     u.pos = next
     c.ev.push({ t: "push", id: u.id, from, to: next })
@@ -2112,7 +2126,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         }
         break
       case "warp": {
-        const a = tgt && canStand(cs, tgt) ? (cs.allies ?? []).filter((x) => x.hp > 0).sort((x, y) => dist(x.pos, tgt) - dist(y.pos, tgt))[0] : undefined
+        const a = tgt && canStand(cs, tgt) ? warpedAlly(cs, tgt) : undefined
         if (!a || !tgt) break
         const from = a.pos
         a.pos = { q: tgt.q, r: tgt.r }
@@ -2653,7 +2667,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
           if (!cell || unitAt(cs, h)) continue
           if (cell.t !== "floor" && !(e.k === "plasma" && cell.t === "plasma")) continue
           const t: Terrain = e.k === "crystal" ? "crystal" : e.k === "voidify" ? "void" : "plasma"
-          if (barsWay(t) && splitsBoard(cs.cells, h)) continue
+          if (barsWay(t) && cutsBoard(cs, h)) continue
           cell.t = t
           if (t === "crystal") {
             cell.hp = BALANCE.crystalHp
@@ -2812,7 +2826,7 @@ function portalHome(cs: CombatState, tgt: Hex): Hex | undefined {
   const gone = new Set([key(tgt)])
   const ok = (h: Hex) => {
     const t = cellAt(cs, h)?.t
-    return (t === "floor" || t === "plasma") && !eq(h, tgt) && !splitsBoard(cs.cells, h, gone)
+    return (t === "floor" || t === "plasma") && !eq(h, tgt) && !cutsBoard(cs, h, { gone })
   }
   return ok(cs.hero.pos) ? cs.hero.pos : neighbors(cs.hero.pos).find((h) => ok(h) && !unitAt(cs, h))
 }
@@ -2885,7 +2899,13 @@ export function freeMoveTargets(cs: CombatState): Hex[] {
   }
   if (cs.freeMoves <= 0 || cs.phase !== "player") return []
   const terra = hasPerk(cs, "terraforming")
-  return neighbors(cs.hero.pos).filter((h) => canStand(cs, h, terra, cs.hero) || !!swappableAlly(cs, h))
+  return neighbors(cs.hero.pos).filter((h) => canStand(cs, h, terra, cs.hero) || (!!swappableAlly(cs, h) && !swapCuts(cs, h)))
+}
+
+/** Whether trading places with the summon on `h` would leave it plugging the only way through. */
+export function swapCuts(cs: CombatState, h: Hex): boolean {
+  const mover = swappableAlly(cs, h)
+  return !!mover && cutsBoard(cs, cs.hero.pos, { mover })
 }
 
 function swappableAlly(cs: CombatState, h: Hex): Unit | undefined {
@@ -3549,7 +3569,7 @@ function devour(c: Ctx, cells: Hex[]): void {
   const eaten: Hex[] = []
   for (const h of cells) {
     const cl = cellAt(cs, h)
-    if (!cl || cl.t === "void" || solid() <= 1 || splitsBoard(cs.cells, h)) continue
+    if (!cl || cl.t === "void" || solid() <= 1 || cutsBoard(cs, h)) continue
     const occ = unitAt(cs, h)
     if (occ && occ.side === "enemy" && speciesOf(cs, occ)?.tier === "boss") continue
     cl.t = "void"
@@ -4042,7 +4062,7 @@ function castUlti(c: Ctx, a: Aspect, n: number): void {
     case "robotics":
       for (const h of neighbors(hero.pos)) {
         if ((cs.allies ?? []).filter((x) => x.hp > 0).length >= 2) break
-        if (canStand(cs, h) && !unitAt(cs, h)) spawnAlly(c, "turret", 3, { ...h })
+        if (canStand(cs, h) && !cutsBoard(cs, h)) spawnAlly(c, "turret", 3, { ...h })
       }
       for (let i = 0; i < n && foes().length; i++) alliesAct(c)
       break
@@ -4279,7 +4299,7 @@ function plasmaAt(c: Ctx, u: Unit, h: Hex): void {
 
 function placeTerrain(c: Ctx, h: Hex | null, t: Terrain): boolean {
   const cl = h ? cellAt(c.cs, h) : undefined
-  if (!h || !cl || cl.t !== "floor" || unitAt(c.cs, h) || (barsWay(t) && splitsBoard(c.cs.cells, h))) return false
+  if (!h || !cl || cl.t !== "floor" || unitAt(c.cs, h) || (barsWay(t) && cutsBoard(c.cs, h))) return false
   cl.t = t
   delete cl.hp
   delete cl.g
@@ -5016,7 +5036,7 @@ function alliesAct(c: Ctx, only?: Unit): void {
         const weak = cs.enemies.filter((x) => x.hp > 0).sort((x, y) => x.hp - y.hp)[0]
         if (!weak) break
         if (dist(a.pos, weak.pos) > 1) {
-          const spot = neighbors(weak.pos).filter((h) => canStand(cs, h) && cellAt(cs, h)?.t !== "rift").sort((x, y) => dist(x, a.pos) - dist(y, a.pos))[0]
+          const spot = neighbors(weak.pos).filter((h) => canStand(cs, h) && cellAt(cs, h)?.t !== "rift" && !cutsBoard(cs, h, { mover: a })).sort((x, y) => dist(x, a.pos) - dist(y, a.pos))[0]
           if (!spot) break
           c.ev.push({ t: "teleport", id: a.id, from: a.pos, to: spot })
           a.pos = spot
@@ -5045,6 +5065,7 @@ function alliesAct(c: Ctx, only?: Unit): void {
         if (!only) break
         if (!cs.enemies.some((e) => e.hp > 0)) break
         const path = pathToEnemy(cs, a).slice(0, 2 + lv)
+        while (path.length > 1 && cutsBoard(cs, path[path.length - 1], { mover: a })) path.pop()
         if (path.length > 1 && !cs.enemies.some((e) => e.hp > 0 && dist(e.pos, a.pos) === 1)) {
           walkPath(c, a, path)
         }
@@ -5081,6 +5102,10 @@ function allyStep(c: Ctx, a: Unit, to: Hex, steps: number): Hex[] {
     pos = next
     path.push(pos)
   }
+  while (path.length > 1 && cutsBoard(cs, pos, { mover: a })) {
+    path.pop()
+    pos = path[path.length - 1]
+  }
   if (path.length > 1) {
     a.pos = pos
     c.ev.push({ t: "move", id: a.id, path })
@@ -5097,8 +5122,8 @@ function synTarget(c: Ctx, subject?: Unit): Unit | undefined {
   return alive.reduce((best, u) => (dist(u.pos, from) < dist(best.pos, from) ? u : best))
 }
 
-function freeCellNear(cs: CombatState, h: Hex, t: Terrain = "floor"): Hex | undefined {
-  return neighbors(h).find((x) => cellAt(cs, x)?.t === "floor" && !unitAt(cs, x) && !(barsWay(t) && splitsBoard(cs.cells, x)))
+function freeCellNear(cs: CombatState, h: Hex, t: Terrain | "ally" = "floor"): Hex | undefined {
+  return neighbors(h).find((x) => cellAt(cs, x)?.t === "floor" && !unitAt(cs, x) && !((t === "ally" || barsWay(t)) && cutsBoard(cs, x)))
 }
 
 function synergyFire(c: Ctx, on: Aspect, subject?: Unit, at?: Hex, qty = 1): void {
@@ -5220,7 +5245,7 @@ function synergyAct(c: Ctx, cl: SynClause, name: Loc, u?: Unit): void {
       heal(c, hero, n)
       break
     case "turret": {
-      const h = freeCellNear(cs, hero.pos)
+      const h = freeCellNear(cs, hero.pos, "ally")
       if (h && canStand(cs, h)) spawnAlly(c, "turret", 3, { ...h })
       break
     }
@@ -5309,7 +5334,7 @@ function synergyAct(c: Ctx, cl: SynClause, name: Loc, u?: Unit): void {
       break
     case "lightprism":
       if (u) {
-        const at = freeCellNear(cs, u.pos)
+        const at = freeCellNear(cs, u.pos, "ally")
         if (at) spawnAlly(c, "prism", 1, at)
       }
       break

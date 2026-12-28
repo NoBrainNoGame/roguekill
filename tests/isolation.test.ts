@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { fromKey, key, neighbors } from "../src/engine/hex"
 import { Rng } from "../src/engine/rng"
 import { devourPlan } from "../src/game/ai"
-import { endTurn, playCard, validTargets } from "../src/game/combat"
+import { endTurn, freeMove, freeMoveTargets, playCard, swapCuts, validTargets } from "../src/game/combat"
 import { newMeta } from "../src/game/meta"
 import { chooseHero, enterDoor, newRun } from "../src/game/run"
 import type { Card, Cell, CombatState, Effect, RunState, Species, Unit } from "../src/game/types"
@@ -118,6 +118,59 @@ describe("terrain never cuts the board in two", () => {
         expect(regions({ cells }) > before).toBe(cut)
         c.t = t
       }
+    }
+  })
+
+  const summon: Effect[] = [{ k: "summon", auto: "turret", n: 3 }, { k: "summon", auto: "decoy", n: 8 }, { k: "prism" }]
+  const ally = (id: string, pos: { q: number; r: number }, auto: Unit["auto"] = "turret"): Unit => ({ id, side: "ally", auto, power: 3, pos, hp: 50, maxHp: 50, block: 0, burn: 0, fracture: 0, stun: 0, facing: 2, intents: [] })
+  /** Regions left when the summons are taken as walls. */
+  const walled = (cs: CombatState) => regions({ cells: Object.fromEntries(Object.entries(cs.cells).filter(([k]) => !(cs.allies ?? []).some((a) => a.hp > 0 && key(a.pos) === k))) })
+
+  it("summons cannot plug the only way through", () => {
+    for (const fx of summon) {
+      const { run, cs } = setup()
+      const ok = validTargets(cs, card([fx]))
+      expect(ok.length).toBeGreaterThan(5)
+      expect(ok.some((h) => key(h) === key(at(3)))).toBe(false)
+      expect(playCard(cs, run, card([fx]), at(3))).toEqual([])
+    }
+  })
+
+  it("summons and terrain together never cut the board", () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const { run, cs } = setup()
+      const rng = new Rng(seed)
+      for (let i = 0; i < 30 && cs.phase === "player"; i++) {
+        const c = card([rng.pick([...summon, ...blockers])])
+        const ok = validTargets(cs, c)
+        if (ok.length) playCard(cs, run, c, rng.pick(ok))
+        expect(regions(cs)).toBe(1)
+        expect(walled(cs)).toBe(1)
+      }
+    }
+  })
+
+  it("a summon cannot be warped or swapped into the way", () => {
+    const { run, cs } = setup()
+    cs.allies = [ally("a1", at(2))]
+    expect(validTargets(cs, card([{ k: "warp" }])).some((h) => key(h) === key(at(3)))).toBe(false)
+    cs.hero.pos = at(3)
+    cs.freeMoves = 1
+    expect(swapCuts(cs, at(2))).toBe(true)
+    expect(freeMoveTargets(cs).some((h) => key(h) === key(at(2)))).toBe(false)
+    expect(freeMove(cs, run, at(2))).toEqual([])
+    cs.hero.pos = at(1)
+    expect(freeMoveTargets(cs).some((h) => key(h) === key(at(2)))).toBe(true)
+  })
+
+  it("walking summons do not stop in the way", () => {
+    for (const auto of ["golem", "salamander", "relay", "shade"] as const) {
+      const { run, cs } = setup()
+      cs.allies = [ally("a1", at(2), auto)]
+      cs.enemies[0].pos = at(4)
+      cs.hero.pos = at(0)
+      playCard(cs, run, card([{ k: "activate" }], { kind: "self" }), null)
+      expect(cs.allies!.some((a) => key(a.pos) === key(at(3)))).toBe(false)
     }
   })
 })

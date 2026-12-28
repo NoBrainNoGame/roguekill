@@ -1,7 +1,7 @@
-import { SOLID, splitsBoard } from "../gen/terrain"
+import { SOLID } from "../gen/terrain"
 import { type Hex, axisDir, dirTo, dist, eq, key, mod6, neighbor, neighbors, spiral } from "../engine/hex"
 import type { Rng } from "../engine/rng"
-import { canStand, cellAt, hasTrait, hazardMap, isBlockingTerrain, isRiftHole, riftExit, speciesOf, terrainAt, unitAt } from "./combat"
+import { canStand, cellAt, cutsBoard, hasTrait, hazardMap, isBlockingTerrain, isRiftHole, riftExit, speciesOf, terrainAt, unitAt } from "./combat"
 import { BALANCE, rageBonus } from "./balance"
 
 const bossFight = (cs: CombatState) => cs.enemies.some((e) => cs.species[e.species!]?.tier === "boss")
@@ -352,7 +352,7 @@ export function devourPlan(cs: CombatState, boss: Hex): Hex[] {
   const out: Hex[] = []
   const gone = new Set<string>()
   while (out.length < room) {
-    const h = pool.find((x) => !gone.has(key(x)) && !splitsBoard(cs.cells, x, gone))
+    const h = pool.find((x) => !gone.has(key(x)) && !cutsBoard(cs, x, { gone }))
     if (!h) break
     out.push(h)
     gone.add(key(h))
