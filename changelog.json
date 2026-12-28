@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.74.0",
+    "date": "2026-12-28",
+    "fr": [
+      "Quand ils ne peuvent pas te frapper, les ennemis attaquent l'invocation la plus dangereuse à leur portée.",
+      "Un ennemi bloqué par une invocation la détruit pour passer.",
+      "Ils se répartissent les cibles et ignorent les invocations inoffensives."
+    ],
+    "en": [
+      "When they can't hit you, enemies attack the most dangerous summon within reach.",
+      "An enemy blocked by a summon breaks through it.",
+      "They split targets between them and ignore harmless summons."
+    ]
+  },
+  {
     "version": "0.73.0",
     "date": "2026-12-26",
     "fr": [
