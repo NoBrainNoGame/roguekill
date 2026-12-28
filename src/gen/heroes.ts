@@ -15,7 +15,7 @@ const STARTER_RARITIES: Rarity[] = ["common", "rare", "rare", "rare", "epic"]
 const STARTER_ROLES: Role[] = ["atk", "atk", "def", "def", "free"]
 const ATK_KEYS = new Set(["dmg", "blockdmg", "photon", "dazzle"])
 const CORE_KEYS: Partial<Record<Aspect, string[]>> = { photonics: ["photon", "dazzle"] }
-const DEF_KEYS = new Set(["block", "spikes", "heal", "nanoheal", "persist", "cloak"])
+const DEF_KEYS = new Set(["block", "spikes", "heal", "nanoheal", "persist", "cloak", "cover"])
 
 const specKey = (x: FxSpec) => ("fixed" in x ? x.fixed.k : x.s)
 const tplFits = (d: TplDesc, role: Role) => role === "free" || d.fx.some((x) => (role === "atk" ? ATK_KEYS : DEF_KEYS).has(specKey(x)))

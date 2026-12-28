@@ -65,6 +65,10 @@ type ScalKey =
   | "magnet"
   | "ricochet"
   | "hunt"
+  | "finale"
+  | "retaliate"
+  | "cover"
+  | "recycle"
   | "arsenal"
   | "hoard"
   | "chill"
@@ -99,7 +103,7 @@ interface Tpl {
 const BASE: Record<number, number> = { 0: 4, 1: 7.5, 2: 12, 3: 16 }
 const RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.3, epic: 1.65, legendary: 2.1, cosmic: 2.65 }
 
-const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "immerse", "bleed", "redline", "discharge", "acid", "dissolve", "spill", "coolshell", "snare", "ambush", "resonance", "geostrike", "bifurcate", "snipe", "recoil", "photon", "dazzle", "antimatter", "bribe", "escalate", "lockon", "tremor", "ripple", "quakeshell", "magnet", "ricochet", "hunt", "impulse", "breach", "arsenal", "hoard"])
+const UNIT_EFFECTS = new Set(["chill", "cryolance", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "swap", "combust", "hijack", "execute", "weaken", "meltdown", "immerse", "bleed", "redline", "discharge", "acid", "dissolve", "spill", "coolshell", "snare", "ambush", "resonance", "geostrike", "bifurcate", "snipe", "recoil", "photon", "dazzle", "antimatter", "bribe", "escalate", "lockon", "tremor", "ripple", "quakeshell", "magnet", "ricochet", "hunt", "finale", "retaliate", "impulse", "breach", "arsenal", "hoard"])
 
 function targetMult(t: Targeting): number {
   switch (t.kind) {
@@ -192,6 +196,10 @@ export const UNIT_COST: Record<ScalKey, number> = {
   magnet: 1.6,
   ricochet: 1.6,
   hunt: 1.25,
+  finale: 1.15,
+  retaliate: 1.15,
+  cover: 1.2,
+  recycle: 1.8,
   arsenal: 1.25,
   hoard: 1.2,
   chill: 2.2,
@@ -272,6 +280,8 @@ function fixedCost(e: Effect, t: Targeting): number {
       return 3
     case "bomb":
       return 3.5
+    case "conserve":
+      return 2.5
     case "persist":
       return 3
     case "protect":
@@ -484,6 +494,11 @@ export const FX_DEFS: FxDef[] = [
   { id: "trap", aspect: "stealth", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "trap" }), S("block", 1, 0)], costs: [0, 1] } },
   { id: "bomb", aspect: "plasma", kind: "skill", main: { targets: ["empty"], specs: () => [F({ k: "bomb" }), S("burn", 1, 0)], costs: [1] } },
   { id: "protect", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "protect", n: 1 }), S("block", 1, 0)], costs: [2, 3], minRarity: "rare", exhaust: 1 } },
+  { id: "conserve", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: (r) => [F({ k: "conserve" }), r.chance(0.5) ? S("block", 1, 0) : S("draw", 1, 0, 1)], costs: [0, 1] } },
+  { id: "recycle", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("recycle", 0.7, 1, 4), S("block", 0.3, 0)], costs: [0, 1] }, rider: { needs: "any", spec: () => S("recycle", 0.3, 1, 2) } },
+  { id: "finale", aspect: "neutral", kind: "attack", main: { targets: ["adjacent", "ranged", "line"], specs: () => [S("finale", 1)], costs: [0, 1, 2] } },
+  { id: "cover", aspect: "neutral", kind: "skill", main: { targets: ["self"], specs: () => [S("cover", 1)], costs: [1, 2] } },
+  { id: "retaliate", aspect: "neutral", kind: "attack", main: { targets: ["adjacent", "ranged", "dash"], specs: () => [S("retaliate", 1)], costs: [1, 2] } },
   { id: "persist", aspect: "refraction", kind: "skill", main: { targets: ["self"], specs: () => [F({ k: "persist" }), S("block", 1, 2)], costs: [1, 2] } },
   { id: "seism", aspect: "tectonics", kind: "attack", main: { targets: ["nova", "area"], specs: () => [S("dmg", 1), F({ k: "push", n: 1 })] } },
   { id: "shockwave", aspect: "tectonics", kind: "attack", main: { targets: ["beam", "arc"], specs: () => [S("dmg", 1)] } },
@@ -817,7 +832,7 @@ export function foldEnergy<T extends { cost: number; effects: { k: string; n?: n
   return card
 }
 
-const SCALABLE = new Set(["photon", "dazzle", "focus", "antimatter", "dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter", "combust", "overheat", "impact", "execute", "hijack"])
+const SCALABLE = new Set(["photon", "dazzle", "focus", "antimatter", "dmg", "block", "burn", "fracture", "heal", "draw", "chain", "fracturedmg", "empower", "tutor", "summon", "repair", "shatter", "combust", "overheat", "impact", "execute", "hijack", "finale", "retaliate", "cover", "recycle"])
 
 export function upgradeCard(card: Card): Card {
   const c: Card = JSON.parse(JSON.stringify(card))
@@ -834,7 +849,7 @@ export function upgradeCard(card: Card): Card {
   c.effects = c.effects.map((e) => {
     if (!SCALABLE.has(e.k) || !("n" in e)) return e
     scaled = true
-    const n = e.k === "draw" || e.k === "chain" || e.k === "fracturedmg" || e.k === "tutor" || e.k === "combust" || e.k === "hijack" ? e.n + 1 : Math.max(e.n + 1, Math.ceil(e.n * 1.35))
+    const n = e.k === "draw" || e.k === "chain" || e.k === "fracturedmg" || e.k === "tutor" || e.k === "combust" || e.k === "hijack" || e.k === "recycle" ? e.n + 1 : Math.max(e.n + 1, Math.ceil(e.n * 1.35))
     return { ...e, n } as Effect
   })
   if (!scaled || (c.cost >= 2 && c.effects.length <= 1)) {

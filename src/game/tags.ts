@@ -77,7 +77,7 @@ const ARCH_GROUP: Record<string, string> = {
   tremor: "attack", ripple: "attack", quakeshell: "attack",
   chill: "status", cryolance: "attack",
   centrifuge: "control", magnet: "control", impulse: "control",
-  ricochet: "attack", hunt: "attack", breach: "attack",
+  ricochet: "attack", hunt: "attack", finale: "attack", retaliate: "attack", cover: "defense", conserve: "tactic", recycle: "tactic", breach: "attack",
   recall: "control",
   dephase: "defense",
   loot: "control", salvage: "control", arsenal: "attack", hoard: "attack",

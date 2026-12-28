@@ -143,6 +143,11 @@ export type Effect =
   | { k: "ricochet"; n: number }
   | { k: "impulse"; n: number }
   | { k: "hunt"; n: number }
+  | { k: "conserve" }
+  | { k: "recycle"; n: number }
+  | { k: "finale"; n: number }
+  | { k: "cover"; n: number }
+  | { k: "retaliate"; n: number }
   | { k: "recall" }
   | { k: "breach" }
   | { k: "dephase" }
@@ -500,6 +505,10 @@ export interface CombatState {
   focus?: { dmg: number }
   escalation?: number
   keepBlock?: boolean
+  /** Unspent Energy carries over to the next turn. */
+  keepEnergy?: boolean
+  /** HP the hero has lost since the end of its last turn. */
+  lostHp?: number
   moveCount?: number
   storedEnergy?: number
   bonusDraw?: number

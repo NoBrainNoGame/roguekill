@@ -27,6 +27,8 @@ import {
   hasTrait,
   intentArea,
   isDeadlyHole,
+  liveNote,
+  recycleMax,
   isObstacle,
   cardSplits,
   BUMP_DMG,
@@ -81,7 +83,7 @@ import { ULTI } from "../game/ulti"
 import { INK, MECH, MECH_DIM, PAPER, SHADOW, TERRAIN as TERRAIN_COL, palette, setAccentHue, setGhost } from "../gfx/palette"
 import { aspectIconTexture, automatonTexture, glyphTexture, itemTexture, heroTexture, overlayTexture, potionTex, PLASMA_FRAMES, RIFT_FRAMES, riftTexture, tileTexture, speciesTexture, sternOf } from "../gfx/sprites"
 import { AUTO, autoDesc, MAX_AUTO_LEVEL, tunable } from "../game/automata"
-import { passiveStrip, showDeck, stripRows } from "../ui/hud"
+import { passiveStrip, pickCards, showDeck, stripRows } from "../ui/hud"
 import { showCombatLog } from "../ui/vessel"
 import { aspectChip, box, button, cardView, CARD_H, CARD_W, closeInspector, glyph, inspect, inspectCard, sprite, TALL_H, targetIcons, tip, toast, txt, type InspectChip, type InspectLine, inspectAspect } from "../ui/kit"
 import { inspectConsumable, topBarWithMenu } from "./map"
@@ -1936,6 +1938,7 @@ export class CombatScene extends Scene {
     if (cs.observed) chips.push(this.gaugeChip(glyphTexture("gold"), null, fr ? "Observé" : "Observed", true, () => inspect(fr ? "Observation" : "Observe", [fr ? "Prochaine mesure quantique sur Haut." : "Next quantum measurement lands Up."])))
     if (cs.protect) chips.push(this.gaugeChip(glyphTexture("shield"), null, `${fr ? "Protection" : "Protection"} ${cs.protect}`, false, () => inspect("Protection", [fr ? `Les ${cs.protect} prochaines instances de dégâts que tu subis sont annulées.` : `The next ${cs.protect} instances of damage you take are cancelled.`])))
     if (cs.spikes) chips.push(this.gaugeChip(glyphTexture("fang"), null, `${fr ? "Charge réactive" : "Reactive Charge"} ${cs.spikes}`, false, () => inspect(fr ? "Charge réactive" : "Reactive Charge", [fr ? `Le prochain ennemi qui te frappe au corps à corps subit ${cs.spikes}, puis la charge est consommée.` : `The next enemy that hits you in melee takes ${cs.spikes}, then the charge is used up.`])))
+    if (cs.keepEnergy) chips.push(this.gaugeChip(glyphTexture("energy"), null, "Conservation", true, () => inspect("Conservation", [fr ? `Ton Énergie non dépensée passera au tour suivant (${BALANCE.conserveMax} maximum).` : `Your unspent Energy will carry over to the next turn (${BALANCE.conserveMax} at most).`])))
     if (cs.storedEnergy || cs.bonusDraw || cs.storedMoves)
       chips.push(
         this.gaugeChip(glyphTexture("calendar"), null, fr ? "Prochain tour" : "Next turn", false, () =>
@@ -2041,7 +2044,8 @@ export class CombatScene extends Scene {
       : surgeReady(this.cs, card)
         ? lang === "fr" ? `Surcharge : Chaîne d'éclairs, ${BALANCE.surge} à chacun` : `Overcharge: Chain lightning, ${BALANCE.surge} each`
         : lang === "fr" ? `Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Surcharge à 3)` : `Charges ${ch} → ${Math.min(3, ch + 1)}/3 (Overcharge at 3)`
-    const hintText = reacts.length ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !" : chargeLine && affordable && valid.length ? chargeLine : hint
+    const live = liveNote(cs, card)?.[lang]
+    const hintText = reacts.length ? "→ " + reacts.map((r) => REACTION[r].name[lang]).join(", ") + " !" : chargeLine && affordable && valid.length ? chargeLine : live && affordable && valid.length ? live : hint
     const h = txt(hintText, { size: 15, color: reacts.length || (chargeLine && hintText === chargeLine) ? palette.accent : affordable && valid.length ? PAPER : 0x9a6a6a, ay: 1 })
     h.position.set(16, this.infoY + this.infoH - 3)
     if (24 + desc.height + 16 <= this.infoH) this.info.addChild(h)
@@ -2068,7 +2072,7 @@ export class CombatScene extends Scene {
         ? lang === "fr" ? `Surcharge : ${BALANCE.surge} à chacun` : `Overcharge: ${BALANCE.surge} each`
         : cardHasAspect(card, "ionics")
           ? `Charges ${ch} → ${Math.min(3, ch + 1)}/3`
-          : ""
+          : liveNote(this.cs, card)?.[lang] ?? ""
     const tw = 136
     const pad = 6
     const tip = new Container()
@@ -2859,7 +2863,7 @@ export class CombatScene extends Scene {
     }, out ? easeOutQuad : easeInQuad)
   }
 
-  private async tryPlay(card: Card, target: Hex | null): Promise<void> {
+  private async tryPlay(card: Card, target: Hex | null, picks?: string[]): Promise<void> {
     const cs = this.cs
     if (inWormhole(cs)) {
       audio.play("error")
@@ -2872,9 +2876,22 @@ export class CombatScene extends Scene {
       toast(t("noEnergy"))
       return
     }
+    const swap = cons || picks ? 0 : recycleMax(cs, card)
+    const others = cs.hand.filter((h) => h.uid !== card.uid)
+    if (swap && others.length) {
+      const fr = getLang() === "fr"
+      const max = Math.min(swap, others.length)
+      pickCards(others, max, {
+        title: fr ? `Recyclage : choisis jusqu'à ${max} carte${max > 1 ? "s" : ""}` : `Recycle: choose up to ${max} card${max > 1 ? "s" : ""}`,
+        confirm: (n) => (fr ? `Recycler ${n}` : `Recycle ${n}`),
+        cost: (h) => cardCost(cs, this.run, h),
+        onPick: (chosen) => void this.tryPlay(card, target, chosen.map((h) => h.uid)),
+      })
+      return
+    }
     const from = this.shownCards.get(card.uid)
     this.lastAction = (cons ? cons.name : card.name) ?? null
-    const ev = cons ? useConsumable(cs, this.run, cons.uid, target) : playCard(cs, this.run, card, target)
+    const ev = cons ? useConsumable(cs, this.run, cons.uid, target) : playCard(cs, this.run, card, target, false, picks)
     if (cons && ev.length) audio.play("gulp")
     if (!ev.length) {
       audio.play("error")
@@ -2885,6 +2902,12 @@ export class CombatScene extends Scene {
       this.shownCards.delete(card.uid)
       if (card.exhaust || card.temporal) this.animCloak(card, from.x, from.y - 14, !card.temporal)
       else this.animDiscard(card, from.x, from.y - 14)
+    }
+    for (const h of others) {
+      const at = picks?.includes(h.uid) ? this.shownCards.get(h.uid) : undefined
+      if (!at) continue
+      this.shownCards.delete(h.uid)
+      this.animDiscard(h, at.x, at.y)
     }
     audio.play("card")
     buzz(10)
@@ -4514,6 +4537,7 @@ export class CombatScene extends Scene {
     const next: string[] = []
     if (cs.storedEnergy) next.push(fr ? `+${cs.storedEnergy} Énergie` : `+${cs.storedEnergy} Energy`)
     if (cs.bonusDraw) next.push(fr ? `pioche +${cs.bonusDraw}` : `draw +${cs.bonusDraw}`)
+    if (cs.keepEnergy) next.push(fr ? "Énergie non dépensée conservée" : "unspent Energy kept")
     if (cs.storedMoves) next.push(fr ? `+${cs.storedMoves} déplacement(s)` : `+${cs.storedMoves} move(s)`)
     if (next.length) row((fr ? "Prochain tour : " : "Next turn: ") + next.join(", "), PAPER, 15)
     const every = retargetEvery(cs)

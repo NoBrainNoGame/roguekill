@@ -219,6 +219,64 @@ export function showDeck(cards: Card[] | DeckSection[], title: string, onPick?: 
   return close
 }
 
+export interface PickCardsOpts {
+  title: string
+  confirm: (n: number) => string
+  cost?: (c: Card) => number
+  onPick: (chosen: Card[]) => void
+}
+
+/** Lets the player tick up to `max` cards, then confirm. Leaving changes nothing. */
+export function pickCards(cards: Card[], max: number, o: PickCardsOpts): void {
+  const { layer, close } = overlayBase()
+  const head = txt(o.title, { size: 22, color: palette.accent, ax: 0.5, align: "center", wrap: W - 20 })
+  head.position.set(W / 2, 10)
+  layer.addChild(head)
+  const chosen: Card[] = []
+  const mods = G.run ? computeMods(G.run) : undefined
+  const cols = 4
+  const gap = (W - cols * CARD_W) / (cols + 1)
+  const top = 14 + head.height + 14
+  const rows = Math.ceil(cards.length / cols)
+  const fit = Math.min(1, (G.H - top - 64) / (rows * (CARD_H + CARD_ROW_GAP)))
+  const body = new Container()
+  body.scale.set(fit)
+  body.position.set((W * (1 - fit)) / 2, top)
+  const bar = new Container()
+  layer.addChild(body, bar)
+  const render = () => {
+    for (const c of [...body.removeChildren(), ...bar.removeChildren()]) c.destroy({ children: true })
+    cards.forEach((card, i) => {
+      const on = chosen.includes(card)
+      const cv = cardView(card, { mods, cost: o.cost?.(card) })
+      cv.position.set(gap + (i % cols) * (CARD_W + gap), Math.floor(i / cols) * (CARD_H + CARD_ROW_GAP) - (on ? 5 : 0))
+      if (!on && chosen.length >= max) cv.tint = 0x666666
+      if (on) cv.addChild(new Graphics().rect(-4, -4, CARD_W + 8, CARD_H + 8).stroke({ color: palette.accent, width: 4 }))
+      press(cv, {
+        tap: () => {
+          if (on) chosen.splice(chosen.indexOf(card), 1)
+          else if (chosen.length < max) chosen.push(card)
+          else return audio.play("error")
+          audio.play("ui")
+          render()
+        },
+        long: () => inspectCard(card, mods),
+      })
+      body.addChild(cv)
+    })
+    const bw = (W - 36) / 2
+    const back = button(t("back"), bw, 42, close, { icon: "back" })
+    back.position.set(12, G.H - 52)
+    const go = button(o.confirm(chosen.length), bw, 42, () => {
+      close()
+      o.onPick(chosen)
+    }, { accent: true, disabled: !chosen.length })
+    go.position.set(24 + bw, G.H - 52)
+    bar.addChild(back, go)
+  }
+  render()
+}
+
 const HUES: [number | null, string, string][] = [
   [null, "Auto", "Auto"], [0, "Rouge", "Red"], [0.07, "Orange", "Orange"], [0.14, "Jaune", "Yellow"], [0.3, "Vert", "Green"],
   [0.47, "Turquoise", "Teal"], [0.58, "Bleu", "Blue"], [0.72, "Violet", "Purple"], [0.88, "Rose", "Pink"],

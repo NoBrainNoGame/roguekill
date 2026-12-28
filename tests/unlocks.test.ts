@@ -174,7 +174,8 @@ describe("per-run card assembly", () => {
       }
     }
     chooseHero(a, a.heroChoices![0])
-    for (const c of rewardCards(a, new Rng(9), 3)) expect(a.cardTpls!.map((d) => d.id).concat(["strike", "guard", "step"])).toContain(c.tpl)
+    for (const c of rewardCards(a, new Rng(9), 3)) if (c.tpl.startsWith("multi:")) for (const x of c.aspects!) expect(["gravitics", "plasma", "refraction"]).toContain(x)
+    else expect(a.cardTpls!.map((d) => d.id).concat(["strike", "guard", "step"])).toContain(c.tpl)
   })
 })
 

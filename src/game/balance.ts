@@ -29,6 +29,7 @@ export const BALANCE = {
   pointDefense: [4, 4, 6, 8, 8],
   pulsarDmg: 4,
   devourFall: 10,
+  conserveMax: 3,
   bossCarapace: [0, 0, 2, 4, 5],
   eliteHpMult: 2.1,
   eliteHpPerAct: 6,

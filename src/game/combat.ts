@@ -293,14 +293,14 @@ function rayTrace(cs: CombatState, from: Hex, d12: number, range: number, stopAt
 
 const isEnemyAt = (cs: CombatState, h: Hex) => cs.enemies.some((e) => eq(e.pos, h))
 export const isCrystalAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "crystal"
-const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "tremor", "ripple", "quakeshell", "snipe", "recoil", "photon", "dazzle", "escalate", "magnet", "ricochet", "hunt", "breach", "arsenal", "hoard"].includes(e.k))
+const hurtsCrystals = (card: Card) => card.effects.some((e) => e.k === "dmg" || e.k === "blockdmg" || ["immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "tremor", "ripple", "quakeshell", "snipe", "recoil", "photon", "dazzle", "escalate", "magnet", "ricochet", "hunt", "finale", "retaliate", "breach", "arsenal", "hoard"].includes(e.k))
 const isTargetAt = (cs: CombatState, card: Card, h: Hex) => (isEnemyAt(cs, h) && !unitAt(cs, h)?.ghost) || cs.enemies.some((e) => e.ghost && eq(e.ghost, h)) || (hurtsCrystals(card) && isCrystalAt(cs, h)) || (isTrapAt(cs, h) && card.effects.some((e) => DAMAGING.has(e.k))) || (isAntimatterTarget(cs, card, h))
 const isAntimatterTarget = (cs: CombatState, card: Card, h: Hex) => card.effects.some((e) => e.k === "antimatter") && (cellAt(cs, h)?.t === "rock" || cellAt(cs, h)?.t === "prism")
 const isTrapAt = (cs: CombatState, h: Hex) => cellAt(cs, h)?.t === "trap" && !unitAt(cs, h)
 export const crystalHp = (cs: CombatState, h: Hex) => cellAt(cs, h)?.hp ?? BALANCE.crystalHp
-const hasUnitEffect = (card: Card) => card.effects.some((e) => ["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "bifurcate", "snipe", "recoil", "photon", "dazzle", "antimatter", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "weaken", "meltdown"].includes(e.k))
+const hasUnitEffect = (card: Card) => card.effects.some((e) => ["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "finale", "retaliate", "tremor", "bifurcate", "snipe", "recoil", "photon", "dazzle", "antimatter", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "weaken", "meltdown"].includes(e.k))
 
-const ENEMY_FX = new Set(["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "tremor", "aftershock", "bifurcate", "snipe", "recoil", "photon", "dazzle", "antimatter", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "weaken", "meltdown", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "absorb", "lifesteal", "chain"])
+const ENEMY_FX = new Set(["ripple", "quakeshell", "chill", "cryolance", "hoard", "arsenal", "breach", "magnet", "ricochet", "impulse", "hunt", "finale", "retaliate", "tremor", "aftershock", "bifurcate", "snipe", "recoil", "photon", "dazzle", "antimatter", "bribe", "escalate", "lockon", "immerse", "redline", "ambush", "resonance", "geostrike", "zap", "discharge", "bleed", "acid", "dissolve", "snare", "weaken", "meltdown", "plunder", "dmg", "burn", "fracture", "push", "pull", "stun", "fracturedmg", "blockdmg", "swap", "decrypt", "combust", "hijack", "execute", "absorb", "lifesteal", "chain"])
 const COST_FX = new Set(["selfdmg", "corrupt"])
 
 export function needsEnemyInArea(card: Card): boolean {
@@ -1282,6 +1282,7 @@ export function damage(c: Ctx, target: Unit, amount: number, src: DmgSource): nu
   if (target === c.cs.hero && dealt > 0) {
     c.cs.lastHit = src.unit?.species ?? (src.unit?.auto ? "normal" : src.kind)
     c.cs.damageTaken += dealt
+    c.cs.lostHp = (c.cs.lostHp ?? 0) + dealt
     c.run.stats.damageTaken += dealt
   }
   if (target.side === "enemy" && dealt > 0 && !target.illusion) {
@@ -1921,7 +1922,33 @@ function fillGaugeOnce(c: Ctx): void {
   timeoutReinforcement(c)
 }
 
-export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex | null, fromConsumable = false): GameEvent[] {
+const retaliation = (cs: CombatState): number => Math.floor((cs.lostHp ?? 0) / 2)
+
+/** Block "Cover" adds: 2 per neighbouring cell with a terrain or one of the hero's summons. */
+const coverBonus = (cs: CombatState): number =>
+  2 * neighbors(cs.hero.pos).filter((h) => cellAt(cs, h) && (cellAt(cs, h).t !== "floor" || cs.allies?.some((a) => a.hp > 0 && eq(a.pos, h)))).length
+
+/** How many cards "Recycle" may swap if this card is played now, 0 without that effect. */
+export function recycleMax(cs: CombatState, card: Card): number {
+  const e = card.effects.find((x): x is Extract<Effect, { k: "recycle" }> => x.k === "recycle")
+  if (!e) return 0
+  return hasPerk(cs, "frequency") && willTimeout(cs, card) ? (overdriven(e) as typeof e).n : e.n
+}
+
+/** What the situation adds right now to a card whose value depends on it. */
+export function liveNote(cs: CombatState, card: Card): Loc | null {
+  for (const e of card.effects) {
+    if (e.k === "retaliate") return { fr: `+${retaliation(cs)} dégâts en ce moment`, en: `+${retaliation(cs)} damage right now` }
+    if (e.k === "cover") return { fr: `+${coverBonus(cs)} Armure ici`, en: `+${coverBonus(cs)} Block here` }
+    if (e.k === "finale") {
+      const last = cs.hand.every((h) => h.uid === card.uid)
+      return last ? { fr: "Dernière carte : dégâts doublés !", en: "Last card: damage doubled!" } : { fr: "Doublés si c'est ta dernière carte", en: "Doubled if it is your last card" }
+    }
+  }
+  return null
+}
+
+export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex | null, fromConsumable = false, picks?: string[]): GameEvent[] {
   const c = ctxOf(cs, run)
   if (cs.phase !== "player" || cs.wormhole) return []
   const cost = fromConsumable ? 0 : cardCost(cs, run, card)
@@ -1941,6 +1968,7 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
     if (idx >= 0) cs.hand.splice(idx, 1)
   }
   const hero = cs.hero
+  const last = cs.hand.length === 0
   const chain = card.effects.find((e): e is Extract<Effect, { k: "chain" }> => e.k === "chain")
   const usesPower = card.effects.some((e) => ATTACK_FX.has(e.k) || DEFENSE_FX.has(e.k) || ["dmg", "block", "blockdmg", "fracturedmg", "combust", "breach"].includes(e.k))
   const power = usesPower ? (cs.empower ?? 0) : 0
@@ -2536,6 +2564,33 @@ export function playCard(cs: CombatState, run: RunState, card: Card, target: Hex
         for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + 2 * keys, { kind: "normal", from: attackFrom, unit: hero, indirect })
         break
       }
+      case "conserve":
+        cs.keepEnergy = true
+        c.ev.push({ t: "text", at: hero.pos, text: { fr: "Énergie conservée", en: "Energy kept" } })
+        break
+      case "recycle": {
+        const out = (picks ? cs.hand.filter((h) => picks.includes(h.uid)) : [...cs.hand].sort((a, b) => cardCost(cs, run, b) - cardCost(cs, run, a))).slice(0, e.n)
+        cs.hand = cs.hand.filter((h) => !out.includes(h))
+        const kept = cs.hand.length
+        drawCards(c, out.length)
+        cs.discard.push(...out.filter((h) => !h.temporal))
+        drawCards(c, out.length - (cs.hand.length - kept))
+        break
+      }
+      case "finale":
+        if (last) c.ev.push({ t: "text", at: hero.pos, text: { fr: "Dernière carte ×2", en: "Last card ×2" } })
+        c.fxNote = last ? { fr: "×2 Salve finale (dernière carte)", en: "×2 Final salvo (last card)" } : { fr: "Salve finale : il te reste des cartes, pas de bonus", en: "Final salvo: cards left in hand, no bonus" }
+        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) * (last ? 2 : 1), { kind: "normal", from: attackFrom, unit: hero, indirect })
+        break
+      case "retaliate": {
+        const extra = retaliation(cs)
+        c.fxNote = { fr: `+${extra} Représailles (${cs.lostHp ?? 0} PV perdus)`, en: `+${extra} Retaliation (${cs.lostHp ?? 0} HP lost)` }
+        for (const u of alive) dealtTotal += damage(c, u, hitN(e.n) + extra, { kind: "normal", from: attackFrom, unit: hero, indirect })
+        break
+      }
+      case "cover":
+        gainBlock(c, hero, e.n + coverBonus(cs) + bonus + power + c.mods.blockBonus)
+        break
       case "hunt":
         for (const u of alive) {
           const alone = !cs.enemies.some((v) => v !== u && v.hp > 0 && dist(v.pos, u.pos) === 1)
@@ -3661,7 +3716,7 @@ export function spawnUnit(cs: CombatState, sp: Species, pos: Hex, run: RunState)
   return u
 }
 
-const DAMAGING = new Set(["spill", "coolshell", "dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "antimatter", "escalate", "tremor", "ripple", "quakeshell", "aftershock", "centrifuge", "magnet", "ricochet", "hunt", "arsenal", "hoard"])
+const DAMAGING = new Set(["spill", "coolshell", "dmg", "blockdmg", "fracturedmg", "combust", "execute", "impact", "shatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "antimatter", "escalate", "tremor", "ripple", "quakeshell", "aftershock", "centrifuge", "magnet", "ricochet", "hunt", "finale", "retaliate", "arsenal", "hoard"])
 
 export function isAreaCard(card: Card): boolean {
   const k = card.target.kind
@@ -4383,6 +4438,7 @@ export function endTurn(cs: CombatState, run: RunState): GameEvent[] {
   if (cs.phase !== "player" || cs.wormhole) return []
   const c = ctxOf(cs, run)
   const hero = cs.hero
+  cs.lostHp = 0
   triggerPassives(c, "turnEnd", { qty: { energyLeft: cs.energy, movesLeft: cs.freeMoves, handLeft: cs.hand.length } })
   if (cs.phase !== "player") return done(c)
   const faded = cs.hand.filter((h) => h.temporal).length
@@ -4549,7 +4605,8 @@ function startPlayerTurn(c: Ctx): void {
   cs.ambushReady = (cs.cloak ?? 0) > 0
   cs.cloak = 0
   if (cs.turn > 1 && hasPerk(cs, "ionics")) addCharge(c, 1)
-  cs.energy = ENERGY_BASE + c.mods.maxEnergy + (cs.storedEnergy ?? 0)
+  cs.energy = ENERGY_BASE + c.mods.maxEnergy + (cs.storedEnergy ?? 0) + (cs.keepEnergy ? Math.min(BALANCE.conserveMax, cs.energy) : 0)
+  cs.keepEnergy = false
   cs.storedEnergy = 0
   cs.freeMoves = 1 + c.mods.freeMoves + c.mods.hasteMoves + (cs.storedMoves ?? 0)
   cs.storedMoves = 0

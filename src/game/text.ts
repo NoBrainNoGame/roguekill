@@ -335,6 +335,11 @@ const FX: Dict = {
   ricochet: L("Ricochet {n}", "Ricochet {n}"),
   impulse: L("Impulsion {n}", "Impulse {n}"),
   hunt: L("Traque {n}", "Hunt {n}"),
+  conserve: L("Conservation", "Conservation"),
+  recycle: L("Recyclage {n}", "Recycle {n}"),
+  finale: L("Salve finale {n}", "Final salvo {n}"),
+  cover: L("À couvert {n}", "Cover {n}"),
+  retaliate: L("Représailles {n}", "Retaliation {n}"),
   recall: L("Rappel", "Recall"),
   breach: L("Brèche", "Breach"),
   breachdmg: L("Brèche {n}", "Breach {n}"),
@@ -378,8 +383,8 @@ function multWord(x: number, lang: Lang): string {
   return (lang === "fr" ? fr : en)[x] ?? (lang === "fr" ? `Multiplie par ${x}` : `Multiply by ${x}`)
 }
 
-export const ATTACK_FX = new Set(["photon", "dazzle", "antimatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "escalate", "cryolance", "ricochet", "hunt", "arsenal", "hoard", "centrifuge", "magnet", "tremor", "ripple", "quakeshell", "spill", "coolshell", "planet", "impact"])
-export const DEFENSE_FX = new Set(["cloak", "phaseshield"])
+export const ATTACK_FX = new Set(["photon", "dazzle", "antimatter", "immerse", "redline", "ambush", "resonance", "geostrike", "discharge", "dissolve", "snipe", "recoil", "escalate", "cryolance", "ricochet", "hunt", "finale", "retaliate", "arsenal", "hoard", "centrifuge", "magnet", "tremor", "ripple", "quakeshell", "spill", "coolshell", "planet", "impact"])
+export const DEFENSE_FX = new Set(["cloak", "phaseshield", "cover"])
 
 export function effectText(e: Effect, lang: Lang, mods?: Mods): string {
   if ("n" in e && typeof e.n === "number" && mods) {
@@ -671,6 +676,11 @@ export const KEYWORDS: Record<string, Loc> = {
   ricochet: L("Ricochet X : X dégâts. Haut : rebondit sur l'ennemi le plus proche (2 cases) et recommence, jusqu'à 4 rebonds.", "Ricochet X: X damage. Up: bounces to the nearest enemy (2 cells) and repeats, up to 4 bounces."),
   impulse: L("Impulsion X : repousse de X. Haut : repousse de 3×X à la place.", "Impulse X: pushes X. Up: pushes 3×X instead."),
   hunt: L("Traque X : X dégâts, doublés si la cible n'a aucun autre ennemi au contact.", "Hunt X: X damage, doubled if the target has no other enemy next to it."),
+  conserve: L("Conservation : ton Énergie non dépensée passe au tour suivant (3 maximum).", "Conservation: your unspent Energy carries over to the next turn (3 at most)."),
+  recycle: L("Recyclage X : choisis jusqu'à X cartes de ta main, défausse-les et pioche-en autant.", "Recycle X: choose up to X cards from your hand, discard them and draw as many."),
+  finale: L("Salve finale X : X dégâts, doublés si c'est la dernière carte de ta main.", "Final salvo X: X damage, doubled if it is the last card in your hand."),
+  cover: L("À couvert X : X Armure, +2 par case voisine qui contient un terrain ou une de tes invocations.", "Cover X: X Block, +2 per neighbouring cell holding a terrain or one of your summons."),
+  retaliate: L("Représailles X : X dégâts, plus la moitié des PV perdus depuis la fin de ton dernier tour.", "Retaliation X: X damage, plus half the HP lost since the end of your last turn."),
   recall: L("Rappel : te ramène à la case où tu as commencé le tour.", "Recall: brings you back to the cell where you started the turn."),
   breach: L("Brèche : les dégâts de cette attaque ignorent l'Armure et les boucliers.", "Breach: this attack's damage ignores Block and shields."),
   loot: L("Butin +X : chaque ennemi tué par cette carte lâche X ressource(s) de plus.", "Loot +X: every enemy killed by this card drops X more resource(s)."),
@@ -818,6 +828,11 @@ export const FX_NAME: Record<string, Loc> = {
   ricochet: L("Ricochet", "Ricochet"),
   impulse: L("Impulsion", "Impulse"),
   hunt: L("Traque", "Hunt"),
+  conserve: L("Conservation", "Conservation"),
+  recycle: L("Recyclage", "Recycle"),
+  finale: L("Salve finale", "Final salvo"),
+  cover: L("À couvert", "Cover"),
+  retaliate: L("Représailles", "Retaliation"),
   recall: L("Rappel", "Recall"),
   breach: L("Brèche", "Breach"),
   dephase: L("Déphasage", "Dephase"),
