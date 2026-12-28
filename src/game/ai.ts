@@ -1,7 +1,7 @@
-import { SOLID } from "../gen/terrain"
+import { SOLID, splitsBoard } from "../gen/terrain"
 import { type Hex, axisDir, dirTo, dist, eq, key, mod6, neighbor, neighbors, spiral } from "../engine/hex"
 import type { Rng } from "../engine/rng"
-import { canStand, cellAt, cutsBoard, hasTrait, hazardMap, isBlockingTerrain, isRiftHole, riftExit, speciesOf, terrainAt, unitAt } from "./combat"
+import { canStand, cellAt, hasTrait, hazardMap, isBlockingTerrain, isRiftHole, riftExit, speciesOf, terrainAt, unitAt } from "./combat"
 import { BALANCE, rageBonus } from "./balance"
 
 const bossFight = (cs: CombatState) => cs.enemies.some((e) => cs.species[e.species!]?.tier === "boss")
@@ -232,7 +232,7 @@ function heroTarget(cs: CombatState, u: Unit): Unit {
 }
 
 /** Walking distance to `from`. Stepping into an open wormhole puts the ship at its other end. */
-function heroField(cs: CombatState, flying: boolean, from: Hex, self: Unit): Map<string, number> {
+function heroField(cs: CombatState, flying: boolean, from: Hex, self: Unit, walls?: ReadonlySet<string>): Map<string, number> {
   const field = new Map<string, number>([[key(from), 0]])
   const queue: Hex[] = [from]
   while (queue.length) {
@@ -245,7 +245,7 @@ function heroField(cs: CombatState, flying: boolean, from: Hex, self: Unit): Map
       const k = key(n)
       const c = cellAt(cs, n)
       const t = terrainAt(cs, n, self)
-      if (!c || !t || SOLID.has(t) || (t === "void" && !flying)) continue
+      if (!c || !t || SOLID.has(t) || (t === "void" && !flying) || walls?.has(k)) continue
       const nd = d + (c.t === "crystal" ? 4 : 1)
       if (field.has(k) && field.get(k)! <= nd) continue
       field.set(k, nd)
@@ -308,8 +308,10 @@ export function planEnemy(cs: CombatState, u: Unit, rng: Rng): Plan {
   let intents = intentsFrom(cs, u, sp, dest, target)
   if (intents.every((i) => i.k === "idle")) {
     const here = field.get(key(dest)) ?? Infinity
+    const summons = new Set((cs.allies ?? []).filter((a) => a.hp > 0).map((a) => key(a.pos)))
+    const plugged = summons.size > 0 && !heroField(cs, flying, hero, u, summons).has(key(dest))
     const wall = neighbors(dest)
-      .filter((n) => cellAt(cs, n)?.t === "crystal" && (field.get(key(n)) ?? Infinity) < here)
+      .filter((n) => (cellAt(cs, n)?.t === "crystal" || (plugged && summons.has(key(n)))) && (field.get(key(n)) ?? Infinity) < here)
       .sort((a, b) => field.get(key(a))! - field.get(key(b))!)[0]
     if (wall) {
       facing = dirTo(dest, wall)
@@ -352,7 +354,7 @@ export function devourPlan(cs: CombatState, boss: Hex): Hex[] {
   const out: Hex[] = []
   const gone = new Set<string>()
   while (out.length < room) {
-    const h = pool.find((x) => !gone.has(key(x)) && !cutsBoard(cs, x, { gone }))
+    const h = pool.find((x) => !gone.has(key(x)) && !splitsBoard(cs.cells, x, gone))
     if (!h) break
     out.push(h)
     gone.add(key(h))

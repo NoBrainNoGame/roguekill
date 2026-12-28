@@ -29,7 +29,6 @@ import {
   isDeadlyHole,
   isObstacle,
   cardSplits,
-  swapCuts,
   BUMP_DMG,
   isJammed,
   seenPos,
@@ -2765,7 +2764,7 @@ export class CombatScene extends Scene {
       if (!valid.some((v) => eq(v, h))) {
         if (this.forbidden(card).some((x) => eq(x, h))) {
           audio.play("error")
-          toast(getLang() === "fr" ? "Interdit : ça couperait la carte en deux." : "Not allowed: this would cut the map in two.", this.barY - 30)
+          toast(getLang() === "fr" ? "Interdit : ce terrain couperait la carte en deux." : "Not allowed: this terrain would cut the map in two.", this.barY - 30)
           return
         }
         const u = seenUnitAt(cs, h)
@@ -2800,11 +2799,6 @@ export class CombatScene extends Scene {
     this.setFocus(u && cs.enemies.includes(u) && this.focusId !== u.id ? u.id : null, pulsar && this.focusCell !== key(h) ? key(h) : null)
     if (pulsar) return audio.play("ui")
     if (u && cs.enemies.includes(u)) return
-    if (u && cs.phase === "player" && cs.freeMoves > 0 && dist(cs.hero.pos, h) === 1 && swapCuts(cs, h)) {
-      audio.play("error")
-      toast(getLang() === "fr" ? "Échange interdit : ton invocation couperait la carte en deux." : "Can't swap: your summon would cut the map in two.")
-      return
-    }
     if (u) return this.inspectHex(h)
     const tc = cs.cells[key(h)]?.t
     if (tc && tc !== "floor" && !(tc === "void" && dist(cs.hero.pos, h) === 1)) return this.inspectHex(h)
